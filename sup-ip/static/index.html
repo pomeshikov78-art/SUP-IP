@@ -2868,14 +2868,14 @@ function meetingsDirectives(f){
  if(over)App.f.mt.df.od=true; else if(App.f.mt._wasOver)App.f.mt.df.od=false;
  App.f.mt._wasOver=over;
  const all=DB.tasks.filter(t=>t.type==='directive');
- const acc=all.filter(t=>(dirOf(t).acceptance||{}).verdict==='Принято').length;
+ const acc=all.filter(t=>['Исполнено','Закрыто'].includes(dirStatus(t))).length;
  return '<div class="page-head"><div><h2>'+(ctl?'Контроль сроков поручений':rep?'Отчётность по поручениям':over?'Просроченные поручения':'Реестр поручений')+'</h2>'+
   '<div class="desc">Поручения, сформированные по итогам совещаний (ТЗ §2.11). Единый владелец данных — задачи M02; реестр показывает номер, совещание, протокол, решение, исполнителя, соисполнителей, срок, статус, процент выполнения, дату факта, результат и подтверждающие документы.</div></div>'+
   '<div class="acts"><button class="btn" onclick="App.f.mt.tab=\'next\';renderView()">'+ic('meeting')+' К совещаниям</button></div></div>'+
   '<div class="grid g4 mb14">'+
    kpiHTML(all.length,'Всего поручений','создано из решений совещаний','tasks','acc',"App.f.mt.tab='dir';App.f.mt.df={};renderView()")+
    kpiHTML(all.filter(t=>dirStatus(t)==='В работе').length,'В работе','исполняются по решениям','play','info',"App.f.mt.tab='dir';App.f.mt.df={s:'В работе'};renderView()")+
-   kpiHTML(all.filter(t=>['На проверке','Ожидает подтверждения'].includes(dirStatus(t))).length,'Ожидают приёмки','результат принимает руководитель','eye','warn',"App.f.mt.tab='dir';App.f.mt.df={s:'Ожидает подтверждения'};renderView()")+
+   kpiHTML(all.filter(t=>dirStatus(t)==='На проверке').length,'Ожидают проверки','результат принимает проверяющий','eye','warn',"App.f.mt.tab='dir';App.f.mt.df={view:'review'};renderView()")+
    kpiHTML(all.filter(taskOverdue).length,'Просрочено','срок истёк, работа не завершена','alert',all.filter(taskOverdue).length?'err':'ok',"App.f.mt.tab='over';renderView()")+
   '</div>'+
   '<div class="tabs"><button onclick="App.f.mt.tab=\'next\';renderView()">Предстоящие и текущие</button>'+
@@ -2887,7 +2887,7 @@ function meetingsDirectives(f){
    '<button class="'+(rep?'on':'')+'" id="mt-tab-rep" onclick="App.f.mt.tab=\'rep\';renderView()">Отчётность</button>'+
    '<button onclick="App.f.mt.tab=\'all\';renderView()">Все</button></div>'+
   (ctl?directiveControl():rep?directiveReports():
-   '<div class="small mut mb8">Принято руководителем: '+acc+' из '+all.length+'</div>'+directiveRegistry());
+   '<div class="small mut mb8">Исполнено и закрыто: '+acc+' из '+all.length+'</div>'+directiveRegistry());
 }
 Views.meetings=function(){
  const f=App.f.mt=App.f.mt||{tab:'next'};
@@ -2991,125 +2991,281 @@ function meetMinutes(m){
  '<div class="sig"><div>Председатель / '+esc(U(m.chair).name)+'</div><div>Секретарь / '+esc(U(m.secretary).name)+'</div></div>';
 }
 /* ---------- M16 §2.11: реестр поручений и контроль результата ---------- */
-const DIR_ST={'Не начато':['#64748b','#f1f5f9'],'В работе':['#2563eb','#dbeafe'],
- 'Ожидает информации':['#c026d3','#fae8ff'],'На проверке':['#d97706','#fef3c7'],
- 'Ожидает подтверждения':['#0891b2','#cffafe'],'Выполнено':['#16a34a','#dcfce7'],
- 'Просрочено':['#dc2626','#fee2e2'],'Приостановлено':['#475569','#e2e8f0'],'Отменено':['#94a3b8','#f8fafc']};
+const DIR_ST={'Черновик':['#64748b','#f1f5f9'],'Назначено':['#0891b2','#cffafe'],
+ 'Принято исполнителем':['#7c3aed','#ede9fe'],'В работе':['#2563eb','#dbeafe'],
+ 'На проверке':['#d97706','#fef3c7'],'Возвращено на доработку':['#dc2626','#fee2e2'],
+ 'Исполнено':['#16a34a','#dcfce7'],'Закрыто':['#15803d','#bbf7d0'],
+ 'Приостановлено':['#475569','#e2e8f0'],'Отменено':['#94a3b8','#f8fafc']};
+const DIR_VIEWS17=[['all','Все'],['mine','Мои'],['dept','Подразделения'],['overdue','Просроченные'],
+ ['review','Ожидают проверки'],['returned','Возвращённые'],['closed','Закрытые'],['active','В исполнении']];
 const dirBadge=s=>{const c=DIR_ST[s]||['#64748b','#f1f5f9'];return badge(s,c[0],c[1]);};
 function dirStatus(t){
- const dr=dirOf(t), acc=dr.acceptance||{};
- if(t.status==='Отменена')return 'Отменено';
- if(acc.verdict==='Принято')return 'Выполнено';
- if(t.status==='На проверке')return 'На проверке';
- if(DONE_ST.includes(t.status))return 'Ожидает подтверждения';
- if(taskOverdue(t))return 'Просрочено';
- if(t.status==='Приостановлена')return 'Приостановлено';
- if(t.status==='Заблокирована')return 'Ожидает информации';
- if(t.status==='В работе'||t.status==='Возвращена на доработку')return 'В работе';
- return 'Не начато';
+ const dr=dirOf(t), s=t.status;
+ if(s==='Отменена')return 'Отменено';
+ if(s==='Закрыта')return dr.closed?'Закрыто':'Исполнено';
+ if(s==='Принята')return 'Исполнено';
+ if(s==='На проверке')return 'На проверке';
+ if(s==='Возвращена на доработку')return 'Возвращено на доработку';
+ if(s==='Приостановлена')return 'Приостановлено';
+ if(s==='В работе'||s==='Заблокирована')return 'В работе';
+ if(dr.taken)return 'Принято исполнителем';
+ if(s==='Черновик'||!t.assignee)return 'Черновик';
+ return 'Назначено';
 }
 function dirRows(){
- const f=(App.f.mt&&App.f.mt.df)||{};
+ const f=(App.f.mt&&App.f.mt.df)||{}, v=f.view||'all';
  let rows=DB.tasks.filter(t=>t.type==='directive');
+ const dept=f.dept||(App.user.department||'');
+ const mine=t=>{const dr=dirOf(t);return [t.assignee,dr.checker,dr.controller].includes(App.user.id)||(dr.coassignees||[]).includes(App.user.id);};
+ if(v==='mine')rows=rows.filter(mine);
+ if(v==='dept')rows=rows.filter(t=>dept&&U(t.assignee).department===dept);
+ if(v==='overdue'||f.od)rows=rows.filter(taskOverdue);
+ if(v==='review')rows=rows.filter(t=>dirStatus(t)==='На проверке'||(dirStatus(t)==='Исполнено'&&(dirOf(t).acceptance||{}).verdict!=='Принято'));
+ if(v==='returned')rows=rows.filter(t=>dirStatus(t)==='Возвращено на доработку');
+ if(v==='closed')rows=rows.filter(t=>['Закрыто','Исполнено'].includes(dirStatus(t)));
+ if(v==='active')rows=rows.filter(t=>!['Исполнено','Закрыто','Отменено'].includes(dirStatus(t)));
  if(f.m)rows=rows.filter(t=>dirOf(t).meetingId===f.m);
- if(f.a)rows=rows.filter(t=>t.assignee===f.a||dirOf(t).coassignees.includes(f.a));
+ if(f.a)rows=rows.filter(t=>t.assignee===f.a||(dirOf(t).coassignees||[]).includes(f.a));
  if(f.p)rows=rows.filter(t=>t.projectId===f.p);
+ if(f.c)rows=rows.filter(t=>[dirOf(t).checker,dirOf(t).controller].includes(f.c));
  if(f.s)rows=rows.filter(t=>dirStatus(t)===f.s);
- if(f.od)rows=rows.filter(taskOverdue);
+ if(f.from)rows=rows.filter(t=>(t.end||'')>=f.from);
+ if(f.to)rows=rows.filter(t=>(t.end||'')<=f.to);
  return rows;
 }
 function directiveRegistry(){
- const rows=dirRows(), f=(App.f.mt.df=App.f.mt.df||{});
- const head=['№','Совещание','Протокол','Решение','Поручение','Исполнитель','Соисполнители','Срок','Статус','%','Дата факта','Результат','Документы'];
- return '<div class="filters">'+
+ const rows=dirRows(), f=(App.f.mt.df=App.f.mt.df||{}), v=f.view||'all';
+ const head=['ID','Номер','Поручение','Совещание','Протокол','Решение','Ответственный','Соисполнители',
+  'Дата постановки','Срок','Состояние','Прогресс','Проверяющий','Просрочка'];
+ return '<div class="tabs mb8" id="dir-views">'+DIR_VIEWS17.map(x=>'<button id="drf-view-'+x[0]+'" class="'+(v===x[0]?'on':'')+
+  '" onclick="App.f.mt.df.view=\''+x[0]+'\';renderView()">'+x[1]+'</button>').join('')+'</div>'+
+ '<div class="filters">'+
   sel('drf-m',[['','Все совещания'],...DB.meetings.map(m=>[m.id,m.code+' · '+m.title.slice(0,26)])],f.m||'','onchange="App.f.mt.df.m=this.value;renderView()"')+
-  sel('drf-a',[['','Все исполнители'],...DB.users.map(u=>[u.id,u.name])],f.a||'','onchange="App.f.mt.df.a=this.value;renderView()"')+
+  sel('drf-a',[['','Все ответственные'],...DB.users.map(u=>[u.id,u.name])],f.a||'','onchange="App.f.mt.df.a=this.value;renderView()"')+
+  sel('drf-c',[['','Все проверяющие'],...DB.users.map(u=>[u.id,u.name])],f.c||'','onchange="App.f.mt.df.c=this.value;renderView()"')+
   sel('drf-p',[['','Все проекты'],...DB.projects.map(p=>[p.id,p.code])],f.p||'','onchange="App.f.mt.df.p=this.value;renderView()"')+
-  sel('drf-s',[['','Все статусы'],...Object.keys(DIR_ST).map(s=>[s,s])],f.s||'','onchange="App.f.mt.df.s=this.value;renderView()"')+
+  sel('drf-s',[['','Все состояния'],...Object.keys(DIR_ST).map(s=>[s,s])],f.s||'','onchange="App.f.mt.df.s=this.value;renderView()"')+
+  '<label class="small mut">срок с</label>'+inp('drf-from',f.from||'','date','onchange="App.f.mt.df.from=this.value;renderView()"')+
+  '<label class="small mut">по</label>'+inp('drf-to',f.to||'','date','onchange="App.f.mt.df.to=this.value;renderView()"')+
   '<label class="checkline"><input type="checkbox" id="drf-od" '+(f.od?'checked':'')+' onchange="App.f.mt.df.od=this.checked;renderView()"> только просроченные</label>'+
   '<span class="spacer"></span>'+(can('meetings','export')?'<button class="btn sm" onclick="App.dirExport()">'+ic('excel')+' CSV</button>':'')+
  '</div>'+
- '<div class="card"><div class="ch">'+ic('tasks')+'Реестр поручений ('+rows.length+')<span class="r small mut">поручения ведутся как задачи M02 · статус синхронизирован</span></div><div class="tbl-wrap"><table class="tbl" id="dir-registry"><thead><tr>'+
+ '<div class="card"><div class="ch">'+ic('tasks')+'Реестр поручений ('+rows.length+')<span class="r small mut">поручения ведутся как задачи M02 · состояния §16.4 синхронизированы</span></div><div class="tbl-wrap"><table class="tbl" id="dir-registry"><thead><tr>'+
  head.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+
  (rows.length?rows.map(t=>{const dr=dirOf(t), m=MEET(dr.meetingId)||{};
   const dec=(m.decisions||[]).find(x=>x.id===dr.decisionId)||{};
-  return '<tr onclick="App.f.taskTab=\'dir\';openTask(\''+t.id+'\')">'+
+  const od=taskOverdue(t), days=od?diffD(dISO(TODAY),t.end):0;
+  return '<tr onclick="App.f.taskTab=\'dir\';App.f.dirTab=\'main\';openTask(\''+t.id+'\')">'+
+   '<td class="small mut nowrap">'+esc(t.id)+'</td>'+
    '<td class="b nowrap">'+t.code+'</td>'+
+   '<td><b class="small">'+esc(t.title)+'</b></td>'+
    '<td class="small nowrap">'+esc(m.code||dr.meetingCode||'—')+'</td>'+
    '<td class="small">'+(dr.protocolV?'ред. '+dr.protocolV:'—')+'</td>'+
-   '<td class="small">'+(dr.decisionN?'№'+dr.decisionN+' · ':'')+esc((dec.text||t.title).slice(0,48))+'</td>'+
-   '<td><b class="small">'+esc(t.title)+'</b></td>'+
+   '<td class="small">'+(dr.decisionN?'№'+dr.decisionN+' · ':'')+esc((dec.text||t.title).slice(0,40))+'</td>'+
    '<td><div class="flex">'+avatar(U(t.assignee),'sm')+'<span class="small">'+esc(U(t.assignee).name)+'</span></div></td>'+
-   '<td class="small">'+esc(dr.coassignees.map(u=>U(u).name).join(', ')||'—')+'</td>'+
-   '<td class="nowrap">'+fmtD(t.end)+(taskOverdue(t)?' '+overdueMark(t):'')+'</td>'+
+   '<td class="small">'+esc((dr.coassignees||[]).map(u=>U(u).name).join(', ')||'—')+'</td>'+
+   '<td class="small nowrap">'+fmtD(dr.postedDate)+'</td>'+
+   '<td class="nowrap">'+fmtD(t.end)+'</td>'+
    '<td>'+dirBadge(dirStatus(t))+'</td>'+
    '<td class="num">'+(DONE_ST.includes(t.status)?100:t.progress)+'</td>'+
-   '<td class="small nowrap">'+(dr.factDate?fmtD(dr.factDate):'—')+'</td>'+
-   '<td class="small">'+esc((t.result||'—').slice(0,40))+'</td>'+
-   '<td class="small">'+(dr.docs.length?dr.docs.map(x=>x.code).join(', '):'—')+'</td></tr>';
- }).join(''):'<tr class="nohover"><td colspan="13">'+emptyBlock('Поручений нет','Создайте поручения из решений совещаний (ТЗ §2.10)','tasks')+'</td></tr>')+
+   '<td class="small">'+esc(dr.checker?U(dr.checker).name:'—')+'</td>'+
+   '<td class="small">'+(od?badge(days+' дн','#dc2626','#fee2e2'):'—')+'</td></tr>';
+ }).join(''):'<tr class="nohover"><td colspan="14">'+emptyBlock('Поручений нет','Создайте поручения из решений совещаний (ТЗ §2.10)','tasks')+'</td></tr>')+
  '</tbody></table></div></div>'+
- '<div class="help-note mt14">'+ic('info')+'<div>Статус поручения синхронизирован со связанной задачей. Технически закрытая задача не означает исполнение решения: статус «Выполнено» устанавливается только после приёмки результата руководителем (ТЗ §2.11).</div></div>';
+ '<div class="help-note mt14">'+ic('info')+'<div>Состояния поручения (§16.4) выводятся из статуса задачи M02 и отметок исполнителя и проверяющего. Просрочка рассчитывается автоматически и не является состоянием. Технически закрытая задача не означает исполнение решения: состояние «Закрыто» устанавливается после приёмки результата проверяющим (§17.4).</div></div>';
 }
 App.dirExport=function(){
  if(!guard('meetings','export'))return;
  const rows=dirRows();
- exportCSV('poryucheniya.csv',[['Номер','Совещание','№ протокола','Решение','Поручение','Исполнитель','Соисполнители','Срок','Статус','Выполнение %','Дата факта','Результат','Комментарий','Документы'],
+ exportCSV('poryucheniya.csv',[['ID','Номер','Совещание','№ протокола','Решение','Поручение','Ответственный','Соисполнители','Дата постановки','Срок','Состояние','Прогресс %','Проверяющий','Просрочка, дн','Дата факта','Результат','Комментарий','Документы'],
   ...rows.map(t=>{const dr=dirOf(t), m=MEET(dr.meetingId)||{};
    const dec=(m.decisions||[]).find(x=>x.id===dr.decisionId)||{};
-   return [t.code,m.code||'',dr.protocolV||'',(dr.decisionN?'№'+dr.decisionN+' ':'')+(dec.text||''),t.title,U(t.assignee).name,
-    dr.coassignees.map(u=>U(u).name).join(', '),fmtD(t.end),dirStatus(t),DONE_ST.includes(t.status)?100:t.progress,
-    dr.factDate?fmtD(dr.factDate):'',t.result||'',dr.comment||'',dr.docs.map(x=>x.code).join(', ')];})]);
+   return [t.id,t.code,m.code||'',dr.protocolV||'',(dr.decisionN?'№'+dr.decisionN+' ':'')+(dec.text||''),t.title,U(t.assignee).name,
+    (dr.coassignees||[]).map(u=>U(u).name).join(', '),fmtD(dr.postedDate),fmtD(t.end),dirStatus(t),DONE_ST.includes(t.status)?100:t.progress,
+    dr.checker?U(dr.checker).name:'',taskOverdue(t)?diffD(dISO(TODAY),t.end):0,
+    dr.factDate?fmtD(dr.factDate):'',t.result||'',dr.comment||'',(dr.docs||[]).map(x=>x.code).join(', ')];})]);
 };
+const DIR_TABS17=[['main','Основные сведения'],['exec','Исполнение'],['results','Результаты'],
+ ['docs','Документы'],['review','Проверка'],['history','История']];
+function dirRights(t){
+ const dr=dirOf(t), m=dr.meetingId?MEET(dr.meetingId):null;
+ const isExec=t.assignee===App.user.id||(dr.coassignees||[]).includes(App.user.id);
+ const opened=!DONE_ST.includes(t.status)&&t.status!=='Отменена';
+ const exec=(isExec||['admin','head'].includes(App.user.role))&&opened;
+ const reviewer=['admin','head'].includes(App.user.role)||[dr.checker,dr.controller,m&&m.chair].includes(App.user.id);
+ const sep=(dr.separate!==false)&&App.user.id===(dr.postedBy||t.createdBy);
+ return {isExec:isExec,exec:exec,review:reviewer&&mcan('control',m)&&!sep,
+  decide:['admin','head'].includes(App.user.role)||!!(m&&App.user.id===m.chair),
+  opened:opened,sep:sep,ctrl:mcan('control',m)};
+}
+function dirTimeline(t){
+ const dr=dirOf(t), out=[];
+ if(dr.postedAt||dr.postedDate)out.push({ts:dr.postedAt||0,by:dr.postedBy,title:'Поручение поставлено по решению совещания',text:(dr.meetingCode||'')+(dr.decisionN?' · решение №'+dr.decisionN:'')});
+ if(dr.taken)out.push({ts:dr.taken.ts,by:dr.taken.by,title:'Поручение принято исполнителем',text:''});
+ (dr.plan||[]).forEach(x=>out.push({ts:x.ts,by:x.by,title:'План выполнения: '+x.title,text:x.due?fmtD(x.due):''}));
+ (dr.worklog||[]).forEach(x=>out.push({ts:x.ts,by:x.by,title:'Ход работ',text:x.text}));
+ (dr.comments||[]).forEach(x=>out.push({ts:x.ts,by:x.by,title:'Комментарий',text:x.text}));
+ (dr.submissions||[]).forEach(x=>out.push({ts:x.ts,by:x.by,title:'Направлено на проверку',text:x.result||''}));
+ (dr.reviews||[]).forEach(x=>out.push({ts:x.ts,by:x.by,title:'Проверка результата: '+x.verdict,text:x.comment||''}));
+ (dr.reschedule||[]).forEach(x=>{out.push({ts:x.ts,by:x.by,title:'Запрос переноса срока: '+fmtD(x.from)+' → '+fmtD(x.to),text:x.reason||''});
+  if(x.decidedAt)out.push({ts:x.decidedAt,by:x.decidedBy,title:'Перенос срока: '+x.state,text:x.decisionComment||''});});
+ (dr.dueHistory||[]).forEach(x=>out.push({ts:x.ts,by:x.by,title:'Срок изменён: '+fmtD(x.from)+' → '+fmtD(x.to),text:x.reason||''}));
+ (dr.obstacleLog||[]).forEach(x=>out.push({ts:x.ts,by:x.by,title:x.cleared?'Препятствие снято':'Сообщено о препятствии',text:x.text||''}));
+ if(dr.obstacle)out.push({ts:dr.obstacle.ts,by:dr.obstacle.by,title:'Препятствие исполнению',text:dr.obstacle.text});
+ if(dr.closed)out.push({ts:dr.closed.ts,by:dr.closed.by,title:'Поручение закрыто',text:dr.closed.comment||''});
+ return out.sort((a,b)=>b.ts-a.ts);
+}
+function dirTimeList(items,empty){
+ return items.length?'<div class="timeline">'+items.map(h=>'<div class="ti"><span class="td" style="background:var(--acc)"></span><div class="tc">'+
+  '<b>'+esc(h.title)+'</b>'+(h.text?'<div class="small">'+esc(h.text)+'</div>':'')+
+  '<small>'+fmtDT(h.ts)+(h.by?' · '+esc(U(h.by).name):'')+'</small></div></div>').join('')+'</div>'
+  :'<div class="small mut">'+empty+'</div>';
+}
 function directiveTab(t){
- const dr=dirOf(t), tid=t.id, editable=can('tasks','edit',t), approver=can('meetings','approve',t);
- const acc=dr.acceptance||{}, m=MEET(dr.meetingId)||{};
- const hist=dr.dueHistory||[];
- return '<div class="card mb14" id="dir-card"><div class="ch">'+ic('meeting')+'Контроль исполнения поручения (ТЗ §2.11)'+
+ const dr=dirOf(t), tid=t.id, approver=can('meetings','approve',t), R=dirRights(t);
+ const tab=App.f.dirTab||'main', m=MEET(dr.meetingId)||{};
+ const head='<div class="card mb14" id="dir-card"><div class="ch">'+ic('meeting')+'Карточка поручения (ТТ-2 §17)'+
   '<span class="r">'+dirBadge(dirStatus(t))+'</span></div><div class="cb">'+
-  '<div class="stat-line"><span>Статус задачи M02</span><b>'+stBadge(t.status)+'</b></div>'+
+  '<div class="stat-line"><span>Номер поручения</span><b>'+esc(t.code)+'</b></div>'+
+  '<div class="stat-line"><span>Состояние задачи M02</span><b>'+stBadge(t.status)+'</b></div>'+
   '<div class="stat-line"><span>Совещание / решение</span><b class="link" onclick="openMeeting(\''+dr.meetingId+'\')">'+esc(m.code||dr.meetingCode||'—')+(dr.decisionN?' · решение №'+dr.decisionN:'')+'</b></div>'+
-  '<div class="stat-line"><span>Номер протокола</span><b>'+(dr.protocolV?'редакция '+dr.protocolV:'не утверждён')+'</b></div>'+
   '<div class="stat-line"><span>Срок исполнения</span><b>'+fmtD(t.end)+' '+overdueMark(t)+'</b></div>'+
-  '<div class="stat-line"><span>Дата фактического исполнения</span><b>'+(dr.factDate?fmtD(dr.factDate):'—')+'</b></div>'+
+  '<div class="stat-line"><span>Проверяющий</span><b>'+esc(dr.checker?U(dr.checker).name:'не назначен')+'</b></div>'+
   '<div class="stat-line"><span>Контролирующее лицо</span><b id="dir-ctrl-view">'+esc(dr.controller?U(dr.controller).name:((DB.users.find(u=>u.role==='head')||{}).name||'руководитель подразделения'))+'</b></div>'+
-  '<div class="stat-line"><span>Обновление состояния</span><b>'+((dr.stateAt||t.createdAt)?fmtDT(dr.stateAt||t.createdAt):'—')+'</b></div>'+
   '<div class="mt8">'+progressBar(DONE_ST.includes(t.status)?100:t.progress)+'</div>'+
   '<div class="flexw mt8">'+
-   (editable?'<button class="btn sm" id="dir-extend-btn" onclick="App.dirExtend(\''+tid+'\')">'+ic('clock')+' Продлить срок</button>':'')+
-   (editable?'<button class="btn sm" id="dir-attach-btn" onclick="App.dirAttach(\''+tid+'\')">'+ic('file')+' Приложить документ</button>':'')+
+   (can('tasks','edit',t)?'<button class="btn sm" id="dir-extend-btn" onclick="App.dirExtend(\''+tid+'\')">'+ic('clock')+' Продлить срок</button>':'')+
+   (can('tasks','edit',t)?'<button class="btn sm" id="dir-attach-btn" onclick="App.dirAttach(\''+tid+'\')">'+ic('file')+' Приложить документ</button>':'')+
    (approver&&['На проверке','Принята','Закрыта'].includes(t.status)?'<button class="btn sm ok" id="dir-accept-btn" onclick="App.dirAccept(\''+tid+'\')">'+ic('check')+' Приёмка результата</button>':'')+
-  '</div></div></div>'+
-  (editable?'<div class="card mb14"><div class="ch">'+ic('edit')+'Результат и отметки</div><div class="cb form">'+
+  '</div></div></div>';
+ const tabs='<div class="tabs mb14" id="dcard-tabs">'+DIR_TABS17.map(x=>'<button id="dct-'+x[0]+'" class="'+(tab===x[0]?'on':'')+
+  '" onclick="App.f.dirTab=\''+x[0]+'\';openTask(\''+tid+'\')">'+x[1]+'</button>').join('')+'</div>';
+ const fn={main:dirTabMain,exec:dirTabExec,results:dirTabResults,docs:dirTabDocs,review:dirTabReview,history:dirTabHistory}[tab]||dirTabMain;
+ return head+tabs+fn(t,R);
+}
+function dirTabMain(t,R){
+ const dr=dirOf(t), tid=t.id, editable=can('tasks','edit',t), m=MEET(dr.meetingId)||{};
+ const dec=(m.decisions||[]).find(x=>x.id===dr.decisionId)||{};
+ return '<div class="card mb14"><div class="ch">'+ic('info')+'Основные сведения (§17.1)</div><div class="cb">'+
+  '<div class="stat-line"><span>Формулировка</span><b>'+esc(t.title)+'</b></div>'+
+  '<div class="stat-line"><span>Основание (решение)</span><b>'+esc((dec.text||'—').slice(0,80))+'</b></div>'+
+  '<div class="stat-line"><span>Протокол</span><b>'+(dr.protocolV?'редакция '+dr.protocolV:'не утверждён')+'</b></div>'+
+  '<div class="stat-line"><span>Дата постановки</span><b>'+fmtD(dr.postedDate)+' · '+esc(dr.postedBy?U(dr.postedBy).name:'—')+'</b></div>'+
+  '<div class="stat-line"><span>Ответственный</span><b>'+esc(t.assignee?U(t.assignee).name:'— не назначен —')+'</b></div>'+
+  '<div class="stat-line"><span>Соисполнители</span><b>'+esc((dr.coassignees||[]).map(u=>U(u).name).join(', ')||'—')+'</b></div>'+
+  '<div class="stat-line"><span>Приоритет</span>'+prioChip(t.priority)+'</div>'+
+  '<div class="stat-line"><span>Первоначальный срок</span><b>'+fmtD(dr.originalDue||t.end)+'</b></div>'+
+  '</div></div>'+
+  (editable?'<div class="card mb14"><div class="ch">'+ic('edit')+'Реквизиты и отметки исполнения</div><div class="cb form">'+
+   field('Ожидаемый результат',ta('dir-expected',dr.expected||'',2),false,'Что должно быть получено по итогам исполнения (§17.1)')+
+   field('Критерии исполнения',ta('dir-crit',dr.criteria||'',2))+
+   '<div class="row">'+field('Проверяющий',sel('dir-checker',[['','— по правилам —'],...DB.users.filter(u=>!u.blocked).map(u=>[u.id,u.name])],dr.checker||''))+
+    field('Приоритет',sel('dir-prio',['Критический','Высокий','Средний','Низкий'].map(x=>[x,x]),t.priority))+'</div>'+
+   '<div class="row">'+field('Исполнитель',sel('dir-assignee',[['','— не назначен —'],...DB.users.filter(u=>!u.blocked).map(u=>[u.id,u.name])],t.assignee||''))+
+    field('Контролирующее лицо',sel('dir-ctrl',[['','По настройке контроля'],...DB.users.filter(u=>!u.blocked).map(u=>[u.id,u.name])],dr.controller||''))+'</div>'+
+   '<label class="checkline"><input type="checkbox" id="dir-reqdocs" '+(dr.requireDocs?'checked':'')+'> подтверждающие материалы обязательны (§17.4)</label>'+
+   '<label class="checkline"><input type="checkbox" id="dir-sep" '+(dr.separate!==false?'checked':'')+'> требуется разделение полномочий автора и проверяющего (§17.4)</label>'+
    field('Результат выполнения',ta('dir-result',t.result||'',3))+
    '<div class="row">'+field('Дата фактического исполнения',inp('dir-fact',dr.factDate||'','date'))+
     field('Процент выполнения',inp('dir-prog',String(DONE_ST.includes(t.status)?100:t.progress),'number','min="0" max="100"'))+'</div>'+
-   '<div class="row">'+field('Исполнитель',sel('dir-assignee',[['','— не назначен —'],...DB.users.filter(u=>!u.blocked).map(u=>[u.id,u.name])],t.assignee||''))+
-    field('Контролирующее лицо',sel('dir-ctrl',[['','По настройке контроля'],...DB.users.filter(u=>!u.blocked).map(u=>[u.id,u.name])],dr.controller||''))+'</div>'+
    (t.end?'':field('Установить срок исполнения',inp('dir-due-new','','date'),false,'Поручение без срока выявляется контролем §2.11.1'))+
    field('Комментарий',ta('dir-cmt',dr.comment||'',2))+
-   field('Критерии завершения',ta('dir-crit',dr.criteria||'',2))+
    '<div class="flex"><span class="spacer"></span><button class="btn pri" id="dir-save" onclick="App.dirSave(\''+tid+'\')">'+ic('save')+' Сохранить</button></div>'+
-  '</div></div>':'')+
-  '<div class="card mb14"><div class="ch">'+ic('check')+'Приёмка результата руководителем</div><div class="cb">'+
-  (acc.verdict?'<div class="stat-line"><span>Решение</span><b>'+(acc.verdict==='Принято'?badge('Принято','#16a34a','#dcfce7'):badge('На доработку','#dc2626','#fee2e2'))+'</b></div>'+
-   '<div class="stat-line"><span>Принял</span><b>'+esc(U(acc.by).name)+' · '+fmtDT(acc.ts)+'</b></div>'+
-   (acc.comment?'<div class="small mt8">'+esc(acc.comment)+'</div>':'')
-   :'<div class="small mut">Результат ещё не принят. Технически закрытая задача не означает, что решение совещания исполнено (ТЗ §2.11).</div>')+
-  '</div></div>'+
-  '<div class="card mb14"><div class="ch">'+ic('file')+'Документы, подтверждающие выполнение ('+dr.docs.length+')</div><div class="cb">'+
-  (dr.docs.length?'<div class="flexw">'+dr.docs.map(x=>'<span class="dep-chip" onclick="openDoc(\''+x.docId+'\')">'+esc(x.code)+' · '+esc(x.title.slice(0,30))+' v'+x.v+'</span>'+
-    (editable?'<button class="btn sm danger" title="Открепить" onclick="App.dirDetach(\''+tid+'\',\''+x.docId+'\')">'+ic('x')+'</button>':'')).join('')+'</div>'
-   :'<div class="small mut">Подтверждающие документы не приложены.</div>')+'</div></div>'+
-  '<div class="card"><div class="ch">'+ic('clock')+'История продления срока ('+hist.length+')</div><div class="cb">'+
+  '</div></div>':'');
+}
+function dirTabExec(t,R){
+ const dr=dirOf(t), tid=t.id, plan=dr.plan||[], wl=dr.worklog||[], cm=dr.comments||[], rs=dr.reschedule||[];
+ return '<div class="card mb14"><div class="ch">'+ic('play')+'Фиксация исполнения (§17.3)'+
+  '<span class="r small mut">'+(dr.taken?'принято исполнителем '+fmtDT(dr.taken.ts):'поручение не принято исполнителем')+'</span></div><div class="cb">'+
+  (R.exec?'<div class="flexw">'+
+   (!dr.taken?'<button class="btn sm pri" id="dir-take-btn" onclick="App.dirTake(\''+tid+'\')">'+ic('check')+' Принять поручение</button>':'')+
+   '<button class="btn sm" id="dir-plan-btn" onclick="App.dirPlan(\''+tid+'\')">'+ic('wbs')+' План выполнения</button>'+
+   '<button class="btn sm" id="dir-work-btn" onclick="App.dirWork(\''+tid+'\')">'+ic('play')+' Ход работ</button>'+
+   '<button class="btn sm" id="dir-cmt-btn" onclick="App.dirCmt(\''+tid+'\')">'+ic('info')+' Комментарий</button>'+
+   '<button class="btn sm" id="dir-res-btn" onclick="App.dirResult(\''+tid+'\')">'+ic('file')+' Приложить результат</button>'+
+   '<button class="btn sm ok" id="dir-submit-btn" onclick="App.dirSubmit(\''+tid+'\')">'+ic('check')+' Направить на проверку</button>'+
+   '<button class="btn sm" id="dir-resched-btn" onclick="App.dirResched(\''+tid+'\')">'+ic('clock')+' Запросить перенос срока</button>'+
+   (dr.obstacle?'<button class="btn sm" id="dir-obst-clear" onclick="App.dirObstClear(\''+tid+'\')">'+ic('check')+' Снять препятствие</button>'
+    :'<button class="btn sm warn" id="dir-obst-btn" onclick="App.dirObst(\''+tid+'\')">'+ic('alert')+' Сообщить о препятствии</button>')+
+   (t.status==='Приостановлена'?'<button class="btn sm" id="dir-resume-btn" onclick="App.dirResume(\''+tid+'\')">'+ic('play')+' Возобновить</button>'
+    :'<button class="btn sm" id="dir-pause-btn" onclick="App.dirPause(\''+tid+'\')">'+ic('blocked')+' Приостановить</button>')+
+  '</div>':'<div class="small mut">Фиксация исполнения доступна исполнителю и соисполнителям поручения.</div>')+
+  (dr.obstacle?'<div class="help-note mt8" style="background:var(--err-bg);border-color:#fecaca;color:#991b1b">'+ic('alert')+'<div><b>Препятствие:</b> '+esc(dr.obstacle.text)+'</div></div>':'')+
+ '</div></div>'+
+ '<div class="card mb14" id="dir-plan-card"><div class="ch">'+ic('wbs')+'План выполнения ('+plan.filter(x=>x.done).length+'/'+plan.length+')</div><div class="cb">'+
+  (plan.length?'<table class="tbl"><thead><tr><th>Шаг</th><th>Срок</th><th>Выполнен</th></tr></thead><tbody>'+
+   plan.map(x=>'<tr class="nohover"><td class="small">'+esc(x.title)+'</td><td class="small nowrap">'+(x.due?fmtD(x.due):'—')+'</td><td>'+(x.done?badge('Да','#16a34a','#dcfce7'):badge('Нет','#64748b','#f1f5f9'))+'</td></tr>').join('')+
+   '</tbody></table>':'<div class="small mut">План выполнения не задан.</div>')+'</div></div>'+
+ '<div class="card mb14" id="dir-work-card"><div class="ch">'+ic('clock')+'Ход работ ('+wl.length+')</div><div class="cb">'+
+  dirTimeList(wl.slice().reverse().map(x=>({ts:x.ts,by:x.by,title:'Ход работ'+(x.progress!=null?' · '+x.progress+'%':''),text:x.text})),'Записей о ходе работ нет.')+'</div></div>'+
+ '<div class="card mb14" id="dir-cmt-card"><div class="ch">'+ic('info')+'Комментарии ('+cm.length+')</div><div class="cb">'+
+  dirTimeList(cm.slice().reverse().map(x=>({ts:x.ts,by:x.by,title:'Комментарий',text:x.text})),'Комментариев нет.')+'</div></div>'+
+ '<div class="card" id="dir-resched-card"><div class="ch">'+ic('calendar')+'Запросы переноса срока ('+rs.length+')</div><div class="cb">'+
+  (rs.length?rs.slice().reverse().map(x=>'<div class="stat-line"><span>'+fmtD(x.from)+' → '+fmtD(x.to)+' · '+esc(x.reason.slice(0,50))+'</span><b>'+
+    badge(x.state,x.state==='Разрешено'?'#16a34a':x.state==='Отклонено'?'#dc2626':'#d97706',x.state==='Разрешено'?'#dcfce7':x.state==='Отклонено'?'#fee2e2':'#fef3c7')+
+    (x.state==='На рассмотрении'&&R.decide?' <button class="btn sm" id="dir-resched-decide-'+x.id+'" onclick="App.dirReschedDecide(\''+tid+'\',\''+x.id+'\')">Рассмотреть</button>':'')+'</b></div>').join('')
+   :'<div class="small mut">Запросов переноса срока нет. Изменение срока требует разрешения руководителя (§17.3).</div>')+'</div></div>';
+}
+function dirTabResults(t,R){
+ const dr=dirOf(t), tid=t.id, sb=dr.submissions||[];
+ return '<div class="card mb14"><div class="ch">'+ic('check')+'Результаты исполнения (§17.3)</div><div class="cb">'+
+  '<div class="stat-line"><span>Ожидаемый результат</span><b>'+esc(dr.expected||'— не задан —')+'</b></div>'+
+  '<div class="stat-line"><span>Критерии исполнения</span><b>'+esc(dr.criteria||'— не заданы —')+'</b></div>'+
+  '<div class="stat-line"><span>Дата фактического исполнения</span><b>'+(dr.factDate?fmtD(dr.factDate):'—')+'</b></div>'+
+  '<div class="stat-line"><span>Подтверждающие материалы</span><b>'+(dr.requireDocs?'обязательны':'по усмотрению исполнителя')+' · приложено '+(dr.docs||[]).length+'</b></div>'+
+  '<div class="mt8 small">'+(t.result?esc(t.result):'<span class="mut">Результат ещё не зафиксирован.</span>')+'</div>'+
+  (R.exec?'<div class="flexw mt8"><button class="btn sm" id="dir-res-btn2" onclick="App.dirResult(\''+tid+'\')">'+ic('file')+' Зафиксировать результат</button>'+
+   '<button class="btn sm ok" id="dir-submit-btn2" onclick="App.dirSubmit(\''+tid+'\')">'+ic('check')+' Направить на проверку</button></div>':'')+
+ '</div></div>'+
+ '<div class="card"><div class="ch">'+ic('clock')+'Направления на проверку ('+sb.length+')</div><div class="cb">'+
+  dirTimeList(sb.slice().reverse().map(x=>({ts:x.ts,by:x.by,title:'Направлено на проверку · '+fmtD(x.factDate),text:(x.result||'')+(x.comment?' · '+x.comment:'')})),'Поручение не направлялось на проверку.')+'</div></div>';
+}
+function dirTabDocs(t,R){
+ const dr=dirOf(t), tid=t.id, docs=dr.docs||[];
+ return '<div class="card"><div class="ch">'+ic('file')+'Документы, подтверждающие выполнение ('+docs.length+')'+
+  '<span class="r small mut">'+(dr.requireDocs?'материалы обязательны (§17.4)':'материалы по усмотрению исполнителя')+'</span></div><div class="cb">'+
+  (docs.length?'<div class="flexw">'+docs.map(x=>'<span class="dep-chip" onclick="openDoc(\''+x.docId+'\')">'+esc(x.code)+' · '+esc(x.title.slice(0,30))+' v'+x.v+'</span>'+
+    (R.exec?'<button class="btn sm danger" title="Открепить" onclick="App.dirDetach(\''+tid+'\',\''+x.docId+'\')">'+ic('x')+'</button>':'')).join('')+'</div>'
+   :'<div class="small mut">Подтверждающие документы не приложены.</div>')+
+  (R.exec?'<div class="mt8"><button class="btn sm" id="dir-attach2-btn" onclick="App.dirAttach(\''+tid+'\')">'+ic('file')+' Приложить документ M09</button></div>':'')+
+  '<div class="help-note mt14">'+ic('info')+'<div>Документ остаётся в M09 — к поручению добавляется ссылка без копирования данных.</div></div>'+
+ '</div></div>';
+}
+function dirTabReview(t,R){
+ const dr=dirOf(t), tid=t.id, rv=dr.reviews||[], acc=dr.acceptance||{};
+ return '<div class="card mb14" id="dir-review-card"><div class="ch">'+ic('check')+'Подтверждение исполнения (§17.4)</div><div class="cb">'+
+  '<div class="stat-line"><span>Проверяющий</span><b>'+esc(dr.checker?U(dr.checker).name:'не назначен — проверяет руководитель или председатель')+'</b></div>'+
+  '<div class="stat-line"><span>Разделение полномочий</span><b>'+(dr.separate!==false?'требуется: автор не проверяет собственный результат':'не требуется')+'</b></div>'+
+  '<div class="stat-line"><span>Автор поручения</span><b>'+esc(U(dr.postedBy||t.createdBy).name)+'</b></div>'+
+  (acc.verdict?'<div class="stat-line"><span>Последнее решение</span><b>'+badge(acc.verdict,acc.verdict==='Принято'?'#16a34a':'#dc2626',acc.verdict==='Принято'?'#dcfce7':'#fee2e2')+' '+esc(U(acc.by).name)+' · '+fmtDT(acc.ts)+'</b></div>':'')+
+  (dr.closed?'<div class="stat-line"><span>Поручение закрыто</span><b>'+esc(U(dr.closed.by).name)+' · '+fmtDT(dr.closed.ts)+'</b></div>':'')+
+  (R.sep?'<div class="help-note mt8">'+ic('info')+'<div>Вы автор поручения: при разделении полномочий проверка выполняется другим лицом (§17.4).</div></div>':'')+
+  '<div class="flexw mt8">'+
+   (R.review&&t.status==='На проверке'?'<button class="btn sm ok" id="dir-review-btn" onclick="App.dirReview(\''+tid+'\')">'+ic('check')+' Проверить результат</button>':'')+
+   (R.review&&DONE_ST.includes(t.status)&&!dr.closed?'<button class="btn sm pri" id="dir-close-btn" onclick="App.dirClose(\''+tid+'\')">'+ic('check')+' Закрыть поручение</button>':'')+
+   (R.decide&&R.opened?'<button class="btn sm danger" id="dir-cancel-btn" onclick="App.dirCancel(\''+tid+'\')">'+ic('x')+' Отменить поручение</button>':'')+
+  '</div></div></div>'+
+ '<div class="card"><div class="ch">'+ic('clock')+'История проверок ('+rv.length+')</div><div class="cb">'+
+  dirTimeList(rv.slice().reverse().map(x=>({ts:x.ts,by:x.by,title:'Решение: '+x.verdict,text:x.comment||''})),'Проверок результата ещё не было.')+'</div></div>';
+}
+function dirTabHistory(t,R){
+ const dr=dirOf(t), hist=dr.dueHistory||[];
+ return '<div class="card mb14" id="dir-history-card"><div class="ch">'+ic('clock')+'История поручения</div><div class="cb">'+
+  dirTimeList(dirTimeline(t),'Событий по поручению пока нет.')+'</div></div>'+
+ '<div class="card"><div class="ch">'+ic('calendar')+'История изменения срока ('+hist.length+')'+
+  '<span class="r small mut">первоначальный срок: '+fmtD(dr.originalDue||t.end)+'</span></div><div class="cb">'+
   (hist.length?'<div class="timeline">'+hist.slice().reverse().map(h=>'<div class="ti"><span class="td" style="background:var(--warn)"></span><div class="tc">'+
-   '<b>'+fmtD(h.from)+' → '+fmtD(h.to)+'</b><div class="small">'+esc(h.reason)+'</div><small>'+fmtDT(h.ts)+' · инициатор: '+esc(U(h.by).name)+'</small></div></div>').join('')+'</div>'
-   :'<div class="small mut">Срок не продлевался.</div>')+'</div></div>';
+   '<b>'+fmtD(h.from)+' → '+fmtD(h.to)+'</b><div class="small">'+esc(h.reason)+'</div><small>'+fmtDT(h.ts)+' · инициатор: '+esc(U(h.by).name)+
+   (h.requestedBy?' · запрос: '+esc(U(h.requestedBy).name):'')+'</small></div></div>').join('')+'</div>'
+   :'<div class="small mut">Срок не изменялся.</div>')+'</div></div>';
 }
 App.dirSave=function(tid){
  const fact=val('dir-fact'), prog=parseInt(val('dir-prog')||'0',10);
  const p={id:tid,result:val('dir-result'),factDate:fact||null,progress:isNaN(prog)?0:prog,
-  comment:val('dir-cmt'),criteria:val('dir-crit'),assignee:val('dir-assignee')||null,controller:val('dir-ctrl')||null};
+  comment:val('dir-cmt'),criteria:val('dir-crit'),assignee:val('dir-assignee')||null,controller:val('dir-ctrl')||null,
+  expected:val('dir-expected'),checker:val('dir-checker')||null,priority:val('dir-prio'),
+  requireDocs:!!(document.getElementById('dir-reqdocs')||{}).checked,
+  separate:!!(document.getElementById('dir-sep')||{}).checked};
  const nd=val('dir-due-new');
  if(nd)p.due=nd;
  rpc('directive.update',p).then(r=>{if(r){App.dirCtl=null;openTask(tid);}});
@@ -3153,6 +3309,162 @@ App.dirAttachGo=function(tid){
 App.dirDetach=function(tid,docId){
  rpc('directive.detach',{id:tid,docId}).then(r=>{if(r)openTask(tid);});
 };
+/* ---------- MTG-14 §17.3–17.4: действия исполнителя и проверяющего ---------- */
+App.dirTake=function(tid){
+ rpc('directive.take',{id:tid}).then(r=>{if(r)openTask(tid);});
+};
+App.dirPlan=function(tid){
+ const dr=dirOf(T_(tid));
+ const txt=(dr.plan||[]).map(x=>x.title+(x.due?' | '+x.due:'')+(x.done?' | +':'')).join('\n');
+ openModal(mh('План выполнения поручения','list')+'<div class="mb form">'+
+  '<div class="small mut mb8">По одному шагу в строке: «формулировка | ГГГГ-ММ-ДД | +» (срок и отметка выполнения необязательны). Не более 20 шагов.</div>'+
+  field('Шаги плана',ta('dir-plan-txt',txt,6),true)+
+  '</div><div class="mf"><button class="btn" onclick="App.closeModal()">Отмена</button>'+
+  '<button class="btn pri" id="dir-plan-go" onclick="App.dirPlanGo(\''+tid+'\')">Сохранить план</button></div>');
+};
+App.dirPlanGo=function(tid){
+ const steps=val('dir-plan-txt').split('\n').map(s=>s.trim()).filter(Boolean).map(s=>{
+  const p=s.split('|').map(x=>x.trim());
+  return {title:p[0],due:p[1]||null,done:(p[2]||'')==='+'};});
+ if(!steps.length){toast('warn','План пуст','Укажите хотя бы один шаг');return;}
+ rpc('directive.plan',{id:tid,steps}).then(r=>{if(r){App.closeModal(true);openTask(tid);}});
+};
+App.dirWork=function(tid){
+ openModal(mh('Ход работ по поручению','play')+'<div class="mb form">'+
+  field('Сообщение о ходе работ',ta('dir-work-txt','',4),true)+
+  field('Процент выполнения',inp('dir-work-prog',String(T_(tid).progress),'number','min="0" max="100"'))+
+  '</div><div class="mf"><button class="btn" onclick="App.closeModal()">Отмена</button>'+
+  '<button class="btn pri" id="dir-work-go" onclick="App.dirWorkGo(\''+tid+'\')">Зафиксировать</button></div>');
+};
+App.dirWorkGo=function(tid){
+ if(!requireFields(['dir-work-txt']))return;
+ const p=parseInt(val('dir-work-prog')||'0',10);
+ rpc('directive.worklog',{id:tid,text:val('dir-work-txt'),progress:isNaN(p)?null:p}).then(r=>{if(r){App.closeModal(true);openTask(tid);}});
+};
+App.dirCmt=function(tid){
+ openModal(mh('Комментарий к поручению','info')+'<div class="mb form">'+
+  field('Комментарий',ta('dir-cmt-txt','',4),true)+
+  '</div><div class="mf"><button class="btn" onclick="App.closeModal()">Отмена</button>'+
+  '<button class="btn pri" id="dir-cmt-go" onclick="App.dirCmtGo(\''+tid+'\')">Добавить</button></div>');
+};
+App.dirCmtGo=function(tid){
+ if(!requireFields(['dir-cmt-txt']))return;
+ rpc('directive.comment',{id:tid,text:val('dir-cmt-txt')}).then(r=>{if(r){App.closeModal(true);openTask(tid);}});
+};
+App.dirResult=function(tid){
+ const t=T_(tid), dr=dirOf(t);
+ openModal(mh('Результат исполнения','file')+'<div class="mb form">'+
+  '<div class="small mut mb8">Ожидаемый результат: '+esc(dr.expected||'не задан')+'</div>'+
+  field('Результат выполнения',ta('dir-res-txt',t.result||'',4),true)+
+  field('Дата фактического исполнения',inp('dir-res-fact',dr.factDate||dISO(TODAY),'date'),true)+
+  field('Комментарий',ta('dir-res-cmt',dr.comment||'',3))+
+  '</div><div class="mf"><button class="btn" onclick="App.closeModal()">Отмена</button>'+
+  '<button class="btn pri" id="dir-res-go" onclick="App.dirResultGo(\''+tid+'\')">Сохранить результат</button></div>');
+};
+App.dirResultGo=function(tid){
+ if(!requireFields(['dir-res-txt','dir-res-fact']))return;
+ rpc('directive.result',{id:tid,result:val('dir-res-txt'),factDate:val('dir-res-fact'),comment:val('dir-res-cmt')})
+  .then(r=>{if(r){App.closeModal(true);openTask(tid);}});
+};
+App.dirSubmit=function(tid){
+ const t=T_(tid), dr=dirOf(t);
+ const need=[['результат',!!(t.result||'').trim()],['дата исполнения',!!dr.factDate],
+  ['комментарий',!!(dr.comment||'').trim()],['подтверждающие материалы',!dr.requireDocs||(dr.docs||[]).length>0]];
+ openModal(mh('Направление на проверку','check')+'<div class="mb form">'+
+  '<div class="small mut mb8">Для направления на проверку обязательны результат, дата исполнения, комментарий'+(dr.requireDocs?' и подтверждающие материалы':'')+' (§17.4).</div>'+
+  need.map(x=>'<div class="stat-line"><span>'+x[0]+'</span><b>'+(x[1]?badge('заполнено','#16a34a','#dcfce7'):badge('не заполнено','#dc2626','#fee2e2'))+'</b></div>').join('')+
+  '</div><div class="mf"><button class="btn" onclick="App.closeModal()">Отмена</button>'+
+  '<button class="btn ok" id="dir-submit-go" onclick="App.dirSubmitGo(\''+tid+'\')">Направить на проверку</button></div>');
+};
+App.dirSubmitGo=function(tid){
+ rpc('directive.submit',{id:tid}).then(r=>{if(r){App.closeModal(true);openTask(tid);}});
+};
+App.dirResched=function(tid){
+ const t=T_(tid);
+ openModal(mh('Запрос переноса срока','clock')+'<div class="mb form">'+
+  '<div class="small mut mb8">Текущий срок: '+fmtD(t.end)+'. Срок изменяется только после разрешения руководителя; первоначальный срок сохраняется в истории (§17.3).</div>'+
+  field('Предлагаемый срок',inp('dir-rs-due',D(14),'date'),true)+
+  field('Основание переноса',ta('dir-rs-reason','',3),true)+
+  '</div><div class="mf"><button class="btn" onclick="App.closeModal()">Отмена</button>'+
+  '<button class="btn pri" id="dir-rs-go" onclick="App.dirReschedGo(\''+tid+'\')">Направить запрос</button></div>');
+};
+App.dirReschedGo=function(tid){
+ if(!requireFields(['dir-rs-due','dir-rs-reason']))return;
+ rpc('directive.reschedule.request',{id:tid,due:val('dir-rs-due'),reason:val('dir-rs-reason')})
+  .then(r=>{if(r){App.closeModal(true);openTask(tid);}});
+};
+App.dirReschedDecide=function(tid,rq){
+ const r=(dirOf(T_(tid)).reschedule||[]).find(x=>x.id===rq)||{};
+ openModal(mh('Разрешение переноса срока','check')+'<div class="mb form">'+
+  '<div class="small mut mb8">Запрос исполнителя '+esc(U(r.by).name)+': '+fmtD(r.from)+' → '+fmtD(r.to)+' · '+esc(r.reason||'')+'</div>'+
+  field('Решение',sel('dir-rs-verdict',[['yes','Разрешить перенос'],['no','Отказать в переносе']],'yes'),true)+
+  field('Комментарий (обязателен при отказе)',ta('dir-rs-cmt','',3))+
+  '</div><div class="mf"><button class="btn" onclick="App.closeModal()">Отмена</button>'+
+  '<button class="btn pri" id="dir-rs-decide-go" onclick="App.dirReschedDecideGo(\''+tid+'\',\''+rq+'\')">Зафиксировать решение</button></div>');
+};
+App.dirReschedDecideGo=function(tid,rq){
+ rpc('directive.reschedule.decide',{id:tid,requestId:rq,approve:val('dir-rs-verdict')==='yes',comment:val('dir-rs-cmt')})
+  .then(r=>{if(r){App.closeModal(true);openTask(tid);}});
+};
+App.dirObst=function(tid){
+ openModal(mh('Препятствие исполнению','alert')+'<div class="mb form">'+
+  field('Описание препятствия',ta('dir-obst-txt','',4),true)+
+  '</div><div class="mf"><button class="btn" onclick="App.closeModal()">Отмена</button>'+
+  '<button class="btn warn" id="dir-obst-go" onclick="App.dirObstGo(\''+tid+'\')">Сообщить</button></div>');
+};
+App.dirObstGo=function(tid){
+ if(!requireFields(['dir-obst-txt']))return;
+ rpc('directive.obstacle',{id:tid,text:val('dir-obst-txt')}).then(r=>{if(r){App.closeModal(true);openTask(tid);}});
+};
+App.dirObstClear=function(tid){
+ rpc('directive.obstacle',{id:tid,clear:true}).then(r=>{if(r)openTask(tid);});
+};
+App.dirReview=function(tid){
+ openModal(mh('Проверка результата поручения','check')+'<div class="mb form">'+
+  '<div class="small mut mb8">Проверяющий принимает результат, возвращает на доработку или отклоняет его. Возврат и отклонение требуют замечаний (§17.4).</div>'+
+  field('Решение проверки',sel('dir-rev-verdict',[['Принято','Принять результат'],['На доработку','Вернуть на доработку'],['Отклонено','Отклонить результат']],'Принято'),true)+
+  field('Замечания / комментарий',ta('dir-rev-cmt','',3))+
+  '</div><div class="mf"><button class="btn" onclick="App.closeModal()">Отмена</button>'+
+  '<button class="btn ok" id="dir-rev-go" onclick="App.dirReviewGo(\''+tid+'\')">Зафиксировать проверку</button></div>');
+};
+App.dirReviewGo=function(tid){
+ rpc('directive.review',{id:tid,verdict:val('dir-rev-verdict'),comment:val('dir-rev-cmt')})
+  .then(r=>{if(r){App.closeModal(true);openTask(tid);}});
+};
+App.dirClose=function(tid){
+ openModal(mh('Закрытие поручения','check')+'<div class="mb form">'+
+  '<div class="small mut mb8">Поручение закрывается после принятия результата (§17.4). Состояние §16.4 — «Закрыто».</div>'+
+  field('Комментарий к закрытию',ta('dir-close-cmt','',3))+
+  '</div><div class="mf"><button class="btn" onclick="App.closeModal()">Отмена</button>'+
+  '<button class="btn pri" id="dir-close-go" onclick="App.dirCloseGo(\''+tid+'\')">Закрыть поручение</button></div>');
+};
+App.dirCloseGo=function(tid){
+ rpc('directive.close',{id:tid,comment:val('dir-close-cmt')}).then(r=>{if(r){App.closeModal(true);openTask(tid);}});
+};
+App.dirPause=function(tid){
+ openModal(mh('Приостановка поручения','blocked')+'<div class="mb form">'+
+  field('Основание приостановки',ta('dir-pause-reason','',3),true)+
+  '</div><div class="mf"><button class="btn" onclick="App.closeModal()">Отмена</button>'+
+  '<button class="btn warn" id="dir-pause-go" onclick="App.dirPauseGo(\''+tid+'\')">Приостановить</button></div>');
+};
+App.dirPauseGo=function(tid){
+ if(!requireFields(['dir-pause-reason']))return;
+ rpc('directive.pause',{id:tid,reason:val('dir-pause-reason')}).then(r=>{if(r){App.closeModal(true);openTask(tid);}});
+};
+App.dirResume=function(tid){
+ rpc('directive.resume',{id:tid}).then(r=>{if(r)openTask(tid);});
+};
+App.dirCancel=function(tid){
+ openModal(mh('Отмена поручения','x')+'<div class="mb form">'+
+  field('Основание отмены',ta('dir-cancel-reason','',3),true)+
+  '</div><div class="mf"><button class="btn" onclick="App.closeModal()">Отмена</button>'+
+  '<button class="btn danger" id="dir-cancel-go" onclick="App.dirCancelGo(\''+tid+'\')">Отменить поручение</button></div>');
+};
+App.dirCancelGo=function(tid){
+ if(!requireFields(['dir-cancel-reason']))return;
+ rpc('directive.cancel',{id:tid,reason:val('dir-cancel-reason')}).then(r=>{if(r){App.closeModal(true);openTask(tid);}});
+};
+
 /* ---------- M16 §2.11.1–2.11.2: контроль сроков поручений и отчётность ---------- */
 const DIR_CHECKS_UI=[['dueSoon','Приближается срок','clock','#d97706','#fef3c7'],
  ['overdue','Просрочено','alert','#dc2626','#fee2e2'],
@@ -3293,7 +3605,10 @@ const decTasks=d=>{
 };
 const dirOf=t=>Object.assign({source:'',criteria:'',coassignees:[],postedAt:null,postedBy:null,postedDate:null,
  meetingId:null,meetingCode:'',decisionId:null,decisionN:null,agendaN:null,protocolV:null,protocolDoc:null,
- controller:null,stateAt:null},(t&&t.directive)||{});
+ controller:null,stateAt:null,docs:[],dueHistory:[],factDate:null,comment:'',acceptance:null,
+ expected:'',checker:null,requireDocs:false,separate:true,taken:null,plan:[],worklog:[],comments:[],
+ obstacle:null,obstacleLog:[],submissions:[],reviews:[],reschedule:[],originalDue:null,closed:null,
+ rejected:null,paused:null},(t&&t.directive)||{});
 function directiveBasis(t){
  const dr=dirOf(t), m=dr.meetingId?MEET(dr.meetingId):null;
  const d=m?(m.decisions||[]).find(x=>x.id===dr.decisionId):null;

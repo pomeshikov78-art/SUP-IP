@@ -98,17 +98,18 @@ def main():
     check("формулировка решения перенесена", "пакет отчётности" in row.get("decisionText", "").lower(), row.get("decisionText"))
     check("исполнитель и соисполнители", row.get("assignee") == "u5" and row.get("coassignees") == ["u6"])
     check("срок исполнения", row.get("due") == D(3))
-    check("исходный статус «Не начато»", row.get("status") == "Не начато", row.get("status"))
+    check("исходное состояние «Назначено» (§16.4)", row.get("status") == "Назначено", row.get("status"))
     check("процент выполнения 0", row.get("progress") == 0)
     check("дата факта и результат пусты", row.get("factDate") is None and row.get("result") == "")
     check("критерии и источник доступны", row.get("criteria") == "Пакет отчётности согласован" and "совещания" in row.get("source", ""))
-    check("сводка по статусам содержит 8 статусов", len(r["byStatus"]) == 9 or len(r["byStatus"]) == 8, len(r["byStatus"]))
+    check("сводка по состояниям содержит 10 состояний §16.4", len(r["byStatus"]) == 10, len(r["byStatus"]))
+    check("просрочка не является состоянием (§16.4)", "Просрочено" not in r["byStatus"], list(r["byStatus"]))
 
     print("== Синхронизация статуса со связанной задачей ==")
     exe.rpc("task.status", {"id": tid, "to": "В работе"})
     check("«В работе» после старта задачи", reg_row(adm, tid)["status"] == "В работе")
     adm.rpc("task.status", {"id": tid, "to": "Заблокирована", "blockReason": "Ожидаем данные лаборатории"})
-    check("«Ожидает информации» при блокировке", reg_row(adm, tid)["status"] == "Ожидает информации")
+    check("блокировка задачи не создаёт отдельного состояния (§16.4)", reg_row(adm, tid)["status"] == "В работе")
     exe.rpc("task.status", {"id": tid, "to": "В работе"})
     exe.rpc("task.status", {"id": tid, "to": "Приостановлена"})
     check("«Приостановлено»", reg_row(adm, tid)["status"] == "Приостановлено")
@@ -131,7 +132,7 @@ def main():
     c, j = head.rpc("directive.accept", {"id": tid, "verdict": "На доработку", "comment": "Не хватает протокола измерений"})
     row = reg_row(head, tid)
     check("возврат на доработку зафиксирован", c == 200 and row["taskStatus"] == "Возвращена на доработку", j.get("error"))
-    check("статус реестра «В работе» после возврата", row["status"] == "В работе", row["status"])
+    check("состояние «Возвращено на доработку» после возврата (§16.4)", row["status"] == "Возвращено на доработку", row["status"])
     check("приёмка хранит решение, автора и комментарий",
           (row["acceptance"] or {}).get("verdict") == "На доработку" and (row["acceptance"] or {}).get("by") == "u2")
     check("исполнитель уведомлён о возврате", len(notifs(exe, "directive.rework", tid)) >= 1)
@@ -140,7 +141,7 @@ def main():
     c, j = head.rpc("directive.accept", {"id": tid, "verdict": "Принято", "comment": "Решение исполнено полностью"})
     row = reg_row(head, tid)
     check("результат принят руководителем", c == 200 and (row["acceptance"] or {}).get("verdict") == "Принято", j.get("error"))
-    check("статус реестра «Выполнено» только после приёмки", row["status"] == "Выполнено", row["status"])
+    check("состояние «Закрыто» только после приёмки (§16.4)", row["status"] == "Закрыто", row["status"])
     check("задача закрыта", row["taskStatus"] == "Закрыта" and row["progress"] == 100)
     check("дата фактического исполнения зафиксирована", row["factDate"] == D(0), row["factDate"])
     check("исполнитель и соисполнитель уведомлены о приёмке",
@@ -156,16 +157,19 @@ def main():
     head.rpc("task.status", {"id": tid2, "to": "Принята"})
     head.rpc("task.status", {"id": tid2, "to": "Закрыта"})
     row2 = reg_row(adm, tid2)
-    check("задача закрыта, но поручение не принято", row2["taskStatus"] == "Закрыта" and row2["status"] == "Ожидает подтверждения", row2["status"])
+    check("задача закрыта, но поручение не принято проверяющим",
+          row2["taskStatus"] == "Закрыта" and row2["status"] == "Исполнено" and row2["accepted"] is False, row2["status"])
     c, j = head.rpc("directive.accept", {"id": tid2, "verdict": "Принято", "comment": "Принято после проверки"})
-    check("после приёмки статус «Выполнено»", reg_row(head, tid2)["status"] == "Выполнено")
+    check("после приёмки состояние «Закрыто»", reg_row(head, tid2)["status"] == "Закрыто")
 
     print("== Просрочка и отмена ==")
     c, j = adm.rpc("meeting.decision.add", {"id": mid, "text": "Поручение с истёкшим сроком", "resp": "u6",
                                             "due": D(-3), "createTask": True})
     tid3 = (j.get("result") or {}).get("decisions", [{}])[-1]["taskIds"][0]
     row3 = reg_row(adm, tid3)
-    check("просрочка вычисляется автоматически", row3["status"] == "Просрочено" and row3["overdueDays"] >= 3, row3)
+    check("просрочка вычисляется автоматически и не меняет состояние (§16.4)",
+          row3["overdue"] is True and row3["overdueDays"] >= 3 and row3["status"] == "Назначено",
+          {k: row3[k] for k in ("status", "overdue", "overdueDays")})
     adm.rpc("task.status", {"id": tid3, "to": "Отменена"})
     check("отменённая задача → «Отменено»", reg_row(adm, tid3)["status"] == "Отменено")
 
@@ -179,17 +183,19 @@ def main():
     c, j = adm.rpc("meeting.decision.add", {"id": mid, "text": "Поручение для продления", "resp": "u5",
                                             "due": D(2), "createTask": True})
     tid4 = (j.get("result") or {}).get("decisions", [{}])[-1]["taskIds"][0]
-    c, j = pm.rpc("directive.extend", {"id": tid4, "due": D(12), "reason": "Задержка поставки измерительного оборудования"})
-    row4 = reg_row(pm, tid4)
+    c, j = exe.rpc("directive.extend", {"id": tid4, "due": D(12), "reason": "Прямое продление исполнителем"})
+    check("исполнитель не продлевает срок напрямую (§17.3)", c == 403, c)
+    c, j = head.rpc("directive.extend", {"id": tid4, "due": D(12), "reason": "Задержка поставки измерительного оборудования"})
+    row4 = reg_row(head, tid4)
     check("срок продлён", c == 200 and row4["due"] == D(12), j.get("error"))
     check("история продления содержит инициатора и основание",
-          len(row4["dueHistory"]) == 1 and row4["dueHistory"][0]["by"] == "u3" and
+          len(row4["dueHistory"]) == 1 and row4["dueHistory"][0]["by"] == "u2" and
           "Задержка поставки" in row4["dueHistory"][0]["reason"], row4["dueHistory"])
     check("история хранит прежний и новый срок",
           row4["dueHistory"][0]["from"] == D(2) and row4["dueHistory"][0]["to"] == D(12))
     check("исполнитель уведомлён о продлении", len(notifs(exe, "directive.extended", tid4)) >= 1)
-    c, j = pm.rpc("directive.extend", {"id": tid4, "due": D(20), "reason": "Второе продление"})
-    check("повторное продление добавляется в историю", len(reg_row(pm, tid4)["dueHistory"]) == 2)
+    c, j = head.rpc("directive.extend", {"id": tid4, "due": D(20), "reason": "Второе продление"})
+    check("повторное продление добавляется в историю", len(reg_row(head, tid4)["dueHistory"]) == 2)
 
     print("== Карточка поручения: результат, дата факта, комментарий ==")
     c, j = exe.rpc("directive.update", {"id": tid4, "result": "Черновой отчёт готов", "comment": "Ожидаем данные",
@@ -237,7 +243,7 @@ def main():
     check("фильтр по совещанию", all(r["meetingId"] == mid for r in adm.res("directive.list", {"meetingId": mid})["rows"]))
     check("фильтр по исполнителю учитывает соисполнителей",
           all(r["assignee"] == "u6" or "u6" in r["coassignees"] for r in adm.res("directive.list", {"assignee": "u6"})["rows"]))
-    check("фильтр по статусу", all(r["status"] == "Выполнено" for r in adm.res("directive.list", {"status": "Выполнено"})["rows"]))
+    check("фильтр по состоянию", all(r["status"] == "Закрыто" for r in adm.res("directive.list", {"status": "Закрыто"})["rows"]))
     check("фильтр просроченных", all(r["overdueDays"] > 0 for r in adm.res("directive.list", {"overdue": True})["rows"]))
     check("фильтр по периоду срока",
           all(D(10) <= r["due"] <= D(25) for r in adm.res("directive.list", {"from": D(10), "to": D(25)})["rows"]))

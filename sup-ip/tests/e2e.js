@@ -1,10 +1,17 @@
 const puppeteer = require('puppeteer');
+const fs = require('fs');
 const BASE = 'http://127.0.0.1:8000';
+// заготовки для загрузки файлов: сценарий не зависит от наличия файлов в /tmp
+try{
+ fs.mkdirSync('/tmp/e2e',{recursive:true});
+ fs.writeFileSync('/tmp/e2e/test_doc.txt','СУП-ИП E2E: испытательный документ M09.\n');
+ fs.writeFileSync('/tmp/e2e/material_e2e.txt','СУП-ИП E2E: материал совещания (файл).\n');
+}catch(e){ console.log('  (заготовки файлов не созданы: '+e.message+')'); }
 let PASS=0, FAIL=0;
 let GC_HOOK=null;
 const ok=(name,cond,extra='')=>{ if(cond){PASS++;console.log('  ok  '+name);} else {FAIL++;console.log('FAIL  '+name+'  '+extra);}
  // среда с 1 ГБ ОЗУ: сборка мусора в странице каждые 20 проверок удерживает рендерер от OOM
- if(GC_HOOK && (PASS+FAIL)%20===0) GC_HOOK(); };
+ if(GC_HOOK && (PASS+FAIL)%10===0) GC_HOOK(); };
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 // ожидание условия вместо фиксированной паузы: одиночный RPC может занять больше секунды
 const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=false;try{v=await fn();}catch(e){v=false;}
@@ -18,7 +25,8 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
    '--disable-features=Translate,BackForwardCache,MediaRouter,OptimizationHints,CalculateNativeWinOcclusion',
    '--no-first-run','--no-default-browser-check','--disable-default-apps','--no-zygote',
    '--in-process-gpu','--disable-gpu-compositing','--disable-features=Vulkan','--single-process',
-   '--js-flags=--max-old-space-size=192 --expose-gc']});
+   '--disable-features=IsolateOrigins,site-per-process','--disable-site-isolation-trials',
+   '--js-flags=--max-old-space-size=128 --expose-gc']});
  const page = await browser.newPage();
  // скриншоты — отладочные артефакты; в стеснённой по памяти среде их сбой не должен прерывать испытания
  const SHOTS = process.env.E2E_SHOTS !== '0';   // в стеснённой по памяти среде снимки можно отключить
@@ -26,6 +34,16 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  // рендерер накапливает состояние и убивается по памяти в среде с 1 ГБ ОЗУ.
  const gcNow = async () => { try{ await page.evaluate(()=>{ if(window.gc) window.gc(); }); }catch(e){} };
  GC_HOOK = gcNow;
+ // Перезагрузка документа между тяжёлыми разделами освобождает heap и DOM рендерера.
+ // Сессия сохраняется в cookie: /api/bootstrap возвращает того же пользователя.
+ const reloadApp = async () => {
+  try{
+   await page.reload({waitUntil:'domcontentloaded',timeout:60000});
+   await page.waitForSelector('.shell',{timeout:20000});
+   await page.evaluate(()=>stopPolling());
+   await sleep(400);
+  }catch(e){ console.log('  (перезагрузка страницы пропущена: '+e.message+')'); }
+ };
  const shot = async name => { if(SHOTS){ try{ await page.screenshot({path:'/tmp/e2e/'+name}); }catch(e){ console.log('  (скриншот пропущен: '+name+')'); } }
   await gcNow(); };
  await page.setViewport({width:1440,height:900});
@@ -906,7 +924,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  page.off('dialog',dlg);
  ok('новая редакция создана из интерфейса', await page.evaluate(m=>{const x=DB.meetings.find(y=>y.id===m);return x.protocol.status==='Черновик'&&x.protocol.versions.length===1;},pmid));
  ok('история редакций сохранена', (await protTxt()).includes('История редакций (1)'));
- await page.evaluate(()=>{App.closeDrawer();nav('meetings');App.f.mt.tab='prot';renderView();});
+ await page.evaluate(()=>{App.closeDrawer();nav('meetings');App.f.mt=App.f.mt||{};App.f.mt.tab='prot';renderView();});
  await sleep(350);
  ok('режим «Протоколы» в реестре совещаний', (await page.evaluate(()=>document.getElementById('view').textContent)).includes('E2E протокол согласования'));
  await shot('shot_protocol_versions.png');
@@ -981,24 +999,24 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await page.evaluate(()=>App.closeDrawer());
 
  await gcNow(); console.log('== M16 §2.11: реестр поручений и приёмка результата ==');
- await page.evaluate(()=>{nav('meetings');App.f.mt.tab='dir';App.f.mt.df={};renderView();});
+ await page.evaluate(()=>{nav('meetings');App.f.mt=App.f.mt||{};App.f.mt.tab='dir';App.f.mt=App.f.mt||{};App.f.mt.df={};renderView();});
  await sleep(450);
  ok('реестр поручений открыт', await page.$('#dir-registry')!==null);
  const regHead = await page.evaluate(()=>(document.querySelector('#dir-registry thead')||{}).textContent||'');
- ok('колонки реестра по ТЗ §2.11', ['Совещание','Протокол','Решение','Исполнитель','Соисполнители','Срок','Статус','Дата факта','Результат','Документы'].every(x=>regHead.includes(x)));
+ ok('колонки реестра по ТТ-2 §16.2', ['Совещание','Протокол','Решение','Ответственный','Соисполнители','Дата постановки','Срок','Состояние','Прогресс','Проверяющий','Просрочка'].every(x=>regHead.includes(x)), regHead);
  ok('созданное поручение видно в реестре', (await page.evaluate(()=>document.getElementById('dir-registry').textContent)).includes('E2E поручение браузера'));
  await shot('shot_directive_registry.png');
- await page.evaluate(()=>{const el=document.getElementById('drf-s');el.value='Не начато';el.dispatchEvent(new Event('change'));});
+ await page.evaluate(()=>{const el=document.getElementById('drf-s');el.value='Назначено';el.dispatchEvent(new Event('change'));});
  await sleep(400);
- ok('фильтр реестра по статусу применён', await page.evaluate(()=>App.f.mt.df.s==='Не начато'));
+ ok('фильтр реестра по состоянию применён (§16.4)', await page.evaluate(()=>App.f.mt.df.s==='Назначено'));
  await page.evaluate(()=>{const el=document.getElementById('drf-s');el.value='';el.dispatchEvent(new Event('change'));});
  await sleep(350);
  const rtid = await page.evaluate(()=>DB.tasks.find(t=>t.title==='E2E поручение браузера').id);
- await page.evaluate(t=>{App.f.taskTab='dir';openTask(t);},rtid);
+ await page.evaluate(t=>{App.f.taskTab='dir';App.f.dirTab='main';openTask(t);},rtid);
  await sleep(450);
  ok('вкладка «Поручение» в карточке задачи', await page.$('#dir-card')!==null);
  const dirTxt = await page.evaluate(()=>document.getElementById('drawer-root').textContent);
- ok('контроль исполнения и приёмка в карточке', dirTxt.includes('Контроль исполнения поручения')&&dirTxt.includes('Приёмка результата руководителем'));
+ ok('карточка поручения §17 и реквизиты §17.1', dirTxt.includes('Карточка поручения')&&dirTxt.includes('Основные сведения'));
  await page.evaluate(()=>document.getElementById('dir-extend-btn').click());
  await sleep(350);
  await page.evaluate(()=>{
@@ -1007,14 +1025,22 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  });
  await page.evaluate(()=>document.getElementById('dir-extend-go').click());
  await sleep(1000);
+ await page.evaluate(t=>{App.f.dirTab='history';openTask(t);},rtid);
+ await sleep(450);
  const afterExt = await page.evaluate(()=>document.getElementById('drawer-root').textContent);
- ok('продление зафиксировано в истории', afterExt.includes('История продления срока (1)'));
+ ok('продление зафиксировано в истории', afterExt.includes('История изменения срока (1)'));
  ok('основание продления показано', afterExt.includes('E2E продление по решению председателя'));
+ await page.evaluate(t=>{App.f.dirTab='main';openTask(t);},rtid);
+ await sleep(400);
  await page.evaluate(()=>document.getElementById('dir-attach-btn').click());
  await sleep(350);
  await page.evaluate(()=>document.getElementById('dir-attach-go').click());
  await sleep(900);
+ await page.evaluate(t=>{App.f.dirTab='docs';openTask(t);},rtid);
+ await sleep(450);
  ok('подтверждающий документ приложен', (await page.evaluate(()=>document.getElementById('drawer-root').textContent)).includes('Документы, подтверждающие выполнение (1)'));
+ await page.evaluate(t=>{App.f.dirTab='main';openTask(t);},rtid);
+ await sleep(450);
  await page.evaluate(()=>{document.getElementById('dir-result').value='E2E результат поручения';document.getElementById('dir-prog').value='60';});
  await page.evaluate(()=>document.getElementById('dir-save').click());
  await sleep(900);
@@ -1030,7 +1056,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await sleep(500);
  await page.evaluate(async t=>{await rpc('task.status',{id:t,to:'В работе'});await rpc('task.status',{id:t,to:'На проверке',result:'E2E результат поручения'});},rtid);
  await sleep(700);
- await page.evaluate(t=>{App.f.taskTab='dir';openTask(t);},rtid);
+ await page.evaluate(t=>{App.f.taskTab='dir';App.f.dirTab='main';openTask(t);},rtid);
  await sleep(400);
  ok('кнопка приёмки доступна руководителю', await page.$('#dir-accept-btn')!==null);
  await page.evaluate(()=>document.getElementById('dir-accept-btn').click());
@@ -1038,18 +1064,186 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await page.evaluate(()=>{document.getElementById('dir-acc-cmt').value='E2E решение исполнено и принято';});
  await page.evaluate(()=>document.getElementById('dir-accept-go').click());
  await sleep(1000);
+ await page.evaluate(t=>{App.f.dirTab='review';openTask(t);},rtid);
+ await sleep(450);
  const accTxt = await page.evaluate(()=>document.getElementById('drawer-root').textContent);
  ok('приёмка зафиксирована в карточке', accTxt.includes('Принято')&&accTxt.includes('E2E решение исполнено и принято'));
- ok('статус поручения «Выполнено»', await page.evaluate(t=>dirStatus(DB.tasks.find(x=>x.id===t))==='Выполнено',rtid));
+ ok('состояние поручения «Закрыто» (§16.4)', await page.evaluate(t=>dirStatus(DB.tasks.find(x=>x.id===t))==='Закрыто',rtid));
  ok('дата фактического исполнения проставлена', await page.evaluate(t=>!!(DB.tasks.find(x=>x.id===t).directive||{}).factDate,rtid));
- await page.evaluate(()=>{App.closeDrawer();nav('meetings');App.f.mt.tab='over';renderView();});
+ await page.evaluate(()=>{App.closeDrawer();nav('meetings');App.f.mt=App.f.mt||{};App.f.mt.tab='over';renderView();});
  await sleep(450);
  ok('режим «Просроченные поручения»', (await page.evaluate(()=>document.getElementById('view').textContent)).includes('Просроченные поручения'));
- await page.evaluate(()=>{App.f.mt.tab='dir';App.f.mt.df={};renderView();});
+ await page.evaluate(()=>{App.f.mt=App.f.mt||{};App.f.mt.tab='dir';App.f.mt=App.f.mt||{};App.f.mt.df={};renderView();});
  await sleep(350);
 
+ await gcNow(); await reloadApp(); console.log('== M16 §16–17 (MTG-13/MTG-14): реестр и карточка поручения ==');
+ const d17 = await page.evaluate(async()=>{
+  const iso=n=>new Date(Date.now()+n*864e5).toISOString().slice(0,10);
+  const m=await rpc('meeting.create',{title:'E2E MTG-14 карточка поручения',type:'Оперативное',date:iso(0),
+   time:'11:00',chair:'u2',secretary:'u3',attendees:['u5','u6'],projects:['p1']});
+  const r=await rpc('meeting.decision.add',{id:m.id,text:'E2E комплект отчётности по этапу',resp:'u5',due:iso(6),createTask:true});
+  const tid=r.decisions[r.decisions.length-1].taskIds[0];
+  await rpc('directive.update',{id:tid,checker:'u2',expected:'Комплект из трёх документов',
+   criteria:'Комплект согласован с РП',requireDocs:true,separate:false,coassignees:['u6'],priority:'Критический'});
+  const r2=await rpc('meeting.decision.add',{id:m.id,text:'E2E сводка замечаний',resp:'u5',due:iso(5),createTask:true});
+  const tid2=r2.decisions[r2.decisions.length-1].taskIds[0];
+  await rpc('directive.update',{id:tid2,checker:'u2',separate:false});
+  const r3=await rpc('meeting.decision.add',{id:m.id,text:'E2E поручение с разделением полномочий',resp:'u5',due:iso(4),createTask:true});
+  const tid3=r3.decisions[r3.decisions.length-1].taskIds[0];
+  await rpc('directive.update',{id:tid3,separate:true});
+  return {mid:m.id,tid:tid,tid2:tid2,tid3:tid3};
+ });
+ ok('поручения для сквозного сценария созданы', !!(d17&&d17.tid&&d17.tid2));
+ await page.evaluate(()=>{App.closeDrawer();nav('meetings');App.f.mt=Object.assign(App.f.mt||{},{tab:'dir',df:{}});renderView();});
+ await sleep(600);
+ const h17 = await page.evaluate(()=>[...document.querySelectorAll('#dir-registry thead th')].map(x=>x.textContent));
+ ok('реестр §16.2: 14 столбцов', h17.length===14, h17.length);
+ ok('столбцы «Дата постановки», «Проверяющий», «Прогресс», «Просрочка»',
+    ['Дата постановки','Проверяющий','Прогресс','Просрочка'].every(x=>h17.includes(x)), h17);
+ ok('представления-фильтры §16.3 на экране',
+    await page.evaluate(()=>['all','mine','dept','overdue','review','returned','closed'].every(k=>!!document.getElementById('drf-view-'+k))));
+ await page.evaluate(()=>document.getElementById('drf-view-mine').click()); await sleep(400);
+ ok('представление «Мои поручения» применено', await page.evaluate(()=>App.f.mt.df.view==='mine'));
+ await page.evaluate(()=>document.getElementById('drf-view-overdue').click()); await sleep(450);
+ ok('представление «Просроченные» — только просроченные',
+    await page.evaluate(()=>[...document.querySelectorAll('#dir-registry tbody tr')].every(tr=>tr.textContent.includes('дн'))));
+ await page.evaluate(()=>document.getElementById('drf-view-all').click()); await sleep(400);
+ await shot('shot_mtg13_registry.png');
+ // ---- исполнитель: фиксация исполнения §17.3 ----
+ await page.evaluate(()=>{App.closeDrawer();App.closeModal(true);App.logout();});
+ await page.waitForSelector('.login-box',{timeout:10000});
+ await page.evaluate(()=>{App.pickUser('novikov');});
+ await page.click('.login-row .btn.pri');
+ await page.waitForSelector('.shell',{timeout:10000});
+ await page.evaluate(()=>stopPolling());
+ await sleep(500);
+ await page.evaluate(t=>{App.f.taskTab='dir';App.f.dirTab='main';openTask(t);},d17.tid);
+ await sleep(600);
+ ok('карточка §17.2: шесть вкладок',
+    await page.evaluate(()=>['main','exec','results','docs','review','history'].every(k=>!!document.getElementById('dct-'+k))));
+ ok('вкладка «Основные сведения»: ожидаемый результат и проверяющий',
+    await page.evaluate(()=>!!document.getElementById('dir-expected')&&!!document.getElementById('dir-checker')));
+ await page.evaluate(()=>document.getElementById('dct-exec').click()); await sleep(450);
+ ok('вкладка «Исполнение»: восемь действий §17.3',
+    await page.evaluate(()=>['dir-take-btn','dir-plan-btn','dir-work-btn','dir-cmt-btn','dir-res-btn','dir-submit-btn','dir-resched-btn','dir-obst-btn'].every(k=>!!document.getElementById(k))));
+ await page.evaluate(()=>document.getElementById('dir-take-btn').click()); await sleep(900);
+ ok('поручение принято исполнителем (§16.4)',
+    await page.evaluate(t=>dirStatus(DB.tasks.find(x=>x.id===t))==='Принято исполнителем',d17.tid));
+ await page.evaluate(()=>document.getElementById('dir-plan-btn').click()); await sleep(350);
+ await page.evaluate(()=>{document.getElementById('dir-plan-txt').value='Собрать протоколы | '+new Date(Date.now()+2*864e5).toISOString().slice(0,10)+'\nСвести отчёт | '+new Date(Date.now()+4*864e5).toISOString().slice(0,10)+' | +';});
+ await page.evaluate(()=>document.getElementById('dir-plan-go').click()); await sleep(900);
+ ok('план выполнения сохранён и показан',
+    (await page.evaluate(()=>(document.getElementById('dir-plan-card')||{}).textContent||'')).includes('(1/2)'));
+ await page.evaluate(()=>document.getElementById('dir-work-btn').click()); await sleep(350);
+ await page.evaluate(()=>{document.getElementById('dir-work-txt').value='E2E собраны протоколы измерений';document.getElementById('dir-work-prog').value='40';});
+ await page.evaluate(()=>document.getElementById('dir-work-go').click()); await sleep(900);
+ ok('ход работ зафиксирован, поручение в работе',
+    await page.evaluate(t=>{const x=DB.tasks.find(y=>y.id===t);return x.progress===40&&dirStatus(x)==='В работе';},d17.tid));
+ await page.evaluate(()=>document.getElementById('dir-cmt-btn').click()); await sleep(350);
+ await page.evaluate(()=>{document.getElementById('dir-cmt-txt').value='E2E комментарий исполнителя';});
+ await page.evaluate(()=>document.getElementById('dir-cmt-go').click()); await sleep(900);
+ ok('комментарий показан в карточке',
+    (await page.evaluate(()=>(document.getElementById('dir-cmt-card')||{}).textContent||'')).includes('E2E комментарий исполнителя'));
+ await page.evaluate(()=>document.getElementById('dir-obst-btn').click()); await sleep(350);
+ await page.evaluate(()=>{document.getElementById('dir-obst-txt').value='E2E задержка данных лаборатории';});
+ await page.evaluate(()=>document.getElementById('dir-obst-go').click()); await sleep(900);
+ ok('препятствие зарегистрировано',
+    await page.evaluate(t=>!!(DB.tasks.find(x=>x.id===t).directive||{}).obstacle,d17.tid));
+ await page.evaluate(()=>document.getElementById('dir-obst-clear').click()); await sleep(900);
+ ok('препятствие снято',
+    await page.evaluate(t=>!(DB.tasks.find(x=>x.id===t).directive||{}).obstacle,d17.tid));
+ await page.evaluate(()=>document.getElementById('dir-resched-btn').click()); await sleep(350);
+ await page.evaluate(()=>{document.getElementById('dir-rs-due').value=new Date(Date.now()+14*864e5).toISOString().slice(0,10);
+  document.getElementById('dir-rs-reason').value='E2E задержка исходных данных';});
+ await page.evaluate(()=>document.getElementById('dir-rs-go').click()); await sleep(900);
+ ok('запрос переноса направлен, срок не изменён',
+    await page.evaluate(t=>{const x=DB.tasks.find(y=>y.id===t);return (x.directive.reschedule||[]).length===1&&x.end!==x.directive.reschedule[0].to;},d17.tid));
+ await page.evaluate(()=>document.getElementById('dir-res-btn').click()); await sleep(350);
+ await page.evaluate(()=>{document.getElementById('dir-res-txt').value='E2E комплект отчётности подготовлен';
+  document.getElementById('dir-res-cmt').value='E2E комплект передан РП';});
+ await page.evaluate(()=>document.getElementById('dir-res-go').click()); await sleep(900);
+ ok('результат исполнения зафиксирован',
+    await page.evaluate(t=>DB.tasks.find(x=>x.id===t).result==='E2E комплект отчётности подготовлен',d17.tid));
+ await page.evaluate(()=>document.getElementById('dir-submit-btn').click()); await sleep(350);
+ await page.evaluate(()=>document.getElementById('dir-submit-go').click()); await sleep(900);
+ ok('без подтверждающих материалов на проверку не направляется (§17.4)',
+    await page.evaluate(t=>dirStatus(DB.tasks.find(x=>x.id===t))!=='На проверке',d17.tid));
+ await page.evaluate(()=>App.closeModal(true)); await sleep(250);
+ await page.evaluate(t=>{App.f.dirTab='docs';openTask(t);},d17.tid); await sleep(500);
+ await page.evaluate(()=>document.getElementById('dir-attach2-btn').click()); await sleep(400);
+ await page.evaluate(()=>document.getElementById('dir-attach-go').click()); await sleep(900);
+ ok('подтверждающий документ приложен на вкладке «Документы»',
+    (await page.evaluate(()=>document.getElementById('drawer-root').textContent)).includes('выполнение (1)'));
+ await page.evaluate(t=>{App.f.dirTab='exec';openTask(t);},d17.tid); await sleep(500);
+ await page.evaluate(()=>document.getElementById('dir-submit-btn').click()); await sleep(350);
+ await page.evaluate(()=>document.getElementById('dir-submit-go').click()); await sleep(1000);
+ ok('поручение направлено на проверку (§16.4)',
+    await page.evaluate(t=>dirStatus(DB.tasks.find(x=>x.id===t))==='На проверке',d17.tid));
+ await shot('shot_mtg14_exec.png');
+ // подготовка второго поручения к возврату и приёмке — от имени исполнителя
+ await page.evaluate(async t=>{
+  await rpc('directive.result',{id:t,result:'E2E сводка замечаний готова',factDate:new Date().toISOString().slice(0,10),comment:'E2E сводка передана'});
+  await rpc('directive.submit',{id:t});
+ },d17.tid2);
+ await sleep(600);
+ // ---- проверяющий (руководитель подразделения, председатель совещания): §17.4 ----
+ await gcNow();
+ await page.evaluate(()=>{App.closeDrawer();App.closeModal(true);App.logout();});
+ await page.waitForSelector('.login-box',{timeout:10000});
+ await page.evaluate(()=>{App.pickUser('morozov');});
+ await page.click('.login-row .btn.pri');
+ await page.waitForSelector('.shell',{timeout:10000});
+ await page.evaluate(()=>stopPolling());
+ await sleep(500);
+ await page.evaluate(t=>{App.f.taskTab='dir';App.f.dirTab='exec';openTask(t);},d17.tid);
+ await sleep(600);
+ ok('руководителю доступно рассмотрение переноса срока', await page.$('#dir-resched-decide-rs1')!==null);
+ await page.evaluate(()=>document.getElementById('dir-resched-decide-rs1').click()); await sleep(400);
+ await page.evaluate(()=>document.getElementById('dir-rs-decide-go').click()); await sleep(1000);
+ ok('перенос срока разрешён, первоначальный срок сохранён',
+    await page.evaluate(t=>{const d=DB.tasks.find(x=>x.id===t).directive;return d.reschedule[0].state==='Разрешено'&&!!d.originalDue&&(d.dueHistory||[]).length===1;},d17.tid));
+ await page.evaluate(t=>{App.f.dirTab='review';openTask(t);},d17.tid2); await sleep(500);
+ ok('вкладка «Проверка»: кнопка проверки результата', await page.$('#dir-review-btn')!==null);
+ await page.evaluate(()=>document.getElementById('dir-review-btn').click()); await sleep(350);
+ await page.evaluate(()=>{document.getElementById('dir-rev-verdict').value='На доработку';});
+ await page.evaluate(()=>document.getElementById('dir-rev-go').click()); await sleep(800);
+ ok('возврат без замечаний отклоняется (§17.4)', await page.$('#dir-rev-go')!==null);
+ await page.evaluate(()=>{document.getElementById('dir-rev-cmt').value='E2E не хватает подписи РП';});
+ await page.evaluate(()=>document.getElementById('dir-rev-go').click()); await sleep(1000);
+ ok('поручение возвращено на доработку с замечаниями',
+    await page.evaluate(t=>dirStatus(DB.tasks.find(x=>x.id===t))==='Возвращено на доработку',d17.tid2));
+ await page.evaluate(t=>{App.f.dirTab='review';openTask(t);},d17.tid); await sleep(500);
+ await page.evaluate(()=>document.getElementById('dir-review-btn').click()); await sleep(350);
+ await page.evaluate(()=>{document.getElementById('dir-rev-cmt').value='E2E комплект соответствует критериям';});
+ await page.evaluate(()=>document.getElementById('dir-rev-go').click()); await sleep(1000);
+ ok('результат принят проверяющим — состояние «Исполнено»',
+    await page.evaluate(t=>dirStatus(DB.tasks.find(x=>x.id===t))==='Исполнено',d17.tid));
+ ok('кнопка закрытия поручения доступна', await page.$('#dir-close-btn')!==null);
+ await page.evaluate(()=>document.getElementById('dir-close-btn').click()); await sleep(350);
+ await page.evaluate(()=>{document.getElementById('dir-close-cmt').value='E2E поручение закрыто';});
+ await page.evaluate(()=>document.getElementById('dir-close-go').click()); await sleep(1000);
+ ok('поручение закрыто — состояние «Закрыто» (§16.4)',
+    await page.evaluate(t=>dirStatus(DB.tasks.find(x=>x.id===t))==='Закрыто',d17.tid));
+ await page.evaluate(t=>{App.f.dirTab='history';openTask(t);},d17.tid); await sleep(500);
+ const hist17 = await page.evaluate(()=>(document.getElementById('dir-history-card')||{}).textContent||'');
+ ok('история поручения содержит принятие, проверку и закрытие',
+    hist17.includes('принято исполнителем')&&hist17.includes('Проверка результата')&&hist17.includes('Поручение закрыто'));
+ await shot('shot_mtg14_history.png');
+ await page.evaluate(()=>{App.closeDrawer();App.closeModal(true);});
+ // разделение полномочий: автор поручения не проверяет собственный результат (§17.4)
+ await page.evaluate(async t=>{
+  await rpc('directive.result',{id:t,result:'E2E результат автора',factDate:new Date().toISOString().slice(0,10),comment:'E2E комментарий'});
+ },d17.tid3);
+ await page.evaluate(t=>{App.f.dirTab='review';openTask(t);},d17.tid3);
+ await sleep(500);
+ ok('автору поручения недоступна проверка при разделении полномочий',
+    await page.evaluate(()=>!document.getElementById('dir-review-btn')&&
+      document.getElementById('drawer-root').textContent.includes('Вы автор поручения')));
+ await page.evaluate(()=>{App.closeDrawer();App.closeModal(true);});
+ await gcNow();
+
  await gcNow(); console.log('== M16 §2.11.1: контроль сроков поручений ==');
- await page.evaluate(()=>{App.closeDrawer();App.closeModal(true);nav('meetings');App.f.mt.tab='ctl';App.dirCtl=null;renderView();});
+ await page.evaluate(()=>{App.closeDrawer();App.closeModal(true);nav('meetings');App.f.mt=App.f.mt||{};App.f.mt.tab='ctl';App.dirCtl=null;renderView();});
  await sleep(900);
  ok('режим «Контроль сроков» открыт', await page.$('#dir-control')!==null);
  const ctlTxt = await page.evaluate(()=>document.getElementById('view').textContent);
@@ -1076,7 +1270,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await sleep(600);
  ok('гант отображает поручение без срока', await page.$('#gsvg')!==null);
  ok('в ганте нет NaN-координат', !(await page.evaluate(()=>document.getElementById('gsvg').innerHTML)).includes('NaN'));
- await page.evaluate(()=>{nav('meetings');App.f.mt.tab='ctl';renderView();});
+ await page.evaluate(()=>{nav('meetings');App.f.mt=App.f.mt||{};App.f.mt.tab='ctl';renderView();});
  await sleep(700);
  await page.evaluate(()=>document.getElementById('dck-noAssignee').click());
  await sleep(400);
@@ -1095,7 +1289,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  ok('обновление данных контроля работает', await page.$('#dir-control')!==null);
 
  await gcNow(); console.log('== M16 §2.11.2: отчётность по поручениям ==');
- await page.evaluate(()=>{App.f.mt.tab='rep';App.dirRep=null;renderView();});
+ await page.evaluate(()=>{App.f.mt=App.f.mt||{};App.f.mt.tab='rep';App.dirRep=null;renderView();});
  await sleep(500);
  ok('режим «Отчётность» открыт', await page.$('#drp-kind')!==null);
  const repKinds = await page.evaluate(()=>[...document.querySelectorAll('#drp-kind option')].map(o=>o.value));
@@ -1138,7 +1332,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await page.waitForSelector('.shell',{timeout:10000});
  await page.evaluate(()=>stopPolling());   // фоновый опрос состояния отключён: экономия памяти
  await sleep(500);
- await page.evaluate(()=>{nav('meetings');App.f.mt.tab='ctl';App.dirCtl=null;renderView();});
+ await page.evaluate(()=>{nav('meetings');App.f.mt=App.f.mt||{};App.f.mt.tab='ctl';App.dirCtl=null;renderView();});
  await sleep(900);
  ok('администратору доступна настройка контроля', await page.$('#dir-ctl-cfg')!==null);
  await page.evaluate(()=>document.getElementById('dir-ctl-cfg').click());
@@ -1161,7 +1355,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  ok('соисполнители исключены из получателей', (await page.evaluate(()=>document.getElementById('view').textContent)).includes('получатели:')&&
     !(await page.evaluate(()=>App.dirCtl.cfg.recipients.coassignees)));
  // контролирующее лицо в карточке поручения
- await page.evaluate(t=>{App.f.taskTab='dir';openTask(t);},ctlTid);
+ await page.evaluate(t=>{App.f.taskTab='dir';App.f.dirTab='main';openTask(t);},ctlTid);
  await sleep(600);
  ok('в карточке показано контролирующее лицо', await page.$('#dir-ctrl-view')!==null);
  ok('в карточке выбирается контролирующее лицо', await page.$('#dir-ctrl')!==null);
@@ -1173,7 +1367,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await sleep(300);
 
  await gcNow(); console.log('== Фильтры-списки: обработчик изменения ==');
- await page.evaluate(()=>{nav('tasks');App.f.tk.proj='';renderView();});
+ await page.evaluate(()=>{nav('tasks');App.f.tk=App.f.tk||{};App.f.tk.proj='';renderView();});
  await sleep(300);
  const filterWorks = await page.evaluate(()=>{
   const el=document.getElementById('tk-proj'); if(!el)return 'нет списка';
@@ -1182,7 +1376,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
   return App.f.tk.proj===DB.projects[0].id;
  });
  ok('выбор в списке фильтра применяется', filterWorks===true, filterWorks);
- await page.evaluate(()=>{App.f.tk.proj='';renderView();});
+ await page.evaluate(()=>{App.f.tk=App.f.tk||{};App.f.tk.proj='';renderView();});
  await sleep(200);
 
  await gcNow(); console.log('== Права: наблюдатель ==');
@@ -1258,7 +1452,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
 
 
  await gcNow(); console.log('== M16 §2.8: библиотека шаблонов протокола (MTG-10) ==');
- await page.evaluate(()=>{nav('meetings');App.f.mt=App.f.mt||{};App.f.mt.tab='next';renderView();});
+ await page.evaluate(()=>{nav('meetings');App.f.mt=App.f.mt||{};App.f.mt=App.f.mt||{};App.f.mt.tab='next';renderView();});
  await sleep(450);
  await page.click('#mt-tab-tpl');
  await sleep(450);
@@ -1310,7 +1504,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  ok('версия шаблона восстановлена', (await page.evaluate(id=>(DB.templates.find(t=>t.id===id)||{}).version, tpl28Id))===3);
  await shot('shot_templates.png');
 
- await gcNow(); console.log('== M16 §2.8: редактор протокола (MTG-09) ==');
+ await gcNow(); await reloadApp(); console.log('== M16 §2.8: редактор протокола (MTG-09) ==');
  const p28mid = await page.evaluate(async()=>{
   const m = await rpc('meeting.create',{title:'E2E протокол §2.8',type:'Техническое',
    date:new Date().toISOString().slice(0,10),time:'12:00',chair:'u2',secretary:'u3',attendees:['u2','u3','u5']});
@@ -1395,7 +1589,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  ok('протокол выпущен в M09', (await page.evaluate(id=>DB.docs.some(d=>d.title.includes((DB.meetings.find(m=>m.id===id)||{}).code)), p28mid))===true);
  await page.evaluate(()=>App.closeDrawer());
 
- await gcNow(); console.log('== M16 §10 / MTG-07: материалы совещания ==');
+ await gcNow(); await reloadApp(); console.log('== M16 §10 / MTG-07: материалы совещания ==');
  const m29id = await page.evaluate(async()=>{
   const r=await rpc('meeting.create',{title:'E2E материалы и проведение',type:'Оперативное',date:dISO(TODAY),
    time:'10:00',chair:'u2',secretary:'u3',attendees:['u2','u3','u5','u6']});
@@ -1482,7 +1676,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await sleep(800);
  ok('поиск по названию материала', (await page.$$('#mat-table tbody tr')).length===1);
  ok('фокус в поле поиска сохранён', await page.evaluate(()=>!!document.activeElement&&document.activeElement.id==='matf-q'));
- await page.evaluate(id=>{App.f.mat.q='';openMeeting(id);}, m29id);
+ await page.evaluate(id=>{App.f.mat=App.f.mat||{};App.f.mat.q='';openMeeting(id);}, m29id);
  await sleep(400);
  await page.evaluate(xid=>document.querySelector('#mat-row-'+xid+' .mat-view').click(), mat29a.id);
  await sleep(350);
@@ -1511,7 +1705,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  page.off('dialog', dlg29b);
  ok('материал откреплён от совещания', (await page.evaluate(id=>matsOf(MEET(id)).length, m29id))===2);
 
- await gcNow(); console.log('== M16 §11 / MTG-08: рабочая форма проведения ==');
+ await gcNow(); await reloadApp(); console.log('== M16 §11 / MTG-08: рабочая форма проведения ==');
  await page.evaluate(id=>{App.f.meetTab='run';App._run=null;openMeeting(id);}, m29id);
  await sleep(700);
  ok('карточка рабочей формы MTG-08', await page.$('#run-card')!==null);
@@ -1591,7 +1785,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  ok('время рассмотрения обоих вопросов сохранено', (await page.evaluate(id=>MEET(id).agenda.every(a=>a.startedAt&&a.finishedAt), m29id))===true);
  await page.evaluate(()=>App.closeDrawer());
  await sleep(300);
- await gcNow(); console.log('== M16 §14–15 / MTG-11/12: реестр решений и карточка решения ==');
+ await gcNow(); await reloadApp(); console.log('== M16 §14–15 / MTG-11/12: реестр решений и карточка решения ==');
  const m30id = await page.evaluate(async()=>{
   const r=await rpc('meeting.create',{title:'E2E реестр решений',type:'Оперативное',date:dISO(TODAY),
    time:'12:00',chair:'u2',secretary:'u3',attendees:['u2','u3','u5','u6']});
@@ -1708,7 +1902,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await shot('shot_decision.png');
  await page.evaluate(()=>App.closeDrawer());
  // реестр решений
- await page.evaluate(()=>{nav('meetings');App.f.mt.tab='dec';App.f.mt.dc={};renderView();});
+ await page.evaluate(()=>{nav('meetings');App.f.mt=App.f.mt||{};App.f.mt.tab='dec';App.f.mt=App.f.mt||{};App.f.mt.dc={};renderView();});
  await sleep(500);
  ok('реестр решений MTG-11 открыт', await page.$('#dec-card')!==null && await page.$('#dec-table')!==null);
  ok('сводка реестра: всего/действующих/исполнено/просрочено/без поручений',
@@ -1731,7 +1925,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  ok('переход из реестра в карточку решения', await page.$('#dc-info')!==null);
  await page.evaluate(()=>App.closeDrawer());
  await sleep(200);
- await gcNow(); console.log('== M16 §2.14: матрица прав и права участия в совещании ==');
+ await gcNow(); await reloadApp(); console.log('== M16 §2.14: матрица прав и права участия в совещании ==');
  // вход администратором: настройка матрицы 12×8 доступна только роли «Администратор»
  await page.evaluate(()=>App.logout());
  await sleep(400);

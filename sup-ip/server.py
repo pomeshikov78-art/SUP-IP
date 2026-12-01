@@ -39,7 +39,7 @@ except ImportError:
     docgen = None
 
 APP_NAME = "СУП-ИП"
-VERSION = "1.17.0"
+VERSION = "1.18.0"
 BASE_DIR = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 STATIC_DIR = os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))), "static")
 MAX_USERS_ONLINE = 10
@@ -3197,19 +3197,37 @@ def h_meeting_series_list(db, cur, u, p):
 # контролем принятия результата руководителем: технически закрытая задача не означает,
 # что решение совещания исполнено и принято.
 
-DIRECTIVE_STATUSES = ["Не начато", "В работе", "Ожидает информации", "На проверке",
-                      "Ожидает подтверждения", "Выполнено", "Просрочено", "Приостановлено", "Отменено"]
+# MTG-13 §16.4: десять состояний поручения. Просрочка — вычисляемый признак, а не статус.
+DIRECTIVE_STATUSES = ["Черновик", "Назначено", "Принято исполнителем", "В работе", "На проверке",
+                      "Возвращено на доработку", "Исполнено", "Закрыто", "Приостановлено", "Отменено"]
 DIRECTIVE_ACCEPT = ("Принято", "На доработку")
+DIRECTIVE_VERDICTS = ("Принято", "На доработку", "Отклонено")     # §17.4: принимает / возвращает / отклоняет
+DIR_DONE_ST = ("Исполнено", "Закрыто")                           # исполнение состоялось
+DIR_IDLE_ST = ("Черновик", "Назначено", "Принято исполнителем")   # работа не начата
+DIR_FIN_ST = ("Исполнено", "Закрыто", "Отменено")                 # проверки контроля не выполняются
+# Совместимость с наименованиями реестра до v1.18.0 (§2.11 → §16.4): фильтры принимают прежние имена
+DIR_ST_ALIAS = {"Не начато": "Назначено", "Ожидает информации": "В работе",
+                "Ожидает подтверждения": "Исполнено", "Выполнено": "Исполнено"}
+DIR_VIEWS = [("all", "Все поручения"), ("mine", "Мои поручения"), ("dept", "Поручения подразделения"),
+             ("overdue", "Просроченные"), ("review", "Ожидающие проверки"),
+             ("returned", "Возвращённые"), ("closed", "Закрытые"), ("active", "В исполнении")]
 
 def dir_of(t):
     """Реквизиты поручения из карточки задачи (для записей прежних версий — значения по умолчанию)."""
     d = {"source": "", "criteria": "", "coassignees": [], "postedAt": None, "postedBy": None,
          "postedDate": None, "meetingId": None, "meetingCode": "", "decisionId": None, "decisionN": None,
          "agendaN": None, "protocolV": None, "protocolDoc": None, "dueHistory": [], "acceptance": None,
-         "docs": [], "factDate": None, "comment": "", "controller": None, "stateAt": None}
+         "docs": [], "factDate": None, "comment": "", "controller": None, "stateAt": None,
+         # MTG-14 §17.1–17.4: карточка поручения, фиксация исполнения и подтверждение
+         "expected": "", "checker": None, "requireDocs": False, "separate": True,
+         "taken": None, "plan": [], "worklog": [], "comments": [], "obstacle": None,
+         "obstacleLog": [], "submissions": [], "reviews": [], "reschedule": [],
+         "originalDue": None, "closed": None, "rejected": None, "paused": None}
     d.update(t.get("directive") or {})
-    for k in ("coassignees", "dueHistory", "docs"):
+    for k in ("coassignees", "dueHistory", "docs", "plan", "worklog", "comments",
+              "obstacleLog", "submissions", "reviews", "reschedule"):
         if not isinstance(d.get(k), list): d[k] = []
+    if not d.get("originalDue"): d["originalDue"] = t.get("end") or None
     return d
 
 def directive_overdue(t):
@@ -3217,18 +3235,20 @@ def directive_overdue(t):
     return bool(t.get("end")) and t["end"] < dISO(today()) and t["status"] not in DONE_ST + ["Отменена"]
 
 def directive_status(t):
-    """Статус поручения в реестре — производный от статуса задачи и приёмки результата (§2.11)."""
+    """Состояние поручения §16.4 — производное от статуса задачи M02 (правка №1: без параллельного
+    workflow) и отметок исполнителя/проверяющего. Просрочка в статус не выносится (§16.4)."""
     dr = dir_of(t)
-    acc = dr.get("acceptance") or {}
-    if t["status"] == "Отменена": return "Отменено"
-    if acc.get("verdict") == "Принято": return "Выполнено"
-    if t["status"] == "На проверке": return "На проверке"
-    if t["status"] in DONE_ST: return "Ожидает подтверждения"
-    if directive_overdue(t): return "Просрочено"
-    if t["status"] == "Приостановлена": return "Приостановлено"
-    if t["status"] == "Заблокирована": return "Ожидает информации"
-    if t["status"] in ("В работе", "Возвращена на доработку"): return "В работе"
-    return "Не начато"
+    st = t["status"]
+    if st == "Отменена": return "Отменено"
+    if st == "Закрыта": return "Закрыто" if dr.get("closed") else "Исполнено"
+    if st == "Принята": return "Исполнено"
+    if st == "На проверке": return "На проверке"
+    if st == "Возвращена на доработку": return "Возвращено на доработку"
+    if st == "Приостановлена": return "Приостановлено"
+    if st in ("В работе", "Заблокирована"): return "В работе"
+    if dr.get("taken"): return "Принято исполнителем"
+    if st == "Черновик" or not t.get("assignee"): return "Черновик"
+    return "Назначено"
 
 def directive_row(db, cur, t):
     """Строка реестра поручений со всеми полями ТЗ §2.11."""
@@ -3249,8 +3269,25 @@ def directive_row(db, cur, t):
             "criteria": dr.get("criteria", ""), "source": dr.get("source", ""), "priority": t["priority"],
             "docs": dr["docs"], "dueHistory": dr["dueHistory"], "acceptance": dr.get("acceptance"),
             "controller": dr.get("controller"), "stateAt": directive_state_ts(t),
+            "checker": dr.get("checker"), "expected": dr.get("expected", ""),
+            "requireDocs": bool(dr.get("requireDocs")), "separate": bool(dr.get("separate", True)),
+            "taken": dr.get("taken"), "obstacle": dr.get("obstacle"), "paused": dr.get("paused"),
+            "plan": dr["plan"], "worklog": dr["worklog"], "comments": dr["comments"],
+            "submissions": dr["submissions"], "reviews": dr["reviews"], "reschedule": dr["reschedule"],
+            "originalDue": dr.get("originalDue"), "closed": dr.get("closed"), "rejected": dr.get("rejected"),
+            "author": dr.get("postedBy") or t.get("createdBy"), "protocolDoc": dr.get("protocolDoc"),
+            "overdue": directive_overdue(t),
+            "accepted": (dr.get("acceptance") or {}).get("verdict") == "Принято",
+            "assigneeDept": _user_dept(db, cur, t.get("assignee")),
+            "pendingReschedule": sum(1 for x in dr["reschedule"] if x.get("state") == "На рассмотрении"),
+            "planDone": sum(1 for x in dr["plan"] if x.get("done")), "planTotal": len(dr["plan"]),
             "idleDays": int((now_ms() - directive_state_ts(t)) / (DAY * 1000)),
             "overdueDays": diffD(dISO(today()), t["end"]) if directive_overdue(t) and t.get("end") else 0}
+
+def _user_dept(db, cur, uid_):
+    """Подразделение пользователя — для фильтра «поручения подразделения» (§16.3)."""
+    if not uid_: return ""
+    return next((x.get("department", "") for x in db.users_public(cur) if x["id"] == uid_), "")
 
 def _directive_req(db, cur, u, p, op="edit"):
     t = get_req(db, cur, "task", p["id"])
@@ -3267,21 +3304,46 @@ def _directive_notify(db, cur, t, dr, type_, title, body, extra=()):
 
 @reg("directive.list")
 def h_directive_list(db, cur, u, p):
-    """Реестр поручений (ТЗ §2.11): фильтры по совещанию, исполнителю, проекту, статусу, срокам."""
+    """Реестр поручений MTG-13 (§16.2–16.3): представления-фильтры и отбор по совещанию, проекту,
+    ответственному, проверяющему, сроку, дате постановки и состоянию."""
     guard(db, cur, u, "meetings", "view")
     rows = [directive_row(db, cur, t) for t in db.all_ent(cur, "task", order="code") if t.get("type") == "directive"]
     f = p or {}
+    view = f.get("view") or "all"
+    if view not in dict(DIR_VIEWS): raise RpcError("Неизвестное представление реестра: %s" % view, "Реестр поручений")
+    dept = f.get("dept") or _user_dept(db, cur, u["id"])
+    if view == "mine" or f.get("mine"):
+        rows = [r for r in rows if u["id"] in [r["assignee"], r["checker"], r["controller"]] + r["coassignees"]]
+    if view == "dept" or f.get("dept"):
+        rows = [r for r in rows if r["assigneeDept"] and r["assigneeDept"] == dept]
+    if view == "overdue" or f.get("overdue"): rows = [r for r in rows if r["overdueDays"] > 0]
+    if view == "review" or f.get("review"):
+        rows = [r for r in rows if r["status"] == "На проверке" or (r["status"] == "Исполнено" and not r["accepted"])]
+    if view == "returned" or f.get("returned"): rows = [r for r in rows if r["status"] == "Возвращено на доработку"]
+    if view == "closed" or f.get("closed"): rows = [r for r in rows if r["status"] in ("Закрыто", "Исполнено")]
+    if view == "active": rows = [r for r in rows if r["status"] not in DIR_FIN_ST]
     if f.get("meetingId"): rows = [r for r in rows if r["meetingId"] == f["meetingId"]]
     if f.get("projectId"): rows = [r for r in rows if r["projectId"] == f["projectId"]]
     if f.get("assignee"): rows = [r for r in rows if r["assignee"] == f["assignee"] or f["assignee"] in r["coassignees"]]
-    if f.get("status"): rows = [r for r in rows if r["status"] == f["status"]]
-    if f.get("overdue"): rows = [r for r in rows if r["overdueDays"] > 0]
+    if f.get("checker"): rows = [r for r in rows if r["checker"] == f["checker"] or r["controller"] == f["checker"]]
+    if f.get("priority"): rows = [r for r in rows if r["priority"] == f["priority"]]
+    if f.get("status"):
+        want = f["status"]
+        if want == "Просрочено": rows = [r for r in rows if r["overdueDays"] > 0]   # просрочка — признак, не статус
+        else:
+            want = DIR_ST_ALIAS.get(want, want)
+            if want not in DIRECTIVE_STATUSES: raise RpcError("Неизвестное состояние поручения: %s" % f["status"], "Реестр поручений")
+            rows = [r for r in rows if r["status"] == want]
     if f.get("from"): rows = [r for r in rows if (r["due"] or "") >= f["from"]]
     if f.get("to"): rows = [r for r in rows if (r["due"] or "") <= f["to"]]
+    if f.get("postedFrom"): rows = [r for r in rows if (r["postedDate"] or "") >= f["postedFrom"]]
+    if f.get("postedTo"): rows = [r for r in rows if (r["postedDate"] or "") <= f["postedTo"]]
     if f.get("q"):
         q = f["q"].lower()
         rows = [r for r in rows if q in (r["title"] + " " + r["decisionText"] + " " + r["code"]).lower()]
-    return {"rows": rows, "total": len(rows),
+    return {"rows": rows, "total": len(rows), "view": view, "dept": dept,
+            "views": [{"id": k, "name": v} for k, v in DIR_VIEWS],
+            "statuses": list(DIRECTIVE_STATUSES),
             "byStatus": {s: sum(1 for r in rows if r["status"] == s) for s in DIRECTIVE_STATUSES}}, None
 
 @reg("directive.update")
@@ -3329,6 +3391,22 @@ def h_directive_update(db, cur, u, p):
             co.append(uid_)
         dr["coassignees"] = co
     if "criteria" in p: dr["criteria"] = (p["criteria"] or "")[:2000]
+    if "expected" in p: dr["expected"] = (p["expected"] or "")[:2000]      # §17.1 ожидаемый результат
+    if "requireDocs" in p: dr["requireDocs"] = bool(p["requireDocs"])      # §17.4 обязательность материалов
+    if "separate" in p: dr["separate"] = bool(p["separate"])               # §17.4 разделение полномочий
+    if "checker" in p:                                                     # §17.1 проверяющий
+        vid = p["checker"] or None
+        if vid:
+            cur.execute("SELECT id FROM users WHERE id=%s AND NOT blocked", (vid,))
+            if not cur.fetchone(): raise RpcError("Проверяющий не найден или заблокирован: %s" % vid, "Поручение")
+            if dr.get("separate", True) and vid == (dr.get("postedBy") or t.get("createdBy")):
+                raise RpcError("Автор поручения не может быть проверяющим при разделении полномочий (§17.4)", "Поручение")
+        dr["checker"] = vid
+    if "priority" in p:
+        if p["priority"] not in DIRECTIVE_PRIORITIES:
+            raise RpcError("Недопустимый приоритет: %s" % p["priority"], "Поручение")
+        if p["priority"] != t.get("priority"): touched = True
+        t["priority"] = p["priority"]
     if "comment" in p: dr["comment"] = (p["comment"] or "")[:2000]
     if "result" in p: t["result"] = (p["result"] or "")[:4000]
     if "factDate" in p:
@@ -3354,6 +3432,10 @@ def h_directive_extend(db, cur, u, p):
     """Продление срока: фиксируется в истории с инициатором и основанием (ТЗ §19.6)."""
     t = _directive_req(db, cur, u, p)
     dr = dir_of(t)
+    m = _dir_meeting(db, cur, dr)
+    if not (u["role"] in ("admin", "head") or (m and u["id"] == m.get("chair")) or u["id"] == _dir_author(t, dr)):
+        raise RpcError("Изменение срока требует разрешения руководителя: исполнитель направляет запрос переноса "
+                       "(directive.reschedule.request, §17.3)", "403 · Недостаточно прав", 403, "FORBIDDEN")
     req(p, "due", "reason"); check_date(p["due"], "дата нового срока")
     reason = (p["reason"] or "").strip()
     if not reason: raise RpcError("Основание продления обязательно", "Поручение")
@@ -3371,41 +3453,32 @@ def h_directive_extend(db, cur, u, p):
 
 @reg("directive.accept")
 def h_directive_accept(db, cur, u, p):
-    """Отдельный контроль результата: принятие исполнения решения руководителем (ТЗ §2.11)."""
+    """Приёмка результата руководителем (§2.11 / §17.4): принятие результата и закрытие поручения.
+    Вызов сохранён для совместимости; раздельные действия проверяющего — directive.review и directive.close."""
     t = get_req(db, cur, "task", p["id"])
     if t.get("type") != "directive": raise RpcError("Задача не является поручением совещания", "Поручение")
     guard(db, cur, u, "meetings", "approve", t)
-    dr = dir_of(t)
+    dr = dir_of(t); m = _dir_meeting(db, cur, dr)
+    mguard(db, cur, u, "control", m)
+    _dir_separation(db, cur, u, t, dr)
     verdict = p.get("verdict")
     if verdict not in DIRECTIVE_ACCEPT: raise RpcError("Укажите результат приёмки: Принято или На доработку", "Поручение")
     comment = (p.get("comment") or "").strip()[:2000]
     if verdict == "На доработку" and not comment:
         raise RpcError("Возврат на доработку требует комментария", "Поручение")
-    if t["status"] not in ("На проверке",) + tuple(DONE_ST) and verdict == "Принято":
-        raise RpcError("Принять можно поручение, переданное на проверку (статус задачи «%s»)" % t["status"], "Поручение")
-    dr["acceptance"] = {"verdict": verdict, "by": u["id"], "ts": now_ms(), "comment": comment}
-    if verdict == "Принято":
+    if t["status"] == "На проверке":
+        tone, title, sub = _dir_apply_review(db, cur, u, t, dr, verdict, comment)
+        dr = dir_of(t)
+    elif verdict == "Принято" and t["status"] in DONE_ST:
+        rec = {"ts": now_ms(), "by": u["id"], "verdict": verdict, "comment": comment}
+        dr["reviews"].append(rec); dr["acceptance"] = dict(rec)
         if not dr.get("factDate"): dr["factDate"] = dISO(today())
-        apply_task_status(t, "Закрыта")
-        t["result"] = t.get("result") or comment
-        ev, tone = "MEETING_DIRECTIVE_ACCEPTED", "ok"
-        title = "Поручение принято: %s" % t["title"]
-        sub = "%s · решение совещания исполнено и принято" % t["code"]
-        ntype = "directive.accepted"
+        _dir_touch(t, dr); db.save_ent(cur, "task", t)
+        tone, sub = "ok", "%s · результат принят руководителем" % t["code"]
     else:
-        apply_task_status(t, "Возвращена на доработку")
-        dr["factDate"] = None
-        ev, tone = "MEETING_DIRECTIVE_REWORK", "warn"
-        title = "Поручение возвращено на доработку: %s" % t["title"]
-        sub = "%s · %s" % (t["code"], comment[:150])
-        ntype = "directive.rework"
-    t["directive"] = dr
-    db.save_ent(cur, "task", t)
-    _directive_notify(db, cur, t, dr, ntype, title, sub)
-    db.audit(cur, "BUSINESS", "info" if verdict == "Принято" else "warning", u["id"], "meetings",
-             "Приёмка результата поручения: " + verdict, "Поручение", t["id"],
-             {"code": t["code"], "verdict": verdict, "comment": comment, "event": ev,
-              "events": [ev] + (["MEETING_TASK_COMPLETED"] if verdict == "Принято" else [])})
+        raise RpcError("Принять можно поручение, переданное на проверку (статус задачи «%s»)" % t["status"], "Поручение")
+    if verdict == "Принято" and p.get("close", True):
+        return _dir_close(db, cur, u, t, dir_of(t), comment)
     return directive_row(db, cur, t), msg("Результат поручения: " + verdict, sub, tone)
 
 @reg("directive.attach")
@@ -3436,6 +3509,519 @@ def h_directive_detach(db, cur, u, p):
     db.audit(cur, "AUDIT", "warning", u["id"], "meetings", "Подтверждающий документ откреплён от поручения", "Поручение", t["id"],
              {"code": t["code"], "doc": p.get("docId")})
     return directive_row(db, cur, t), msg("Документ откреплён", "Сам документ остался в M09")
+# ---------------- MTG-14 §17: карточка поручения, фиксация исполнения и подтверждение ----------------
+# Поручение остаётся задачей M02 (правка №1 ТЗ): параллельный workflow не создаётся, состояния
+# §16.4 выводятся из статуса задачи и отметок исполнителя/проверяющего. Все реквизиты карточки
+# хранятся в поле directive задачи — единый владелец данных не нарушается.
+
+DIR_TABS = [("main", "Основные сведения"), ("exec", "Исполнение"), ("results", "Результаты"),
+            ("docs", "Документы"), ("review", "Проверка"), ("history", "История")]
+DIR_WORK_ST = ("Новая", "Запланирована", "Готова к выполнению", "В работе", "Заблокирована",
+               "Возвращена на доработку", "Приостановлена")
+
+def _dir_meeting(db, cur, dr):
+    return db.get_ent(cur, "meeting", dr.get("meetingId")) if dr.get("meetingId") else None
+
+def _dir_author(t, dr):
+    """Автор поручения — постановщик из решения совещания (§17.4: разделение полномочий)."""
+    return dr.get("postedBy") or t.get("createdBy")
+
+def _dir_is_exec(t, dr, u):
+    return u["id"] == t.get("assignee") or u["id"] in (dr.get("coassignees") or [])
+
+def _dir_checkers(t, dr, m):
+    """Круг проверяющих: назначенный проверяющий, контролирующее лицо, председатель совещания."""
+    return [x for x in (dr.get("checker"), dr.get("controller"), (m or {}).get("chair")) if x]
+
+def _dir_separation(db, cur, u, t, dr):
+    if dr.get("separate", True) and u["id"] == _dir_author(t, dr):
+        raise RpcError("Автор поручения не может быть независимым проверяющим: для поручения требуется "
+                       "разделение полномочий (§17.4)", "403 · Недостаточно прав", 403, "FORBIDDEN")
+
+def _dir_exec_req(db, cur, u, p, need_open=True):
+    """Действия исполнителя §17.3: исполнитель, соисполнитель либо контролирующее лицо."""
+    t = get_req(db, cur, "task", p["id"])
+    if t.get("type") != "directive": raise RpcError("Задача не является поручением совещания", "Поручение")
+    dr = dir_of(t); m = _dir_meeting(db, cur, dr)
+    guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "view", m)
+    if not (_dir_is_exec(t, dr, u) or u["role"] in ("admin", "head")):
+        raise RpcError("Фиксация исполнения доступна исполнителю или соисполнителю поручения (§17.3)",
+                       "403 · Недостаточно прав", 403, "FORBIDDEN")
+    if need_open and t["status"] in DONE_ST + ["Отменена"]:
+        raise RpcError("Поручение завершено или отменено — фиксация исполнения недоступна", "Поручение")
+    return t, dr, m
+
+def _dir_review_req(db, cur, u, p):
+    """Подтверждение исполнения §17.4: проверяющий, контролирующее лицо, председатель, руководитель."""
+    t = get_req(db, cur, "task", p["id"])
+    if t.get("type") != "directive": raise RpcError("Задача не является поручением совещания", "Поручение")
+    dr = dir_of(t); m = _dir_meeting(db, cur, dr)
+    guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "control", m)
+    if not (u["id"] in _dir_checkers(t, dr, m) or u["role"] in ("admin", "head")):
+        raise RpcError("Проверку выполняет проверяющий, контролирующее лицо, председатель совещания "
+                       "или руководитель подразделения (§17.4)", "403 · Недостаточно прав", 403, "FORBIDDEN")
+    _dir_separation(db, cur, u, t, dr)
+    return t, dr, m
+
+def _dir_touch(t, dr):
+    dr["stateAt"] = now_ms()
+    t["directive"] = dr
+
+def _dir_log(db, cur, u, t, dr, action, details, cat="AUDIT", level="info", event=None):
+    d = dict(details); d["code"] = t["code"]
+    if event: d["event"] = event
+    db.audit(cur, cat, level, u["id"], "meetings", action, "Поручение", t["id"], d)
+
+@reg("directive.card")
+def h_directive_card(db, cur, u, p):
+    """Карточка поручения MTG-14 (§17.1–17.2): шесть вкладок и полный состав реквизитов."""
+    t = get_req(db, cur, "task", p["id"])
+    if t.get("type") != "directive": raise RpcError("Задача не является поручением совещания", "Поручение")
+    dr = dir_of(t); m = _dir_meeting(db, cur, dr)
+    guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "view", m)
+    row = directive_row(db, cur, t)
+    acc = dr.get("acceptance") or {}
+    is_exec = _dir_is_exec(t, dr, u)
+    try: ctrl = mcan(db, cur, u, "control", m)
+    except Exception: ctrl = False
+    can_exec = is_exec or u["role"] in ("admin", "head")
+    can_review = (u["id"] in _dir_checkers(t, dr, m) or u["role"] in ("admin", "head")) and ctrl and \
+                 not (dr.get("separate", True) and u["id"] == _dir_author(t, dr))
+    can_decide = u["role"] in ("admin", "head") or (m and u["id"] == m.get("chair"))
+    opened = t["status"] not in DONE_ST + ["Отменена"]
+    hist = []
+    if dr.get("postedAt") or dr.get("postedDate"):
+        hist.append({"ts": dr.get("postedAt") or 0, "kind": "posted", "by": dr.get("postedBy"),
+                     "title": "Поручение поставлено по решению совещания",
+                     "text": "%s · решение №%s" % (dr.get("meetingCode") or "", dr.get("decisionN") or "—")})
+    if dr.get("taken"):
+        hist.append({"ts": dr["taken"].get("ts") or 0, "kind": "taken", "by": dr["taken"].get("by"),
+                     "title": "Поручение принято исполнителем", "text": ""})
+    for x in dr["plan"]:
+        hist.append({"ts": x.get("ts") or 0, "kind": "plan", "by": x.get("by"),
+                     "title": "План выполнения: " + x.get("title", ""), "text": _fd(x.get("due")) or ""})
+    for x in dr["worklog"]:
+        hist.append({"ts": x.get("ts") or 0, "kind": "work", "by": x.get("by"),
+                     "title": "Ход работ", "text": x.get("text", "")})
+    for x in dr["comments"]:
+        hist.append({"ts": x.get("ts") or 0, "kind": "comment", "by": x.get("by"),
+                     "title": "Комментарий", "text": x.get("text", "")})
+    for x in dr["submissions"]:
+        hist.append({"ts": x.get("ts") or 0, "kind": "submit", "by": x.get("by"),
+                     "title": "Направлено на проверку", "text": x.get("result", "")})
+    for x in dr["reviews"]:
+        hist.append({"ts": x.get("ts") or 0, "kind": "review", "by": x.get("by"),
+                     "title": "Проверка результата: " + x.get("verdict", ""), "text": x.get("comment", "")})
+    for x in dr["reschedule"]:
+        hist.append({"ts": x.get("ts") or 0, "kind": "resched", "by": x.get("by"),
+                     "title": "Запрос переноса срока: %s → %s" % (_fd(x.get("from")), _fd(x.get("to"))),
+                     "text": x.get("reason", "")})
+        if x.get("decidedAt"):
+            hist.append({"ts": x["decidedAt"], "kind": "resched", "by": x.get("decidedBy"),
+                         "title": "Перенос срока: " + x.get("state", ""), "text": x.get("decisionComment", "")})
+    for x in dr["dueHistory"]:
+        hist.append({"ts": x.get("ts") or 0, "kind": "due", "by": x.get("by"),
+                     "title": "Срок изменён: %s → %s" % (_fd(x.get("from")), _fd(x.get("to"))),
+                     "text": x.get("reason", "")})
+    for x in dr["obstacleLog"]:
+        hist.append({"ts": x.get("ts") or 0, "kind": "obstacle", "by": x.get("by"),
+                     "title": "Препятствие снято" if x.get("cleared") else "Сообщено о препятствии",
+                     "text": x.get("text", "")})
+    if dr.get("closed"):
+        hist.append({"ts": dr["closed"].get("ts") or 0, "kind": "closed", "by": dr["closed"].get("by"),
+                     "title": "Поручение закрыто", "text": dr["closed"].get("comment", "")})
+    hist.sort(key=lambda x: x["ts"], reverse=True)
+    return {"id": t["id"], "code": t["code"], "status": row["status"], "row": row,
+            "tabs": [{"id": k, "name": v} for k, v in DIR_TABS],
+            "main": {"id": t["id"], "code": t["code"], "title": t["title"], "decisionId": dr.get("decisionId"),
+                     "decisionN": dr.get("decisionN"), "decisionText": row["decisionText"],
+                     "meetingId": dr.get("meetingId"), "meetingCode": row["meetingCode"],
+                     "protocolV": row["protocolV"], "protocolDoc": dr.get("protocolDoc"),
+                     "postedDate": dr.get("postedDate"), "postedBy": dr.get("postedBy"),
+                     "due": t["end"], "originalDue": dr.get("originalDue"), "assignee": t["assignee"],
+                     "coassignees": dr["coassignees"], "checker": dr.get("checker"),
+                     "controller": dr.get("controller"), "priority": t["priority"],
+                     "priorities": list(DIRECTIVE_PRIORITIES), "criteria": dr.get("criteria", ""),
+                     "expected": dr.get("expected", ""), "status": row["status"], "taskStatus": t["status"],
+                     "comment": dr.get("comment", ""), "requireDocs": bool(dr.get("requireDocs")),
+                     "separate": bool(dr.get("separate", True)), "projectId": t["projectId"]},
+            "exec": {"taken": dr.get("taken"), "plan": dr["plan"], "worklog": dr["worklog"],
+                     "comments": dr["comments"], "obstacle": dr.get("obstacle"),
+                     "progress": row["progress"], "reschedule": dr["reschedule"],
+                     "paused": dr.get("paused"), "canExec": can_exec and opened},
+            "results": {"result": t.get("result", ""), "factDate": dr.get("factDate"),
+                        "expected": dr.get("expected", ""), "criteria": dr.get("criteria", ""),
+                        "submissions": dr["submissions"], "docs": dr["docs"],
+                        "requireDocs": bool(dr.get("requireDocs")), "overdue": row["overdue"],
+                        "overdueDays": row["overdueDays"]},
+            "docs": {"items": dr["docs"], "required": bool(dr.get("requireDocs")),
+                     "canAttach": can_exec and opened, "limit": 20},
+            "review": {"checker": dr.get("checker"), "checkers": _dir_checkers(t, dr, m),
+                       "separate": bool(dr.get("separate", True)), "author": _dir_author(t, dr),
+                       "acceptance": dr.get("acceptance"), "reviews": dr["reviews"],
+                       "rejected": dr.get("rejected"), "closed": dr.get("closed"),
+                       "canReview": bool(can_review) and t["status"] == "На проверке",
+                       "canClose": bool(can_review) and t["status"] in DONE_ST and not dr.get("closed"),
+                       "verdicts": list(DIRECTIVE_VERDICTS)},
+            "history": {"items": hist, "dueHistory": dr["dueHistory"], "originalDue": dr.get("originalDue"),
+                        "stateAt": row["stateAt"], "idleDays": row["idleDays"]},
+            "rights": {"exec": bool(can_exec and opened), "review": bool(can_review),
+                       "decide": bool(can_decide), "edit": mcan(db, cur, u, "editCard", m),
+                       "isExec": is_exec, "control": bool(ctrl)}}, None
+
+@reg("directive.take")
+def h_directive_take(db, cur, u, p):
+    """§17.3: исполнителя принимает поручение — состояние «Принято исполнителем» (§16.4)."""
+    t, dr, m = _dir_exec_req(db, cur, u, p)
+    if not _dir_is_exec(t, dr, u):
+        raise RpcError("Принять поручение может только исполнитель или соисполнитель (§17.3)",
+                       "403 · Недостаточно прав", 403, "FORBIDDEN")
+    if not t.get("assignee"): raise RpcError("Поручение не назначено: исполнитель не определён", "Поручение")
+    if dr.get("taken"): raise RpcError("Поручение уже принято исполнителем", "Поручение")
+    if t["status"] == "Черновик": raise RpcError("Черновик поручения не может быть принят: требуется постановка", "Поручение")
+    dr["taken"] = {"by": u["id"], "ts": now_ms()}
+    if t["status"] in ("Новая", "Запланирована"): apply_task_status(t, "Готова к выполнению")
+    _dir_touch(t, dr); db.save_ent(cur, "task", t)
+    _directive_notify(db, cur, t, dr, "directive.taken", "Поручение принято исполнителем: %s" % t["title"],
+                      "%s · %s" % (t["code"], _uname(db, cur, u["id"])), extra=[_dir_author(t, dr)])
+    _dir_log(db, cur, u, t, dr, "Поручение принято исполнителем", {"assignee": t["assignee"]},
+             event="MEETING_DIRECTIVE_TAKEN")
+    return directive_row(db, cur, t), msg("Поручение принято", "Состояние: Принято исполнителем (§16.4)")
+
+@reg("directive.plan")
+def h_directive_plan(db, cur, u, p):
+    """§17.3: план выполнения поручения — перечень шагов со сроками и отметкой выполнения."""
+    t, dr, m = _dir_exec_req(db, cur, u, p)
+    steps = p.get("steps")
+    if not isinstance(steps, list): raise RpcError("План выполнения передаётся списком шагов", "Поручение")
+    if len(steps) > 20: raise RpcError("Не более 20 шагов плана выполнения", "Поручение")
+    old = {x["id"]: x for x in dr["plan"]}
+    out = []
+    for i, x in enumerate(steps):
+        if not isinstance(x, dict): raise RpcError("Шаг плана должен быть объектом", "Поручение")
+        title = (x.get("title") or "").strip()[:200]
+        if not title: raise RpcError("Шаг плана №%d: не указана формулировка" % (i + 1), "Поручение")
+        due = x.get("due") or None
+        if due: check_date(due, "дата шага плана")
+        sid = x.get("id") or "ps%d" % (i + 1)
+        prev = old.get(sid) or {}
+        out.append({"id": sid, "title": title, "due": due, "done": bool(x.get("done")),
+                    "ts": prev.get("ts") or now_ms(), "by": prev.get("by") or u["id"]})
+    dr["plan"] = out
+    _dir_touch(t, dr); db.save_ent(cur, "task", t)
+    _dir_log(db, cur, u, t, dr, "План выполнения поручения изменён",
+             {"steps": len(out), "done": sum(1 for x in out if x["done"])}, event="MEETING_DIRECTIVE_PLAN")
+    return directive_row(db, cur, t), msg("План выполнения сохранён", "Шагов: %d" % len(out))
+
+@reg("directive.worklog")
+def h_directive_worklog(db, cur, u, p):
+    """§17.3: сообщение о ходе работ с необязательным процентом выполнения."""
+    t, dr, m = _dir_exec_req(db, cur, u, p)
+    req(p, "text")
+    text = (p["text"] or "").strip()[:2000]
+    if not text: raise RpcError("Сообщение о ходе работ не может быть пустым", "Поручение")
+    prog = None
+    if p.get("progress") is not None:
+        prog = int(p["progress"])
+        if not 0 <= prog <= 100: raise RpcError("Процент выполнения: 0…100", "Поручение")
+        t["progress"] = prog
+    if t["status"] in ("Новая", "Запланирована", "Готова к выполнению"): apply_task_status(t, "В работе")
+    dr["worklog"].append({"ts": now_ms(), "by": u["id"], "text": text, "progress": prog})
+    dr["worklog"] = dr["worklog"][-500:]
+    _dir_touch(t, dr); db.save_ent(cur, "task", t)
+    _dir_log(db, cur, u, t, dr, "Ход работ по поручению", {"text": text[:300], "progress": prog},
+             cat="BUSINESS", event="MEETING_DIRECTIVE_PROGRESS")
+    return directive_row(db, cur, t), msg("Ход работ зафиксирован", text[:120])
+
+@reg("directive.comment")
+def h_directive_comment(db, cur, u, p):
+    """§17.3: комментарий к поручению (обсуждение исполнения)."""
+    t, dr, m = _dir_exec_req(db, cur, u, p, need_open=False)
+    req(p, "text")
+    text = (p["text"] or "").strip()[:2000]
+    if not text: raise RpcError("Комментарий не может быть пустым", "Поручение")
+    dr["comments"].append({"ts": now_ms(), "by": u["id"], "text": text})
+    dr["comments"] = dr["comments"][-500:]
+    _dir_touch(t, dr); db.save_ent(cur, "task", t)
+    _directive_notify(db, cur, t, dr, "directive.comment", "Комментарий к поручению: %s" % t["title"],
+                      "%s · %s" % (t["code"], text[:150]))
+    _dir_log(db, cur, u, t, dr, "Комментарий к поручению", {"text": text[:300]})
+    return directive_row(db, cur, t), msg("Комментарий добавлен", text[:120])
+
+@reg("directive.result")
+def h_directive_result(db, cur, u, p):
+    """§17.3: приложение результата исполнения (без направления на проверку)."""
+    t, dr, m = _dir_exec_req(db, cur, u, p)
+    if "result" in p: t["result"] = (p["result"] or "")[:4000]
+    if "factDate" in p:
+        fd = p["factDate"] or None
+        if fd:
+            check_date(fd, "дата фактического исполнения")
+            if fd > dISO(today()): raise RpcError("Дата фактического исполнения не может быть в будущем", "Поручение")
+        dr["factDate"] = fd
+    if "comment" in p: dr["comment"] = (p["comment"] or "")[:2000]
+    for did in (p.get("docIds") or [])[:20]:
+        d = get_req(db, cur, "doc", did); guard(db, cur, u, "docs", "view", d)
+        if any(x["docId"] == d["id"] for x in dr["docs"]): continue
+        if len(dr["docs"]) >= 20: raise RpcError("Не более 20 подтверждающих документов", "Поручение")
+        v = max([x["v"] for x in (d.get("versions") or [])] or [0])
+        dr["docs"].append({"docId": d["id"], "code": d["code"], "title": d["title"], "v": v,
+                           "ts": now_ms(), "by": u["id"]})
+    _dir_touch(t, dr); db.save_ent(cur, "task", t)
+    _dir_log(db, cur, u, t, dr, "Результат исполнения поручения зафиксирован",
+             {"result": (t.get("result") or "")[:300], "factDate": dr.get("factDate"), "docs": len(dr["docs"])},
+             event="MEETING_DIRECTIVE_RESULT")
+    return directive_row(db, cur, t), msg("Результат зафиксирован", "Направление на проверку — отдельное действие (§17.4)")
+
+@reg("directive.submit")
+def h_directive_submit(db, cur, u, p):
+    """§17.4: направление на проверку. Обязательны результат, дата исполнения, комментарий
+    и подтверждающие материалы, если они обязательны для поручения."""
+    t, dr, m = _dir_exec_req(db, cur, u, p)
+    if not _dir_is_exec(t, dr, u) and u["role"] not in ("admin", "head"):
+        raise RpcError("Направить поручение на проверку может исполнитель или соисполнитель (§17.3)",
+                       "403 · Недостаточно прав", 403, "FORBIDDEN")
+    if t["status"] == "На проверке": raise RpcError("Поручение уже направлено на проверку", "Поручение")
+    if t["status"] not in DIR_WORK_ST:
+        raise RpcError("Направить на проверку можно поручение в работе (состояние задачи «%s»)" % t["status"], "Поручение")
+    if "result" in p: t["result"] = (p["result"] or "")[:4000]
+    if "factDate" in p and p["factDate"]:
+        check_date(p["factDate"], "дата фактического исполнения")
+        if p["factDate"] > dISO(today()): raise RpcError("Дата фактического исполнения не может быть в будущем", "Поручение")
+        dr["factDate"] = p["factDate"]
+    if "comment" in p: dr["comment"] = (p["comment"] or "")[:2000]
+    miss = []
+    if not (t.get("result") or "").strip(): miss.append("результат")
+    if not dr.get("factDate"): miss.append("дата исполнения")
+    if not (dr.get("comment") or "").strip(): miss.append("комментарий")
+    if dr.get("requireDocs") and not dr["docs"]: miss.append("подтверждающие материалы")
+    if miss:
+        raise RpcError("Для направления на проверку заполните: %s (§17.4)" % ", ".join(miss), "Поручение")
+    apply_task_status(t, "На проверке")
+    dr["submissions"].append({"ts": now_ms(), "by": u["id"], "result": t["result"],
+                              "factDate": dr.get("factDate"), "comment": dr.get("comment", ""),
+                              "docs": [x["docId"] for x in dr["docs"]]})
+    dr["rejected"] = None
+    _dir_touch(t, dr); db.save_ent(cur, "task", t)
+    _directive_notify(db, cur, t, dr, "directive.submitted", "Поручение направлено на проверку: %s" % t["title"],
+                      "%s · %s" % (t["code"], (t.get("result") or "")[:150]),
+                      extra=[x for x in _dir_checkers(t, dr, m)])
+    _dir_log(db, cur, u, t, dr, "Поручение направлено на проверку",
+             {"factDate": dr.get("factDate"), "docs": len(dr["docs"])},
+             cat="BUSINESS", event="MEETING_DIRECTIVE_SUBMITTED")
+    return directive_row(db, cur, t), msg("Направлено на проверку", "Проверяющий: %s" %
+                                         (_uname(db, cur, dr.get("checker")) or "руководитель / председатель"))
+
+@reg("directive.reschedule.request")
+def h_directive_resched_req(db, cur, u, p):
+    """§17.3: запрос переноса срока. Срок не меняется до разрешения руководителя."""
+    t, dr, m = _dir_exec_req(db, cur, u, p)
+    req(p, "due", "reason"); check_date(p["due"], "дата нового срока")
+    reason = (p["reason"] or "").strip()[:1000]
+    if not reason: raise RpcError("Основание переноса срока обязательно", "Поручение")
+    if not t.get("end"): raise RpcError("Срок поручения не установлен — перенос не требуется", "Поручение")
+    if p["due"] <= t["end"]: raise RpcError("Новый срок должен быть позже текущего (%s)" % _fd(t["end"]), "Поручение")
+    if any(x.get("state") == "На рассмотрении" for x in dr["reschedule"]):
+        raise RpcError("Запрос переноса срока уже находится на рассмотрении", "Поручение")
+    rq = {"id": "rs%d" % (len(dr["reschedule"]) + 1), "ts": now_ms(), "by": u["id"],
+          "from": t["end"], "to": p["due"], "reason": reason, "state": "На рассмотрении",
+          "decidedBy": None, "decidedAt": None, "decisionComment": ""}
+    dr["reschedule"].append(rq)
+    _dir_touch(t, dr); db.save_ent(cur, "task", t)
+    _directive_notify(db, cur, t, dr, "directive.resched.request",
+                      "Запрошен перенос срока поручения: %s" % t["title"],
+                      "%s · %s → %s · %s" % (t["code"], _fd(rq["from"]), _fd(rq["to"]), reason[:120]),
+                      extra=[(m or {}).get("chair")])
+    _dir_log(db, cur, u, t, dr, "Запрошен перенос срока поручения",
+             {"from": rq["from"], "to": rq["to"], "reason": reason[:300], "requestId": rq["id"]},
+             cat="BUSINESS", level="warning", event="MEETING_DIRECTIVE_RESCHEDULE_REQUESTED")
+    return directive_row(db, cur, t), msg("Запрос переноса направлен", "Срок не изменён до разрешения руководителя (§17.3)")
+
+@reg("directive.reschedule.decide")
+def h_directive_resched_decide(db, cur, u, p):
+    """§17.3: разрешение переноса срока руководителем. Первоначальный срок сохраняется в истории."""
+    t = get_req(db, cur, "task", p["id"])
+    if t.get("type") != "directive": raise RpcError("Задача не является поручением совещания", "Поручение")
+    dr = dir_of(t); m = _dir_meeting(db, cur, dr)
+    guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "control", m)
+    if not (u["role"] in ("admin", "head") or (m and u["id"] == m.get("chair"))):
+        raise RpcError("Перенос срока разрешает руководитель подразделения или председатель совещания (§17.3)",
+                       "403 · Недостаточно прав", 403, "FORBIDDEN")
+    rq = next((x for x in dr["reschedule"] if x["id"] == p.get("requestId")), None)
+    if not rq: raise RpcError("Запрос переноса срока не найден", "Поручение")
+    if rq["state"] != "На рассмотрении": raise RpcError("Запрос уже рассмотрен: " + rq["state"], "Поручение")
+    approve = bool(p.get("approve"))
+    comment = (p.get("comment") or "").strip()[:1000]
+    if not approve and not comment: raise RpcError("Отказ в переносе срока требует комментария", "Поручение")
+    rq.update({"state": "Разрешено" if approve else "Отклонено", "decidedBy": u["id"],
+               "decidedAt": now_ms(), "decisionComment": comment})
+    if approve:
+        if not dr.get("originalDue"): dr["originalDue"] = rq["from"]
+        dr["dueHistory"].append({"ts": now_ms(), "by": u["id"], "from": rq["from"], "to": rq["to"],
+                                 "reason": "Перенос по запросу исполнителя: " + rq["reason"],
+                                 "requestId": rq["id"], "requestedBy": rq["by"]})
+        t["end"] = rq["to"]
+        if (t.get("start") or "") > t["end"]: t["start"] = t["end"]
+    _dir_touch(t, dr); db.save_ent(cur, "task", t)
+    _directive_notify(db, cur, t, dr,
+                      "directive.resched.approved" if approve else "directive.resched.rejected",
+                      ("Перенос срока разрешён: " if approve else "В переносе срока отказано: ") + t["title"],
+                      "%s · %s" % (t["code"], comment[:150] or (_fd(rq["from"]) + " → " + _fd(rq["to"]))),
+                      extra=[rq["by"]])
+    _dir_log(db, cur, u, t, dr, "Перенос срока поручения: " + rq["state"],
+             {"from": rq["from"], "to": rq["to"], "requestId": rq["id"], "comment": comment[:300],
+              "originalDue": dr.get("originalDue")},
+             cat="BUSINESS", level="info" if approve else "warning",
+             event="MEETING_DIRECTIVE_RESCHEDULE_APPROVED" if approve else "MEETING_DIRECTIVE_RESCHEDULE_REJECTED")
+    return directive_row(db, cur, t), msg("Перенос срока: " + rq["state"],
+                                         ("Новый срок %s · первоначальный %s сохранён в истории" %
+                                          (_fd(t["end"]), _fd(dr.get("originalDue")))) if approve else comment[:150],
+                                         "ok" if approve else "warn")
+
+@reg("directive.obstacle")
+def h_directive_obstacle(db, cur, u, p):
+    """§17.3: сообщение о препятствии исполнению (и снятие препятствия)."""
+    t, dr, m = _dir_exec_req(db, cur, u, p, need_open=not p.get("clear"))
+    if p.get("clear"):
+        if not dr.get("obstacle"): raise RpcError("Препятствие по поручению не зарегистрировано", "Поручение")
+        dr["obstacleLog"].append(dict(dr["obstacle"], cleared=True, clearedBy=u["id"], clearedAt=now_ms()))
+        dr["obstacle"] = None
+        if t["status"] == "Заблокирована": apply_task_status(t, "В работе")
+        _dir_touch(t, dr); db.save_ent(cur, "task", t)
+        _dir_log(db, cur, u, t, dr, "Препятствие исполнению поручения снято", {},
+                 event="MEETING_DIRECTIVE_OBSTACLE_CLEARED")
+        return directive_row(db, cur, t), msg("Препятствие снято", "Поручение возвращено в работу")
+    req(p, "text")
+    text = (p["text"] or "").strip()[:2000]
+    if not text: raise RpcError("Описание препятствия обязательно", "Поручение")
+    if dr.get("obstacle"): raise RpcError("Препятствие уже зарегистрировано — снимите его или дополните ход работ", "Поручение")
+    dr["obstacle"] = {"ts": now_ms(), "by": u["id"], "text": text}
+    dr["obstacleLog"].append({"ts": now_ms(), "by": u["id"], "text": text, "cleared": False})
+    if t["status"] in ("В работе", "Готова к выполнению", "Возвращена на доработку"):
+        apply_task_status(t, "Заблокирована"); t["blockReason"] = text[:500]
+    _dir_touch(t, dr); db.save_ent(cur, "task", t)
+    _directive_notify(db, cur, t, dr, "directive.obstacle", "Препятствие исполнению поручения: %s" % t["title"],
+                      "%s · %s" % (t["code"], text[:150]), extra=[(m or {}).get("chair")])
+    _dir_log(db, cur, u, t, dr, "Сообщено о препятствии исполнению поручения", {"text": text[:300]},
+             cat="BUSINESS", level="warning", event="MEETING_DIRECTIVE_OBSTACLE")
+    return directive_row(db, cur, t), msg("Препятствие зарегистрировано", text[:120], "warn")
+
+def _dir_apply_review(db, cur, u, t, dr, verdict, comment):
+    """§17.4: принимает результат / возвращает на доработку (с замечаниями) / отклоняет."""
+    rec = {"ts": now_ms(), "by": u["id"], "verdict": verdict, "comment": comment}
+    dr["reviews"].append(rec); dr["acceptance"] = dict(rec)
+    if verdict == "Принято":
+        if not dr.get("factDate"): dr["factDate"] = dISO(today())
+        apply_task_status(t, "Принята")
+        dr["rejected"] = None
+        ev, tone, ntype = "MEETING_DIRECTIVE_ACCEPTED", "ok", "directive.accepted"
+        title = "Поручение принято: %s" % t["title"]
+        sub = "%s · результат принят проверяющим" % t["code"]
+    elif verdict == "На доработку":
+        apply_task_status(t, "Возвращена на доработку")
+        dr["factDate"] = None
+        ev, tone, ntype = "MEETING_DIRECTIVE_REWORK", "warn", "directive.rework"
+        title = "Поручение возвращено на доработку: %s" % t["title"]
+        sub = "%s · %s" % (t["code"], comment[:150])
+    else:
+        apply_task_status(t, "В работе")
+        dr["factDate"] = None; dr["rejected"] = dict(rec)
+        ev, tone, ntype = "MEETING_DIRECTIVE_REJECTED", "err", "directive.rejected"
+        title = "Результат поручения отклонён: %s" % t["title"]
+        sub = "%s · %s" % (t["code"], comment[:150])
+    _dir_touch(t, dr); db.save_ent(cur, "task", t)
+    _directive_notify(db, cur, t, dr, ntype, title, sub)
+    db.audit(cur, "BUSINESS", "info" if verdict == "Принято" else "warning", u["id"], "meetings",
+             "Проверка результата поручения: " + verdict, "Поручение", t["id"],
+             {"code": t["code"], "verdict": verdict, "comment": comment, "event": ev})
+    return tone, title, sub
+
+@reg("directive.review")
+def h_directive_review(db, cur, u, p):
+    """§17.4: проверка результата проверяющим — Принято / На доработку / Отклонено."""
+    t, dr, m = _dir_review_req(db, cur, u, p)
+    verdict = p.get("verdict")
+    if verdict not in DIRECTIVE_VERDICTS:
+        raise RpcError("Укажите решение проверки: Принято, На доработку или Отклонено (§17.4)", "Поручение")
+    comment = (p.get("comment") or "").strip()[:2000]
+    if verdict in ("На доработку", "Отклонено") and not comment:
+        raise RpcError("Возврат и отклонение требуют замечаний (§17.4)", "Поручение")
+    if t["status"] != "На проверке":
+        raise RpcError("Проверка возможна для поручения, направленного на проверку (состояние «%s»)" %
+                       directive_status(t), "Поручение")
+    tone, title, sub = _dir_apply_review(db, cur, u, t, dr, verdict, comment)
+    return directive_row(db, cur, t), msg("Результат поручения: " + verdict, sub, tone)
+
+def _dir_close(db, cur, u, t, dr, comment):
+    if dr.get("closed"): raise RpcError("Поручение уже закрыто", "Поручение")
+    if t["status"] not in DONE_ST:
+        raise RpcError("Закрыть можно поручение с принятым результатом (состояние «%s»)" % directive_status(t), "Поручение")
+    dr["closed"] = {"by": u["id"], "ts": now_ms(), "comment": comment}
+    apply_task_status(t, "Закрыта")
+    if not (t.get("result") or "").strip(): t["result"] = comment
+    _dir_touch(t, dr); db.save_ent(cur, "task", t)
+    _directive_notify(db, cur, t, dr, "directive.closed", "Поручение закрыто: %s" % t["title"],
+                      "%s · исполнение подтверждено, поручение закрыто" % t["code"])
+    db.audit(cur, "BUSINESS", "info", u["id"], "meetings", "Поручение закрыто", "Поручение", t["id"],
+             {"code": t["code"], "comment": comment, "event": "MEETING_DIRECTIVE_CLOSED",
+              "events": ["MEETING_DIRECTIVE_CLOSED", "MEETING_TASK_COMPLETED"]})
+    return directive_row(db, cur, t), msg("Поручение закрыто", "%s · состояние «Закрыто» (§16.4)" % t["code"])
+
+@reg("directive.close")
+def h_directive_close(db, cur, u, p):
+    """§17.4: закрытие поручения проверяющим после принятия результата."""
+    t, dr, m = _dir_review_req(db, cur, u, p)
+    return _dir_close(db, cur, u, t, dr, (p.get("comment") or "").strip()[:2000])
+
+@reg("directive.pause")
+def h_directive_pause(db, cur, u, p):
+    """§16.4: приостановка поручения с основанием (состояние «Приостановлено»)."""
+    t, dr, m = _dir_exec_req(db, cur, u, p)
+    req(p, "reason")
+    if t["status"] == "Приостановлена": raise RpcError("Поручение уже приостановлено", "Поручение")
+    if t["status"] not in DIR_WORK_ST: raise RpcError("Приостановить можно поручение в работе", "Поручение")
+    reason = (p["reason"] or "").strip()[:1000]
+    apply_task_status(t, "Приостановлена")
+    dr["paused"] = {"by": u["id"], "ts": now_ms(), "reason": reason}
+    _dir_touch(t, dr); db.save_ent(cur, "task", t)
+    _dir_log(db, cur, u, t, dr, "Поручение приостановлено", {"reason": reason[:300]},
+             cat="BUSINESS", level="warning", event="MEETING_DIRECTIVE_PAUSED")
+    return directive_row(db, cur, t), msg("Поручение приостановлено", reason[:120], "warn")
+
+@reg("directive.resume")
+def h_directive_resume(db, cur, u, p):
+    """§16.4: возобновление приостановленного поручения."""
+    t, dr, m = _dir_exec_req(db, cur, u, p)
+    if t["status"] != "Приостановлена": raise RpcError("Поручение не приостановлено", "Поручение")
+    apply_task_status(t, "В работе")
+    dr["paused"] = None
+    _dir_touch(t, dr); db.save_ent(cur, "task", t)
+    _dir_log(db, cur, u, t, dr, "Поручение возобновлено", {}, event="MEETING_DIRECTIVE_RESUMED")
+    return directive_row(db, cur, t), msg("Поручение возобновлено", "Состояние: В работе")
+
+@reg("directive.cancel")
+def h_directive_cancel(db, cur, u, p):
+    """§16.4: отмена поручения постановщиком, председателем или руководителем."""
+    t = get_req(db, cur, "task", p["id"])
+    if t.get("type") != "directive": raise RpcError("Задача не является поручением совещания", "Поручение")
+    dr = dir_of(t); m = _dir_meeting(db, cur, dr)
+    guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "directives", m)
+    if not (u["id"] == _dir_author(t, dr) or u["role"] in ("admin", "head") or (m and u["id"] == m.get("chair"))):
+        raise RpcError("Отменить поручение может постановщик, председатель совещания или руководитель",
+                       "403 · Недостаточно прав", 403, "FORBIDDEN")
+    req(p, "reason")
+    if t["status"] == "Отменена": raise RpcError("Поручение уже отменено", "Поручение")
+    if t["status"] == "Закрыта": raise RpcError("Закрытое поручение не отменяется", "Поручение")
+    reason = (p["reason"] or "").strip()[:1000]
+    apply_task_status(t, "Отменена")
+    dr["comment"] = ((dr.get("comment") or "") + "\nОтмена: " + reason).strip()[:2000]
+    _dir_touch(t, dr); db.save_ent(cur, "task", t)
+    _directive_notify(db, cur, t, dr, "directive.cancelled", "Поручение отменено: %s" % t["title"],
+                      "%s · %s" % (t["code"], reason[:150]))
+    _dir_log(db, cur, u, t, dr, "Поручение отменено", {"reason": reason[:300]},
+             cat="BUSINESS", level="warning", event="MEETING_DIRECTIVE_CANCELLED")
+    return directive_row(db, cur, t), msg("Поручение отменено", reason[:120], "warn")
+
 # ---------------- Контроль сроков и отчётность по поручениям (ТЗ M16 §2.11.1–2.11.2) ----------------
 # Система автоматически выявляет шесть категорий отклонений по поручениям и рассылает уведомления
 # настраиваемому кругу получателей: исполнитель, соисполнители, председатель, секретарь,
@@ -3486,7 +4072,7 @@ def directive_state_ts(t):
 def directive_issues(db, cur, t, cfg=None, active=None):
     """Категории отклонений поручения (ТЗ §2.11.1). Завершённые и отменённые не проверяются."""
     st = directive_status(t)
-    if st in ("Выполнено", "Отменено"): return []
+    if st in DIR_FIN_ST: return []
     cfg = cfg or dir_control_cfg(db, cur)
     active = _active_ids(db, cur) if active is None else active
     dr = dir_of(t)
@@ -3500,7 +4086,7 @@ def directive_issues(db, cur, t, cfg=None, active=None):
     elif diffD(t["end"], today_s) <= cfg["dueSoonDays"]:
         found.append("dueSoon")
     if now_ms() - directive_state_ts(t) > cfg["staleDays"] * DAY * 1000: found.append("stale")
-    if st in ("На проверке", "Ожидает подтверждения"): found.append("needReview")
+    if st == "На проверке" or (st == "Исполнено" and not dir_of(t).get("closed")): found.append("needReview")
     return [k for k, _ in DIR_CHECKS if k in found and cfg["checks"].get(k, True)]
 
 def directive_recipients(db, cur, t, dr, cfg=None, active=None):
@@ -3758,16 +4344,16 @@ def directive_report_data(db, cur, u, kind, params=None):
         groups = {}
         for r in sel: groups.setdefault(r["assignee"] or "", []).append(r)
         for uid_, gr in sorted(groups.items(), key=lambda kv: _uname(db, cur, kv[0]) or "я"):
-            done = sum(1 for r in gr if r["status"] == "Выполнено")
+            done = sum(1 for r in gr if r["status"] in DIR_DONE_ST)
             over = [r["overdueDays"] for r in gr if r["overdueDays"] > 0]
             data.append([_uname(db, cur, uid_) or "— без исполнителя —", _role_of(db, cur, uid_), len(gr), done,
                          sum(1 for r in gr if r["status"] == "В работе"),
-                         sum(1 for r in gr if r["status"] in ("На проверке", "Ожидает подтверждения")),
-                         len(over), sum(1 for r in gr if r["status"] == "Не начато"),
+                         sum(1 for r in gr if r["status"] == "На проверке"),
+                         len(over), sum(1 for r in gr if r["status"] in DIR_IDLE_ST),
                          _dir_pct(done, len(gr)), round(sum(over) / len(over), 1) if over else 0])
         summary = [("Исполнителей в отчёте", len(data)), ("Поручений", len(sel)),
-                   ("Исполнено и принято", sum(1 for r in sel if r["status"] == "Выполнено")),
-                   ("Исполнительская дисциплина, %", _dir_pct(sum(1 for r in sel if r["status"] == "Выполнено"), len(sel)))]
+                   ("Исполнено и принято", sum(1 for r in sel if r["status"] in DIR_DONE_ST)),
+                   ("Исполнительская дисциплина, %", _dir_pct(sum(1 for r in sel if r["status"] in DIR_DONE_ST), len(sel)))]
         if data:
             chart = {"type": "bar", "labels": [r[0] for r in data], "values": [r[2] for r in data],
                      "unit": "шт", "title": "Поручений по исполнителям"}
@@ -3785,15 +4371,15 @@ def directive_report_data(db, cur, u, kind, params=None):
             if not gr and not decs: continue
             if f.get("from") and (m.get("date") or "") < f["from"]: continue
             if f.get("to") and (m.get("date") or "") > f["to"]: continue
-            done = sum(1 for r in gr if r["status"] == "Выполнено")
+            done = sum(1 for r in gr if r["status"] in DIR_DONE_ST)
             pr = prot_of(m)
             data.append([m["code"] + " · " + m["title"], _fd(m["date"]),
                          ("ред. %s" % pr["version"]) if pr.get("version") else "не утверждён",
                          len(decs), len(gr), done, sum(1 for r in gr if r["overdueDays"] > 0),
-                         sum(1 for r in gr if r["status"] == "Не начато"), _dir_pct(done, len(gr))])
+                         sum(1 for r in gr if r["status"] in DIR_IDLE_ST), _dir_pct(done, len(gr))])
         summary = [("Совещаний в отчёте", len(data)), ("Поручений", len(sel)),
                    ("Решений без поручений", no_task),
-                   ("Исполнено и принято", sum(1 for r in sel if r["status"] == "Выполнено"))]
+                   ("Исполнено и принято", sum(1 for r in sel if r["status"] in DIR_DONE_ST))]
 
     elif kind == "projects":
         sel = _dir_report_filter(db, cur, rows, f)
@@ -3802,14 +4388,14 @@ def directive_report_data(db, cur, u, kind, params=None):
         for r in sel: groups.setdefault(r["projectId"] or "", []).append(r)
         for pid, gr in sorted(groups.items(), key=lambda kv: (db.get_ent(cur, "project", kv[0]) or {}).get("code", "")):
             pj = db.get_ent(cur, "project", pid) or {}
-            done = sum(1 for r in gr if r["status"] == "Выполнено")
+            done = sum(1 for r in gr if r["status"] in DIR_DONE_ST)
             data.append([pj.get("code", "—"), pj.get("name", "Проект не указан"), len(gr), done,
                          sum(1 for r in gr if r["status"] == "В работе"),
                          sum(1 for r in gr if r["overdueDays"] > 0), _dir_pct(done, len(gr)),
                          _dir_hours(db, cur, [r["id"] for r in gr])])
         summary = [("Проектов в отчёте", len(data)), ("Поручений", len(sel)),
                    ("Трудозатраты по поручениям, ч", _dir_hours(db, cur, [r["id"] for r in sel])),
-                   ("Исполнение, %", _dir_pct(sum(1 for r in sel if r["status"] == "Выполнено"), len(sel)))]
+                   ("Исполнение, %", _dir_pct(sum(1 for r in sel if r["status"] in DIR_DONE_ST), len(sel)))]
 
     elif kind == "period":
         lo, hi = f["from"], f["to"]
@@ -3863,7 +4449,7 @@ def directive_report_data(db, cur, u, kind, params=None):
                     continue
                 for t in ts:
                     st = directive_status(t)
-                    if st in ("Выполнено", "Отменено"): continue
+                    if st in DIR_FIN_ST: continue
                     r = directive_row(db, cur, t)
                     data.append([m["code"], _fd(m["date"]), i + 1, d.get("text", ""),
                                  _uname(db, cur, t["assignee"]) or "— не назначен —", _fd(d.get("due")),
@@ -7301,6 +7887,16 @@ NOTIF_TYPES = {
     "directive.extended": ("Срок поручения продлён", "meetings"),
     "directive.accepted": ("Результат поручения принят", "meetings"),
     "directive.rework":   ("Поручение возвращено на доработку", "meetings"),
+    "directive.taken":    ("Поручение принято исполнителем", "meetings"),
+    "directive.comment":  ("Комментарий к поручению", "meetings"),
+    "directive.submitted": ("Поручение направлено на проверку", "meetings"),
+    "directive.rejected": ("Результат поручения отклонён", "meetings"),
+    "directive.closed":   ("Поручение закрыто", "meetings"),
+    "directive.cancelled": ("Поручение отменено", "meetings"),
+    "directive.obstacle": ("Препятствие исполнению поручения", "meetings"),
+    "directive.resched.request": ("Запрошен перенос срока поручения", "meetings"),
+    "directive.resched.approved": ("Перенос срока поручения разрешён", "meetings"),
+    "directive.resched.rejected": ("В переносе срока поручения отказано", "meetings"),
     "meeting.reminder":   ("Напоминание о совещании", "calendar"),
     "event.reminder":     ("Напоминание о событии календаря", "calendar"),
     "meeting.invite":     ("Приглашение на совещание", "meetings"),
