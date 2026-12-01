@@ -11,6 +11,7 @@
 регистрация фактического состава после проведения, массовые операции с подтверждением,
 исключение из состава, права ролей, уведомления, аудит, протокол DOCX/HTML, резервная копия
 и совместимость с записями прежних версий. Только стандартная библиотека Python.
+TR: MTG-05
 """
 import argparse, datetime, http.cookiejar, importlib.util, io, json, os, re, sys, urllib.error, urllib.request, zipfile
 

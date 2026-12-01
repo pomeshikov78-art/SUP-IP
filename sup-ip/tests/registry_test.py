@@ -9,6 +9,7 @@
 с историей и основанием, подтверждающие документы из M09, фильтры, права, уведомления, аудит.
 В начале и в конце испытаний восстанавливается эталонный набор (admin.reset).
 Только стандартная библиотека Python.
+TR: MTG-13
 """
 import argparse, datetime, json, sys, urllib.request, urllib.error, http.cookiejar
 

@@ -12,6 +12,7 @@
 подтверждение завершения при нерассмотренных вопросах и черновиках, права ролей, аудит,
 содержание протокола, резервная копия.
 Только стандартная библиотека Python.
+TR: MTG-08
 """
 import argparse, datetime, http.cookiejar, importlib.util, io, json, os, sys, time, urllib.error, urllib.request
 

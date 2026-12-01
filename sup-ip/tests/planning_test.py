@@ -11,6 +11,7 @@
 самостоятельная карточка и отдельный протокол), права ролей, уведомления, напоминания,
 протокол DOCX, резервная копия и миграция схемы 4→5.
 Только стандартная библиотека Python.
+TR: MTG-03
 """
 import argparse, datetime, http.cookiejar, importlib.util, io, json, os, re, sys, urllib.error, urllib.request, zipfile
 

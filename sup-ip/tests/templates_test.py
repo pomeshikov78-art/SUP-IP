@@ -11,6 +11,7 @@ meeting.*, версии, копирование, признак «по умол�
 права, аудит, журнал и сохранность данных в резервной копии.
 В начале и в конце испытаний восстанавливается эталонный набор (admin.reset).
 Только стандартная библиотека Python.
+TR: MTG-09, MTG-10
 """
 import argparse, datetime, http.cookiejar, importlib.util, io, json, os, sys, urllib.error, urllib.request, zipfile
 

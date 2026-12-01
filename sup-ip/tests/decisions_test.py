@@ -13,6 +13,7 @@
 резервная копия и восстановление.
 В начале и в конце испытаний восстанавливается эталонный набор (admin.reset).
 Только стандартная библиотека Python.
+TR: MTG-11, MTG-12
 """
 import argparse, datetime, json, re, sys, urllib.request, urllib.error, http.cookiejar
 

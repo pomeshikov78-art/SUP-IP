@@ -12,6 +12,7 @@
 перенос нерассмотренных вопросов на следующее совещание (в существующее или в новое),
 права ролей, уведомления, аудит, повестка в протоколе DOCX/HTML, резервная копия.
 Только стандартная библиотека Python.
+TR: MTG-06
 """
 import argparse, datetime, http.cookiejar, importlib.util, io, json, os, re, sys, urllib.error, urllib.request, zipfile
 

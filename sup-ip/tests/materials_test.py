@@ -10,6 +10,7 @@
 актуальности версии), неизменность комплекта при обновлении исходного документа, фильтры,
 права ролей, уведомления, аудит, лимит комплекта, резервная копия.
 Только стандартная библиотека Python.
+TR: MTG-07
 """
 import argparse, datetime, http.cookiejar, importlib.util, io, json, os, sys, urllib.error, urllib.request
 

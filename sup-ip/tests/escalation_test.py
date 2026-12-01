@@ -9,6 +9,7 @@
 и ручная эскалация, неизменность ответственного и срока при эскалации (§18.5), права и аудит.
 В начале и в конце испытаний восстанавливается эталонный набор (admin.reset).
 Только стандартная библиотека Python.
+TR: MTG-15
 """
 import argparse, datetime, json, sys, urllib.request, urllib.error, http.cookiejar
 

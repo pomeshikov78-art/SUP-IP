@@ -19,6 +19,7 @@
  G. Права, уведомления, журнал M15 и совместимость с приёмкой §2.11.
 В начале и в конце испытаний восстанавливается эталонный набор (admin.reset).
 Только стандартная библиотека Python.
+TR: MTG-13, MTG-14
 """
 import argparse, datetime, json, sys, urllib.request, urllib.error, http.cookiejar
 
