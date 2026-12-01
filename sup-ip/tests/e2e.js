@@ -46,6 +46,29 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  };
  const shot = async name => { if(SHOTS){ try{ await page.screenshot({path:'/tmp/e2e/'+name}); }catch(e){ console.log('  (скриншот пропущен: '+name+')'); } }
   await gcNow(); };
+ // клик по элементу только после его фактического появления в DOM: renderView рисует
+ // состояние загрузки и перерисовывает экран асинхронно (в т.ч. после ответа сервера)
+ const clickId=async id=>{
+  const done=await page.evaluate(async i=>{
+   const t0=Date.now();
+   for(;;){
+    const el=document.getElementById(i);
+    if(el){el.click();return true;}
+    if(Date.now()-t0>12000)return false;
+    await new Promise(r=>setTimeout(r,100));
+   }
+  },id);
+  if(!done)throw new Error('элемент не появился: '+id);
+ };
+ // появление элемента в DOM с ожиданием внутри страницы (экран перерисовывается асинхронно)
+ const hasId=async(id,ms=10000)=>page.evaluate(async a=>{
+  const t0=Date.now();
+  for(;;){
+   if(document.getElementById(a.id))return true;
+   if(Date.now()-t0>a.ms)return false;
+   await new Promise(r=>setTimeout(r,100));
+  }
+ },{id,ms});
  await page.setViewport({width:1440,height:900});
  const errors=[];
  // Страховка от блокировки страницы: нативный confirm(), открытый после асинхронного RPC,
@@ -198,11 +221,11 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  ok('приглашение доставлено сервером', (await page.evaluate(()=>document.getElementById('notif-pop').textContent)).includes('Приглашение: E2E совещание уведомлений'));
  ok('есть раздел подсказок из состояния', (await page.evaluate(()=>document.getElementById('notif-pop').textContent)).includes('Требует внимания'));
  await shot('shot_notifs.png');
- const unreadBefore = await page.evaluate(()=>DB.notifUnread);
  await page.evaluate(()=>{ const i=App._notifs.findIndex(n=>n.title.includes('Приглашение')); App.notifGo(i,'srv'); });
- await sleep(600);
+ await waitFor(()=>page.evaluate(()=>{const n=(DB.notifications||[]).find(x=>x.title.includes('Приглашение: E2E совещание уведомлений'));return !!n&&!!n.read_at;}));
  ok('переход к совещанию из уведомления', (await page.evaluate(()=>document.getElementById('drawer-root').textContent)).includes('E2E совещание уведомлений'));
- ok('уведомление отмечено прочитанным', (await page.evaluate(()=>DB.notifUnread))<unreadBefore);
+ ok('уведомление отмечено прочитанным', await page.evaluate(()=>{
+  const n=(DB.notifications||[]).find(x=>x.title.includes('Приглашение: E2E совещание уведомлений'));return !!n&&!!n.read_at;}));
  await page.evaluate(()=>{App.closeDrawer&&App.closeDrawer(true);App.notifs();});
  await sleep(200);
  await page.evaluate(()=>App.notifReadAll());
@@ -280,7 +303,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  ok('реестр: режимы «Регулярные» и «Отменённые»', (await page.$('#mt-tab-series'))!==null && (await page.$('#mt-tab-canc'))!==null);
 
  // создание совещания: связанный проект и еженедельное повторение
- await page.evaluate(()=>document.getElementById('mt-new').click());
+ await clickId('mt-new');
  await sleep(350);
  ok('форма создания: проекты и правило повторения', (await page.$('.mt-prj'))!==null && (await page.$('#mt-freq'))!==null);
  await page.evaluate((d,w)=>{
@@ -316,11 +339,11 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  ok('управление серией: создать, пропустить, состав', (await page.$('#mp-series-gen'))!==null && (await page.$('#mp-series-skip'))!==null && (await page.$('#mp-series-view'))!==null);
 
  // предварительные материалы: документ M09 и ссылка на файл ЛВС
- await page.evaluate(()=>document.getElementById('mp-mat-add').click());
+ await clickId('mp-mat-add');
  await sleep(300);
  ok('окно материала: документ M09 или ссылка', (await page.$('#mat-kind'))!==null && (await page.$('#mat-doc'))!==null);
  await page.evaluate(()=>{document.getElementById('mat-doc').value='d1';document.getElementById('mat-note').value='Материал к рассмотрению';});
- await page.evaluate(()=>document.getElementById('mat-save').click());
+ await clickId('mat-save');
  await sleep(700);
  ok('документ M09 прикреплён как материал', (await txtOf('#mp-mat-n'))==='1' && (await drawerTxt()).includes('Д-001'));
  await page.evaluate(m=>App.meetMatModal(m),planMid);
@@ -331,7 +354,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
   document.getElementById('mat-url').value='\\\\lvs-srv\\share\\smeta.pdf';
  });
  ok('переключение вида материала на ссылку ЛВС', await page.$eval('#mat-link-box',e=>e.style.display!=='none'));
- await page.evaluate(()=>document.getElementById('mat-save').click());
+ await clickId('mat-save');
  await sleep(700);
  ok('ссылка ЛВС прикреплена как материал', (await txtOf('#mp-mat-n'))==='2' && (await drawerTxt()).includes('Смета на сетевом ресурсе'));
  const dlgPlan = d=>d.accept();
@@ -342,16 +365,16 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  ok('материал открепляется от совещания', (await txtOf('#mp-mat-n'))==='1');
 
  // связанные проекты: изменение списка
- await page.evaluate(()=>document.getElementById('mp-prj-edit').click());
+ await clickId('mp-prj-edit');
  await sleep(300);
  await page.evaluate(()=>{document.querySelector('.mpp-chk[value="p2"]').checked=true;});
- await page.evaluate(()=>document.getElementById('mpp-save').click());
+ await clickId('mpp-save');
  await sleep(700);
  ok('список связанных проектов изменён', (await txtOf('#mp-prj-n'))==='2' && (await txtOf('#mp-log-n'))==='1');
 
  // перенос с основанием и пересчётом напоминаний
  const remBefore = await page.evaluate(m=>DB.reminders.filter(r=>r.owner_id===m).map(r=>r.fire_at).sort((a,b)=>a-b),planMid);
- await page.evaluate(()=>document.getElementById('mp-move').click());
+ await clickId('mp-move');
  await sleep(300);
  ok('окно переноса требует основание', (await modalTxt()).includes('Основание переноса'));
  await page.evaluate(d=>{
@@ -359,7 +382,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
   document.getElementById('mv-time').value='12:15';
   document.getElementById('mv-reason').value='Перенос по просьбе заказчика';
  },moveDate);
- await page.evaluate(()=>document.getElementById('mv-go').click());
+ await clickId('mv-go');
  await sleep(800);
  const remAfter = await page.evaluate(m=>DB.reminders.filter(r=>r.owner_id===m).map(r=>r.fire_at).sort((a,b)=>a-b),planMid);
  ok('перенос применён к дате и времени', (await txtOf('#mp-when')).includes('12:15'));
@@ -368,42 +391,42 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
     remAfter.every((v,i)=>v-remBefore[i]===3*864e5+45*6e4), remBefore.length+'/'+remAfter.length);
 
  // отмена и возобновление
- await page.evaluate(()=>document.getElementById('mp-cancel').click());
+ await clickId('mp-cancel');
  await sleep(300);
  await page.evaluate(()=>{document.getElementById('mc-reason').value='Отменено из-за отпуска председателя';});
- await page.evaluate(()=>document.getElementById('mc-go').click());
+ await clickId('mc-go');
  await sleep(800);
  const cancState = await page.evaluate(m=>({st:DB.meetings.find(x=>x.id===m).status,rem:DB.reminders.filter(r=>r.owner_id===m).length}),planMid);
  ok('совещание отменено, напоминания сняты', cancState.st==='Отменено'&&cancState.rem===0, JSON.stringify(cancState));
  ok('отменённое: возобновление вместо переноса', (await page.$('#mp-restore'))!==null && (await page.$('#mp-move'))===null);
- await page.evaluate(()=>document.getElementById('mp-restore').click());
+ await clickId('mp-restore');
  await sleep(300);
  await page.evaluate(d=>{
   document.getElementById('mr-date').value=d;
   document.getElementById('mr-time').value='11:30';
   document.getElementById('mr-reason').value='Возобновлено по решению председателя';
  },moveDate);
- await page.evaluate(()=>document.getElementById('mr-go').click());
+ await clickId('mr-go');
  await sleep(800);
  ok('совещание возобновлено в расписании', (await page.evaluate(m=>DB.meetings.find(x=>x.id===m).status,planMid))==='Запланировано');
  ok('история: проекты, перенос, отмена, возобновление', (await txtOf('#mp-log-n'))==='4');
 
  // расписание серии, генерация дат, состав и пропуск
- await page.evaluate(()=>document.getElementById('mp-rec-edit').click());
+ await clickId('mp-rec-edit');
  await sleep(300);
  ok('окно расписания: периодичность и интервал', (await page.$eval('#rec-freq',e=>e.value))==='weekly' && (await page.$('#rec-save'))!==null);
  await page.evaluate(()=>{document.getElementById('rec-int').value='2';});
- await page.evaluate(()=>document.getElementById('rec-save').click());
+ await clickId('rec-save');
  await waitFor(()=>page.evaluate(m=>(((DB.meetings.find(x=>x.id===m)||{}).recurrence)||{}).interval===2,planMid));
  await sleep(200);
  ok('расписание серии изменено', (await txtOf('#mp-rec')).includes('Каждые 2 нед'));
  const serBefore = await serCount(planMid);
- await page.evaluate(()=>document.getElementById('mp-series-gen').click());
+ await clickId('mp-series-gen');
  await waitFor(async()=>(await serCount(planMid))>serBefore);
  await sleep(200);
  const serAfter = await serCount(planMid);
  ok('генерация ближайших дат не создаёт дублей', serAfter>=serBefore && serAfter<=serBefore+8, serBefore+'→'+serAfter);
- await page.evaluate(()=>document.getElementById('mp-series-view').click());
+ await clickId('mp-series-view');
  await sleep(400);
  ok('состав серии: отдельная карточка на каждую дату', (await page.$$eval('#mp-series-table tbody tr',rs=>rs.length))===serAfter);
  await page.evaluate(()=>App.closeModal(true));
@@ -414,10 +437,10 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
    .sort((a,b)=>a.date<b.date?-1:1);
   return s.length?s[0].date:'';
  },planMid);
- await page.evaluate(()=>document.getElementById('mp-series-skip').click());
+ await clickId('mp-series-skip');
  await sleep(300);
  await page.evaluate(d=>{document.getElementById('sk-date').value=d;document.getElementById('sk-reason').value='Праздничный день';},skipDate);
- await page.evaluate(()=>document.getElementById('sk-go').click());
+ await clickId('sk-go');
  await sleep(900);
  const skipState = await page.evaluate((m,d)=>{
   const r=(DB.meetings.find(x=>x.id===m)||{}).recurrence||{};
@@ -463,7 +486,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  ok('история состава участников на экране', await page.$('#meet-parts-hist')!==null);
 
  // добавление участника из справочника
- await page.evaluate(()=>document.getElementById('mpa-add').click());
+ await clickId('mpa-add');
  await sleep(350);
  ok('форма выбора из справочника сотрудников', (await page.$$('.pa-user')).length>0 && (await page.$('#pa-role'))!==null);
  ok('в форме видны должность и подразделение', (await modalTxt()).includes('Расчётная группа'));
@@ -473,7 +496,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
   document.getElementById('pa-req').checked=true;
   document.getElementById('pa-comment').value='Доклад по бюджету радиолинии';
  });
- await page.evaluate(()=>document.getElementById('pa-save').click());
+ await clickId('pa-save');
  await sleep(900);
  ok('участник добавлен в состав', (await txtOf('#mpa-n'))==='4' && (await page.$('#mpa-row-u6'))!==null);
  ok('роль и обязательность сохранены', (await page.$eval('#mpa-row-u6',e=>e.textContent)).includes('Докладчик') &&
@@ -485,21 +508,21 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await sleep(350);
  ok('окно приглашения', (await page.$('#pi-note'))!==null && (await page.$$('.pi-chk')).length===4);
  await page.evaluate(()=>{document.getElementById('pi-note').value='Подготовьте расчёт к совещанию';});
- await page.evaluate(()=>document.getElementById('pi-save').click());
+ await clickId('pi-save');
  await sleep(900);
  ok('приглашение направлено', (await txtOf('#mpa-inv'))==='4' && (await page.$eval('#mpa-row-u6',e=>e.textContent)).includes('Направлено'));
  await page.evaluate(()=>document.querySelector('#mpa-row-u6 .mpa-ans').click());
  await sleep(350);
  ok('окно ответа на приглашение', (await page.$('#pr-st'))!==null && (await modalTxt()).includes('Подтверждение участия'));
  await page.evaluate(()=>{document.getElementById('pr-st').value='Подтверждено';document.getElementById('pr-note').value='Буду лично';});
- await page.evaluate(()=>document.getElementById('pr-save').click());
+ await clickId('pr-save');
  await sleep(900);
  ok('ответ участника зарегистрирован', (await txtOf('#mpa-ans')).startsWith('1 /') && (await page.$eval('#mpa-row-u6',e=>e.textContent)).includes('Подтверждено'));
  ok('свой ответ доступен участнику', await page.$('#mpa-my')!==null);
- await page.evaluate(()=>document.getElementById('mpa-my').click());
+ await clickId('mpa-my');
  await sleep(300);
  await page.evaluate(()=>{document.getElementById('pr-st').value='Требует уточнения';document.getElementById('pr-note').value='Уточните время начала';});
- await page.evaluate(()=>document.getElementById('pr-save').click());
+ await clickId('pr-save');
  await sleep(900);
  ok('ответ «Требует уточнения» зарегистрирован', (await txtOf('#mpa-ans')).endsWith('/ 1'));
 
@@ -508,7 +531,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await sleep(300);
  ok('окно изменения сведений участника', (await page.$('#pe-role'))!==null && (await page.$('#pe-req'))!==null);
  await page.evaluate(()=>{document.getElementById('pe-role').value='Эксперт';});
- await page.evaluate(()=>document.getElementById('pe-save').click());
+ await clickId('pe-save');
  await sleep(900);
  ok('роль участника изменена', (await page.$eval('#mpa-row-u6',e=>e.textContent)).includes('Эксперт'));
 
@@ -533,7 +556,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
   await page.evaluate(u=>document.querySelector('#mpa-row-'+u+' .mpa-att').click(),uid_);
   await sleep(300);
   await page.evaluate(s=>{document.getElementById('pt-st').value=s;},st);
-  await page.evaluate(()=>document.getElementById('pt-save').click());
+  await clickId('pt-save');
   await sleep(800);
  }
  ok('фактическое участие отмечено по всем участникам', (await txtOf('#mpa-att'))==='3 / 1 / 0', await txtOf('#mpa-att'));
@@ -541,7 +564,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
 
  // массовая операция с подтверждением
  const dlgPt = d=>{ d.accept().catch(()=>{}); };
- await page.evaluate(()=>document.getElementById('mpa-bulk').click());
+ await clickId('mpa-bulk');
  await sleep(350);
  ok('окно массовой операции', (await page.$('#pb-kind'))!==null && (await page.$$('.pb-chk')).length===4);
  await page.evaluate(()=>{
@@ -558,11 +581,11 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  ok('комментарий массовой операции применён', (await page.$eval('#mpa-row-u5',e=>e.textContent)).includes('Вернулся с объекта'));
 
  // регистрация фактического состава
- await page.evaluate(()=>document.getElementById('mpa-actual-btn').click());
+ await clickId('mpa-actual-btn');
  await sleep(350);
  ok('окно регистрации фактического состава', (await page.$('#pac-note'))!==null && (await modalTxt()).includes('Участвовали'));
  await page.evaluate(()=>{document.getElementById('pac-note').value='Состав зафиксирован секретарём';});
- await page.evaluate(()=>document.getElementById('pac-save').click());
+ await clickId('pac-save');
  await sleep(1000);
  ok('фактический состав зарегистрирован', (await txtOf('#mpa-actual')).includes('зарегистрирован'), await txtOf('#mpa-actual'));
 
@@ -576,7 +599,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await page.evaluate(m=>App.partAdd(m),ptMid);
  await sleep(300);
  await page.evaluate(()=>{document.querySelector('.pa-user[value="u4"]').checked=true;});
- await page.evaluate(()=>document.getElementById('pa-save').click());
+ await clickId('pa-save');
  await sleep(900);
  ok('ещё один участник добавлен', (await txtOf('#mpa-n'))==='5');
  page.on('dialog',dlgPt);
@@ -622,7 +645,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  ok('история повестки на экране', await page.$('#meet-agenda-hist')!==null);
 
  // добавление вопроса со всеми полями §2.6 / MTG-06 9.2
- await page.evaluate(()=>document.getElementById('ma-add').click());
+ await clickId('ma-add');
  await sleep(350);
  ok('форма вопроса: полный состав полей', (await page.$('#ag-title'))!==null && (await page.$('#ag-content'))!==null &&
     (await page.$('#ag-rep'))!==null && (await page.$('#ag-prep'))!==null && (await page.$('#ag-dur'))!==null &&
@@ -644,7 +667,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
   if(st.options.length>1)st.value=st.options[1].value;
   const t=document.querySelector('.ag-task'); if(t)t.checked=true;
  });
- await page.evaluate(()=>document.getElementById('ag-save').click());
+ await clickId('ag-save');
  await sleep(900);
  const ag1 = await page.evaluate(m=>{const a=(DB.meetings.find(x=>x.id===m).agenda||[])[0];return a?{id:a.id,n:a.n,st:a.status,dur:a.durationMin,prj:a.projectId,tasks:a.taskIds,risk:a.riskId,prep:a.prep}:null;},agMid);
  ok('вопрос добавлен в повестку', !!ag1 && ag1.n===1, JSON.stringify(ag1));
@@ -658,7 +681,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
   await page.evaluate(m=>App.agendaAdd(m),agMid);
   await sleep(250);
   await page.evaluate((t,d)=>{document.getElementById('ag-title').value=t;document.getElementById('ag-dur').value=String(d);document.getElementById('ag-rep').value='u5';},t,dur);
-  await page.evaluate(()=>document.getElementById('ag-save').click());
+  await clickId('ag-save');
   await sleep(700);
  }
  ok('в повестке три вопроса', (await txtOf('#ma-n'))==='3' && (await txtOf('#ma-min')).includes('50 мин'));
@@ -668,10 +691,10 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await sleep(350);
  ok('карточка вопроса MTG-06 9.2', (await page.$('#ag-card'))!==null && (await modalTxt()).includes('Ответственный за подготовку'));
  ok('в карточке видны связи и история', (await modalTxt()).includes('Связанные задачи') && (await page.$('#ag-hist'))!==null);
- await page.evaluate(()=>document.getElementById('agc-edit').click());
+ await clickId('agc-edit');
  await sleep(300);
  await page.evaluate(()=>{document.getElementById('ag-dur').value='30';});
- await page.evaluate(()=>document.getElementById('ag-save').click());
+ await clickId('ag-save');
  await sleep(800);
  ok('вопрос изменён через карточку', (await txtOf('#ma-min')).includes('55 мин'), await txtOf('#ma-min'));
 
@@ -689,7 +712,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await sleep(300);
  ok('окно перемещения на позицию', (await page.$('#agp-to'))!==null && (await modalTxt()).includes('ссылки решений и поручений'));
  await page.evaluate(()=>{document.getElementById('agp-to').value='3';});
- await page.evaluate(()=>document.getElementById('agp-save').click());
+ await clickId('agp-save');
  await sleep(800);
  ok('вопрос перемещён на указанную позицию', (await agOrder())[2]===ord0[0]);
  ok('изменение порядка сохранено в истории', (await page.$eval('#meet-agenda-hist',e=>e.textContent)).includes('Изменён порядок'));
@@ -699,7 +722,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await sleep(350);
  ok('окно материалов вопроса', (await page.$('#agm-kind'))!==null && (await modalTxt()).includes('фиксируется конкретная версия'));
  await page.evaluate(()=>{document.getElementById('agm-doc').value='d1';document.getElementById('agm-note').value='Расчёт к вопросу';});
- await page.evaluate(()=>document.getElementById('agm-save').click());
+ await clickId('agm-save');
  await sleep(900);
  ok('документ M09 прикреплён к вопросу', (await txtOf('#ma-mat'))==='1' && (await modalTxt()).includes('версия'));
  const agDocV = await page.evaluate(m=>{const a=DB.meetings.find(x=>x.id===m).agenda.find(x=>(x.materials||[]).length);return a.materials[0].docV;},agMid);
@@ -711,7 +734,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await page.evaluate(()=>{document.getElementById('agm-kind').value='link';App.agendaMatKind();
   document.getElementById('agm-name').value='Протокол измерений';document.getElementById('agm-url').value='\\\\lvs-srv\\share\\izmer.pdf';});
  ok('переключение вида материала на ссылку ЛВС', await page.$eval('#agm-link-box',e=>e.style.display!=='none'));
- await page.evaluate(()=>document.getElementById('agm-save').click());
+ await clickId('agm-save');
  await sleep(900);
  ok('ссылка ЛВС прикреплена к вопросу', (await txtOf('#ma-mat'))==='2');
  const dlgAg = d=>{ d.accept().catch(()=>{}); };
@@ -729,7 +752,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  const agStOpts = await page.$$eval('#ags-st option',os=>os.map(o=>o.value));
  ok('переходы статусов ограничены правилами', agStOpts.includes('Рассматривается') && !agStOpts.includes('Перенесён'), agStOpts.join(','));
  await page.evaluate(()=>{document.getElementById('ags-st').value='Рассматривается';App.agendaStKind();});
- await page.evaluate(()=>document.getElementById('ags-save').click());
+ await clickId('ags-save');
  await sleep(800);
  ok('вопрос переведён в «Рассматривается»', (await drawerTxt()).includes('Рассматривается'));
  await page.evaluate(()=>document.querySelector('.ma-st').click());
@@ -737,7 +760,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await page.evaluate(()=>{document.getElementById('ags-st').value='Рассмотрен';App.agendaStKind();
   document.getElementById('ags-fact').value='Корректировка алгоритма утверждена';});
  ok('поле фактического результата показано', await page.$eval('#ags-fact-box',e=>e.style.display!=='none'));
- await page.evaluate(()=>document.getElementById('ags-save').click());
+ await clickId('ags-save');
  await sleep(800);
  ok('вопрос рассмотрен с фактическим результатом', (await page.evaluate(m=>DB.meetings.find(x=>x.id===m).agenda[0].status,agMid))==='Рассмотрен');
  ok('фактический результат сохранён', (await page.evaluate(m=>DB.meetings.find(x=>x.id===m).agenda[0].fact,agMid)).includes('утверждена'));
@@ -759,7 +782,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await page.evaluate(()=>{document.getElementById('ags-st').value='Снят с рассмотрения';App.agendaStKind();});
  ok('основание снятия с рассмотрения запрашивается', await page.$eval('#ags-reason-box',e=>e.style.display!=='none'));
  await page.evaluate(()=>{document.getElementById('ags-reason').value='Вопрос снят по решению председателя';});
- await page.evaluate(()=>document.getElementById('ags-save').click());
+ await clickId('ags-save');
  await sleep(800);
  ok('вопрос снят с рассмотрения', (await page.evaluate(m=>DB.meetings.find(x=>x.id===m).agenda[2].status,agMid))==='Снят с рассмотрения');
 
@@ -777,15 +800,15 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await sleep(300);
  await page.evaluate(()=>{document.getElementById('ag-title').value='Готовность проектной документации';
   document.getElementById('ag-rep').value='u3';document.getElementById('ag-dur').value='20';});
- await page.evaluate(()=>document.getElementById('ag-save').click());
+ await clickId('ag-save');
  await sleep(800);
  ok('кнопка переноса нерассмотренных', await page.$('#ma-carry')!==null);
- await page.evaluate(()=>document.getElementById('ma-carry').click());
+ await clickId('ma-carry');
  await sleep(350);
  ok('окно переноса: получатель и основание', (await page.$('#agc-target'))!==null && (await page.$('#agc-reason'))!==null && (await page.$$('.agc-chk')).length>0);
  await page.evaluate(t=>{document.getElementById('agc-target').value=t;App.agendaCarryKind();
   document.getElementById('agc-reason').value='Не хватило времени совещания';},agTarget);
- await page.evaluate(()=>document.getElementById('agc-save').click());
+ await clickId('agc-save');
  await sleep(1000);
  const agCarry = await page.evaluate((m,t)=>{
   const src=DB.meetings.find(x=>x.id===m), dst=DB.meetings.find(x=>x.id===t);
@@ -799,15 +822,15 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await page.evaluate(m=>App.agendaAdd(m),agMid);
  await sleep(300);
  await page.evaluate(()=>{document.getElementById('ag-title').value='Вопрос для нового совещания';document.getElementById('ag-rep').value='u3';});
- await page.evaluate(()=>document.getElementById('ag-save').click());
+ await clickId('ag-save');
  await sleep(800);
- await page.evaluate(()=>document.getElementById('ma-carry').click());
+ await clickId('ma-carry');
  await sleep(350);
  await page.evaluate(d=>{document.getElementById('agc-target').value='new';App.agendaCarryKind();
   document.getElementById('agc-date').value=d;document.getElementById('agc-time').value='11:00';
   document.getElementById('agc-reason').value='Продолжение на следующей неделе';},agDate(14));
  ok('режим создания нового совещания', await page.$eval('#agc-new-box',e=>e.style.display!=='none'));
- await page.evaluate(()=>document.getElementById('agc-save').click());
+ await clickId('agc-save');
  await sleep(1100);
  const agNew = await page.evaluate(d=>{const m=DB.meetings.find(x=>x.date===d&&x.time==='11:00'&&/перенесённые вопросы/.test(x.title));
   return m?{code:m.code,n:(m.agenda||[]).length,from:((m.agenda||[])[0]||{}).carryFrom}:null;},agDate(14));
@@ -845,7 +868,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  ok('вкладка «Протокол»: блок согласования', (await protTxt()).includes('Согласование протокола'));
  ok('исходный статус «Черновик»', (await protTxt()).includes('Черновик'));
  ok('кнопка настройки маршрута', await page.$('#pr-route-btn')!==null);
- await page.evaluate(()=>document.getElementById('pr-route-btn').click());
+ await clickId('pr-route-btn');
  await sleep(300);
  ok('окно маршрута открыто', (await page.evaluate(()=>document.getElementById('modal-root').textContent)).includes('Маршрут согласования протокола'));
  await page.evaluate(m=>App.protRouteDefault(m),pmid);
@@ -857,36 +880,36 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await page.evaluate(()=>App.protRouteDel(2));
  await sleep(200);
  ok('шаг маршрута удаляется', await page.evaluate(()=>App._pr.length===2));
- await page.evaluate(()=>document.getElementById('pr-route-save').click());
+ await clickId('pr-route-save');
  await sleep(700);
  ok('маршрут сохранён на сервере', await page.evaluate(m=>{const x=DB.meetings.find(y=>y.id===m);return x.protocol.route.length===2;},pmid));
  ok('таблица маршрута отрисована', await page.evaluate(()=>document.querySelectorAll('#pr-route tbody tr').length===2));
- await page.evaluate(()=>document.getElementById('pr-send').click());
+ await clickId('pr-send');
  await sleep(250);
  await page.evaluate(()=>{document.getElementById('pr-note').value='E2E направление';});
- await page.evaluate(()=>document.getElementById('pr-send-go').click());
+ await clickId('pr-send-go');
  await sleep(800);
  ok('статус «Направлен на согласование»', (await protTxt()).includes('Направлен на согласование'));
  ok('дата направления зарегистрирована', await page.evaluate(m=>{const x=DB.meetings.find(y=>y.id===m);return !!x.protocol.sentAt;},pmid));
  ok('кнопки результата согласования доступны', await page.evaluate(()=>!!document.getElementById('pr-agree')&&!!document.getElementById('pr-rework')));
  await shot('shot_protocol_route.png');
- await page.evaluate(()=>document.getElementById('pr-rework').click());
+ await clickId('pr-rework');
  await sleep(250);
- await page.evaluate(()=>document.getElementById('pr-rework-go').click());
+ await clickId('pr-rework-go');
  await sleep(300);
  ok('замечания без текста не принимаются', (await page.evaluate(()=>document.getElementById('toasts').textContent)).includes('Замечания должны содержать текст'));
  await page.evaluate(()=>{document.getElementById('pr-cmt').value='E2E замечание к протоколу';});
- await page.evaluate(()=>document.getElementById('pr-rework-go').click());
+ await clickId('pr-rework-go');
  await sleep(800);
  ok('статус «На доработке»', (await protTxt()).includes('На доработке'));
  ok('замечание показано в истории отметок', (await protTxt()).includes('E2E замечание к протоколу'));
  await page.evaluate(m=>App.protSend(m),pmid);
  await sleep(250);
- await page.evaluate(()=>document.getElementById('pr-send-go').click());
+ await clickId('pr-send-go');
  await sleep(800);
- await page.evaluate(()=>document.getElementById('pr-agree').click());
+ await clickId('pr-agree');
  await sleep(250);
- await page.evaluate(()=>document.getElementById('pr-agree-go').click());
+ await clickId('pr-agree-go');
  await sleep(800);
  ok('секретарь согласовал в интерфейсе', await page.evaluate(m=>{const x=DB.meetings.find(y=>y.id===m);return x.protocol.route[0].state==='Согласовано';},pmid));
  ok('очередь передана председателю', await page.evaluate(m=>{const r=DB.meetings.find(y=>y.id===m).protocol.route;return r[0].state==='Согласовано'&&r[1].state==='Ожидает';},pmid));
@@ -979,7 +1002,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  ok('предупреждение о повторном создании', (await page.evaluate(()=>document.getElementById('modal-root').textContent)).includes('уже создано поручение'));
  const dlg2 = async d=>{ await d.accept(); };
  page.on('dialog',dlg2);
- await page.evaluate(()=>document.getElementById('dr-save').click());
+ await clickId('dr-save');
  await waitFor(async()=>await page.evaluate(m=>DB.meetings.find(x=>x.id===m).decisions[0].taskIds.length===2,dmid), 15000);
  page.off('dialog',dlg2);
  ok('второе поручение создано после подтверждения', await page.evaluate(m=>DB.meetings.find(x=>x.id===m).decisions[0].taskIds.length===2,dmid));
@@ -1017,13 +1040,13 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  ok('вкладка «Поручение» в карточке задачи', await page.$('#dir-card')!==null);
  const dirTxt = await page.evaluate(()=>document.getElementById('drawer-root').textContent);
  ok('карточка поручения §17 и реквизиты §17.1', dirTxt.includes('Карточка поручения')&&dirTxt.includes('Основные сведения'));
- await page.evaluate(()=>document.getElementById('dir-extend-btn').click());
+ await clickId('dir-extend-btn');
  await sleep(350);
  await page.evaluate(()=>{
   document.getElementById('dir-due').value=new Date(Date.now()+20*864e5).toISOString().slice(0,10);
   document.getElementById('dir-reason').value='E2E продление по решению председателя';
  });
- await page.evaluate(()=>document.getElementById('dir-extend-go').click());
+ await clickId('dir-extend-go');
  await sleep(1000);
  await page.evaluate(t=>{App.f.dirTab='history';openTask(t);},rtid);
  await sleep(450);
@@ -1032,9 +1055,9 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  ok('основание продления показано', afterExt.includes('E2E продление по решению председателя'));
  await page.evaluate(t=>{App.f.dirTab='main';openTask(t);},rtid);
  await sleep(400);
- await page.evaluate(()=>document.getElementById('dir-attach-btn').click());
+ await clickId('dir-attach-btn');
  await sleep(350);
- await page.evaluate(()=>document.getElementById('dir-attach-go').click());
+ await clickId('dir-attach-go');
  await sleep(900);
  await page.evaluate(t=>{App.f.dirTab='docs';openTask(t);},rtid);
  await sleep(450);
@@ -1042,7 +1065,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await page.evaluate(t=>{App.f.dirTab='main';openTask(t);},rtid);
  await sleep(450);
  await page.evaluate(()=>{document.getElementById('dir-result').value='E2E результат поручения';document.getElementById('dir-prog').value='60';});
- await page.evaluate(()=>document.getElementById('dir-save').click());
+ await clickId('dir-save');
  await sleep(900);
  ok('результат поручения сохранён', await page.evaluate(t=>DB.tasks.find(x=>x.id===t).result==='E2E результат поручения',rtid));
  await shot('shot_directive_card.png');
@@ -1059,10 +1082,10 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await page.evaluate(t=>{App.f.taskTab='dir';App.f.dirTab='main';openTask(t);},rtid);
  await sleep(400);
  ok('кнопка приёмки доступна руководителю', await page.$('#dir-accept-btn')!==null);
- await page.evaluate(()=>document.getElementById('dir-accept-btn').click());
+ await clickId('dir-accept-btn');
  await sleep(350);
  await page.evaluate(()=>{document.getElementById('dir-acc-cmt').value='E2E решение исполнено и принято';});
- await page.evaluate(()=>document.getElementById('dir-accept-go').click());
+ await clickId('dir-accept-go');
  await sleep(1000);
  await page.evaluate(t=>{App.f.dirTab='review';openTask(t);},rtid);
  await sleep(450);
@@ -1102,12 +1125,12 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
     ['Дата постановки','Проверяющий','Прогресс','Просрочка'].every(x=>h17.includes(x)), h17);
  ok('представления-фильтры §16.3 на экране',
     await page.evaluate(()=>['all','mine','dept','overdue','review','returned','closed'].every(k=>!!document.getElementById('drf-view-'+k))));
- await page.evaluate(()=>document.getElementById('drf-view-mine').click()); await sleep(400);
+ await clickId('drf-view-mine'); await sleep(400);
  ok('представление «Мои поручения» применено', await page.evaluate(()=>App.f.mt.df.view==='mine'));
- await page.evaluate(()=>document.getElementById('drf-view-overdue').click()); await sleep(450);
+ await clickId('drf-view-overdue'); await sleep(450);
  ok('представление «Просроченные» — только просроченные',
     await page.evaluate(()=>[...document.querySelectorAll('#dir-registry tbody tr')].every(tr=>tr.textContent.includes('дн'))));
- await page.evaluate(()=>document.getElementById('drf-view-all').click()); await sleep(400);
+ await clickId('drf-view-all'); await sleep(400);
  await shot('shot_mtg13_registry.png');
  // ---- исполнитель: фиксация исполнения §17.3 ----
  await page.evaluate(()=>{App.closeDrawer();App.closeModal(true);App.logout();});
@@ -1123,60 +1146,60 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
     await page.evaluate(()=>['main','exec','results','docs','review','history'].every(k=>!!document.getElementById('dct-'+k))));
  ok('вкладка «Основные сведения»: ожидаемый результат и проверяющий',
     await page.evaluate(()=>!!document.getElementById('dir-expected')&&!!document.getElementById('dir-checker')));
- await page.evaluate(()=>document.getElementById('dct-exec').click()); await sleep(450);
+ await clickId('dct-exec'); await sleep(450);
  ok('вкладка «Исполнение»: восемь действий §17.3',
     await page.evaluate(()=>['dir-take-btn','dir-plan-btn','dir-work-btn','dir-cmt-btn','dir-res-btn','dir-submit-btn','dir-resched-btn','dir-obst-btn'].every(k=>!!document.getElementById(k))));
- await page.evaluate(()=>document.getElementById('dir-take-btn').click()); await sleep(900);
+ await clickId('dir-take-btn'); await sleep(900);
  ok('поручение принято исполнителем (§16.4)',
     await page.evaluate(t=>dirStatus(DB.tasks.find(x=>x.id===t))==='Принято исполнителем',d17.tid));
- await page.evaluate(()=>document.getElementById('dir-plan-btn').click()); await sleep(350);
+ await clickId('dir-plan-btn'); await sleep(350);
  await page.evaluate(()=>{document.getElementById('dir-plan-txt').value='Собрать протоколы | '+new Date(Date.now()+2*864e5).toISOString().slice(0,10)+'\nСвести отчёт | '+new Date(Date.now()+4*864e5).toISOString().slice(0,10)+' | +';});
- await page.evaluate(()=>document.getElementById('dir-plan-go').click()); await sleep(900);
+ await clickId('dir-plan-go'); await sleep(900);
  ok('план выполнения сохранён и показан',
     (await page.evaluate(()=>(document.getElementById('dir-plan-card')||{}).textContent||'')).includes('(1/2)'));
- await page.evaluate(()=>document.getElementById('dir-work-btn').click()); await sleep(350);
+ await clickId('dir-work-btn'); await sleep(350);
  await page.evaluate(()=>{document.getElementById('dir-work-txt').value='E2E собраны протоколы измерений';document.getElementById('dir-work-prog').value='40';});
- await page.evaluate(()=>document.getElementById('dir-work-go').click()); await sleep(900);
+ await clickId('dir-work-go'); await sleep(900);
  ok('ход работ зафиксирован, поручение в работе',
     await page.evaluate(t=>{const x=DB.tasks.find(y=>y.id===t);return x.progress===40&&dirStatus(x)==='В работе';},d17.tid));
- await page.evaluate(()=>document.getElementById('dir-cmt-btn').click()); await sleep(350);
+ await clickId('dir-cmt-btn'); await sleep(350);
  await page.evaluate(()=>{document.getElementById('dir-cmt-txt').value='E2E комментарий исполнителя';});
- await page.evaluate(()=>document.getElementById('dir-cmt-go').click()); await sleep(900);
+ await clickId('dir-cmt-go'); await sleep(900);
  ok('комментарий показан в карточке',
     (await page.evaluate(()=>(document.getElementById('dir-cmt-card')||{}).textContent||'')).includes('E2E комментарий исполнителя'));
- await page.evaluate(()=>document.getElementById('dir-obst-btn').click()); await sleep(350);
+ await clickId('dir-obst-btn'); await sleep(350);
  await page.evaluate(()=>{document.getElementById('dir-obst-txt').value='E2E задержка данных лаборатории';});
- await page.evaluate(()=>document.getElementById('dir-obst-go').click()); await sleep(900);
+ await clickId('dir-obst-go'); await sleep(900);
  ok('препятствие зарегистрировано',
     await page.evaluate(t=>!!(DB.tasks.find(x=>x.id===t).directive||{}).obstacle,d17.tid));
- await page.evaluate(()=>document.getElementById('dir-obst-clear').click()); await sleep(900);
+ await clickId('dir-obst-clear'); await sleep(900);
  ok('препятствие снято',
     await page.evaluate(t=>!(DB.tasks.find(x=>x.id===t).directive||{}).obstacle,d17.tid));
- await page.evaluate(()=>document.getElementById('dir-resched-btn').click()); await sleep(350);
+ await clickId('dir-resched-btn'); await sleep(350);
  await page.evaluate(()=>{document.getElementById('dir-rs-due').value=new Date(Date.now()+14*864e5).toISOString().slice(0,10);
   document.getElementById('dir-rs-reason').value='E2E задержка исходных данных';});
- await page.evaluate(()=>document.getElementById('dir-rs-go').click()); await sleep(900);
+ await clickId('dir-rs-go'); await sleep(900);
  ok('запрос переноса направлен, срок не изменён',
     await page.evaluate(t=>{const x=DB.tasks.find(y=>y.id===t);return (x.directive.reschedule||[]).length===1&&x.end!==x.directive.reschedule[0].to;},d17.tid));
- await page.evaluate(()=>document.getElementById('dir-res-btn').click()); await sleep(350);
+ await clickId('dir-res-btn'); await sleep(350);
  await page.evaluate(()=>{document.getElementById('dir-res-txt').value='E2E комплект отчётности подготовлен';
   document.getElementById('dir-res-cmt').value='E2E комплект передан РП';});
- await page.evaluate(()=>document.getElementById('dir-res-go').click()); await sleep(900);
+ await clickId('dir-res-go'); await sleep(900);
  ok('результат исполнения зафиксирован',
     await page.evaluate(t=>DB.tasks.find(x=>x.id===t).result==='E2E комплект отчётности подготовлен',d17.tid));
- await page.evaluate(()=>document.getElementById('dir-submit-btn').click()); await sleep(350);
- await page.evaluate(()=>document.getElementById('dir-submit-go').click()); await sleep(900);
+ await clickId('dir-submit-btn'); await sleep(350);
+ await clickId('dir-submit-go'); await sleep(900);
  ok('без подтверждающих материалов на проверку не направляется (§17.4)',
     await page.evaluate(t=>dirStatus(DB.tasks.find(x=>x.id===t))!=='На проверке',d17.tid));
  await page.evaluate(()=>App.closeModal(true)); await sleep(250);
  await page.evaluate(t=>{App.f.dirTab='docs';openTask(t);},d17.tid); await sleep(500);
- await page.evaluate(()=>document.getElementById('dir-attach2-btn').click()); await sleep(400);
- await page.evaluate(()=>document.getElementById('dir-attach-go').click()); await sleep(900);
+ await clickId('dir-attach2-btn'); await sleep(400);
+ await clickId('dir-attach-go'); await sleep(900);
  ok('подтверждающий документ приложен на вкладке «Документы»',
     (await page.evaluate(()=>document.getElementById('drawer-root').textContent)).includes('выполнение (1)'));
  await page.evaluate(t=>{App.f.dirTab='exec';openTask(t);},d17.tid); await sleep(500);
- await page.evaluate(()=>document.getElementById('dir-submit-btn').click()); await sleep(350);
- await page.evaluate(()=>document.getElementById('dir-submit-go').click()); await sleep(1000);
+ await clickId('dir-submit-btn'); await sleep(350);
+ await clickId('dir-submit-go'); await sleep(1000);
  ok('поручение направлено на проверку (§16.4)',
     await page.evaluate(t=>dirStatus(DB.tasks.find(x=>x.id===t))==='На проверке',d17.tid));
  await shot('shot_mtg14_exec.png');
@@ -1198,30 +1221,30 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await page.evaluate(t=>{App.f.taskTab='dir';App.f.dirTab='exec';openTask(t);},d17.tid);
  await sleep(600);
  ok('руководителю доступно рассмотрение переноса срока', await page.$('#dir-resched-decide-rs1')!==null);
- await page.evaluate(()=>document.getElementById('dir-resched-decide-rs1').click()); await sleep(400);
- await page.evaluate(()=>document.getElementById('dir-rs-decide-go').click()); await sleep(1000);
+ await clickId('dir-resched-decide-rs1'); await sleep(400);
+ await clickId('dir-rs-decide-go'); await sleep(1000);
  ok('перенос срока разрешён, первоначальный срок сохранён',
     await page.evaluate(t=>{const d=DB.tasks.find(x=>x.id===t).directive;return d.reschedule[0].state==='Разрешено'&&!!d.originalDue&&(d.dueHistory||[]).length===1;},d17.tid));
  await page.evaluate(t=>{App.f.dirTab='review';openTask(t);},d17.tid2); await sleep(500);
  ok('вкладка «Проверка»: кнопка проверки результата', await page.$('#dir-review-btn')!==null);
- await page.evaluate(()=>document.getElementById('dir-review-btn').click()); await sleep(350);
+ await clickId('dir-review-btn'); await sleep(350);
  await page.evaluate(()=>{document.getElementById('dir-rev-verdict').value='На доработку';});
- await page.evaluate(()=>document.getElementById('dir-rev-go').click()); await sleep(800);
+ await clickId('dir-rev-go'); await sleep(800);
  ok('возврат без замечаний отклоняется (§17.4)', await page.$('#dir-rev-go')!==null);
  await page.evaluate(()=>{document.getElementById('dir-rev-cmt').value='E2E не хватает подписи РП';});
- await page.evaluate(()=>document.getElementById('dir-rev-go').click()); await sleep(1000);
+ await clickId('dir-rev-go'); await sleep(1000);
  ok('поручение возвращено на доработку с замечаниями',
     await page.evaluate(t=>dirStatus(DB.tasks.find(x=>x.id===t))==='Возвращено на доработку',d17.tid2));
  await page.evaluate(t=>{App.f.dirTab='review';openTask(t);},d17.tid); await sleep(500);
- await page.evaluate(()=>document.getElementById('dir-review-btn').click()); await sleep(350);
+ await clickId('dir-review-btn'); await sleep(350);
  await page.evaluate(()=>{document.getElementById('dir-rev-cmt').value='E2E комплект соответствует критериям';});
- await page.evaluate(()=>document.getElementById('dir-rev-go').click()); await sleep(1000);
+ await clickId('dir-rev-go'); await sleep(1000);
  ok('результат принят проверяющим — состояние «Исполнено»',
     await page.evaluate(t=>dirStatus(DB.tasks.find(x=>x.id===t))==='Исполнено',d17.tid));
  ok('кнопка закрытия поручения доступна', await page.$('#dir-close-btn')!==null);
- await page.evaluate(()=>document.getElementById('dir-close-btn').click()); await sleep(350);
+ await clickId('dir-close-btn'); await sleep(350);
  await page.evaluate(()=>{document.getElementById('dir-close-cmt').value='E2E поручение закрыто';});
- await page.evaluate(()=>document.getElementById('dir-close-go').click()); await sleep(1000);
+ await clickId('dir-close-go'); await sleep(1000);
  ok('поручение закрыто — состояние «Закрыто» (§16.4)',
     await page.evaluate(t=>dirStatus(DB.tasks.find(x=>x.id===t))==='Закрыто',d17.tid));
  await page.evaluate(t=>{App.f.dirTab='history';openTask(t);},d17.tid); await sleep(500);
@@ -1272,29 +1295,29 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  ok('в ганте нет NaN-координат', !(await page.evaluate(()=>document.getElementById('gsvg').innerHTML)).includes('NaN'));
  await page.evaluate(()=>{nav('meetings');App.f.mt=App.f.mt||{};App.f.mt.tab='ctl';renderView();});
  await sleep(700);
- await page.evaluate(()=>document.getElementById('dck-noAssignee').click());
- await sleep(400);
+ await clickId('dck-noAssignee');
+ await waitFor(()=>page.evaluate(()=>App.f.mt.cf.check==='noAssignee'&&App.dirCtl&&App.dirCtl.rows.every(r=>(r.issues||[]).includes('noAssignee'))));
  ok('отбор по категории отклонения применён', await page.evaluate(()=>App.f.mt.cf.check==='noAssignee'));
  ok('в таблице только выбранная категория', await page.evaluate(()=>[...document.querySelectorAll('#dir-control tbody tr')].every(tr=>tr.textContent.includes('Без исполнителя'))));
- await page.evaluate(()=>document.getElementById('dck-noAssignee').click());
- await sleep(400);
+ await clickId('dck-noAssignee');
+ await waitFor(()=>page.evaluate(()=>!App.f.mt.cf.check&&!!App.dirCtl));
  ok('повторное нажатие снимает отбор', await page.evaluate(()=>App.f.mt.cf.check===''));
- ok('руководителю доступна рассылка контроля', await page.$('#dir-ctl-run')!==null);
+ ok('руководителю доступна рассылка контроля', await hasId('dir-ctl-run'));
  ok('руководителю недоступна системная настройка', await page.$('#dir-ctl-cfg')===null);
- await page.evaluate(()=>document.getElementById('dir-ctl-run').click());
+ await clickId('dir-ctl-run');
  await sleep(1200);
  ok('контроль выполнен и рассылка отправлена', (await page.evaluate(()=>document.getElementById('toasts').textContent)).includes('Контроль сроков выполнен'));
- await page.evaluate(()=>document.getElementById('dir-ctl-refresh').click());
+ await clickId('dir-ctl-refresh');
  await sleep(700);
  ok('обновление данных контроля работает', await page.$('#dir-control')!==null);
 
  await gcNow(); console.log('== M16 §2.11.2: отчётность по поручениям ==');
  await page.evaluate(()=>{App.f.mt=App.f.mt||{};App.f.mt.tab='rep';App.dirRep=null;renderView();});
- await sleep(500);
+ await waitFor(()=>page.$('#drp-kind'));
  ok('режим «Отчётность» открыт', await page.$('#drp-kind')!==null);
  const repKinds = await page.evaluate(()=>[...document.querySelectorAll('#drp-kind option')].map(o=>o.value));
  ok('семь видов отчётов в списке', repKinds.length===7&&['registry','overdue','assignees','meetings','projects','period','unfulfilled'].every(k=>repKinds.includes(k)), repKinds.join(','));
- await page.evaluate(()=>document.getElementById('drp-go').click());
+ await clickId('drp-go');
  await sleep(900);
  ok('реестр всех поручений сформирован', await page.$('#dir-rep-table')!==null);
  const repTxt = await page.evaluate(()=>document.getElementById('view').textContent);
@@ -1302,25 +1325,25 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await shot('shot_dir_report.png');
  await page.evaluate(()=>{const el=document.getElementById('drp-kind');el.value='overdue';el.dispatchEvent(new Event('change'));});
  await sleep(400);
- await page.evaluate(()=>document.getElementById('drp-go').click());
+ await clickId('drp-go');
  await sleep(900);
  ok('перечень просроченных поручений сформирован', (await page.evaluate(()=>document.querySelector('#dir-rep-table thead').textContent)).includes('Просрочка'));
  await page.evaluate(()=>{const el=document.getElementById('drp-kind');el.value='period';el.dispatchEvent(new Event('change'));});
  await sleep(400);
  ok('для отчёта за период задаются даты', await page.$('#drp-from')!==null&&await page.$('#drp-to')!==null);
- await page.evaluate(()=>document.getElementById('drp-go').click());
+ await clickId('drp-go');
  await sleep(900);
  ok('отчёт по исполнению за период сформирован', (await page.evaluate(()=>document.getElementById('view').textContent)).includes('Дисциплина исполнения'));
  await page.evaluate(()=>{const el=document.getElementById('drp-kind');el.value='unfulfilled';el.dispatchEvent(new Event('change'));});
  await sleep(350);
- await page.evaluate(()=>document.getElementById('drp-go').click());
+ await clickId('drp-go');
  await sleep(900);
  ok('отчёт по неисполненным решениям сформирован', (await page.evaluate(()=>document.getElementById('view').textContent)).includes('Неисполненных решений'));
  const nRep0 = await page.evaluate(()=>DB.reports.length);
- await page.evaluate(()=>document.getElementById('drp-save').click());
+ await clickId('drp-save');
  await sleep(1000);
  ok('снимок отчёта сохранён в реестре M13', await page.evaluate(n=>DB.reports.length===n+1,nRep0));
- await page.evaluate(()=>document.getElementById('drp-csv').click());
+ await clickId('drp-csv');
  await sleep(1200);
  ok('выгрузка отчёта сервером (CSV)', (await page.evaluate(()=>document.getElementById('toasts').textContent)).includes('Документ сформирован сервером'));
 
@@ -1335,7 +1358,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await page.evaluate(()=>{nav('meetings');App.f.mt=App.f.mt||{};App.f.mt.tab='ctl';App.dirCtl=null;renderView();});
  await sleep(900);
  ok('администратору доступна настройка контроля', await page.$('#dir-ctl-cfg')!==null);
- await page.evaluate(()=>document.getElementById('dir-ctl-cfg').click());
+ await clickId('dir-ctl-cfg');
  await sleep(400);
  const cfgTxt = await page.evaluate(()=>document.getElementById('modal-root').textContent);
  ok('окно настройки контроля открыто', cfgTxt.includes('Настройка контроля поручений'));
@@ -1347,7 +1370,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
   const el=document.getElementById('dcfg-ctrl'); el.value='u4'; el.dispatchEvent(new Event('change'));
   const cb=[...document.querySelectorAll('.dcfg-rec')].find(x=>x.value==='coassignees'); cb.checked=false;
  });
- await page.evaluate(()=>document.getElementById('dcfg-save').click());
+ await clickId('dcfg-save');
  await sleep(1200);
  ok('настройка контроля сохранена', (await page.evaluate(()=>document.getElementById('toasts').textContent)).includes('Настройки контроля сохранены'));
  ok('новые пороги применены', await page.evaluate(()=>App.dirCtl.cfg.dueSoonDays===5&&App.dirCtl.cfg.staleDays===10));
@@ -1360,11 +1383,138 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  ok('в карточке показано контролирующее лицо', await page.$('#dir-ctrl-view')!==null);
  ok('в карточке выбирается контролирующее лицо', await page.$('#dir-ctrl')!==null);
  await page.evaluate(()=>{const el=document.getElementById('dir-ctrl');el.value='u4';el.dispatchEvent(new Event('change'));});
- await page.evaluate(()=>document.getElementById('dir-save').click());
+ await clickId('dir-save');
  await sleep(1000);
  ok('контролирующее лицо поручения сохранено', await page.evaluate(t=>(DB.tasks.find(x=>x.id===t).directive||{}).controller==='u4',ctlTid));
  await page.evaluate(()=>{App.closeDrawer();App.closeModal(true);});
  await sleep(300);
+
+ await reloadApp();
+ await gcNow(); console.log('== M16 §18: контроль исполнения поручений (MTG-15) ==');
+ // после перезагрузки документа открытие экрана повторяется: bootstrap может завершиться позже
+ const openCtl=async()=>{
+  for(let i=0;i<3;i++){
+   await page.evaluate(()=>{nav('meetings');App.f.mt=App.f.mt||{};App.f.mt.tab='ctl';App.f.mt.cf={};App.dirCtl=null;renderView();});
+   if(await waitFor(()=>page.$('#dir-ctl-views'),5000)){
+    await sleep(400);
+    if(await page.$('#dir-ctl-views'))return true;
+   }
+  }
+  console.log('  (экран контроля не открылся: '+await page.evaluate(()=>App.view+'/'+((App.f.mt||{}).tab||'')+' :: '+document.getElementById('view').textContent.slice(0,160))+')');
+  return false;
+ };
+ await openCtl();
+ ok('представления экрана контроля показаны', await hasId('dir-ctl-views'));
+ const ctlVKeys = await page.evaluate(()=>[...document.querySelectorAll('#dir-ctl-views button')].map(b=>b.id.replace('dcv-','')));
+ ok('семь представлений §18.1 и представление отклонений',
+    ['all','mine','overdue','soon','review','returned','closed','issues'].every(k=>ctlVKeys.includes(k)), ctlVKeys.join(','));
+ const ctlCols = await page.evaluate(()=>[...document.querySelectorAll('#dir-control thead th')].map(t=>t.textContent));
+ ok('контрольная таблица из десяти столбцов §18.2', ctlCols.length===10, ctlCols.join('|'));
+ ok('состав столбцов соответствует ТЗ §18.2',
+    ctlCols.join('|')==='Поручение|Проект|Ответственный|Срок|Остаток дней|Состояние|Прогресс|Последнее обновление|Проверяющий|Замечания',
+    ctlCols.join('|'));
+ const indCnt = await page.evaluate(()=>['ok','soon','overdue','review','returned','paused'].filter(k=>!!document.getElementById('dci-'+k)).length);
+ ok('шесть индикаторов состояния срока §18.3', indCnt===6, indCnt);
+ ok('восемь контрольных правил §18.4', await page.evaluate(()=>document.querySelectorAll('#dir-ctl-rules li').length===8));
+ ok('четыре уровня эскалации §18.5', await page.evaluate(()=>document.querySelectorAll('#dir-esc-levels tbody tr').length===4));
+ ok('задержки подъёма уровней показаны',
+    (await page.evaluate(()=>App.dirCtl.escalation.levels.map(x=>x.afterDays).join(',')))==='0,3,7,14');
+ await clickId('dcv-all');
+ await waitFor(()=>page.evaluate(()=>!!App.dirCtl&&App.dirCtl.view==='all'&&!!document.getElementById('dir-control')));
+ ok('представление «Все поручения» применено', await page.evaluate(()=>App.dirCtl.view==='all'));
+ ok('во «Всех поручениях» показаны все поручения',
+    await page.evaluate(()=>App.dirCtl.total===DB.tasks.filter(t=>t.type==='directive').length));
+ await clickId('dci-overdue');
+ await waitFor(()=>page.evaluate(()=>App.f.mt.cf.indicator==='overdue'&&App.dirCtl.rows.every(r=>r.indicator==='overdue')&&!!document.getElementById('dir-control')));
+ ok('отбор по индикатору «Просрочено» применён',
+    await page.evaluate(()=>App.f.mt.cf.indicator==='overdue'&&App.dirCtl.rows.every(r=>r.indicator==='overdue')));
+ await clickId('dci-overdue');
+ await waitFor(()=>page.evaluate(()=>!App.f.mt.cf.indicator&&!!document.getElementById('dir-control')));
+ ok('повторное нажатие снимает отбор по индикатору', await page.evaluate(()=>!App.f.mt.cf.indicator));
+ await clickId('dct-5');
+ await waitFor(()=>page.evaluate(()=>!!App.dirCtl&&App.dirCtl.cfg.dueSoonDays===5&&!!document.getElementById('dct-5')));
+ ok('порог предупреждения 5 дней применён', await page.evaluate(()=>App.dirCtl.cfg.dueSoonDays===5));
+ await clickId('dct-3');
+ await waitFor(()=>page.evaluate(()=>!!App.dirCtl&&App.dirCtl.cfg.dueSoonDays===3&&!!document.getElementById('dct-3')));
+ ok('порог предупреждения возвращён к 3 дням', await page.evaluate(()=>App.dirCtl.cfg.dueSoonDays===3));
+ await clickId('dir-esc-cfg');
+ await waitFor(()=>page.$('#dcfg-esc-on'));
+ ok('в настройке четыре уровня эскалации', await page.evaluate(()=>document.querySelectorAll('.dcfg-esc').length===4));
+ ok('эскалация включена в настройке', await page.evaluate(()=>document.getElementById('dcfg-esc-on').checked));
+ await page.evaluate(()=>{
+  document.getElementById('dcfg-escd-supervisor').value='2';
+  const cb=[...document.querySelectorAll('.dcfg-esc')].find(x=>x.value==='pm'); cb.checked=false;
+ });
+ await clickId('dcfg-save');
+ await waitFor(()=>page.evaluate(()=>!!App.dirCtl&&App.dirCtl.cfg.escalation.levels.find(x=>x.key==='supervisor').afterDays===2));
+ ok('задержка уровня эскалации сохранена',
+    await page.evaluate(()=>App.dirCtl.cfg.escalation.levels.find(x=>x.key==='supervisor').afterDays===2));
+ ok('уровень эскалации отключён настройкой',
+    await page.evaluate(()=>App.dirCtl.cfg.escalation.levels.find(x=>x.key==='pm').on===false));
+ await page.evaluate(async()=>{
+  await rpc('directive.controlConfig',{escalation:{levels:[{key:'supervisor',afterDays:3},{key:'pm',on:true}]}});
+  await App.dirCtlLoad();
+ });
+ await waitFor(()=>page.evaluate(()=>App.dirCtl.cfg.escalation.levels.find(x=>x.key==='pm').on===true));
+ const escTid = await page.evaluate(async()=>{
+  let t=DB.tasks.find(x=>x.type==='directive'&&x.end&&x.end<dISO(TODAY)&&!['Принята','Закрыта','Отменена'].includes(x.status));
+  if(!t){
+   t=DB.tasks.find(x=>x.type==='directive'&&!x.end)||DB.tasks.find(x=>x.type==='directive');
+   await rpc('directive.update',{id:t.id,assignee:'u5'});
+   await rpc('directive.extend',{id:t.id,due:dISO(new Date(Date.now()-5*86400000)),reason:'E2E: испытание эскалации'});
+  }
+  return t.id;
+ });
+ await page.evaluate(t=>{App.f.taskTab='dir';App.f.dirTab='review';App.dirEscData=null;openTask(t);},escTid);
+ await waitFor(()=>page.$('#dir-esc-chain'));
+ ok('панель эскалации в карточке поручения', await hasId('dir-esc-card'));
+ ok('цепочка уровней эскалации показана',
+    await page.evaluate(()=>document.querySelectorAll('#dir-esc-chain tbody tr').length===4));
+ ok('получатели уровней эскалации определены',
+    await page.evaluate(()=>document.getElementById('dir-esc-chain').textContent.includes('Морозов')));
+ ok('руководителю доступна ручная эскалация', await hasId('dir-esc-btn'));
+ const escBefore = await page.evaluate(t=>{const x=DB.tasks.find(y=>y.id===t);return [x.assignee,x.end];},escTid);
+ await clickId('dir-esc-btn');
+ await waitFor(()=>page.$('#desc-save'));
+ ok('окно эскалации открыто',
+    (await page.evaluate(()=>document.getElementById('modal-root').textContent)).includes('Эскалация по поручению'));
+ await page.evaluate(()=>{
+  const el=document.getElementById('desc-level'); el.value='head'; el.dispatchEvent(new Event('change'));
+  document.getElementById('desc-cmt').value='E2E: требуется контроль руководителя';
+ });
+ await clickId('desc-save');
+ await waitFor(()=>page.evaluate(()=>{const el=document.getElementById('dir-esc-history');return !!el&&el.textContent.includes('E2E: требуется контроль руководителя');}));
+ ok('эскалация выполнена',
+    (await page.evaluate(()=>document.getElementById('toasts').textContent)).includes('Эскалация'));
+ ok('история эскалаций показана в карточке',
+    await page.evaluate(()=>document.getElementById('dir-esc-history').textContent.includes('E2E: требуется контроль руководителя')));
+ const escAfter = await page.evaluate(t=>{const x=DB.tasks.find(y=>y.id===t);return [x.assignee,x.end];},escTid);
+ ok('эскалация не изменила ответственного и срок (§18.5)',
+    JSON.stringify(escBefore)===JSON.stringify(escAfter), escBefore.join('/')+' → '+escAfter.join('/'));
+ await shot('shot_dir_escalation.png');
+ await page.evaluate(()=>{App.closeDrawer();App.closeModal(true);App.logout();});
+ await page.waitForSelector('.login-box',{timeout:10000});
+ await page.evaluate(()=>{App.pickUser('novikov');});
+ await page.click('.login-row .btn.pri');
+ await page.waitForSelector('.shell',{timeout:10000});
+ await page.evaluate(()=>stopPolling());
+ await sleep(600);
+ await openCtl();
+ await waitFor(()=>page.evaluate(()=>!!App.dirCtl&&!!document.getElementById('dir-control')));
+ ok('исполнителю открыто представление «Мои поручения»',
+    await page.evaluate(()=>!!App.dirCtl&&App.dirCtl.view==='mine'&&App.dirCtl.scope==='mine'));
+ ok('исполнитель видит только свои поручения',
+    await page.evaluate(()=>App.dirCtl.rows.every(r=>r.assignee==='u5'||(r.coassignees||[]).includes('u5')||r.checker==='u5'||r.controller==='u5')));
+ await page.evaluate(t=>{App.f.taskTab='dir';App.f.dirTab='review';App.dirEscData=null;openTask(t);},escTid);
+ await waitFor(()=>page.$('#dir-esc-chain'));
+ ok('исполнителю ручная эскалация недоступна', await page.$('#dir-esc-btn')===null);
+ await page.evaluate(()=>{App.closeDrawer();App.closeModal(true);App.logout();});
+ await page.waitForSelector('.login-box',{timeout:10000});
+ await page.evaluate(()=>{App.pickUser('admin');});
+ await page.click('.login-row .btn.pri');
+ await page.waitForSelector('.shell',{timeout:10000});
+ await page.evaluate(()=>stopPolling());
+ await sleep(600);
 
  await gcNow(); console.log('== Фильтры-списки: обработчик изменения ==');
  await page.evaluate(()=>{nav('tasks');App.f.tk=App.f.tk||{};App.f.tk.proj='';renderView();});
@@ -1401,7 +1551,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await page.waitForSelector('.shell',{timeout:10000});
  await page.evaluate(()=>stopPolling());   // фоновый опрос состояния отключён: экономия памяти
  await page.evaluate(()=>{ nav('admin'); App.f.adm='sys'; renderView(); });
- await sleep(400);
+ await waitFor(()=>page.evaluate(()=>document.getElementById('view').textContent.includes('Планировщик уведомлений и напоминаний')));
  ok('карточка планировщика в M14', (await page.evaluate(()=>document.getElementById('view').textContent)).includes('Планировщик уведомлений и напоминаний'));
  await page.evaluate(()=>App.notifTick());
  await sleep(800);
@@ -1423,18 +1573,18 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await gcNow(); console.log('== M14: файловые журналы ==');
  ok('карточка файловых журналов', (await page.evaluate(()=>document.getElementById('view').textContent)).includes('Файловые журналы'));
  await page.evaluate(()=>App.logs('supip.log'));
- await sleep(700);
+ await waitFor(()=>page.evaluate(()=>document.getElementById('modal-root').textContent.includes('supip.log')));
  const logTxt = await page.evaluate(()=>document.getElementById('modal-root').textContent);
  ok('журнал работы открыт в окне', logTxt.includes('Файловые журналы') && logTxt.includes('supip.log'));
  ok('строки журнала отображаются', /\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/.test(logTxt));
  ok('есть ссылка скачивания журнала', await page.$('a[href="/api/logs/supip.log"]')!==null);
  await shot('shot_logs.png');
  await page.evaluate(()=>App.logs('setup.log'));
- await sleep(600);
+ await waitFor(()=>page.evaluate(()=>document.getElementById('modal-root').textContent.includes('setup.log')));
  ok('переключение на журнал настройки', (await page.evaluate(()=>document.getElementById('modal-root').textContent)).includes('setup.log'));
  await page.evaluate(()=>App.closeModal(true));
  await page.evaluate(()=>App.clientLog());
- await sleep(400);
+ await waitFor(()=>page.evaluate(()=>document.getElementById('modal-root').textContent.includes('Журнал клиента')));
  ok('журнал клиента (буфер браузера)', (await page.evaluate(()=>document.getElementById('modal-root').textContent)).includes('Журнал клиента'));
  await page.evaluate(()=>App.closeModal(true));
 
@@ -1446,16 +1596,15 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await sleep(300);
  ok('форма справочника: ФИО, должность, подразделение', (await page.$('#ud-name'))!==null && (await page.$('#ud-pos'))!==null && (await page.$('#ud-dept'))!==null);
  await page.evaluate(()=>{document.getElementById('ud-dept').value='Группа испытаний и измерений';});
- await page.evaluate(()=>document.getElementById('ud-save').click());
- await sleep(900);
+ await clickId('ud-save');
+ await waitFor(()=>page.evaluate(()=>{const el=document.getElementById('res-row-u7');return !!el&&el.textContent.includes('Группа испытаний и измерений');}));
  ok('подразделение сотрудника сохранено', (await page.$eval('#res-row-u7',e=>e.textContent)).includes('Группа испытаний и измерений'));
 
 
  await gcNow(); console.log('== M16 §2.8: библиотека шаблонов протокола (MTG-10) ==');
  await page.evaluate(()=>{nav('meetings');App.f.mt=App.f.mt||{};App.f.mt=App.f.mt||{};App.f.mt.tab='next';renderView();});
- await sleep(450);
- await page.click('#mt-tab-tpl');
- await sleep(450);
+ await clickId('mt-tab-tpl');
+ await waitFor(()=>page.$('#tpl-table'));
  ok('каталог шаблонов открыт', await page.$('#tpl-table')!==null);
  ok('в каталоге 6 базовых шаблонов', (await page.$$('#tpl-table tbody tr')).length>=6);
  ok('виден признак «по умолчанию»', (await page.$eval('#tpl-catalog',e=>e.textContent)).includes('по умолчанию'));
@@ -1466,7 +1615,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await page.evaluate(()=>App.tplBlockAdd());
  await sleep(250);
  ok('блок добавлен в конструкторе', (await page.$$('#tc-blocks .tc-block')).length>=11);
- await page.evaluate(()=>document.getElementById('tc-save').click());
+ await clickId('tc-save');
  await sleep(1000);
  const tpl28Id = await page.evaluate(()=>{const t=(DB.templates||[]).find(x=>x.name==='E2E шаблон протокола');return t?t.id:null;});
  ok('шаблон создан через интерфейс', !!tpl28Id, tpl28Id);
@@ -1479,7 +1628,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await sleep(700);
  ok('конструктор открыт с версией шаблона', (await page.$eval('.mh',e=>e.textContent)).includes('версия'));
  await page.evaluate(()=>{document.getElementById('tc-note').value='Правка через интерфейс';});
- await page.evaluate(()=>document.getElementById('tc-save').click());
+ await clickId('tc-save');
  await sleep(1000);
  ok('версия шаблона увеличена после правки', (await page.evaluate(id=>(DB.templates.find(t=>t.id===id)||{}).version, tpl28Id))===2);
  await page.evaluate(id=>App.tplDefault(id), tpl28Id);
@@ -1525,7 +1674,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
   document.getElementById('ad-remarks').value='Замечание E2E: оформить акт.';
   document.getElementById('ad-problems').value='Проблема E2E: не хватает ЗИП.';
  });
- await page.evaluate(()=>document.getElementById('ad-save').click());
+ await clickId('ad-save');
  await sleep(1000);
  ok('рассмотрение вопроса сохранено', (await page.evaluate(id=>{const m=DB.meetings.find(x=>x.id===id);return (m.agenda[0]||{}).remarks||'';}, p28mid)).includes('оформить акт'));
  await page.evaluate(id=>{App.f.meetTab='prot';openMeeting(id);}, p28mid);
@@ -1537,7 +1686,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
   document.getElementById('pd-place').value='Каб. E2E';
   document.getElementById('pd-number').value='П-E2E-001';
  });
- await page.evaluate(()=>document.getElementById('pd-req-save').click());
+ await clickId('pd-req-save');
  await sleep(1200);
  ok('реквизиты сохранены через интерфейс', (await page.$eval('#pd-number',e=>e.value))==='П-E2E-001');
  ok('место проведения сохранено', (await page.$eval('#pd-place',e=>e.value))==='Каб. E2E');
@@ -1545,27 +1694,27 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  ok('раздел обсуждения найден', !!sec28Key, sec28Key);
  await page.evaluate(k=>{document.getElementById('pd-b-'+k).value='Правка секретаря E2E.';}, sec28Key);
  await page.evaluate(()=>{document.getElementById('pd-conclusion').value='Заключение E2E.';});
- await page.evaluate(()=>document.getElementById('pd-save').click());
+ await clickId('pd-save');
  await sleep(1200);
  ok('черновик сохранён', (await page.evaluate(k=>{const s=App._pd.data.sections.find(x=>x.key===k);return s?s.body:'';}, sec28Key)).includes('Правка секретаря E2E'));
  ok('статус протокола — черновик', (await page.evaluate(()=>App._pd.data.status))==='Черновик');
- await page.evaluate(()=>document.getElementById('pd-add-section').click());
+ await clickId('pd-add-section');
  await sleep(350);
  await page.evaluate(()=>{document.getElementById('ps-title').value='9. Раздел E2E';document.getElementById('ps-body').value='Текст раздела E2E.';});
- await page.evaluate(()=>document.getElementById('ps-save').click());
+ await clickId('ps-save');
  await sleep(1200);
  ok('раздел добавлен через интерфейс', (await page.evaluate(()=>App._pd.data.sections.some(s=>s.title==='9. Раздел E2E')))===true);
- await page.evaluate(()=>document.getElementById('pd-att-add').click());
+ await clickId('pd-att-add');
  await sleep(350);
  await page.evaluate(()=>{
   document.getElementById('pat-kind').value='link'; App.pdAttKind();
   document.getElementById('pat-name').value='Приложение E2E';
   document.getElementById('pat-url').value='file://share/e2e.pdf';
  });
- await page.evaluate(()=>document.getElementById('pat-save').click());
+ await clickId('pat-save');
  await sleep(1200);
  ok('приложение добавлено', (await page.evaluate(()=>App._pd.data.attachments.length))===1);
- await page.evaluate(()=>document.getElementById('pd-preview').click());
+ await clickId('pd-preview');
  await sleep(1200);
  const pv28Txt = await page.$eval('#pv-plain',e=>e.textContent);
  ok('предпросмотр содержит реквизиты', pv28Txt.includes('П-E2E-001'));
@@ -1605,7 +1754,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  ok('карточка материалов MTG-07', await page.$('#mat-card')!==null);
  ok('пустой комплект материалов', (await page.evaluate(()=>document.getElementById('mat-card').textContent)).includes('Материалов нет'));
  const doc29 = await page.evaluate(()=>({id:DB.docs[0].id,code:DB.docs[0].code}));
- await page.evaluate(()=>document.getElementById('mat-add').click());
+ await clickId('mat-add');
  await sleep(350);
  ok('форма материала: три источника', (await page.$('#ma-kind-doc'))!==null && (await page.$('#ma-kind-file'))!==null && (await page.$('#ma-kind-link'))!==null);
  ok('выбор документа M09 и фиксируемой версии', (await page.$('#ma-doc'))!==null && (await page.$('#ma-docv'))!==null);
@@ -1616,16 +1765,16 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
   document.getElementById('ma-item').value=(MEET(id).agenda[0]||{}).id;
   document.getElementById('ma-note').value='Комплект E2E';
  }, doc29, m29id);
- await page.evaluate(()=>document.getElementById('ma-save').click());
+ await clickId('ma-save');
  await waitFor(async()=>await page.evaluate(id=>matsOf(MEET(id)).length===1, m29id));
  const mat29a = await page.evaluate(id=>matsOf(MEET(id))[0], m29id);
  ok('документ добавлен в комплект', !!mat29a && mat29a.docId===doc29.id, JSON.stringify(mat29a||{}).slice(0,120));
  ok('версия документа зафиксирована (v1)', !!mat29a && mat29a.docV===1, mat29a&&mat29a.docV);
  ok('материал связан с вопросом №1', (await page.$eval('#mat-row-'+mat29a.id,e=>e.textContent)).includes('№1'));
  ok('статус материала «Актуален»', (await page.$eval('#mat-row-'+mat29a.id,e=>e.textContent)).includes('Актуален'));
- await page.evaluate(()=>document.getElementById('mat-add').click());
+ await clickId('mat-add');
  await sleep(300);
- await page.evaluate(()=>document.getElementById('ma-kind-link').click());
+ await clickId('ma-kind-link');
  await sleep(200);
  ok('форма ссылки ЛВС', (await page.$('#ma-url'))!==null && (await page.$('#ma-name'))!==null);
  await page.evaluate(()=>{
@@ -1633,18 +1782,18 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
   document.getElementById('ma-url').value='file://srv-fs/share/rrl240.pdf';
   document.getElementById('ma-type').value='Схема';
  });
- await page.evaluate(()=>document.getElementById('ma-save').click());
+ await clickId('ma-save');
  await waitFor(async()=>await page.evaluate(id=>matsOf(MEET(id)).length===2, m29id));
  const mat29link = await page.evaluate(id=>matsOf(MEET(id)).find(x=>x.kind==='link'), m29id);
  ok('ссылка ЛВС добавлена', !!mat29link && mat29link.url.includes('srv-fs'), JSON.stringify(mat29link||{}).slice(0,120));
- await page.evaluate(()=>document.getElementById('mat-add').click());
+ await clickId('mat-add');
  await sleep(300);
- await page.evaluate(()=>document.getElementById('ma-kind-file').click());
+ await clickId('ma-kind-file');
  await sleep(200);
  const fileInput29 = await page.$('#ma-file');
  await fileInput29.uploadFile('/tmp/e2e/material_e2e.txt');
  await page.evaluate(()=>{document.getElementById('ma-type').value='Технический отчёт';});
- await page.evaluate(()=>document.getElementById('ma-save').click());
+ await clickId('ma-save');
  await waitFor(async()=>await page.evaluate(id=>matsOf(MEET(id)).some(x=>x.kind==='file'&&x.stored), m29id), 12000);
  const mat29file = await page.evaluate(id=>matsOf(MEET(id)).find(x=>x.kind==='file'), m29id);
  ok('файл материала загружен на сервер', !!mat29file && mat29file.stored===true, JSON.stringify(mat29file||{}).slice(0,140));
@@ -1653,7 +1802,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await rpcAs(admCookie,'doc.version',{id:doc29.id,fileName:'e2e_materia_next.txt',note:'Новая версия для проверки комплекта'});
  await page.evaluate(()=>pollState());
  await sleep(500);
- await page.evaluate(()=>document.getElementById('mat-check').click());
+ await clickId('mat-check');
  await sleep(1200);
  ok('проверка актуальности выявила устаревший материал', (await page.$eval('#mat-stat-outdated',e=>e.textContent)).includes('1'),
     await page.$eval('#mat-stat-outdated',e=>e.textContent));
@@ -1687,13 +1836,13 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await page.evaluate(xid=>document.querySelector('#mat-row-'+xid+' .mat-link').click(), mat29link.id);
  await sleep(350);
  await page.evaluate(id=>{document.getElementById('ml-item').value=(MEET(id).agenda[1]||{}).id;}, m29id);
- await page.evaluate(()=>document.getElementById('ml-save').click());
+ await clickId('ml-save');
  await sleep(1000);
  ok('материал связан с вопросом №2', (await page.$eval('#mat-row-'+mat29link.id,e=>e.textContent)).includes('№2'));
  await page.evaluate(xid=>document.querySelector('#mat-row-'+xid+' .mat-edit').click(), mat29link.id);
  await sleep(350);
  await page.evaluate(()=>{document.getElementById('me-type').value='Справка';document.getElementById('me-status').value='Требует обновления';});
- await page.evaluate(()=>document.getElementById('me-save').click());
+ await clickId('me-save');
  await sleep(1000);
  const mat29link2 = await page.evaluate((id,xid)=>matsOf(MEET(id)).find(y=>y.id===xid), m29id, mat29link.id);
  ok('реквизиты материала изменены', mat29link2.type==='Справка' && mat29link2.status==='Требует обновления', JSON.stringify(mat29link2).slice(0,140));
@@ -1716,7 +1865,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  ok('восемь полей фиксации обсуждения', (await page.evaluate(()=>['summary','positions','discussion','remarks','proposals','dissent','problems','outcome']
    .every(k=>!!document.getElementById('run-f-'+k))))===true);
  ok('справа решения и поручения', (await page.$('#run-decs'))!==null && (await page.$('#run-tasks'))!==null);
- await page.evaluate(()=>document.getElementById('run-start').click());
+ await clickId('run-start');
  await waitFor(async()=>await page.evaluate(id=>runOf(MEET(id)).status==='Идёт', m29id));
  ok('совещание начато из рабочей формы', (await page.evaluate(id=>runOf(MEET(id)).status, m29id))==='Идёт');
  ok('кнопки навигации и завершения', (await page.$('#run-next'))!==null && (await page.$('#run-prev'))!==null && (await page.$('#run-finish'))!==null);
@@ -1730,17 +1879,17 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  ok('индикатор сохранения черновика', (await page.$eval('#run-autosave',e=>e.textContent)).includes('черновик сохранён'));
  await page.evaluate(()=>{const el=document.getElementById('run-f-outcome');el.value='Принять к исполнению (E2E)';App.runEdit('outcome');});
  await sleep(200);
- await page.evaluate(()=>document.getElementById('run-commit').click());
+ await clickId('run-commit');
  await waitFor(async()=>await page.evaluate(id=>MEET(id).agenda[0].outcome==='Принять к исполнению (E2E)', m29id));
  ok('рассмотрение зафиксировано в полях вопроса', (await page.evaluate(id=>MEET(id).agenda[0].summary.includes('Доклад E2E'), m29id))===true);
  ok('черновик очищен после фиксации', (await page.evaluate(id=>Object.keys((MEET(id).agenda[0].draft||{}).fields||{}).length, m29id))===0);
  await sleep(1100);
- await page.evaluate(()=>document.getElementById('run-done').click());
+ await clickId('run-done');
  await waitFor(async()=>await page.evaluate(id=>MEET(id).agenda[0].status==='Рассмотрен', m29id));
  ok('вопрос отмечен рассмотренным', true);
  ok('счётчик рассмотренных обновлён', (await page.$eval('#run-stat-done',e=>e.textContent)).includes('рассмотрено 1 из 2'));
  ok('длительность рассмотрения рассчитана', (await page.evaluate(id=>{const a=MEET(id).agenda[0];return a.finishedAt>a.startedAt;}, m29id))===true);
- await page.evaluate(()=>document.getElementById('run-next').click());
+ await clickId('run-next');
  await waitFor(async()=>await page.evaluate(id=>MEET(id).agenda[1].status==='Рассматривается', m29id));
  ok('«Следующий вопрос» перевёл к вопросу №2', (await page.evaluate(id=>runOf(MEET(id)).current===MEET(id).agenda[1].id, m29id))===true);
  ok('в списке слева виден статус первого вопроса', (await page.evaluate(id=>document.getElementById('run-item-'+MEET(id).agenda[0].id).textContent, m29id)).includes('Рассмотрен'));
@@ -1753,7 +1902,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  page.off('dialog', dlg29c);
  ok('завершение требует подтверждения', confirmMsg29.includes('Не рассмотрены'), confirmMsg29.slice(0,120));
  ok('после отказа совещание продолжается', (await page.evaluate(id=>runOf(MEET(id)).status, m29id))==='Идёт');
- await page.evaluate(()=>document.getElementById('run-dec').click());
+ await clickId('run-dec');
  await sleep(350);
  ok('создание решения из рабочей формы', (await page.$('#de-text'))!==null && (await page.$eval('#de-ag',e=>e.value))==='2');
  await page.evaluate(()=>{
@@ -1766,18 +1915,18 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  ok('решение отображается справа', (await page.$eval('#run-decs',e=>e.textContent)).includes('Ускорить поставку'));
  ok('ответственный и срок решения видны', (await page.$eval('#run-decs',e=>e.textContent)).includes('Новиков'));
  ok('кнопка «Создать поручение» доступна', await page.$('#run-task')!==null);
- await page.evaluate(()=>document.getElementById('run-task').click());
+ await clickId('run-task');
  await sleep(400);
  ok('форма поручения из решения', (await page.$('#dr-title'))!==null && (await page.$eval('#dr-src',e=>e.value)).includes('Решение №'));
  await page.evaluate(()=>{document.getElementById('dr-crit').value='Поставка подтверждена актом (E2E)';});
- await page.evaluate(()=>document.getElementById('dr-save').click());
+ await clickId('dr-save');
  await waitFor(async()=>await page.evaluate(id=>{const m=MEET(id);return (m.decisions[0].taskIds||[]).length>0;}, m29id), 10000);
  ok('поручение отображается справа', (await page.$eval('#run-tasks',e=>e.textContent)).includes('Новиков'));
  await shot('shot_run.png');
- await page.evaluate(()=>document.getElementById('run-done').click());
+ await clickId('run-done');
  await waitFor(async()=>await page.evaluate(id=>MEET(id).agenda[1].status==='Рассмотрен', m29id));
  ok('вопрос с решением рассмотрен без текста', (await page.evaluate(id=>MEET(id).agenda[1].fact.length>0, m29id))===true);
- await page.evaluate(()=>document.getElementById('run-finish').click());
+ await clickId('run-finish');
  await waitFor(async()=>await page.evaluate(id=>MEET(id).status==='Проведено', m29id), 10000);
  ok('совещание завершено из рабочей формы', (await page.evaluate(id=>runOf(MEET(id)).status, m29id))==='Завершено');
  ok('время завершения показано', (await page.$eval('#run-timer',e=>e.textContent)).includes('завершено'));
@@ -1832,69 +1981,69 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  ok('формулировка, основание и критерии видны', (await page.$eval('#dc-text',e=>e.textContent)).includes('повторные испытания')
    && (await page.$eval('#dc-criteria',e=>e.textContent)).includes('Отчёт подписан'));
  ok('блок готовности к «Исполнено»', (await page.$eval('#dc-ready',e=>e.textContent)).includes('обязательные действия не выполнены'));
- await page.evaluate(()=>document.getElementById('dc-check').click());
+ await clickId('dc-check');
  await waitFor(async()=>await page.evaluate(()=>document.getElementById('toasts').textContent.includes('Готовность решения')));
  ok('проверка готовности с сервера', (await page.evaluate(()=>document.getElementById('toasts').textContent)).includes('результат'));
  // статус: Проект -> На согласовании -> Принято
- await page.evaluate(()=>document.getElementById('dc-status').click());
+ await clickId('dc-status');
  await sleep(300);
  ok('модалка статуса: только допустимые переходы', await page.evaluate(()=>[...document.getElementById('ds-to').options].map(o=>o.value).join(',')==='На согласовании,Принято,Отменено'));
  await page.evaluate(()=>{document.getElementById('ds-to').value='Принято';});
- await page.evaluate(()=>document.getElementById('ds-save').click());
+ await clickId('ds-save');
  await waitFor(async()=>await page.evaluate(id=>decFind(id).d.status==='Принято', d30.id), 10000);
  ok('переход «Проект»→«Принято» выполнен', (await page.evaluate(id=>decFind(id).d.status, d30.id))==='Принято');
  // правка существенного условия -> авто «Изменено»
- await page.evaluate(()=>document.getElementById('dc-edit').click());
+ await clickId('dc-edit');
  await sleep(300);
  ok('модалка правки MTG-12 со всеми полями', await page.evaluate(()=>['de2-text','de2-type','de2-item','de2-basis','de2-resp','de2-due','de2-adopted','de2-eff','de2-crit']
    .every(k=>!!document.getElementById(k)) && document.querySelectorAll('.de2-part').length===8));
  await page.evaluate(()=>{const el=document.getElementById('de2-due');el.value=D(12);App.markDirty();});
- await page.evaluate(()=>document.getElementById('de2-save').click());
+ await clickId('de2-save');
  await waitFor(async()=>await page.evaluate(id=>decFind(id).d.status==='Изменено', d30.id), 10000);
  ok('правка срока перевела решение в «Изменено»', (await page.evaluate(id=>decFind(id).d.status, d30.id))==='Изменено');
  // комментарий
- await page.evaluate(()=>document.getElementById('dc-comment').click());
+ await clickId('dc-comment');
  await sleep(250);
  await page.evaluate(()=>{document.getElementById('dcm-text').value='Уточнить график испытаний (E2E)';});
- await page.evaluate(()=>document.getElementById('dcm-save').click());
+ await clickId('dcm-save');
  await waitFor(async()=>await page.evaluate(id=>(decFind(id).d.comments||[]).length===1, d30.id), 10000);
  ok('комментарий добавлен и виден', (await page.$eval('#dc-comments',e=>e.textContent)).includes('Уточнить график'));
  // поручение из карточки решения
- await page.evaluate(()=>document.getElementById('dc-tab-tasks').click());
+ await clickId('dc-tab-tasks');
  await sleep(400);
  ok('вкладка поручений пуста', (await page.$eval('#dc-tasks-card',e=>e.textContent)).includes('Поручений нет'));
- await page.evaluate(()=>document.getElementById('dc-task-new').click());
+ await clickId('dc-task-new');
  await sleep(350);
  ok('форма поручения из карточки решения', await page.$('#dr-title')!==null);
  await page.evaluate(()=>{document.getElementById('dr-crit').value='Отчёт подписан (E2E)';});
- await page.evaluate(()=>document.getElementById('dr-save').click());
+ await clickId('dr-save');
  await waitFor(async()=>await page.evaluate(id=>(decFind(id).d.taskIds||[]).length===1, d30.id), 10000);
  await page.evaluate(id=>{App.f.decTab='tasks';openDecision(id);}, d30.id);
  await sleep(400);
  ok('поручение видно в карточке решения', await page.$('#dc-tasks')!==null
    && (await page.$eval('#dc-tasks',e=>e.textContent)).includes('Новиков'));
  // связи
- await page.evaluate(()=>document.getElementById('dc-tab-links').click());
+ await clickId('dc-tab-links');
  await sleep(400);
- await page.evaluate(()=>document.getElementById('dc-link').click());
+ await clickId('dc-link');
  await sleep(250);
  ok('модалка связи: проект/задача/риск', await page.evaluate(()=>[...document.getElementById('dl-kind').options].map(o=>o.value).join(',')==='project,task,risk'));
  await page.evaluate(()=>{document.getElementById('dl-kind').value='risk';App.decLinkKind('risk');document.getElementById('dl-target').value=DB.risks[0].id;});
- await page.evaluate(()=>document.getElementById('dl-save').click());
+ await clickId('dl-save');
  await waitFor(async()=>await page.evaluate(id=>(decFind(id).d.risks||[]).length===1, d30.id), 10000);
  ok('риск связан и виден', (await page.$eval('#dc-risks',e=>e.textContent)).includes(await page.evaluate(()=>DB.risks[0].code)));
  // документы
- await page.evaluate(()=>document.getElementById('dc-tab-docs').click());
+ await clickId('dc-tab-docs');
  await sleep(400);
- await page.evaluate(()=>document.getElementById('dc-attach').click());
+ await clickId('dc-attach');
  await sleep(250);
  ok('модалка документа: M09 или ссылка ЛВС', await page.$('#da-kind')!==null && await page.$('#da-docv')!==null);
  await page.evaluate(()=>{document.getElementById('da-doc').value=DB.docs[0].id;document.getElementById('da-docv').value='1';document.getElementById('da-note').value='Основание (E2E)';});
- await page.evaluate(()=>document.getElementById('da-save').click());
+ await clickId('da-save');
  await waitFor(async()=>await page.evaluate(id=>(decFind(id).d.docs||[]).length===1, d30.id), 10000);
  ok('документ M09 приложен с версией', (await page.$eval('#dc-docs',e=>e.textContent)).includes('v1'));
  // история
- await page.evaluate(()=>document.getElementById('dc-tab-hist').click());
+ await clickId('dc-tab-hist');
  await sleep(400);
  const hist30 = await page.$eval('#dc-hist',e=>e.textContent);
  ok('история: регистрация, статусы, изменение, комментарий, связь, документ',
@@ -1917,7 +2066,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await sleep(400);
  ok('комбинация фильтров тип+статус', await page.$('#dec-row-'+d30.id)!==null
    && (await page.$$('#dec-table tbody tr')).length>=1);
- await page.evaluate(()=>document.getElementById('dec-reset').click());
+ await clickId('dec-reset');
  await sleep(400);
  ok('сброс фильтров возвращает все решения', (await page.$eval('#dec-stat-total',e=>e.textContent)).includes('всего '+await page.evaluate(()=>decAll().length)));
  await page.evaluate(id=>{App.f.decTab='info';document.querySelector('#dec-row-'+id+' .dec-open').click();}, d30.id);
@@ -1988,7 +2137,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  // сброс персональных настроек
  ok('кнопка сброса персональных настроек доступна', await page.$('#mr-clear-u5')!==null);
  await ensureRights('#mr-clear-u5');
- await page.evaluate(()=>document.getElementById('mr-clear-u5').click());
+ await clickId('mr-clear-u5');
  await waitFor(async()=>await page.evaluate(id=>!(MEET(id).meetRoles||{}).u5, mrid));
  ok('сброс возвращает роль участия по должности',
    await page.evaluate(id=>!(MEET(id).meetRoles||{}).u5 && !((MEET(id).meetRights||{}).u5), mrid));

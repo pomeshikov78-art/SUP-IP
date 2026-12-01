@@ -1276,7 +1276,8 @@ App.about=function(){
   ['Инженерный расчёт → Excel','M10: выберите модель «Бюджет радиолинии», выполните расчёт по формуле методики, проверьте результат и выгрузите протокол в Excel (CSV).','calcs'],
   ['Совещание → поручения','M16 §2.10: на вкладке «Решения» нажмите «В поручение» — задача M02 создаётся с исполнителем, соисполнителями, сроком, критериями завершения и источником; из карточки задачи блок «Основание поручения» возвращает к совещанию и протоколу.','meetings'],
   ['Реестр поручений и приёмка','M16 §2.11: режим «Поручения» — реестр со статусом, процентом, датой факта и документами. Карточка задачи → вкладка «Поручение»: продление срока с основанием, подтверждающие документы и приёмка результата руководителем.','meetings'],
-  ['Контроль сроков поручений','M16 §2.11.1: режим «Контроль сроков» — шесть категорий отклонений (приближающийся срок, просрочка, нет исполнителя, нет срока, нет обновлений, нужна проверка результата). Кнопка «Выполнить контроль и разослать» рассылает уведомления настроенному кругу получателей; пороги и состав получателей — в «Настроить контроль».','meetings'],
+  ['Контроль исполнения поручений (MTG-15)','M16 §18: режим «Контроль исполнения» — семь представлений (все, мои, просроченные, ближайшие сроки, на проверке, возвращённые, закрытые) и представление «Отклонения», контрольная таблица из десяти столбцов (§18.2), шесть индикаторов состояния срока (§18.3) с настраиваемым порогом предупреждения 3/5/7 дней и восемь контрольных правил (§18.4). Уровни эскалации (§18.5): исполнитель → непосредственный руководитель → руководитель проекта → руководитель подразделения; задержка подъёма настраивается, ответственный и срок поручения эскалацией не изменяются. Ручная эскалация — карточка поручения → «Проверка» → «Эскалировать».','meetings'],
+  ['Контроль сроков поручений','M16 §2.11.1: в режиме «Контроль исполнения» шесть категорий отклонений (приближающийся срок, просрочка, нет исполнителя, нет срока, нет обновлений, нужна проверка результата). Кнопка «Выполнить контроль и разослать» рассылает уведомления настроенному кругу получателей; пороги и состав получателей — в «Настроить контроль».','meetings'],
   ['Отчётность по поручениям','M16 §2.11.2: режим «Отчётность» — семь видов отчётов (реестр, просроченные, по исполнителям, по совещаниям, по проектам, за период, по неисполненным решениям). Отчёт выгружается в DOCX/XLSX/PDF/CSV и сохраняется снимком в M13.','meetings'],
   ['Протокол: маршрут и редакции','M16 §2.9: вкладка «Протокол» — настройте маршрут согласования, направьте протокол, дайте результат или замечания, утвердите редакцию (DOCX+PDF в M09) и опубликуйте. Изменение утверждённого протокола — только через новую редакцию с сохранением истории.','meetings'],
   ['Центр уведомлений','Нажмите колокольчик в шапке: доставленные сервером приглашения и напоминания, переход к объекту, «Прочитать все» и настройка типов. Интервалы напоминаний — в карточке совещания и события календаря.','meetings'],
@@ -2869,7 +2870,7 @@ function meetingsDirectives(f){
  App.f.mt._wasOver=over;
  const all=DB.tasks.filter(t=>t.type==='directive');
  const acc=all.filter(t=>['Исполнено','Закрыто'].includes(dirStatus(t))).length;
- return '<div class="page-head"><div><h2>'+(ctl?'Контроль сроков поручений':rep?'Отчётность по поручениям':over?'Просроченные поручения':'Реестр поручений')+'</h2>'+
+ return '<div class="page-head"><div><h2>'+(ctl?'Контроль исполнения поручений (MTG-15)':rep?'Отчётность по поручениям':over?'Просроченные поручения':'Реестр поручений')+'</h2>'+
   '<div class="desc">Поручения, сформированные по итогам совещаний (ТЗ §2.11). Единый владелец данных — задачи M02; реестр показывает номер, совещание, протокол, решение, исполнителя, соисполнителей, срок, статус, процент выполнения, дату факта, результат и подтверждающие документы.</div></div>'+
   '<div class="acts"><button class="btn" onclick="App.f.mt.tab=\'next\';renderView()">'+ic('meeting')+' К совещаниям</button></div></div>'+
   '<div class="grid g4 mb14">'+
@@ -2883,7 +2884,7 @@ function meetingsDirectives(f){
    '<button onclick="App.f.mt.tab=\'prot\';renderView()">Протоколы</button>'+
    '<button class="'+(over?'':'on')+'" onclick="App.f.mt.tab=\'dir\';renderView()">Поручения</button>'+
    '<button class="'+(over?'on':'')+'" onclick="App.f.mt.tab=\'over\';renderView()">Просроченные поручения</button>'+
-   '<button class="'+(ctl?'on':'')+'" id="mt-tab-ctl" onclick="App.f.mt.tab=\'ctl\';renderView()">Контроль сроков</button>'+
+   '<button class="'+(ctl?'on':'')+'" id="mt-tab-ctl" onclick="App.f.mt.tab=\'ctl\';renderView()">Контроль исполнения</button>'+
    '<button class="'+(rep?'on':'')+'" id="mt-tab-rep" onclick="App.f.mt.tab=\'rep\';renderView()">Отчётность</button>'+
    '<button onclick="App.f.mt.tab=\'all\';renderView()">Все</button></div>'+
   (ctl?directiveControl():rep?directiveReports():
@@ -2912,7 +2913,7 @@ Views.meetings=function(){
   kpiHTML(dirs.length,'Поручений активно','создано из решений','tasks','info',"nav('control')")+
   kpiHTML(dirs.filter(taskOverdue).length,'Поручений просрочено','требуют эскалации','alert',dirs.filter(taskOverdue).length?'err':'ok',"nav('control')")+
  '</div>'+
- '<div class="tabs"><button class="'+(f.tab==='next'?'on':'')+'" onclick="App.f.mt.tab=\'next\';renderView()">Предстоящие и текущие</button><button class="'+(f.tab==='past'?'on':'')+'" onclick="App.f.mt.tab=\'past\';renderView()">Проведённые</button><button class="'+(f.tab==='prot'?'on':'')+'" onclick="App.f.mt.tab=\'prot\';renderView()">Протоколы</button><button class="'+(f.tab==='dec'?'on':'')+'" id="mt-tab-dec" onclick="App.f.mt.tab=\'dec\';renderView()">Решения</button><button class="'+(f.tab==='dir'?'on':'')+'" onclick="App.f.mt.tab=\'dir\';renderView()">Поручения</button><button class="'+(f.tab==='over'?'on':'')+'" onclick="App.f.mt.tab=\'over\';renderView()">Просроченные поручения</button><button onclick="App.f.mt.tab=\'ctl\';renderView()">Контроль сроков</button><button onclick="App.f.mt.tab=\'rep\';renderView()">Отчётность</button>'+ '<button class="'+(f.tab==='series'?'on':'')+'" id="mt-tab-series" onclick="App.f.mt.tab=\'series\';renderView()">Регулярные</button><button class="'+(f.tab==='canc'?'on':'')+'" id="mt-tab-canc" onclick="App.f.mt.tab=\'canc\';renderView()">Отменённые</button>' +'<button class="'+(f.tab==='tpl'?'on':'')+'" id="mt-tab-tpl" onclick="App.f.mt.tab=\'tpl\';renderView()">Шаблоны протокола</button><button class="'+(f.tab==='all'?'on':'')+'" onclick="App.f.mt.tab=\'all\';renderView()">Все</button></div>'+
+ '<div class="tabs"><button class="'+(f.tab==='next'?'on':'')+'" onclick="App.f.mt.tab=\'next\';renderView()">Предстоящие и текущие</button><button class="'+(f.tab==='past'?'on':'')+'" onclick="App.f.mt.tab=\'past\';renderView()">Проведённые</button><button class="'+(f.tab==='prot'?'on':'')+'" onclick="App.f.mt.tab=\'prot\';renderView()">Протоколы</button><button class="'+(f.tab==='dec'?'on':'')+'" id="mt-tab-dec" onclick="App.f.mt.tab=\'dec\';renderView()">Решения</button><button class="'+(f.tab==='dir'?'on':'')+'" onclick="App.f.mt.tab=\'dir\';renderView()">Поручения</button><button class="'+(f.tab==='over'?'on':'')+'" onclick="App.f.mt.tab=\'over\';renderView()">Просроченные поручения</button><button onclick="App.f.mt.tab=\'ctl\';renderView()">Контроль исполнения</button><button onclick="App.f.mt.tab=\'rep\';renderView()">Отчётность</button>'+ '<button class="'+(f.tab==='series'?'on':'')+'" id="mt-tab-series" onclick="App.f.mt.tab=\'series\';renderView()">Регулярные</button><button class="'+(f.tab==='canc'?'on':'')+'" id="mt-tab-canc" onclick="App.f.mt.tab=\'canc\';renderView()">Отменённые</button>' +'<button class="'+(f.tab==='tpl'?'on':'')+'" id="mt-tab-tpl" onclick="App.f.mt.tab=\'tpl\';renderView()">Шаблоны протокола</button><button class="'+(f.tab==='all'?'on':'')+'" onclick="App.f.mt.tab=\'all\';renderView()">Все</button></div>'+
  '<div class="flexw mb8">'+
   sel('mtf-status',[['','Все статусы'],['Запланировано','Запланировано'],['Проведено','Проведено'],['Протокол утверждён','Протокол утверждён'],[MEET_CANC,MEET_CANC]],f.st||'','onchange="App.f.mt.st=this.value;renderView()"')+
   sel('mtf-proj',[['','Все проекты'],...DB.projects.map(p=>[p.id,p.code+' · '+p.name.slice(0,30)])],f.pj||'','onchange="App.f.mt.pj=this.value;renderView()"')+
@@ -3246,7 +3247,8 @@ function dirTabReview(t,R){
    (R.decide&&R.opened?'<button class="btn sm danger" id="dir-cancel-btn" onclick="App.dirCancel(\''+tid+'\')">'+ic('x')+' Отменить поручение</button>':'')+
   '</div></div></div>'+
  '<div class="card"><div class="ch">'+ic('clock')+'История проверок ('+rv.length+')</div><div class="cb">'+
-  dirTimeList(rv.slice().reverse().map(x=>({ts:x.ts,by:x.by,title:'Решение: '+x.verdict,text:x.comment||''})),'Проверок результата ещё не было.')+'</div></div>';
+  dirTimeList(rv.slice().reverse().map(x=>({ts:x.ts,by:x.by,title:'Решение: '+x.verdict,text:x.comment||''})),'Проверок результата ещё не было.')+'</div></div>'+
+ dirEscCard(t);
 }
 function dirTabHistory(t,R){
  const dr=dirOf(t), hist=dr.dueHistory||[];
@@ -3478,66 +3480,127 @@ const DIR_REPORTS_UI=[['registry','Реестр всех поручений'],['
  ['assignees','Отчёт по исполнителям'],['meetings','Отчёт по совещаниям'],['projects','Отчёт по проектам'],
  ['period','Отчёт по исполнению за период'],['unfulfilled','Отчёт по неисполненным решениям']];
 const dirCheckBadge=k=>{const c=DIR_CHECKS_UI.find(x=>x[0]===k)||[k,k,'info','#64748b','#f1f5f9'];return badge(c[1],c[3],c[4]);};
-const dirCtlF=()=>(App.f.mt.cf=App.f.mt.cf||{check:''});
+const DIR_CTL_VIEWS_UI=[['issues','Отклонения'],['all','Все поручения'],['mine','Мои поручения'],['overdue','Просроченные'],
+ ['soon','Ближайшие сроки'],['review','На проверке'],['returned','Возвращённые'],['closed','Закрытые']];
+const DIR_IND_UI=[['ok','Срок не наступил','check','#16a34a','#dcfce7'],['soon','Срок приближается','clock','#d97706','#fef3c7'],
+ ['overdue','Просрочено','alert','#dc2626','#fee2e2'],['review','Ожидает проверки','eye','#0891b2','#cffafe'],
+ ['returned','Возвращено','refresh','#c026d3','#fae8ff'],['paused','Приостановлено','pause','#475569','#e2e8f0']];
+const DIR_ESC_UI=[['assignee','Исполнитель',0],['supervisor','Непосредственный руководитель',3],
+ ['pm','Руководитель проекта',7],['head','Руководитель подразделения',14]];
+const DIR_CTL_COLS=['Поручение','Проект','Ответственный','Срок','Остаток дней','Состояние','Прогресс',
+ 'Последнее обновление','Проверяющий','Замечания'];
+const dirIndBadge=k=>{const c=DIR_IND_UI.find(x=>x[0]===k);return c?badge(c[1],c[3],c[4]):'';};
+const dirCtlF=()=>(App.f.mt.cf=App.f.mt.cf||{});
 const dirRepF=()=>(App.f.mt.rf=App.f.mt.rf||{kind:'registry',from:D(-30),to:D(0),p:'',m:'',a:''});
+const dirCtlPayload=()=>{const f=dirCtlF(), p={check:f.check||'',indicator:f.indicator||'',
+ meetingId:f.m||'',projectId:f.p||'',assignee:f.a||''};if(f.view)p.view=f.view;return p;};
 function dirRecNames(ids){return (ids||[]).map(x=>U(x).name).join(', ')||'—';}
 function directiveControl(){
  const f=dirCtlF(), c=App.dirCtl;
- if(!c){App.dirCtlLoad();return '<div class="card"><div class="cb small mut">Загрузка данных контроля сроков…</div></div>';}
- const cfg=c.cfg||{}, rows=c.rows||[];
- const shown=f.check?rows.filter(r=>(r.issues||[]).includes(f.check)):rows;
+ if(!c){if(!App._dirCtlBusy)App.dirCtlLoad();return '<div class="card"><div class="cb small mut">Загрузка данных контроля исполнения…</div></div>';}
+ const cfg=c.cfg||{}, rows=c.rows||[], es=c.escalation||{levels:[]};
  const recOn=DIR_REC_UI.filter(x=>(cfg.recipients||{})[x[0]]).map(x=>x[1]);
- return '<div class="grid g3 mb14">'+(c.checks||[]).map(k=>{
+ const views=(c.views&&c.views.length?c.views:DIR_CTL_VIEWS_UI.map(x=>({key:x[0],name:x[1]})));
+ const curView=c.view||f.view||'issues';
+ return '<div class="tabs mb8" id="dir-ctl-views">'+views.map(v=>'<button id="dcv-'+v.key+'" class="'+(curView===v.key?'on':'')+
+  '" onclick="App.dirCtlView(\''+v.key+'\')">'+esc(v.name)+'</button>').join('')+'</div>'+
+ '<div class="grid g3 mb14" id="dir-ctl-ind">'+(c.indicators||[]).map(k=>{
+   const ui=DIR_IND_UI.find(x=>x[0]===k.key)||[k.key,k.name,'info'];
+   const tone=k.count?(k.key==='overdue'?'err':k.key==='ok'?'ok':'warn'):'ok';
+   return '<div class="kpi tone-'+tone+'" id="dci-'+k.key+'" onclick="App.dirCtlInd(\''+k.key+'\')">'+
+    '<span class="ki">'+ic(ui[2])+'</span><span class="kv">'+k.count+'</span><span class="kl">'+esc(k.name)+'</span>'+
+    '<span class="ks">'+(f.indicator===k.key?'отбор по индикатору · нажмите ещё раз для сброса':'индикатор состояния срока (§18.3)')+'</span></div>';
+  }).join('')+'</div>'+
+ '<div class="grid g3 mb14">'+(c.checks||[]).map(k=>{
    const ui=DIR_CHECKS_UI.find(x=>x[0]===k.key)||[k.key,k.name,'info'];
    return '<div class="kpi tone-'+(k.count?(k.key==='overdue'?'err':'warn'):'ok')+'" id="dck-'+k.key+'" onclick="App.dirCtlPick(\''+k.key+'\')">'+
     '<span class="ki">'+ic(ui[2])+'</span><span class="kv">'+k.count+'</span><span class="kl">'+esc(k.name)+'</span>'+
     '<span class="ks">'+(k.on?(f.check===k.key?'отбор по категории · нажмите ещё раз для сброса':'проверка включена'):'проверка отключена настройкой')+'</span></div>';
   }).join('')+'</div>'+
  '<div class="filters">'+
+  sel('dcf-m',[['','Все совещания'],...DB.meetings.map(m=>[m.id,m.code])],f.m||'','onchange="App.f.mt.cf.m=this.value;App.dirCtlLoad()"')+
+  sel('dcf-p',[['','Все проекты'],...DB.projects.map(p=>[p.id,p.code])],f.p||'','onchange="App.f.mt.cf.p=this.value;App.dirCtlLoad()"')+
+  sel('dcf-a',[['','Все ответственные'],...DB.users.map(u=>[u.id,u.name])],f.a||'','onchange="App.f.mt.cf.a=this.value;App.dirCtlLoad()"')+
+  sel('dcf-ind',[['','Все индикаторы'],...DIR_IND_UI.map(x=>[x[0],x[1]])],f.indicator||'','onchange="App.f.mt.cf.indicator=this.value;App.dirCtlLoad()"')+
   '<span class="small mut">Порог приближения срока: <b>'+(cfg.dueSoonDays||3)+' дн</b> · без обновления состояния: <b>'+(cfg.staleDays||7)+' дн</b></span>'+
+  (can('admin','edit')?'<span class="small mut">порог предупреждения:</span>'+[3,5,7].map(n=>'<button class="btn sm'+(cfg.dueSoonDays===n?' pri':'')+
+    '" id="dct-'+n+'" onclick="App.dirCtlSoon('+n+')">'+n+' дн</button>').join(''):'')+
   '<span class="spacer"></span>'+
   '<button class="btn sm" id="dir-ctl-refresh" onclick="App.dirCtlLoad()">'+ic('refresh')+' Обновить</button>'+
   (can('meetings','approve')?'<button class="btn sm pri" id="dir-ctl-run" onclick="App.dirCtlRun()">'+ic('bell')+' Выполнить контроль и разослать</button>':'')+
   (can('admin','edit')?'<button class="btn sm" id="dir-ctl-cfg" onclick="App.dirCtlCfg()">'+ic('settings')+' Настроить контроль</button>':'')+
   (can('meetings','export')?'<button class="btn sm" id="dir-ctl-csv" onclick="App.dirCtlExport()">'+ic('download')+' CSV</button>':'')+
  '</div>'+
- '<div class="card"><div class="ch">'+ic('shield')+'Контроль сроков поручений ('+shown.length+')'+
-  '<span class="r small mut">получатели: '+esc(recOn.join(', ')||'не заданы')+'</span></div><div class="tbl-wrap"><table class="tbl" id="dir-control"><thead><tr>'+
-  ['№','Поручение','Исполнитель','Срок','Статус','Отклонения','Без обновления, дн','Получатели уведомления'].map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+
-  (shown.length?shown.map(r=>'<tr onclick="App.f.taskTab=\'dir\';openTask(\''+r.id+'\')">'+
-   '<td class="b nowrap">'+r.code+'</td><td><b class="small">'+esc(r.title)+'</b><div class="small mut">'+esc(r.meetingCode||'')+'</div></td>'+
-   '<td class="small">'+esc(r.assignee?U(r.assignee).name:'— не назначен —')+'</td>'+
-   '<td class="nowrap">'+fmtD(r.due)+(r.overdueDays?' '+badge('+'+r.overdueDays+' дн','#dc2626','#fee2e2'):'')+'</td>'+
-   '<td>'+dirBadge(r.status)+'</td>'+
-   '<td><div class="flexw">'+(r.issues||[]).map(dirCheckBadge).join('')+'</div></td>'+
-   '<td class="num">'+(r.idleDays||0)+'</td>'+
-   '<td class="small">'+esc(dirRecNames(r.recipients))+'</td></tr>').join('')
-   :'<tr class="nohover"><td colspan="8">'+emptyBlock('Отклонений не выявлено','Все поручения обеспечены исполнителем, сроком и обновлениями','check')+'</td></tr>')+
+ '<div class="card"><div class="ch">'+ic('shield')+'Контроль сроков поручений · контрольная таблица (§18.2): '+rows.length+
+  '<span class="r small mut">'+(c.scope==='mine'?'доступны только ваши поручения · ':'')+'получатели: '+esc(recOn.join(', ')||'не заданы')+'</span></div><div class="tbl-wrap"><table class="tbl" id="dir-control"><thead><tr>'+
+  (c.columns&&c.columns.length===10?c.columns:DIR_CTL_COLS).map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+
+  (rows.length?rows.map(r=>'<tr onclick="App.f.taskTab=\'dir\';App.f.dirTab=\'main\';openTask(\''+r.id+'\')">'+
+   '<td class="b nowrap">'+r.code+'<div class="small mut">'+esc(String(r.title||'').slice(0,40))+'</div><div class="small mut">'+esc(r.meetingCode||'')+'</div></td>'+
+   '<td class="small">'+esc(r.projectCode||'—')+(r.projectName?'<div class="small mut">'+esc(String(r.projectName).slice(0,24))+'</div>':'')+'</td>'+
+   '<td class="small">'+esc(r.assignee?U(r.assignee).name:'— не назначен —')+((r.coassignees||[]).length?'<div class="small mut">соисп.: '+esc(dirRecNames(r.coassignees))+'</div>':'')+'</td>'+
+   '<td class="nowrap">'+fmtD(r.due)+'</td>'+
+   '<td class="nowrap">'+(r.daysLeft===null||r.daysLeft===undefined?'<span class="mut">—</span>':'<b'+(r.daysLeft<0?' style="color:#dc2626"':'')+'>'+r.daysLeft+'</b>')+
+    ' '+dirIndBadge(r.indicator)+(r.escLevelN?'<div class="mt8">'+badge('эскалация '+r.escLevelN,'#b45309','#fef3c7')+'</div>':'')+'</td>'+
+   '<td>'+dirBadge(r.status)+'<div class="flexw mt8">'+(r.issues||[]).map(dirCheckBadge).join('')+'</div></td>'+
+   '<td style="min-width:96px">'+progressBar(r.progress||0)+'</td>'+
+   '<td class="small nowrap">'+fmtDT(r.stateAt)+'<div class="small mut">'+(r.idleDays||0)+' дн без обновления</div></td>'+
+   '<td class="small">'+esc(r.checker?U(r.checker).name:(r.controller?U(r.controller).name:'по правилам'))+'</td>'+
+   '<td class="small">'+(r.remarksKind?badge(r.remarksKind,'#dc2626','#fee2e2')+' ':'')+(r.remarks?esc(String(r.remarks).slice(0,60)):'<span class="mut">—</span>')+'</td></tr>').join('')
+   :'<tr class="nohover"><td colspan="10">'+emptyBlock('Поручений не найдено','Измените представление или отборы — в представление «Отклонения» попадают только поручения с отклонениями','check')+'</td></tr>')+
  '</tbody></table></div></div>'+
- '<div class="help-note mt14">'+ic('info')+'<div>Система автоматически выявляет поручения с приближающимся сроком, просроченные, без исполнителя, без срока, без обновления состояния и требующие проверки результата (ТЗ §2.11.1). Состав получателей уведомлений настраивается; рассылка выполняется планировщиком и кнопкой «Выполнить контроль».</div></div>';
+ '<div class="grid g2 mt14">'+
+ '<div class="card" id="dir-esc-panel"><div class="ch">'+ic('up')+'Уровни эскалации (§18.5)'+
+  '<span class="r small mut">'+(es.enabled?'эскалация включена':'эскалация отключена')+'</span></div><div class="cb">'+
+  '<div class="tbl-wrap"><table class="tbl" id="dir-esc-levels"><thead><tr><th>№</th><th>Уровень</th><th>Задержка, дн</th><th>Состояние</th><th>Поручений</th></tr></thead><tbody>'+
+  (es.levels||[]).map((lv,i)=>'<tr id="descl-'+lv.key+'"><td class="b">'+(i+1)+'</td><td class="small">'+esc(lv.name)+'</td>'+
+   '<td class="num">'+lv.afterDays+'</td><td>'+(lv.on?badge('включён','#16a34a','#dcfce7'):badge('отключён','#64748b','#f1f5f9'))+'</td>'+
+   '<td class="num">'+(lv.count||0)+'</td></tr>').join('')+'</tbody></table></div>'+
+  '<div class="small mut mt8">Эскалация не изменяет ответственного и срок поручения.</div>'+
+  (can('admin','edit')?'<div class="flex mt8"><span class="spacer"></span><button class="btn sm" id="dir-esc-cfg" onclick="App.dirCtlCfg()">'+ic('settings')+' Настроить эскалацию</button></div>':'')+
+ '</div></div>'+
+ '<div class="card" id="dir-ctl-rules"><div class="ch">'+ic('check')+'Контрольные правила (§18.4)</div><div class="cb">'+
+  '<ol class="small" style="margin:0;padding-left:18px">'+(c.rules||[]).map(r=>'<li id="dcr-'+r.key+'" style="margin-bottom:6px">'+esc(r.name)+'</li>').join('')+'</ol>'+
+ '</div></div></div>'+
+ '<div class="help-note mt14">'+ic('info')+'<div>Контроль исполнения поручений MTG-15 (ТЗ §18): семь представлений, контрольная таблица из десяти столбцов, индикаторы состояния срока и настраиваемые уровни эскалации. Система автоматически выявляет поручения с приближающимся сроком, просроченные, без исполнителя, без срока, без обновления состояния и требующие проверки результата (§2.11.1); при наступлении срока проверяется состояние, при просрочке формируется событие и уведомление руководителю по правилам эскалации.</div></div>';
 }
 App.dirCtlLoad=function(){
- return rpc('directive.control',{}).then(r=>{if(r){App.dirCtl=r;renderView();}return r;});
+ if(App._dirCtlBusy){App._dirCtlAgain=true;return App._dirCtlBusy;}   // запрос в полёте — повторить с новыми отборами
+ App._dirCtlBusy=rpc('directive.control',dirCtlPayload()).then(r=>{
+  App._dirCtlBusy=null;
+  if(r){App.dirCtl=r;if(App.view==='meetings'&&(App.f.mt||{}).tab==='ctl')renderView();}
+  if(App._dirCtlAgain){App._dirCtlAgain=false;App.dirCtlLoad();}
+  return r;}).catch(e=>{App._dirCtlBusy=null;App._dirCtlAgain=false;throw e;});
+ return App._dirCtlBusy;
 };
-App.dirCtlPick=function(k){const f=dirCtlF();f.check=f.check===k?'':k;renderView();};
+App.dirCtlView=function(v){const f=dirCtlF();f.view=v;renderView();return App.dirCtlLoad();};
+App.dirCtlPick=function(k){const f=dirCtlF();f.check=f.check===k?'':k;renderView();return App.dirCtlLoad();};
+App.dirCtlInd=function(k){const f=dirCtlF();f.indicator=f.indicator===k?'':k;renderView();return App.dirCtlLoad();};
+App.dirCtlSoon=function(n){
+ if(!guard('admin','edit'))return;
+ return rpc('directive.controlConfig',{dueSoonDays:n}).then(r=>{if(r)App.dirCtlLoad();});
+};
 App.dirCtlRun=function(){
  if(!guard('meetings','approve'))return;
  rpc('directive.controlNotify',{}).then(r=>{if(r)App.dirCtlLoad();});
 };
 App.dirCtlExport=function(){
  if(!guard('meetings','export'))return;
- const c=App.dirCtl||{rows:[]}, f=dirCtlF();
- const rows=f.check?(c.rows||[]).filter(r=>(r.issues||[]).includes(f.check)):(c.rows||[]);
- exportCSV('kontrol_poryucheniy.csv',[['Номер','Поручение','Совещание','Исполнитель','Срок','Статус','Отклонения','Просрочка дн','Без обновления дн','Получатели'],
-  ...rows.map(r=>[r.code,r.title,r.meetingCode||'',r.assignee?U(r.assignee).name:'',fmtD(r.due),r.status,
-   (r.issues||[]).map(k=>(DIR_CHECKS_UI.find(x=>x[0]===k)||[k,k])[1]).join('; '),r.overdueDays||0,r.idleDays||0,dirRecNames(r.recipients)])]);
+ const rows=(App.dirCtl||{rows:[]}).rows||[];
+ exportCSV('kontrol_ispolneniya_poryucheniy.csv',[['Поручение','Проект','Ответственный','Срок','Остаток дней','Состояние','Прогресс',
+   'Последнее обновление','Проверяющий','Замечания','Отклонения','Просрочка дн','Индикатор','Уровень эскалации','Получатели'],
+  ...rows.map(r=>[r.code+' · '+r.title,r.projectCode||'',r.assignee?U(r.assignee).name:'',fmtD(r.due),
+   r.daysLeft===null||r.daysLeft===undefined?'':r.daysLeft,r.status,r.progress||0,fmtDT(r.stateAt),
+   r.checker?U(r.checker).name:(r.controller?U(r.controller).name:''),r.remarks||'',
+   (r.issues||[]).map(k=>(DIR_CHECKS_UI.find(x=>x[0]===k)||[k,k])[1]).join('; '),r.overdueDays||0,
+   (DIR_IND_UI.find(x=>x[0]===r.indicator)||['',''])[1],r.escLevelName||'',dirRecNames(r.recipients)])]);
 };
 App.dirCtlCfg=function(){
  if(!guard('admin','edit'))return;
  const c=(App.dirCtl&&App.dirCtl.cfg)||{};
- const rec=c.recipients||{}, chk=c.checks||{};
+ const rec=c.recipients||{}, chk=c.checks||{}, es=c.escalation||{enabled:true,levels:[]};
+ const lv=k=>(es.levels||[]).find(x=>x.key===k)||{on:true,afterDays:(DIR_ESC_UI.find(x=>x[0]===k)||[k,k,0])[2]};
  openModal(mh('Настройка контроля поручений','settings')+'<div class="mb form">'+
-  '<div class="small mut mb8">Пороги выявления отклонений и состав получателей уведомлений (ТЗ §2.11.1). Настройка действует для всех поручений.</div>'+
+  '<div class="small mut mb8">Пороги выявления отклонений, состав получателей уведомлений (§2.11.1) и уровни эскалации (§18.5). Настройка действует для всех поручений.</div>'+
   '<div class="row">'+field('Приближающийся срок, дней',inp('dcfg-soon',String(c.dueSoonDays||3),'number','min="1" max="30"'),true)+
    field('Без обновления состояния, дней',inp('dcfg-stale',String(c.staleDays||7),'number','min="1" max="90"'),true)+'</div>'+
   field('Контролирующее лицо по умолчанию',sel('dcfg-ctrl',[['','Руководитель подразделения'],...DB.users.filter(u=>!u.blocked).map(u=>[u.id,u.name])],c.controller||''))+
@@ -3545,6 +3608,12 @@ App.dirCtlCfg=function(){
    DIR_CHECKS_UI.map(x=>'<label class="checkline"><input type="checkbox" class="dcfg-chk" value="'+x[0]+'" '+(chk[x[0]]!==false?'checked':'')+'> '+x[1]+'</label>').join('')+'</div>')+
   field('Получатели уведомлений','<div class="flexw" style="border:1.5px solid var(--line2);border-radius:8px;padding:9px 11px">'+
    DIR_REC_UI.map(x=>'<label class="checkline"><input type="checkbox" class="dcfg-rec" value="'+x[0]+'" '+(rec[x[0]]!==false?'checked':'')+'> '+x[1]+'</label>').join('')+'</div>')+
+  '<label class="checkline"><input type="checkbox" id="dcfg-esc-on" '+(es.enabled!==false?'checked':'')+'> эскалация включена (§18.5)</label>'+
+  field('Уровни эскалации и задержка подъёма, дней','<div style="border:1.5px solid var(--line2);border-radius:8px;padding:9px 11px">'+
+   DIR_ESC_UI.map((x,i)=>'<div class="flex" style="gap:10px;align-items:center;margin-bottom:6px">'+
+    '<label class="checkline" style="flex:1"><input type="checkbox" class="dcfg-esc" value="'+x[0]+'" '+(lv(x[0]).on!==false?'checked':'')+'> '+(i+1)+'. '+x[1]+'</label>'+
+    inp('dcfg-escd-'+x[0],String(lv(x[0]).afterDays),'number','min="0" max="365" style="width:96px"')+'</div>').join('')+
+   '<div class="small mut">Задержка отсчитывается от наступления срока. Ответственный и срок поручения эскалацией не изменяются.</div></div>')+
   '</div><div class="mf"><button class="btn" onclick="App.closeModal()">Отмена</button>'+
   '<button class="btn pri" id="dcfg-save" onclick="App.dirCtlCfgSave()">'+ic('save')+' Сохранить</button></div>');
 };
@@ -3553,8 +3622,57 @@ App.dirCtlCfgSave=function(){
  const checks={}, recipients={};
  DIR_CHECKS_UI.forEach(x=>{checks[x[0]]=[...document.querySelectorAll('.dcfg-chk:checked')].some(e=>e.value===x[0]);});
  DIR_REC_UI.forEach(x=>{recipients[x[0]]=[...document.querySelectorAll('.dcfg-rec:checked')].some(e=>e.value===x[0]);});
+ const on=[...document.querySelectorAll('.dcfg-esc:checked')].map(e=>e.value);
+ const escalation={enabled:!!(document.getElementById('dcfg-esc-on')||{}).checked,
+  levels:DIR_ESC_UI.map(x=>({key:x[0],on:on.includes(x[0]),afterDays:parseInt(val('dcfg-escd-'+x[0]),10)||0}))};
  rpc('directive.controlConfig',{dueSoonDays:parseInt(val('dcfg-soon'),10),staleDays:parseInt(val('dcfg-stale'),10),
-  controller:val('dcfg-ctrl')||null,checks:checks,recipients:recipients}).then(r=>{if(r){App.closeModal(true);App.dirCtlLoad();}});
+  controller:val('dcfg-ctrl')||null,checks:checks,recipients:recipients,escalation:escalation}).then(r=>{if(r){App.closeModal(true);App.dirCtlLoad();}});
+};
+function dirEscCard(t){
+ const tid=t.id, e=(App.dirEscData&&App.dirEscData.id===tid)?App.dirEscData:null;
+ if(!e){App.dirEscLoad(tid);return '<div class="card mt14" id="dir-esc-card"><div class="cb small mut">Загрузка цепочки эскалации…</div></div>';}
+ if(e.loading)return '<div class="card mt14" id="dir-esc-card"><div class="cb small mut">Загрузка цепочки эскалации…</div></div>';
+ const hist=e.history||[];
+ return '<div class="card mt14" id="dir-esc-card"><div class="ch">'+ic('up')+'Эскалация (§18.5)'+
+  '<span class="r small mut">'+(e.level?'уровень '+e.levelN+' · '+esc(e.name||''):'эскалация не требуется')+'</span></div><div class="cb">'+
+  '<div class="stat-line"><span>Просрочка исполнения</span><b>'+(e.days||0)+' дн</b></div>'+
+  '<div class="stat-line"><span>Получатели текущего уровня</span><b>'+esc(dirRecNames(e.recipients))+'</b></div>'+
+  '<div class="stat-line"><span>Ответственный и срок</span><b>'+esc(t.assignee?U(t.assignee).name:'— не назначен —')+' · '+fmtD(t.end)+'</b></div>'+
+  '<div class="small mut">'+esc(e.note||'Эскалация не изменяет ответственного и срок поручения (§18.5)')+'</div>'+
+  '<div class="tbl-wrap mt8"><table class="tbl" id="dir-esc-chain"><thead><tr><th>№</th><th>Уровень</th><th>Задержка, дн</th><th>Получатели</th><th>Достигнут</th></tr></thead><tbody>'+
+  (e.chain||[]).map(l=>'<tr id="desc-'+l.key+'"><td class="b">'+l.n+'</td><td class="small">'+esc(l.name)+(l.on?'':' '+badge('отключён','#64748b','#f1f5f9'))+'</td>'+
+   '<td class="num">'+l.afterDays+'</td><td class="small">'+esc(dirRecNames(l.recipients))+'</td>'+
+   '<td>'+(l.reached?badge('да','#b45309','#fef3c7'):badge('нет','#64748b','#f1f5f9'))+'</td></tr>').join('')+
+  '</tbody></table></div>'+
+  '<div class="mt14"><b class="small">История эскалаций ('+hist.length+')</b><div id="dir-esc-history">'+
+   dirTimeList(hist.slice().reverse().map(h=>({ts:h.ts,by:h.by,title:'Уровень '+h.levelN+': '+h.name,
+    text:(h.reason||'')+(h.recipients&&h.recipients.length?' · получатели: '+dirRecNames(h.recipients):'')})),
+    'Эскалаций по поручению не было.')+'</div></div>'+
+  (e.canEscalate?'<div class="flex mt8"><span class="spacer"></span><button class="btn sm warn" id="dir-esc-btn" onclick="App.dirEsc(\''+tid+'\')">'+ic('up')+' Эскалировать</button></div>':'')+
+ '</div></div>';
+}
+App.dirEscLoad=function(tid){
+ if(App.dirEscData&&App.dirEscData.id===tid)return Promise.resolve(App.dirEscData);
+ App.dirEscData={id:tid,loading:true,chain:[],history:[]};
+ return rpc('directive.escalation.get',{id:tid}).then(r=>{
+  if(r){App.dirEscData=r;if(App.f.taskTab==='dir')openTask(tid);}return r;});
+};
+App.dirEsc=function(tid){
+ if(!guard('meetings','view'))return;
+ const e=(App.dirEscData&&App.dirEscData.id===tid)?App.dirEscData:{chain:[]};
+ const levels=(e.chain||[]).filter(x=>x.on);
+ openModal(mh('Эскалация по поручению','up')+'<div class="mb form">'+
+  '<div class="help-note">'+ic('info')+'<div>Эскалация направляет уведомление руководителю выбранного уровня и не изменяет ответственного и срок поручения (ТТ-2 §18.5).</div></div>'+
+  field('Уровень эскалации',sel('desc-level',[['','— следующий уровень —'],...levels.map(x=>[x.key,x.n+'. '+x.name+' (через '+x.afterDays+' дн)'])],''))+
+  field('Основание эскалации',ta('desc-cmt','',3),true,'Причина фиксируется в истории эскалаций и журнале событий')+
+  '</div><div class="mf"><button class="btn" onclick="App.closeModal()">Отмена</button>'+
+  '<button class="btn pri" id="desc-save" onclick="App.dirEscSave(\''+tid+'\')">'+ic('send')+' Эскалировать</button></div>');
+};
+App.dirEscSave=function(tid){
+ if(!requireFields(['desc-cmt']))return;
+ const p={id:tid,comment:val('desc-cmt')}, lv=val('desc-level');
+ if(lv)p.level=lv;
+ rpc('directive.escalate',p).then(r=>{if(r){App.closeModal(true);App.dirEscData=null;App.dirCtl=null;openTask(tid);}});
 };
 function directiveReports(){
  const f=dirRepF(), rep=App.dirRep&&App.dirRep.report;
@@ -4690,7 +4808,7 @@ function meetingsDecisions(f){
   '<button onclick="App.f.mt.tab=\'past\';renderView()">Проведённые</button>'+
   '<button class="on" id="mt-tab-dec" onclick="App.f.mt.tab=\'dec\';renderView()">Решения</button>'+
   '<button onclick="App.f.mt.tab=\'dir\';renderView()">Поручения</button>'+
-  '<button onclick="App.f.mt.tab=\'ctl\';renderView()">Контроль сроков</button>'+
+  '<button onclick="App.f.mt.tab=\'ctl\';renderView()">Контроль исполнения</button>'+
   '<button onclick="App.f.mt.tab=\'rep\';renderView()">Отчётность</button>'+
   '<button onclick="App.f.mt.tab=\'all\';renderView()">Все совещания</button></div>'+
  '<div class="card mb14" id="dec-card"><div class="ch">'+ic('check')+'Решения совещаний (MTG-11)'+

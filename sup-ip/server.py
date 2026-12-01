@@ -39,7 +39,7 @@ except ImportError:
     docgen = None
 
 APP_NAME = "СУП-ИП"
-VERSION = "1.18.0"
+VERSION = "1.19.0"
 BASE_DIR = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 STATIC_DIR = os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))), "static")
 MAX_USERS_ONLINE = 10
@@ -170,8 +170,13 @@ def mcan(db, cur, user, right, m=None):
             pr = m.get("protocol") or {}
             cu = next((x for x in (pr.get("route") or []) if x.get("status") == "На согласовании"), None)
             if cu and user["id"] != cu.get("user"): return False
-        if right == "control":
-            pass  # контроль доступен настроенной роли; детальные правила — MTG-15 (v1.19.0)
+        if right == "control" and not granted:
+            # MTG-15 (§18.1): исполнитель, соисполнитель, проверяющий или контролирующее лицо
+            # поручения совещания имеет доступ к контролю исполнения его поручений
+            granted = any(u["id"] in [t.get("assignee"), dir_of(t).get("checker"), dir_of(t).get("controller")]
+                        + (dir_of(t).get("coassignees") or [])
+                        for t in db.all_ent(cur, "task") if t.get("type") == "directive"
+                        and dir_of(t).get("meetingId") == m.get("id"))
     return True
 
 def mguard(db, cur, user, right, m=None):
@@ -4049,10 +4054,12 @@ def dir_control_cfg(db, cur):
     except Exception: soon = DIR_CONTROL_DEF["dueSoonDays"]
     try: stale = int(c.get("staleDays", DIR_CONTROL_DEF["staleDays"]))
     except Exception: stale = DIR_CONTROL_DEF["staleDays"]
-    return {"dueSoonDays": max(1, min(30, soon)), "staleDays": max(1, min(90, stale)),
-            "controller": c.get("controller") or None,
-            "recipients": {k: bool(rec.get(k, True)) for k, _ in DIR_RECIPIENTS},
-            "checks": {k: bool(chk.get(k, True)) for k, _ in DIR_CHECKS}}
+    out = {"dueSoonDays": max(1, min(30, soon)), "staleDays": max(1, min(90, stale)),
+           "controller": c.get("controller") or None,
+           "recipients": {k: bool(rec.get(k, True)) for k, _ in DIR_RECIPIENTS},
+           "checks": {k: bool(chk.get(k, True)) for k, _ in DIR_CHECKS}}
+    out["escalation"] = dir_esc_cfg(c)          # §18.5: уровни эскалации
+    return out
 
 def _active_ids(db, cur):
     cur.execute("SELECT id FROM users WHERE NOT blocked")
@@ -4145,11 +4152,13 @@ def directive_control_cycle(db, cur):
     today_s = dISO(today())
     by = {k: 0 for k, _ in DIR_CHECKS}
     found = {k: 0 for k, _ in DIR_CHECKS}
-    delivered = 0
-    tasks = 0
+    by_level = {k: 0 for k, _ in DIR_ESC_LEVELS}
+    delivered = escalated = due_today = tasks = 0
+    users = db.users_public(cur)
     for t in db.all_ent(cur, "task", order="code"):
         if t.get("type") != "directive": continue
         tasks += 1
+        due_today += _due_today_check(db, cur, t, cfg, active, today_s)
         iss = directive_issues(db, cur, t, cfg, active)
         if not iss: continue
         dr = dir_of(t)
@@ -4161,32 +4170,58 @@ def directive_control_cycle(db, cur):
             by[k] += n
             delivered += n
             if k == "overdue" and n: _audit_overdue_once(db, cur, t, today_s)
+        if "overdue" in iss:                      # §18.4/§18.5: эскалация по правилам уровней
+            esc = dir_escalation(db, cur, t, dir_of(t), cfg, users)
+            n = _esc_notify(db, cur, t, dir_of(t), esc, cfg)
+            if n:
+                escalated += 1; by_level[esc["level"]] += n; delivered += n
     return {"delivered": delivered, "byCheck": by, "found": found, "tasks": tasks,
-            "recipients": cfg["recipients"], "dueSoonDays": cfg["dueSoonDays"], "staleDays": cfg["staleDays"]}
+            "escalated": escalated, "byLevel": by_level, "dueToday": due_today,
+            "recipients": cfg["recipients"], "dueSoonDays": cfg["dueSoonDays"], "staleDays": cfg["staleDays"],
+            "escalation": cfg["escalation"]}
 
 @reg("directive.control")
 def h_directive_control(db, cur, u, p):
-    """Контроль сроков (ТЗ §2.11.1): шесть категорий отклонений с указанием получателей уведомления."""
-    guard(db, cur, u, "meetings", "view"); mguard(db, cur, u, "control")
+    """Контроль исполнения поручений MTG-15 (§18.1–18.5): представления, контрольная таблица,
+    индикаторы состояния срока, контрольные правила и уровни эскалации."""
+    guard(db, cur, u, "meetings", "view")
+    scope = dir_control_scope(db, cur, u)          # §18.1: исполнителю — представление «мои поручения»
+    if scope is not None and not scope: mguard(db, cur, u, "control")
     cfg = dir_control_cfg(db, cur)
     active = _active_ids(db, cur)
+    users = db.users_public(cur)
     f = p or {}
-    rows = []
+    view = f.get("view") or ("mine" if scope is not None else "issues")
+    if view not in dict(DIR_CTL_VIEWS): raise RpcError("Неизвестное представление контроля: %s" % view, "Контроль поручений")
+    rows, ind_all = [], {k: 0 for k, _ in DIR_INDICATORS}
     for t in db.all_ent(cur, "task", order="code"):
         if t.get("type") != "directive": continue
-        iss = directive_issues(db, cur, t, cfg, active)
-        if not iss: continue
-        if f.get("check") and f["check"] not in iss: continue
-        if f.get("meetingId") and t.get("meetingId") != f["meetingId"]: continue
-        if f.get("projectId") and t.get("projectId") != f["projectId"]: continue
-        if f.get("assignee") and t.get("assignee") != f["assignee"] and f["assignee"] not in dir_of(t)["coassignees"]: continue
-        r = directive_row(db, cur, t)
-        r["issues"] = iss
-        r["stateAt"] = directive_state_ts(t)
-        r["idleDays"] = int((now_ms() - r["stateAt"]) / (DAY * 1000))
-        r["recipients"] = directive_recipients(db, cur, t, dir_of(t), cfg, active)
+        if scope is not None and t["id"] not in scope: continue
+        r = directive_control_row(db, cur, t, cfg, active, users)
+        if r["indicator"]: ind_all[r["indicator"]] += 1
+        if view == "issues" and not r["issues"]: continue
+        if view == "mine" and u["id"] not in [r["assignee"], r["checker"], r["controller"]] + r["coassignees"]: continue
+        if view == "overdue" and r["indicator"] != "overdue": continue
+        if view == "soon" and r["indicator"] != "soon": continue
+        if view == "review" and r["status"] != "На проверке": continue
+        if view == "returned" and r["status"] != "Возвращено на доработку": continue
+        if view == "closed" and r["status"] not in ("Закрыто", "Исполнено"): continue
+        if f.get("check") and f["check"] not in r["issues"]: continue
+        if f.get("indicator") and r["indicator"] != f["indicator"]: continue
+        if f.get("meetingId") and r["meetingId"] != f["meetingId"]: continue
+        if f.get("projectId") and r["projectId"] != f["projectId"]: continue
+        if f.get("assignee") and r["assignee"] != f["assignee"] and f["assignee"] not in r["coassignees"]: continue
         rows.append(r)
-    return {"rows": rows, "total": len(rows), "cfg": cfg,
+    return {"rows": rows, "total": len(rows), "cfg": cfg, "view": view,
+            "scope": "mine" if scope is not None else "all",
+            "views": [{"key": k, "name": n} for k, n in DIR_CTL_VIEWS],
+            "columns": ["Поручение", "Проект", "Ответственный", "Срок", "Остаток дней", "Состояние",
+                        "Прогресс", "Последнее обновление", "Проверяющий", "Замечания"],
+            "indicators": [{"key": k, "name": n, "count": ind_all[k]} for k, n in DIR_INDICATORS],
+            "rules": [{"key": k, "name": n} for k, n in DIR_RULES18],
+            "escalation": {"enabled": cfg["escalation"]["enabled"],
+                           "levels": [dict(lv, count=sum(1 for r in rows if r["escLevel"] == lv["key"]))
+                                      for lv in cfg["escalation"]["levels"]]},
             "checks": [{"key": k, "name": n, "on": cfg["checks"][k],
                         "count": sum(1 for r in rows if k in r["issues"])} for k, n in DIR_CHECKS],
             "recipientKinds": [{"key": k, "name": n, "on": cfg["recipients"][k]} for k, n in DIR_RECIPIENTS]}, None
@@ -4230,12 +4265,35 @@ def h_directive_control_config(db, cur, u, p):
             cur.execute("SELECT id FROM users WHERE id=%s AND NOT blocked", (cid,))
             if not cur.fetchone(): raise RpcError("Контролирующее лицо не найдено: %s" % cid, "Контроль поручений")
         c["controller"] = cid
+    if "escalation" in p:
+        e = p["escalation"] or {}
+        if not isinstance(e, dict): raise RpcError("Настройка эскалации передаётся объектом", "Контроль поручений")
+        cur_esc = dir_esc_cfg(c)
+        lv_src = {x.get("key"): x for x in (e.get("levels") or []) if isinstance(x, dict)}
+        for k in lv_src:
+            if k not in dict(DIR_ESC_LEVELS): raise RpcError("Неизвестный уровень эскалации: %s" % k, "Контроль поручений")
+        levels = []
+        for lv in cur_esc["levels"]:
+            x = lv_src.get(lv["key"]) or {}
+            on = bool(x.get("on", lv["on"]))
+            try: d = int(x.get("afterDays", lv["afterDays"]))
+            except Exception: raise RpcError("Задержка уровня «%s»: целое число дней" % lv["name"], "Контроль поручений")
+            if not 0 <= d <= 365: raise RpcError("Задержка уровня «%s»: 0…365 дней" % lv["name"], "Контроль поручений")
+            levels.append({"key": lv["key"], "on": on, "afterDays": d})
+        enabled = bool(e.get("enabled", cur_esc["enabled"]))
+        if enabled and not any(x["on"] for x in levels):
+            raise RpcError("Должен остаться хотя бы один уровень эскалации", "Контроль поручений")
+        c["escalation"] = {"enabled": enabled, "levels": levels}
+    c["escalation"] = dir_esc_cfg(c)
     s["dirControl"] = c
     db.save_settings(cur, s)
     db.audit(cur, "AUDIT", "info", u["id"], "meetings", "Изменены настройки контроля поручений", "Система", "",
              {"dueSoonDays": c["dueSoonDays"], "staleDays": c["staleDays"], "controller": c["controller"],
               "recipients": [k for k, v in c["recipients"].items() if v],
-              "checks": [k for k, v in c["checks"].items() if v], "event": "MEETING_DIRECTIVE_CONTROL_CONFIG"})
+              "checks": [k for k, v in c["checks"].items() if v],
+              "escalation": {"enabled": c["escalation"]["enabled"],
+                             "levels": [x["key"] for x in c["escalation"]["levels"] if x["on"]]},
+              "event": "MEETING_DIRECTIVE_CONTROL_CONFIG"})
     return c, msg("Настройки контроля сохранены", "Пороги и состав получателей применяются планировщиком немедленно")
 
 @reg("directive.controlNotify")
@@ -4247,6 +4305,247 @@ def h_directive_control_notify(db, cur, u, p):
              {"delivered": res["delivered"], "found": res["found"], "event": "MEETING_DIRECTIVE_CONTROL_RUN"})
     return res, msg("Контроль сроков выполнен", "Отклонений выявлено: %d · уведомлений доставлено: %d"
                     % (sum(res["found"].values()), res["delivered"]))
+
+# ---------------- MTG-15 §18: контроль исполнения поручений и эскалация ----------------
+# Экран контроля (§18.1–18.4): представления, контрольная таблица, индикаторы состояния срока,
+# контрольные правила. Эскалация (§18.5) — настраиваемые уровни получателей; ответственный
+# и срок поручения эскалацией НЕ изменяются.
+
+DIR_CTL_VIEWS = [("issues", "Отклонения"), ("all", "Все поручения"), ("mine", "Мои поручения"),
+                 ("overdue", "Просроченные"), ("soon", "Ближайшие сроки"), ("review", "На проверке"),
+                 ("returned", "Возвращённые"), ("closed", "Закрытые")]
+DIR_INDICATORS = [("ok", "Срок не наступил"), ("soon", "Срок приближается"), ("overdue", "Просрочено"),
+                  ("review", "Ожидает проверки"), ("returned", "Возвращено"), ("paused", "Приостановлено")]
+DIR_ESC_LEVELS = [("assignee", "Исполнитель"), ("supervisor", "Непосредственный руководитель"),
+                  ("pm", "Руководитель проекта"), ("head", "Руководитель подразделения")]
+DIR_ESC_AFTER = {"assignee": 0, "supervisor": 3, "pm": 7, "head": 14}
+DIR_RULES18 = [
+    ("remind", "За установленный период до срока направляется напоминание"),
+    ("dueCheck", "При наступлении срока система проверяет статус"),
+    ("overdueEvent", "При просрочке формируется событие"),
+    ("notifyAssignee", "Ответственный получает уведомление"),
+    ("escalate", "Руководитель получает уведомление согласно правилам эскалации"),
+    ("reviewNotOnlyDue", "При направлении на проверку срок — не единственный критерий оценки"),
+    ("returnReason", "Возврат на доработку фиксирует причину и дату"),
+    ("closeConfirm", "Закрытие поручения требует подтверждения результата"),
+]
+
+def dir_my_ids(db, cur, u):
+    """§18.1 «мои поручения»: поручения, где пользователь исполнитель, соисполнитель,
+    проверяющий или контролирующее лицо."""
+    out = set()
+    for t in db.all_ent(cur, "task"):
+        if t.get("type") != "directive": continue
+        dr = dir_of(t)
+        if u["id"] in [t.get("assignee"), dr.get("checker"), dr.get("controller")] + (dr.get("coassignees") or []):
+            out.add(t["id"])
+    return out
+
+def dir_control_scope(db, cur, u):
+    """Область контроля MTG-15 (§18.1): None — все поручения (настроенная роль M16 «Контроль исполнения»),
+    иначе — только собственные поручения пользователя. Пустое множество — доступа нет."""
+    roleid = meet_role_of(u)
+    mp = meet_perms_of(db, cur)
+    if roleid == "admin" or "control" in (mp.get(roleid) or []): return None
+    return dir_my_ids(db, cur, u)
+
+def dir_esc_cfg(c):
+    """Нормализация настройки эскалации (§18.5): четыре уровня, включённость и задержка в днях."""
+    e = (c or {}).get("escalation") or {}
+    src = {x.get("key"): x for x in (e.get("levels") or []) if isinstance(x, dict)}
+    levels = []
+    for k, name in DIR_ESC_LEVELS:
+        x = src.get(k) or {}
+        try: d = int(x.get("afterDays", DIR_ESC_AFTER[k]))
+        except Exception: d = DIR_ESC_AFTER[k]
+        levels.append({"key": k, "name": name, "on": bool(x.get("on", True)), "afterDays": max(0, min(365, d))})
+    return {"enabled": bool(e.get("enabled", True)), "levels": levels}
+
+def directive_indicator(t, cfg):
+    """Индикатор состояния срока (§18.3). Завершённые и отменённые поручения не оцениваются."""
+    st = directive_status(t)
+    if st in DIR_FIN_ST: return None
+    if st == "Возвращено на доработку": return "returned"
+    if st == "На проверке": return "review"
+    if st == "Приостановлено": return "paused"
+    if directive_overdue(t): return "overdue"
+    if t.get("end") and diffD(t["end"], dISO(today())) <= cfg["dueSoonDays"]: return "soon"
+    return "ok"
+
+def _dir_remarks(t, dr):
+    """Замечания для контрольной таблицы (§18.2): возврат, отклонение или препятствие."""
+    rej = dr.get("rejected") or {}
+    acc = dr.get("acceptance") or {}
+    if rej.get("comment"): return rej["comment"], "Отклонение", rej.get("ts")
+    if acc.get("verdict") in ("На доработку", "Отклонено") and acc.get("comment"):
+        return acc["comment"], "Возврат на доработку", acc.get("ts")
+    if dr.get("obstacle"): return dr["obstacle"].get("text", ""), "Препятствие", dr["obstacle"].get("ts")
+    return "", None, None
+
+def _dir_supervisor(db, cur, t, dr, cfg, users=None):
+    """Непосредственный руководитель (§18.5): руководитель подразделения исполнителя,
+    при его отсутствии — проверяющий, контролирующее лицо либо настройка контроля."""
+    users = users if users is not None else db.users_public(cur)
+    dept = _user_dept(db, cur, t.get("assignee"))
+    same = [x["id"] for x in users if x["role"] == "head" and not x["blocked"] and dept and x["department"] == dept]
+    if same: return same[0]
+    if dr.get("checker") or dr.get("controller") or cfg.get("controller"):
+        return dr.get("checker") or dr.get("controller") or cfg.get("controller")
+    m = db.get_ent(cur, "meeting", dr.get("meetingId")) if dr.get("meetingId") else None
+    chair = (m or {}).get("chair")
+    if chair and any(x["id"] == chair and x["role"] in ("head", "admin") for x in users): return chair
+    return next((x["id"] for x in users if x["role"] == "head" and not x["blocked"]), None)
+
+def dir_esc_targets(db, cur, t, dr, cfg, users=None):
+    """Получатели по каждому уровню эскалации (§18.5)."""
+    users = users if users is not None else db.users_public(cur)
+    heads = [x["id"] for x in users if x["role"] == "head" and not x["blocked"]]
+    proj = db.get_ent(cur, "project", t["projectId"]) if t.get("projectId") else None
+    m = db.get_ent(cur, "meeting", dr.get("meetingId")) if dr.get("meetingId") else None
+    pm = (proj or {}).get("pm") or (m or {}).get("chair")
+    sup = _dir_supervisor(db, cur, t, dr, cfg, users)
+    return {"assignee": [x for x in [t.get("assignee")] if x],
+            "supervisor": [x for x in [sup] if x],
+            "pm": [x for x in [pm] if x],
+            "head": heads}
+
+def dir_escalation(db, cur, t, dr, cfg, users=None):
+    """Текущий уровень эскалации по просрочке (§18.5) и цепочка уровней с получателями."""
+    esc = dir_esc_cfg(cfg)
+    days = diffD(dISO(today()), t["end"]) if directive_overdue(t) and t.get("end") else 0
+    targets = dir_esc_targets(db, cur, t, dr, cfg, users)
+    active = _active_ids(db, cur)
+    chain, cur_level, n = [], None, 0
+    for i, lv in enumerate(esc["levels"]):
+        rec = [x for x in dict.fromkeys(targets.get(lv["key"]) or []) if x in active]
+        reached = bool(esc["enabled"] and lv["on"] and days >= lv["afterDays"] and directive_overdue(t))
+        chain.append({"key": lv["key"], "name": lv["name"], "on": lv["on"], "afterDays": lv["afterDays"],
+                      "recipients": rec, "reached": reached, "n": i + 1})
+        if reached: cur_level, n = lv, i + 1
+    return {"enabled": esc["enabled"], "days": days, "required": bool(directive_overdue(t)),
+            "level": (cur_level or {}).get("key"), "levelN": n, "name": (cur_level or {}).get("name"),
+            "recipients": [x for x in dict.fromkeys(targets.get((cur_level or {}).get("key")) or []) if x in active],
+            "chain": chain, "state": dr.get("escalation"), "history": dr.get("escHistory") or []}
+
+def directive_control_row(db, cur, t, cfg, active, users=None):
+    """Строка контрольной таблицы MTG-15 (§18.2) с индикатором, замечаниями и уровнем эскалации."""
+    r = directive_row(db, cur, t)
+    dr = dir_of(t)
+    iss = directive_issues(db, cur, t, cfg, active)
+    rem, kind, at = _dir_remarks(t, dr)
+    proj = db.get_ent(cur, "project", t["projectId"]) if t.get("projectId") else None
+    esc = dir_escalation(db, cur, t, dr, cfg, users)
+    r.update({"issues": iss, "indicator": directive_indicator(t, cfg),
+              "daysLeft": diffD(t["end"], dISO(today())) if t.get("end") else None,
+              "stateAt": directive_state_ts(t),
+              "projectCode": (proj or {}).get("code", ""), "projectName": (proj or {}).get("name", ""),
+              "remarks": rem, "remarksKind": kind, "remarksAt": at,
+              "evaluation": "Срок и результат" if r["status"] in ("На проверке", "Исполнено") else "Срок",
+              "escLevel": esc["level"], "escLevelN": esc["levelN"], "escLevelName": esc["name"],
+              "escRecipients": esc["recipients"], "escDays": esc["days"],
+              "recipients": directive_recipients(db, cur, t, dr, cfg, active)})
+    r["idleDays"] = int((now_ms() - r["stateAt"]) / (DAY * 1000))
+    return r
+
+def _esc_notify(db, cur, t, dr, esc, cfg, reason="Просрочка исполнения поручения"):
+    """Рассылка по достигнутому уровню эскалации (§18.5). Ответственный и срок не изменяются."""
+    if not esc["level"] or not esc["recipients"]: return 0
+    before = dict(dr.get("escalation") or {})
+    n = notify_many(db, cur, esc["recipients"], "directive.escalated",
+                    "Эскалация уровня %d: %s" % (esc["levelN"], t["title"]),
+                    "%s · %s · просрочка %d дн · %s" % (t["code"], esc["name"], esc["days"], reason[:120]),
+                    "Поручение", t["id"], dedupe_suffix="%s:%s" % (esc["level"], dISO(today())))
+    if not n: return 0
+    dr["escalation"] = {"level": esc["level"], "levelN": esc["levelN"], "name": esc["name"],
+                        "ts": now_ms(), "days": esc["days"], "recipients": esc["recipients"]}
+    if before.get("level") != esc["level"]:
+        dr["escHistory"] = (dr.get("escHistory") or [])[-19:] + [dict(dr["escalation"], reason=reason[:300])]
+    t["directive"] = dr
+    db.save_ent(cur, "task", t)
+    db.audit(cur, "BUSINESS", "warning", "system", "meetings", "Эскалация по поручению", "Поручение", t["id"],
+             {"code": t["code"], "level": esc["level"], "levelN": esc["levelN"], "days": esc["days"],
+              "recipients": esc["recipients"], "assignee": t.get("assignee"), "due": t.get("end"),
+              "event": "MEETING_DIRECTIVE_ESCALATED"})
+    return n
+
+def _due_today_check(db, cur, t, cfg, active, today_s):
+    """§18.4: при наступлении срока система проверяет статус и уведомляет ответственного."""
+    if t.get("end") != today_s: return 0
+    st = directive_status(t)
+    if st in DIR_FIN_ST: return 0
+    dr = dir_of(t)
+    rec = directive_recipients(db, cur, t, dr, cfg, active)
+    n = notify_many(db, cur, rec, "directive.duetoday", "Наступил срок поручения: %s" % t["title"],
+                    "%s · состояние «%s» · проверка исполнения по сроку" % (t["code"], st),
+                    "Поручение", t["id"], dedupe_suffix=today_s)
+    if n:
+        db.audit(cur, "BUSINESS", "info", "system", "meetings", "Проверка состояния поручения при наступлении срока",
+                 "Поручение", t["id"], {"code": t["code"], "status": st, "due": t["end"],
+                                       "event": "MEETING_DIRECTIVE_DUE_CHECK"})
+    return n
+
+@reg("directive.escalation.get")
+def h_directive_escalation_get(db, cur, u, p):
+    """Цепочка эскалации поручения (§18.5): уровни, получатели, текущий уровень и история."""
+    t = get_req(db, cur, "task", p["id"])
+    if t.get("type") != "directive": raise RpcError("Задача не является поручением совещания", "Поручение")
+    dr = dir_of(t); m = _dir_meeting(db, cur, dr)
+    guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "view", m)
+    cfg = dir_control_cfg(db, cur)
+    esc = dir_escalation(db, cur, t, dr, cfg)
+    esc.update({"id": t["id"], "code": t["code"], "title": t["title"], "assignee": t.get("assignee"),
+                "due": t.get("end"), "status": directive_status(t),
+                "canEscalate": u["role"] in ("admin", "head") or (m and u["id"] == m.get("chair")),
+                "note": "Эскалация не изменяет ответственного и срок поручения (§18.5)"})
+    return esc, None
+
+@reg("directive.escalate")
+def h_directive_escalate(db, cur, u, p):
+    """Ручная эскалация руководителем (§18.5): подъём на следующий включённый уровень."""
+    t = get_req(db, cur, "task", p["id"])
+    if t.get("type") != "directive": raise RpcError("Задача не является поручением совещания", "Поручение")
+    dr = dir_of(t); m = _dir_meeting(db, cur, dr)
+    guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "control", m)
+    if not (u["role"] in ("admin", "head") or (m and u["id"] == m.get("chair"))):
+        raise RpcError("Эскалацию выполняет руководитель подразделения или председатель совещания (§18.5)",
+                       "403 · Недостаточно прав", 403, "FORBIDDEN")
+    if directive_status(t) in DIR_FIN_ST:
+        raise RpcError("Завершённое или отменённое поручение не эскалируется", "Поручение")
+    cfg = dir_control_cfg(db, cur)
+    esc = dir_esc_cfg(cfg)
+    if not esc["enabled"]: raise RpcError("Эскалация отключена настройкой контроля", "Поручение")
+    comment = (p.get("comment") or "").strip()[:1000]
+    targets = dir_esc_targets(db, cur, t, dr, cfg)
+    active = _active_ids(db, cur)
+    levels = [x for x in esc["levels"] if x["on"]]
+    if not levels: raise RpcError("Все уровни эскалации отключены настройкой", "Поручение")
+    want = p.get("level")
+    if want:
+        if want not in dict(DIR_ESC_LEVELS): raise RpcError("Неизвестный уровень эскалации: %s" % want, "Поручение")
+        lv = next((x for x in levels if x["key"] == want), None)
+        if not lv: raise RpcError("Уровень «%s» отключён настройкой" % dict(DIR_ESC_LEVELS)[want], "Поручение")
+    else:
+        cur_key = (dr.get("escalation") or {}).get("level")
+        idx = next((i for i, x in enumerate(levels) if x["key"] == cur_key), -1)
+        if idx + 1 >= len(levels): raise RpcError("Достигнут высший уровень эскалации: %s" % levels[-1]["name"], "Поручение")
+        lv = levels[idx + 1]
+    rec = [x for x in dict.fromkeys(targets.get(lv["key"]) or []) if x in active]
+    if not rec: raise RpcError("Для уровня «%s» не определены получатели" % lv["name"], "Поручение")
+    n = notify_many(db, cur, rec, "directive.escalated", "Эскалация: %s" % t["title"],
+                    "%s · %s · %s" % (t["code"], lv["name"], comment[:150] or "ручная эскалация руководителем"),
+                    "Поручение", t["id"], dedupe_suffix="%s:%s:%s" % (lv["key"], dISO(today()), now_ms()))
+    dr["escalation"] = {"level": lv["key"], "levelN": [k for k, _ in DIR_ESC_LEVELS].index(lv["key"]) + 1,
+                        "name": lv["name"], "ts": now_ms(),
+                        "days": diffD(dISO(today()), t["end"]) if directive_overdue(t) and t.get("end") else 0,
+                        "recipients": rec, "manual": True, "by": u["id"]}
+    dr["escHistory"] = (dr.get("escHistory") or [])[-19:] + [dict(dr["escalation"], reason=comment[:300])]
+    t["directive"] = dr                      # ответственный и срок НЕ изменяются (§18.5)
+    db.save_ent(cur, "task", t)
+    db.audit(cur, "BUSINESS", "warning", u["id"], "meetings", "Ручная эскалация по поручению", "Поручение", t["id"],
+             {"code": t["code"], "level": lv["key"], "recipients": rec, "comment": comment[:300],
+              "assignee": t.get("assignee"), "due": t.get("end"), "event": "MEETING_DIRECTIVE_ESCALATED"})
+    return directive_row(db, cur, t), msg("Эскалация: " + lv["name"],
+                                         "Уведомлено получателей: %d · ответственный и срок не изменены" % n, "warn")
 
 # ---- Отчётность по поручениям (ТЗ §2.11.2): семь видов отчётов ----
 DIRECTIVE_REPORTS = [("registry", "Реестр всех поручений"), ("overdue", "Перечень просроченных поручений"),
@@ -7897,6 +8196,8 @@ NOTIF_TYPES = {
     "directive.resched.request": ("Запрошен перенос срока поручения", "meetings"),
     "directive.resched.approved": ("Перенос срока поручения разрешён", "meetings"),
     "directive.resched.rejected": ("В переносе срока поручения отказано", "meetings"),
+    "directive.escalated": ("Эскалация по поручению", "meetings"),
+    "directive.duetoday":  ("Наступил срок поручения — проверено состояние", "meetings"),
     "meeting.reminder":   ("Напоминание о совещании", "calendar"),
     "event.reminder":     ("Напоминание о событии календаря", "calendar"),
     "meeting.invite":     ("Приглашение на совещание", "meetings"),
