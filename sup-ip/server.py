@@ -166,7 +166,17 @@ def mcan(db, cur, user, right, m=None):
 
 def mguard(db, cur, user, right, m=None):
     if not mcan(db, cur, user, right, m):
-        raise PermError("meetings", right, user["role"])
+        raise RpcError("Роль «%s» не имеет права M16 «%s». Проверка выполнена ядром (ТТ-2 §2.14)." %
+                       (MEET_ROLES8.get(user["role"], user["role"]), dict(MEET_RIGHTS).get(right, right)),
+                       title="403 · Недостаточно прав", status=403, code="FORBIDDEN")
+
+def meet_my(db, cur, user, m=None):
+    """Персональная матрица прав M16 пользователя (для клиента: скрытие/блокировка действий, ТТ-2 §2.14)."""
+    out = {}
+    for k in MR:
+        try: out[k] = mcan(db, cur, user, k, m)
+        except Exception: out[k] = False
+    return out
 P_TRANS = {
     "Инициатива": ["Подготовка", "Отменён"], "Подготовка": ["Планирование", "Отменён"],
     "Планирование": ["Утверждён", "Отменён"], "Утверждён": ["Выполняется", "Приостановлен", "Отменён"],
@@ -577,7 +587,7 @@ class DB:
     def users_public(self, cur):
         cur.execute("SELECT id,login,name,role,position,department,capacity,color,blocked,absences FROM users ORDER BY id")
         return [dict(r) for r in cur.fetchall()]
-    def state(self, cur, me_id):
+    def state(self, cur, me_id, user=None):
         s = {"v": 3, "rev": self.rev(cur), "me": me_id, "server": {"name": APP_NAME, "version": VERSION, "db": "PostgreSQL"}}
         s["users"] = self.users_public(cur)
         for kind, key in STATE_KEYS.items():
@@ -588,6 +598,13 @@ class DB:
         s["events"] = [{"id":r["id"],"ts":r["ts"],"cat":r["cat"],"level":r["level"],"user":r["user_id"],"module":r["module"],
                         "action":r["action"],"obj":r["obj"],"objId":r["obj_id"],"details":r["details"]} for r in cur.fetchall()]
         s["settings"] = self.settings(cur)
+        # ТТ-2 §2.14: матрица прав M16 (12×8) + персональные права текущего пользователя
+        try:
+            s["meetperms"] = meet_perms_of(self, cur)
+            if user is not None:
+                s["meetmy"] = meet_my(self, cur, user)
+        except Exception:
+            pass
         items, unread = notif_list(self, cur, me_id, 100)
         s["notifications"] = items
         s["notifUnread"] = unread
@@ -3906,8 +3923,24 @@ def h_admin_perm(db, cur, u, p):
     if cur_set & {"create", "edit", "approve"}: cur_set.add("view")
     s["perms"][role][mod] = sorted(cur_set, key=OPS.index)
     db.save_settings(cur, s)
+    # ТТ-2 §2.14: модуль «Совещания» связан со специализированной матрицей M16 — синхронизация по умолчанию
+    sync_m = ""
+    if mod == "meetings":
+        mp = meet_perms_of(db, cur)
+        base = BASE_MEETPERMS.get(MEET_ROLE_MAP.get(role, "viewer"), [])
+        link = {"view": ["view"], "create": ["create"], "edit": ["editCard"], "approve": ["approve"],
+                "export": ["reports"], "delete": []}[op]
+        changed = False
+        # точечное снятие/установка соответствующего базового права роли (без перезаписи персональных настроек других прав)
+        for mr in link:
+            lst = mp.setdefault(role, list(base))
+            if on and mr not in lst: lst.append(mr); changed = True
+            if not on and mr in lst: lst.remove(mr); changed = True
+        if changed:
+            s = db.settings(cur); s["meetperms"] = mp; db.save_settings(cur, s)
+            sync_m = " · синхронизировано с матрицей M16"
     db.audit(cur, "SECURITY", "warning", u["id"], "admin", "Изменена матрица прав", "Права", role, {"role": role, "module": mod, "op": op, "on": on})
-    return True, msg("Права обновлены: %s · %s" % (ROLES[role], MODULES[mod]))
+    return True, msg("Права обновлены: %s · %s%s" % (ROLES[role], MODULES[mod], sync_m))
 
 @reg("admin.meetperm")
 def h_admin_meetperm(db, cur, u, p):
@@ -3986,7 +4019,8 @@ def h_admin_diag(db, cur, u, p):
     cur.execute("SELECT COUNT(*) AS n FROM time_entries")
     ntime = cur.fetchone()["n"]
     checks = [("Соединение с PostgreSQL", True), ("Ссылочная целостность задач", orphan_tasks == 0),
-              ("Записи трудозатрат доступны", ntime >= 0), ("Матрица прав заполнена", len(db.settings(cur)["perms"]) == 5)]
+              ("Записи трудозатрат доступны", ntime >= 0), ("Матрица прав заполнена", len(db.settings(cur)["perms"]) == 5),
+              ("Матрица прав M16 12×8", len(meet_perms_of(db, cur)) == 8 and all(len(v) <= 12 for v in meet_perms_of(db, cur).values()))]
     for name, okv in checks:
         db.audit(cur, "TECH", "info" if okv else "error", u["id"], "admin", "Диагностика: " + name, "Система", "", {"ok": okv})
     bad = sum(1 for _, okv in checks if not okv)
@@ -6178,7 +6212,7 @@ def store_material_file(db, user, mid, mat_id, v, name, body):
                          "Совещание", m["id"], {"code": m["code"], "materialId": x["id"], "name": x["fileName"],
                                                 "size": len(body), "v": x["v"],
                                                 "event": "MEETING_MATERIAL_FILE_UPLOADED"})
-                state = db.state(cur, user["id"])
+                state = db.state(cur, user["id"], user)
                 conn.commit()
                 return state
         except Exception:
@@ -7430,7 +7464,7 @@ def dispatch(db, user, action, payload):
                     result, m = h(db, cur, user, payload or {})
                     db.bump(cur)
                     conn.commit()
-                    state = db.state(cur, user["id"])
+                    state = db.state(cur, user["id"], user)
                     LOG.info("RPC %s · %s · OK · %.0f мс", action, user.get("login"), (time.time() - t0) * 1000)
                     return {"ok": True, "result": result, "msg": m, "state": state}
                 except PermError as e:
@@ -7439,19 +7473,19 @@ def dispatch(db, user, action, payload):
                     db.audit(cur, "SECURITY", "warning", user["id"], e.mod, "Отказано в операции (недостаточно прав)",
                              "Операция", action, {"op": e.op, "role": user["role"], "action": action})
                     conn.commit()
-                    state = db.state(cur, user["id"])
+                    state = db.state(cur, user["id"], user)
                     return {"ok": False, "error": {"code": e.code, "title": e.title, "message": str(e)}, "state": state, "status": 403}
                 except RpcError as e:
                     conn.rollback()
                     LOG.warning("RPC %s · %s · ошибка %s: %s", action, user.get("login"), e.code, e)
-                    state = db.state(cur, user["id"])
+                    state = db.state(cur, user["id"], user)
                     return {"ok": False, "error": {"code": e.code, "title": e.title, "message": str(e)}, "state": state, "status": e.status}
                 except Exception as e:
                     conn.rollback()
                     LOG.error("RPC %s · %s · ВНУТРЕННЯЯ ОШИБКА: %s\n%s", action, user.get("login"), e, traceback.format_exc())
                     db.audit(cur, "TECH", "error", user["id"], "dash", "Ошибка операции %s: %s" % (action, e), "Операция", action, {})
                     conn.commit()
-                    state = db.state(cur, user["id"])
+                    state = db.state(cur, user["id"], user)
                     return {"ok": False, "error": {"code": "INTERNAL", "title": "Внутренняя ошибка", "message": str(e)}, "state": state, "status": 500}
         finally:
             db.put(conn)
@@ -7636,7 +7670,7 @@ def do_login(db, login, password, ip):
                 db.audit(cur, "SECURITY", "info", u["id"], "admin", "Вход в систему", "Сессия", u["id"], {"ip": ip, "role": u["role"]})
                 LOG.info("ВХОД: %s (%s) с %s", u["login"], u["role"], ip)
                 db.bump(cur); conn.commit()
-                state = db.state(cur, u["id"])
+                state = db.state(cur, u["id"], u)
                 return token, state
         finally:
             db.put(conn)
@@ -7674,7 +7708,7 @@ def store_file(db, user, doc_id, v, name, body):
                 db.audit(cur, "BUSINESS", "info", user["id"], "docs", "Загружен файл версии документа", "Документ", doc_id,
                          {"code": d["code"], "v": v, "name": name, "size": len(body)})
                 db.bump(cur); conn.commit()
-                return db.state(cur, user["id"])
+                return db.state(cur, user["id"], user)
         except Exception:
             conn.rollback(); raise
         finally:
@@ -8001,7 +8035,7 @@ class App(http.server.BaseHTTPRequestHandler):
             conn = db.get()
             try:
                 with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
-                    state = db.state(cur, u["id"])
+                    state = db.state(cur, u["id"], u)
                 conn.commit()
             finally: db.put(conn)
             return self.send_json(dict(base, authed=True, state=state))
@@ -8015,7 +8049,7 @@ class App(http.server.BaseHTTPRequestHandler):
                     rev = db.rev(cur)
                     if rev == known:
                         conn.commit(); return self.send_json({"ok": True, "same": True, "rev": rev})
-                    state = db.state(cur, u["id"])
+                    state = db.state(cur, u["id"], u)
                 conn.commit()
             finally: db.put(conn)
             return self.send_json({"ok": True, "same": False, "state": state})

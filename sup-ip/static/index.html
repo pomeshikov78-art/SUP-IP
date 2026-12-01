@@ -714,6 +714,23 @@ const DOC = id => DB.docs.find(d=>d.id===id);
 const CAL = id => DB.calcs.find(c=>c.id===id);
 const MEET = id => DB.meetings.find(m=>m.id===id);
 const perms = () => DB.settings.perms;
+/* ТТ-2 §2.14: специализированная матрица прав M16 (12 прав × 8 ролей) — клиентское зеркало.
+   Авторитетная проверка — на сервере (mguard); здесь — скрытие/блокировка действий (UX). */
+const MEET_RIGHTS_RU = {view:'Просмотр совещаний',create:'Создание совещаний',editCard:'Редактирование карточек',agenda:'Формирование повестки',protocolEdit:'Редактирование протокола',approveRoute:'Согласование протокола',approve:'Утверждение протокола',decisions:'Регистрация решений',directives:'Создание поручений',control:'Контроль исполнения',reports:'Просмотр отчётов',templates:'Управление шаблонами'};
+const MEET_ROLES8_RU = {admin:'Администратор',head:'Руководитель подразделения',chairman:'Председатель',secretary:'Секретарь',participant:'Участник',assignee:'Исполнитель поручения',controller:'Контролирующее лицо',viewer:'Наблюдатель'};
+const mperms = () => DB.meetperms || {};
+function mcan(right, m){
+ const u=App.user; if(!u||!DB) return false;
+ let g=((mperms()[u.role]||[]).includes(right));
+ if(u.role==='admin') g=true;
+ if(m && m.meetRights && m.meetRights[u.id]!=null) g=m.meetRights[u.id].includes(right);
+ if(g && m && u.role!=='admin'){
+  if((right==='editCard'||right==='protocolEdit') && m.status==='Проведено' && u.id!==m.chair && u.id!==m.secretary) g=false;
+  if(right==='approve' && m.chair && u.id!==m.chair) g=false;
+ }
+ return g;
+}
+const meetmy = () => DB.meetmy || {};
 /* клиентское зеркало матрицы прав — для UX (скрытие кнопок). Авторитетная проверка — на сервере. */
 function can(mod, op, obj){
  const u=App.user; if(!u||!DB) return false;
@@ -5500,6 +5517,11 @@ Views.admin=function(){
   '<div class="card"><div class="ch">'+ic('shield')+'Матрица прав: '+ROLES[role].name+'<span class="r small mut">изменения применяются немедленно и проверяются ядром</span></div><div class="tbl-wrap"><table class="tbl perm-tbl"><thead><tr><th>Модуль</th>'+OPS.map(o=>'<th>'+OP_RU[o]+'</th>').join('')+'</tr></thead><tbody>'+
   MODULES.map(m=>{const list=(perms()[role]||{})[m.key]||[];
    return '<tr class="nohover"><td><b>'+m.code+'</b> '+m.name+'</td>'+OPS.map(o=>'<td><input type="checkbox" '+(list.includes(o)?'checked':'')+' '+(role==='admin'||!can('admin','edit')?'disabled':'')+' onchange="App.permToggle(\''+role+'\',\''+m.key+'\',\''+o+'\',this.checked)"></td>').join('')+'</tr>';}).join('')+
+  '</tbody></table></div></div>'+
+  /* ТТ-2 §2.14: матрица прав M16 — 12 специализированных прав × 8 ролей участия в совещаниях */
+  '<div class="card mt14"><div class="ch">'+ic('shield')+'Матрица прав модуля «Совещания» (M16, ТТ-2 §2.14)<span class="r small mut">12 прав × 8 ролей · настройка через admin.meetperm, проверка ядром</span></div><div class="tbl-wrap"><table class="tbl perm-tbl"><thead><tr><th>Роль участия</th>'+Object.keys(MEET_RIGHTS_RU).map(r=>'<th title="'+MEET_RIGHTS_RU[r]+'">'+r+'</th>').join('')+'</tr></thead><tbody>'+
+  Object.keys(MEET_ROLES8_RU).map(rr=>{const l=mperms()[rr]||[];
+   return '<tr class="nohover"><td><b>'+MEET_ROLES8_RU[rr]+'</b></td>'+Object.keys(MEET_RIGHTS_RU).map(r=>'<td><input type="checkbox" '+(l.includes(r)?'checked':'')+' '+(rr==='admin'||!can('admin','edit')?'disabled':'')+' onchange="App.meetPermToggle(\''+rr+'\',\''+r+'\',this.checked)" title="'+MEET_RIGHTS_RU[r]+'"></td>').join('')+'</tr>';}).join('')+
   '</tbody></table></div></div>';
  }
  if(tab==='dicts'){
