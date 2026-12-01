@@ -5605,6 +5605,10 @@ App.permToggle=function(role,mod,op,on){
  if(!guard('admin','edit'))return;
  rpc('admin.perm',{role,module:mod,op,on});
 };
+App.meetPermToggle=function(role,right,on){
+ if(!guard('admin','edit'))return;
+ rpc('admin.meetperm',{role:role,right:right,on:on});
+};
 App.dictAdd=function(k){
  const v=val('dict-'+k); if(!v)return;
  rpc('admin.dict.add',{dict:k,value:v});
