@@ -719,12 +719,20 @@ const perms = () => DB.settings.perms;
 const MEET_RIGHTS_RU = {view:'Просмотр совещаний',create:'Создание совещаний',editCard:'Редактирование карточек',agenda:'Формирование повестки',protocolEdit:'Редактирование протокола',approveRoute:'Согласование протокола',approve:'Утверждение протокола',decisions:'Регистрация решений',directives:'Создание поручений',control:'Контроль исполнения',reports:'Просмотр отчётов',templates:'Управление шаблонами'};
 const MEET_ROLES8_RU = {admin:'Администратор',head:'Руководитель подразделения',chairman:'Председатель',secretary:'Секретарь',participant:'Участник',assignee:'Исполнитель поручения',controller:'Контролирующее лицо',viewer:'Наблюдатель'};
 const mperms = () => DB.meetperms || {};
-function mcan(right, m){
- const u=App.user; if(!u||!DB) return false;
- let g=((mperms()[u.role]||[]).includes(right));
- if(u.role==='admin') g=true;
+const MEET_ROLE_MAP = {admin:'admin',head:'head',pm:'chairman',exec:'participant',observer:'viewer'};
+/* Роль участия в совещании: персональное назначение важнее должностной роли (ТТ-2 §2.14). */
+function meetRoleOf(u, m){
+ if(!u) return 'viewer';
+ if(m && m.meetRoles && MEET_ROLES8_RU[m.meetRoles[u.id]]) return m.meetRoles[u.id];
+ return MEET_ROLE_MAP[u.role]||u.role;
+}
+function mcan(right, m, u){
+ u = u || App.user; if(!u||!DB) return false;
+ const role = meetRoleOf(u, m);
+ let g=((mperms()[role]||[]).includes(right));
+ if(role==='admin') g=true;
  if(m && m.meetRights && m.meetRights[u.id]!=null) g=m.meetRights[u.id].includes(right);
- if(g && m && u.role!=='admin'){
+ if(g && m && role!=='admin'){
   if((right==='editCard'||right==='protocolEdit') && m.status==='Проведено' && u.id!==m.chair && u.id!==m.secretary) g=false;
   if(right==='approve' && m.chair && u.id!==m.chair) g=false;
  }
@@ -5402,6 +5410,7 @@ function openMeeting(mid){
   '<div class="list-rows">'+m.attendees.map(u=>'<div class="lr" style="cursor:default">'+avatar(U(u))+'<div class="lt"><b>'+esc(U(u).name)+'</b><small>'+esc(U(u).position)+'</small></div>'+(u===m.chair?'<span class="chip">председатель</span>':u===m.secretary?'<span class="chip">секретарь</span>':'')+'</div>').join('')+'</div>';
  }
  if(tab==='part'){ body=meetPartsBlock(m); }
+ if(tab==='rights'){ body=meetRightsBlock(m); }
  if(tab==='plan'){ body=meetPlanBlock(m); }
  if(tab==='agenda'){ body=meetAgendaBlock(m); }
  if(tab==='mat'){ body=meetMaterialsBlock(m); }
@@ -5434,7 +5443,7 @@ function openMeeting(mid){
   pdBlock(m)+protBlock(m)+
   '<div class="card"><div class="cb report-doc">'+meetMinutes(m)+'</div></div>';
  }
- const tabs=[['info','Информация'],['part','Участники ('+partsOf(m).length+')'],['plan','Планирование'],['agenda','Повестка ('+m.agenda.length+')'],['mat','Материалы ('+matsOf(m).length+')'],['run','Проведение'],['dec','Решения ('+m.decisions.length+')'],['dir','Поручения ('+dirs.length+')'],['prot','Протокол'+(protOf(m).version?' (ред. '+protOf(m).version+')':'')]];
+ const tabs=[['info','Информация'],['part','Участники ('+partsOf(m).length+')'],['plan','Планирование'],['agenda','Повестка ('+m.agenda.length+')'],['mat','Материалы ('+matsOf(m).length+')'],['run','Проведение'],['dec','Решения ('+m.decisions.length+')'],['dir','Поручения ('+dirs.length+')'],['prot','Протокол'+(protOf(m).version?' (ред. '+protOf(m).version+')':'')],['rights','Права участия']];
  openDrawer(dh(m.code+' · '+m.type,m.title,meetStatusBadge(m.status)+' <span class="chip">'+fmtD(m.date)+' '+esc(m.time)+'</span>'+prBadge(protOf(m).status))+
  '<div class="db"><div class="tabs">'+tabs.map(([k,n])=>'<button id="mt-tab-'+k+'" class="'+(tab===k?'on':'')+'" onclick="App.f.meetTab=\''+k+'\';openMeeting(\''+mid+'\')">'+n+'</button>').join('')+'</div>'+body+'</div>'+
  '<div class="df">'+
@@ -5446,6 +5455,49 @@ function openMeeting(mid){
   (can('meetings','delete',m)?'<button class="btn danger" onclick="App.meetDelete(\''+mid+'\')">'+ic('trash')+'</button>':'')+
  '</div>',true);
 }
+/* ТТ-2 §2.14: экран «Права участия» (MTG-04). Права настраиваются независимо от должностной роли:
+   роль участия на совещании + точечные наложения прав. Авторитетная проверка — на сервере (mguard). */
+function meetRightsBlock(m){
+ const ids=[...new Set([m.chair,m.secretary,...partsOf(m).map(x=>x.userId),...(m.attendees||[])].filter(Boolean))];
+ const may=mcan('editCard',m)&&m.status!==MEET_CANC;
+ const roles=Object.keys(MEET_ROLES8_RU).filter(r=>r!=='admin');
+ const rights=Object.keys(MEET_RIGHTS_RU);
+ return '<div class="card" id="mr-card"><div class="ch">'+ic('shield')+'Права участия в совещании (M16, ТТ-2 §2.14)'+
+  '<span class="r small mut">12 прав · настройка независимо от должностной роли</span></div><div class="cb">'+
+  '<div class="small mut mb8">Роль участия задаётся на этом совещании и перекрывает маппинг должности '+
+  '(руководитель проектов → председатель, исполнитель → участник, наблюдатель → наблюдатель). '+
+  'Отдельные права можно включить или снять персонально. Проверка выполняется ядром при каждой операции.</div>'+
+  '<div class="tbl-wrap"><table class="tbl perm-tbl" id="mr-table"><thead><tr><th>Участник</th><th>Роль участия</th>'+
+  rights.map(r=>'<th title="'+MEET_RIGHTS_RU[r]+'">'+r+'</th>').join('')+'<th></th></tr></thead><tbody>'+
+  ids.map(id=>{const u=U(id); if(!u||!u.id) return '';
+   const assigned=(m.meetRoles||{})[id]||'';
+   const over=(m.meetRights||{})[id];
+   const isAdmin=u.role==='admin';
+   return '<tr class="nohover" id="mr-row-'+id+'"><td><b>'+esc(u.name)+'</b><div class="small mut">'+esc(ROLES[u.role]?ROLES[u.role].name:u.role)+
+    (id===m.chair?' · председатель':'')+(id===m.secretary?' · секретарь':'')+'</div></td>'+
+    '<td><select id="mr-role-'+id+'" '+(may&&!isAdmin?'':'disabled')+' onchange="App.meetRoleSet(\''+m.id+'\',\''+id+'\',this.value)">'+
+    '<option value=""'+(assigned?'':' selected')+'>по должности · '+MEET_ROLES8_RU[meetRoleOf(u,m)]+'</option>'+
+    roles.map(r=>'<option value="'+r+'"'+(assigned===r?' selected':'')+'>'+MEET_ROLES8_RU[r]+'</option>').join('')+'</select></td>'+
+    rights.map(r=>'<td><input type="checkbox" id="mr-cb-'+id+'-'+r+'" '+(mcan(r,m,u)?'checked':'')+
+     (may&&!isAdmin?'':' disabled')+' title="'+MEET_RIGHTS_RU[r]+'" onchange="App.meetRightToggle(\''+m.id+'\',\''+id+'\',\''+r+'\',this.checked)"></td>').join('')+
+    '<td>'+((assigned||over!=null)&&may?'<button class="btn sm" id="mr-clear-'+id+'" title="Вернуть права по матрице роли" onclick="App.meetRightsClear(\''+m.id+'\',\''+id+'\')">Сброс</button>':'')+'</td></tr>';
+  }).join('')+
+  '</tbody></table></div>'+
+  '<div class="small mut mt8">Отметки отражают действующие права с учётом контекста совещания (статус, председатель, секретарь, маршрут согласования).</div>'+
+  '</div></div>';
+}
+App.meetRoleSet=function(mid,uid,role){
+ if(!guard('meetings','edit'))return;
+ rpc('meeting.rights.set',{id:mid,userId:uid,role:role}).then(r=>{if(r)openMeeting(mid);});
+};
+App.meetRightToggle=function(mid,uid,right,on){
+ if(!guard('meetings','edit'))return;
+ rpc('meeting.rights.override',{id:mid,userId:uid,right:right,on:on}).then(r=>{if(r)openMeeting(mid);});
+};
+App.meetRightsClear=function(mid,uid){
+ if(!guard('meetings','edit'))return;
+ rpc('meeting.rights.clear',{id:mid,userId:uid}).then(r=>{if(r)openMeeting(mid);});
+};
 App.meetConduct=function(mid){
  const m=MEET(mid);
  rpc('meeting.conduct',{id:mid}).then(r=>{if(r)openMeeting(mid);});
@@ -5519,9 +5571,9 @@ Views.admin=function(){
    return '<tr class="nohover"><td><b>'+m.code+'</b> '+m.name+'</td>'+OPS.map(o=>'<td><input type="checkbox" '+(list.includes(o)?'checked':'')+' '+(role==='admin'||!can('admin','edit')?'disabled':'')+' onchange="App.permToggle(\''+role+'\',\''+m.key+'\',\''+o+'\',this.checked)"></td>').join('')+'</tr>';}).join('')+
   '</tbody></table></div></div>'+
   /* ТТ-2 §2.14: матрица прав M16 — 12 специализированных прав × 8 ролей участия в совещаниях */
-  '<div class="card mt14"><div class="ch">'+ic('shield')+'Матрица прав модуля «Совещания» (M16, ТТ-2 §2.14)<span class="r small mut">12 прав × 8 ролей · настройка через admin.meetperm, проверка ядром</span></div><div class="tbl-wrap"><table class="tbl perm-tbl"><thead><tr><th>Роль участия</th>'+Object.keys(MEET_RIGHTS_RU).map(r=>'<th title="'+MEET_RIGHTS_RU[r]+'">'+r+'</th>').join('')+'</tr></thead><tbody>'+
+  '<div class="card mt14" id="perm-m16-card"><div class="ch">'+ic('shield')+'Матрица прав модуля «Совещания» (M16, ТТ-2 §2.14)<span class="r small mut">12 прав × 8 ролей · настройка через admin.meetperm, проверка ядром</span></div><div class="tbl-wrap"><table class="tbl perm-tbl" id="perm-m16-table"><thead><tr><th>Роль участия</th>'+Object.keys(MEET_RIGHTS_RU).map(r=>'<th title="'+MEET_RIGHTS_RU[r]+'">'+r+'</th>').join('')+'</tr></thead><tbody>'+
   Object.keys(MEET_ROLES8_RU).map(rr=>{const l=mperms()[rr]||[];
-   return '<tr class="nohover"><td><b>'+MEET_ROLES8_RU[rr]+'</b></td>'+Object.keys(MEET_RIGHTS_RU).map(r=>'<td><input type="checkbox" '+(l.includes(r)?'checked':'')+' '+(rr==='admin'||!can('admin','edit')?'disabled':'')+' onchange="App.meetPermToggle(\''+rr+'\',\''+r+'\',this.checked)" title="'+MEET_RIGHTS_RU[r]+'"></td>').join('')+'</tr>';}).join('')+
+   return '<tr class="nohover" id="mp-row-'+rr+'"><td><b>'+MEET_ROLES8_RU[rr]+'</b></td>'+Object.keys(MEET_RIGHTS_RU).map(r=>'<td><input type="checkbox" id="mp-cb-'+rr+'-'+r+'" '+(l.includes(r)?'checked':'')+' '+(rr==='admin'||!can('admin','edit')?'disabled':'')+' onchange="App.meetPermToggle(\''+rr+'\',\''+r+'\',this.checked)" title="'+MEET_RIGHTS_RU[r]+'"></td>').join('')+'</tr>';}).join('')+
   '</tbody></table></div></div>';
  }
  if(tab==='dicts'){

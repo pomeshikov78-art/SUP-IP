@@ -118,12 +118,12 @@ BASE_MEETPERMS = {
     "admin":      ALLMR,
     "head":       ["view", "create", "editCard", "agenda", "protocolEdit", "approveRoute", "approve",
                    "decisions", "directives", "control", "reports"],
-    "chairman":   ["view", "create", "editCard", "agenda", "protocolEdit", "decisions", "directives", "approve", "control", "reports"],
-    "secretary":  ["view", "create", "editCard", "agenda", "protocolEdit", "decisions", "directives", "reports"],
-    "participant":["view", "agenda", "protocolEdit", "approveRoute"],
-    "assignee":   ["view", "control"],
+    "chairman":   ["view", "create", "editCard", "agenda", "protocolEdit", "approveRoute", "decisions", "directives", "approve", "control", "reports"],
+    "secretary":  ["view", "create", "editCard", "agenda", "protocolEdit", "approveRoute", "decisions", "directives", "reports"],
+    "participant":["view", "agenda", "protocolEdit", "approveRoute", "reports"],
+    "assignee":   ["view", "control", "reports"],
     "controller": ["view", "control", "reports"],
-    "viewer":     ["view", "reports"],
+    "viewer":     ["view", "control", "reports"],
 }
 # Маппинг должностных ролей (5) на роль участия в совещаниях (8) — совместимость настроек (§7 план risk)
 MEET_ROLE_MAP = {"admin": "admin", "head": "head", "pm": "chairman", "exec": "participant", "observer": "viewer"}
@@ -138,10 +138,18 @@ def meet_perms_of(db, cur):
         db.save_settings(cur, s)
     return mp
 
+def meet_role_of(user, m=None):
+    """Роль участия в совещании (ТТ-2 §2.14): персональное назначение на совещание важнее должностной роли.
+    Именно это обеспечивает требование «права настраиваются независимо от должностной роли»."""
+    if m is not None:
+        r = (m.get("meetRoles") or {}).get(user["id"])
+        if r in MEET_ROLES8: return r
+    return MEET_ROLE_MAP.get(user["role"], user["role"])
+
 def mcan(db, cur, user, right, m=None):
     """Проверка специализированного права M16: настройка роли + наложения участника + контекст объекта.
     Должностная роль пользователя маппится на роль участия (MEET_ROLE_MAP), затем берётся из матрицы 12×8."""
-    roleid = MEET_ROLE_MAP.get(user["role"], user["role"])   # участие в M16: 8 ролей (ТТ-2 §2.14)
+    roleid = meet_role_of(user, m)                            # участие в M16: 8 ролей (ТТ-2 §2.14)
     mp = meet_perms_of(db, cur)
     granted = right in (mp.get(roleid) or [])
     if roleid == "admin": granted = True
@@ -169,7 +177,7 @@ def mcan(db, cur, user, right, m=None):
 def mguard(db, cur, user, right, m=None):
     if not mcan(db, cur, user, right, m):
         raise RpcError("Роль «%s» не имеет права M16 «%s». Проверка выполнена ядром (ТТ-2 §2.14)." %
-                       (MEET_ROLES8.get(MEET_ROLE_MAP.get(user["role"], user["role"]), user["role"]), dict(MEET_RIGHTS).get(right, right)),
+                       (MEET_ROLES8.get(meet_role_of(user, m), user["role"]), dict(MEET_RIGHTS).get(right, right)),
                        title="403 · Недостаточно прав", status=403, code="FORBIDDEN")
 
 # Комбинированная проверка: общая матрица модуля + специализированное право M16 (§2.14)
@@ -384,7 +392,8 @@ CREATE TABLE IF NOT EXISTS meetings(
   plan_log JSONB NOT NULL DEFAULT '[]', series_id TEXT NOT NULL DEFAULT '',
   participants JSONB NOT NULL DEFAULT '[]', actual_composition JSONB NOT NULL DEFAULT '{}',
   requisites JSONB NOT NULL DEFAULT '{}', protocol_draft JSONB NOT NULL DEFAULT '{}',
-  run JSONB NOT NULL DEFAULT '{}');
+  run JSONB NOT NULL DEFAULT '{}',
+  meet_roles JSONB NOT NULL DEFAULT '{}', meet_rights JSONB NOT NULL DEFAULT '{}');
 CREATE INDEX IF NOT EXISTS ix_meetings_series ON meetings(series_id) WHERE series_id <> '';
 CREATE INDEX IF NOT EXISTS ix_meetings_date ON meetings(date);
 CREATE TABLE IF NOT EXISTS templates(
@@ -490,7 +499,8 @@ ENT = {
    ("materials","materials","j"),("projects","projects","j"),("recurrence","recurrence","j"),
    ("planLog","plan_log","j"),("seriesId","series_id","t"),
    ("participants","participants","j"),("actual","actual_composition","j"),
-   ("requisites","requisites","j"),("draft","protocol_draft","j"),("run","run","j")]),
+   ("requisites","requisites","j"),("draft","protocol_draft","j"),("run","run","j"),
+   ("meetRoles","meet_roles","j"),("meetRights","meet_rights","j")]),
  "template": ("templates", [("id","id","t"),("code","code","t"),("name","name","t"),("kind","kind","t"),
    ("meetTypes","meet_types","j"),("version","version","i"),("status","status","t"),("isDefault","is_default","b"),
    ("org","org","t"),("note","note","t"),("blocks","blocks","j"),("history","history","j"),
@@ -1479,7 +1489,7 @@ def h_calc_delete(db, cur, u, p):
 # ---------------- M16: совещания ----------------
 @reg("meeting.create")
 def h_meeting_create(db, cur, u, p):
-    guard(db, cur, u, "meetings", "create")
+    guard(db, cur, u, "meetings", "create"); mguard(db, cur, u, "create")
     req(p, "title", "type", "date", "time", "chair", "secretary")
     check_date(p["date"]); p["time"] = check_time(p["time"])
     rule = rec_validate(p.get("recurrence") or {}, p["date"])
@@ -1513,7 +1523,7 @@ def h_meeting_create(db, cur, u, p):
 
 @reg("meeting.update")
 def h_meeting_update(db, cur, u, p):
-    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "editCard", m); meet_active(m)
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "editCard", m); meet_active(m)
     before = {k: m[k] for k in ("date", "time", "chair", "secretary", "attendees")}
     if "date" in p: check_date(p["date"])
     if "time" in p: p["time"] = check_time(p["time"])
@@ -1558,7 +1568,7 @@ def h_meeting_update(db, cur, u, p):
 
 @reg("meeting.conduct")
 def h_meeting_conduct(db, cur, u, p):
-    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "editCard", m)
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "editCard", m)
     if m["status"] == MEET_CANCELLED: raise RpcError("Отменённое совещание нельзя провести — возобновите его")
     if m["date"] > dISO(today()): raise RpcError("Нельзя провести совещание раньше его даты")
     m["status"] = "Проведено"
@@ -1573,10 +1583,128 @@ def h_meeting_conduct(db, cur, u, p):
 @reg("meeting.approve")
 def h_meeting_approve(db, cur, u, p):
     """Утверждение протокола (совместимость с M16 §2.8): единый контур §2.9 с версией и историей."""
-    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "approve", m)
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "approve", m); mguard(db, cur, u, "approve", m)
     if m["status"] != "Проведено": raise RpcError("Утверждать можно протокол проведённого совещания")
     _protocol_approve(db, cur, u, m, p.get("note", ""))
     return m, msg("Протокол утверждён", "Сохранена отдельная версия, участники оповещены")
+
+# ---------------- M16 ТТ-2 §2.14: права участия на конкретном совещании ----------------
+# Требование «права должны настраиваться независимо от должностной роли» реализовано двумя уровнями:
+#   1) матрица 12 прав × 8 ролей участия (admin.meetperm) — общая настройка модуля;
+#   2) персональное назначение роли участия и точечные наложения прав на конкретном совещании
+#      (meeting.rights.*): назначенная роль участия перекрывает маппинг должностной роли.
+MEET_RIGHTS_ASSIGNABLE = [k for k in MR]           # роль «Администратор» персонально не назначается
+
+def meet_rights_users(db, cur, m):
+    """Круг лиц совещания: председатель, секретарь, участники состава (§2.7) и приглашённые."""
+    ids = list(dict.fromkeys([x for x in [m.get("chair"), m.get("secretary")]
+                              + [x.get("userId") for x in parts_of(m)] + (m.get("attendees") or []) if x]))
+    if not ids: return []
+    cur.execute("SELECT id, name, role, position FROM users WHERE id = ANY(%s)", (ids,))
+    rows = {r["id"]: r for r in cur.fetchall()}
+    return [rows[i] for i in ids if i in rows]
+
+def meet_rights_view(db, cur, m):
+    """Представление экрана «Права участия» (MTG-04): роль участия и действующие права каждого лица."""
+    mp = meet_perms_of(db, cur)
+    assign, over = m.get("meetRoles") or {}, m.get("meetRights") or {}
+    users = []
+    for r in meet_rights_users(db, cur, m):
+        urow = dict(r)
+        roleid = meet_role_of(urow, m)
+        eff = [k for k in MR if mcan(db, cur, urow, k, m)]
+        users.append({"id": r["id"], "name": r["name"], "jobRole": r["role"], "position": r["position"],
+                      "meetRole": roleid, "assigned": assign.get(r["id"], ""),
+                      "override": over.get(r["id"]), "rights": eff,
+                      "chair": r["id"] == m.get("chair"), "secretary": r["id"] == m.get("secretary")})
+    return {"meetingId": m["id"], "code": m["code"], "roles": MEET_ROLES8,
+            "rights": [{"id": k, "name": v} for k, v in MEET_RIGHTS], "map": MEET_ROLE_MAP,
+            "matrix": mp, "users": users,
+            "editable": m["status"] not in (MEET_CANCELLED,)}
+
+def _meet_rights_guard(db, cur, u, m):
+    guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "editCard", m)
+    if m.get("status") == MEET_CANCELLED:
+        raise RpcError("Совещание отменено — сначала возобновите его (кнопка «Возобновить»)")
+    return m
+
+def _meet_rights_user(db, cur, m, user_id):
+    req_p = user_id
+    if not req_p: raise RpcError("Не указан пользователь (userId)")
+    cur.execute("SELECT id, name, role FROM users WHERE id=%s", (req_p,))
+    r = cur.fetchone()
+    if not r: raise RpcError("Пользователь не найден: %s" % req_p, "Права M16", 404, "NOT_FOUND")
+    if req_p not in [x["id"] for x in meet_rights_users(db, cur, m)]:
+        raise RpcError("Пользователь не входит в состав совещания — добавьте его в участники (MTG-05)")
+    return r
+
+@reg("meeting.rights.get")
+def h_meeting_rights_get(db, cur, u, p):
+    """Экран «Права участия» (ТТ-2 §2.14): матрица роли×права применительно к конкретному совещанию."""
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "view", m)
+    return meet_rights_view(db, cur, m), None
+
+@reg("meeting.rights.set")
+def h_meeting_rights_set(db, cur, u, p):
+    """Назначение роли участия на совещании независимо от должностной роли (§2.14). role=\"\" — снять назначение."""
+    m = get_req(db, cur, "meeting", p["id"]); _meet_rights_guard(db, cur, u, m)
+    target = _meet_rights_user(db, cur, m, p.get("userId"))
+    role = (p.get("role") or "").strip()
+    if role and role not in MEET_ROLES8: raise RpcError("Неизвестная роль совещаний: %s" % role)
+    if role == "admin": raise RpcError("Роль «Администратор» персонально не назначается")
+    assign = dict(m.get("meetRoles") or {})
+    old = assign.get(target["id"], "")
+    if role: assign[target["id"]] = role
+    else: assign.pop(target["id"], None)
+    if old == role: raise RpcError("Роль участия не изменилась")
+    m["meetRoles"] = assign
+    db.save_ent(cur, "meeting", m)
+    db.audit(cur, "SECURITY", "warning", u["id"], "meetings", "Назначена роль участия в совещании",
+             "Совещание", m["id"], {"code": m["code"], "userId": target["id"], "from": old, "to": role,
+                                    "jobRole": target["role"], "event": "MEETING_RIGHTS_ROLE_SET"})
+    return meet_rights_view(db, cur, m), msg("Роль участия обновлена",
+        "%s · %s" % (target["name"], MEET_ROLES8.get(role, "по должностной роли")))
+
+@reg("meeting.rights.override")
+def h_meeting_rights_override(db, cur, u, p):
+    """Точечное наложение права M16 конкретному участнику совещания (независимо от роли, §2.14)."""
+    m = get_req(db, cur, "meeting", p["id"]); _meet_rights_guard(db, cur, u, m)
+    target = _meet_rights_user(db, cur, m, p.get("userId"))
+    right, on = p.get("right"), bool(p.get("on"))
+    if right not in MR: raise RpcError("Неизвестное право совещаний: %s" % right)
+    if target["role"] == "admin": raise RpcError("Права роли «Администратор» неизменяемы")
+    over = dict(m.get("meetRights") or {})
+    lst = list(over.get(target["id"]) or [k for k in MR if mcan(db, cur, dict(target), k, m)])
+    had = right in lst
+    if on and not had: lst.append(right)
+    if not on and had: lst.remove(right)
+    if had == on: raise RpcError("Право «%s» уже %s" % (dict(MEET_RIGHTS)[right], "включено" if on else "отключено"))
+    if on and "view" not in lst: lst.append("view")
+    over[target["id"]] = sorted(set(lst), key=MR.index)
+    m["meetRights"] = over
+    db.save_ent(cur, "meeting", m)
+    db.audit(cur, "SECURITY", "warning", u["id"], "meetings", "Изменены персональные права на совещание",
+             "Совещание", m["id"], {"code": m["code"], "userId": target["id"], "right": right, "on": on,
+                                    "event": "MEETING_RIGHTS_CHANGED"})
+    return meet_rights_view(db, cur, m), msg("Персональные права обновлены",
+        "%s · %s — %s" % (target["name"], dict(MEET_RIGHTS)[right], "включено" if on else "отключено"))
+
+@reg("meeting.rights.clear")
+def h_meeting_rights_clear(db, cur, u, p):
+    """Сброс персональных настроек участника: возврат к роли по должности и матрице 12×8."""
+    m = get_req(db, cur, "meeting", p["id"]); _meet_rights_guard(db, cur, u, m)
+    target = _meet_rights_user(db, cur, m, p.get("userId"))
+    assign, over = dict(m.get("meetRoles") or {}), dict(m.get("meetRights") or {})
+    if target["id"] not in assign and target["id"] not in over:
+        raise RpcError("Персональные настройки прав не заданы")
+    assign.pop(target["id"], None); over.pop(target["id"], None)
+    m["meetRoles"], m["meetRights"] = assign, over
+    db.save_ent(cur, "meeting", m)
+    db.audit(cur, "SECURITY", "warning", u["id"], "meetings", "Сброшены персональные права на совещание",
+             "Совещание", m["id"], {"code": m["code"], "userId": target["id"], "event": "MEETING_RIGHTS_CLEARED"})
+    return meet_rights_view(db, cur, m), msg("Персональные настройки сброшены",
+        "%s · права по матрице роли «%s»" % (target["name"], MEET_ROLES8.get(meet_role_of(dict(target), m), "")))
+
 
 # ---------------- M16 §2.6: формирование повестки (экранные требования MTG-06) ----------------
 AGENDA_ST = ("Подготовлен", "Включён в повестку", "Рассматривается", "Рассмотрен", "Перенесён", "Снят с рассмотрения")
@@ -1736,7 +1864,7 @@ def _agenda_sync_links(db, cur, m, old_n):
 def h_meeting_agenda(db, cur, u, p):
     """Вопрос повестки со всеми полями §2.6 (наименование, содержание, докладчик, ответственный
        за подготовку, проект, этап, задачи, риск, продолжительность, ожидаемый результат)."""
-    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "editCard", m); meet_active(m)
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "editCard", m); meet_active(m)
     items = agenda_norm(m)
     if len(items) >= AGENDA_ITEMS_MAX: raise RpcError("Вопросов повестки — не более %d" % AGENDA_ITEMS_MAX)
     req(p, "title", "reporter")
@@ -1752,7 +1880,7 @@ def h_meeting_agenda(db, cur, u, p):
 @reg("meeting.agenda.update")
 def h_meeting_agenda_update(db, cur, u, p):
     """Изменение вопроса повестки (§2.6): содержание, ответственные, связи, продолжительность."""
-    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "agenda", m); meet_active(m)
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "agenda", m); meet_active(m)
     items, a = agenda_find(m, p)
     if a["status"] == "Перенесён":
         raise RpcError("Вопрос перенесён на другое совещание — изменяйте его в карточке-получателе")
@@ -1765,13 +1893,13 @@ def h_meeting_agenda_update(db, cur, u, p):
     db.save_ent(cur, "meeting", m)
     db.audit(cur, "AUDIT", "info", u["id"], "meetings", "Изменён вопрос повестки", "Совещание", m["id"],
              {"code": m["code"], "n": a["n"], "itemId": a["id"], "fields": changed,
-              "event": "MEETING_AGENDA_UPDATED"})
+              "event": "MEETING_AGENDA_UPDATED", "events": ["MEETING_AGENDA_UPDATED", "AGENDA_UPDATED"]})
     return m, msg("Вопрос изменён", "Поля: %s" % ", ".join(changed))
 
 @reg("meeting.agenda.move")
 def h_meeting_agenda_move(db, cur, u, p):
     """Изменение порядка вопросов (§2.6): позиция или направление; порядок сохраняется в истории."""
-    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "editCard", m); meet_active(m)
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "editCard", m); meet_active(m)
     items, a = agenda_find(m, p)
     old_n = {x["id"]: x["n"] for x in items}
     order_was = [x["n"] for x in items]
@@ -1801,7 +1929,7 @@ def h_meeting_agenda_move(db, cur, u, p):
 @reg("meeting.agenda.remove")
 def h_meeting_agenda_remove(db, cur, u, p):
     """Удаление вопроса из повестки: вопрос с решениями снимается с рассмотрения, а не удаляется."""
-    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "editCard", m); meet_active(m)
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "editCard", m); meet_active(m)
     items, a = agenda_find(m, p)
     if _agenda_decisions(m, a):
         raise RpcError("По вопросу зарегистрированы решения — снимите его с рассмотрения вместо удаления")
@@ -1818,7 +1946,7 @@ def h_meeting_agenda_remove(db, cur, u, p):
 @reg("meeting.agenda.status")
 def h_meeting_agenda_status(db, cur, u, p):
     """Статус рассмотрения вопроса (§2.6, MTG-06 9.3): шесть статусов с правилами переходов."""
-    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "editCard", m); meet_active(m)
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "editCard", m); meet_active(m)
     items, a = agenda_find(m, p)
     req(p, "status")
     st = p["status"]
@@ -1858,7 +1986,7 @@ def h_meeting_agenda_status(db, cur, u, p):
 @reg("meeting.agenda.materials.add")
 def h_meeting_agenda_mat_add(db, cur, u, p):
     """Материалы вопроса (§2.6, MTG-07): документ M09 с фиксацией версии либо ссылка ЛВС."""
-    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "editCard", m); meet_active(m)
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "editCard", m); meet_active(m)
     items, a = agenda_find(m, p)
     mats = a["materials"]
     if len(mats) >= AGENDA_MAT_MAX: raise RpcError("Материалов к вопросу — не более %d" % AGENDA_MAT_MAX)
@@ -1891,7 +2019,7 @@ def h_meeting_agenda_mat_add(db, cur, u, p):
 
 @reg("meeting.agenda.materials.remove")
 def h_meeting_agenda_mat_del(db, cur, u, p):
-    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "editCard", m); meet_active(m)
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "editCard", m); meet_active(m)
     items, a = agenda_find(m, p)
     req(p, "materialId")
     keep = [x for x in a["materials"] if x.get("id") != p["materialId"]]
@@ -1916,7 +2044,7 @@ def _agenda_next_meeting(db, cur, m):
 @reg("meeting.agenda.carryOver")
 def h_meeting_agenda_carry(db, cur, u, p):
     """Перенос нерассмотренных вопросов на следующее совещание (§2.6)."""
-    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "editCard", m)
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "editCard", m)
     if m["status"] == MEET_CANCELLED:
         raise RpcError("Из отменённого совещания вопросы не переносятся — сначала возобновите его")
     items = agenda_norm(m)
@@ -2153,7 +2281,7 @@ def h_meeting_parts_list(db, cur, u, p):
 @reg("meeting.participants.add")
 def h_meeting_parts_add(db, cur, u, p):
     """Добавление участников из единого справочника сотрудников (§2.7, MTG-05 8.4)."""
-    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "editCard", m); meet_active(m)
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "editCard", m); meet_active(m)
     items = part_norm(m, u["id"])
     ids = [x for x in ([p["userId"]] if p.get("userId") else []) + list(p.get("userIds") or []) if x]
     if not ids: raise RpcError("Не выбран сотрудник из справочника")
@@ -2184,7 +2312,7 @@ def h_meeting_parts_add(db, cur, u, p):
 @reg("meeting.participants.update")
 def h_meeting_parts_update(db, cur, u, p):
     """Изменение роли на совещании, обязательности и комментария (MTG-05 8.1, 8.4)."""
-    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "editCard", m); meet_active(m)
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "editCard", m); meet_active(m)
     items, x = part_find(m, p)
     was = {k: x.get(k) for k in ("role", "required", "comment")}
     if "role" in p:
@@ -2211,7 +2339,7 @@ def h_meeting_parts_update(db, cur, u, p):
 @reg("meeting.participants.remove")
 def h_meeting_parts_remove(db, cur, u, p):
     """Исключение из состава: председателя и секретаря исключить нельзя, отмеченное участие сохраняется."""
-    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "editCard", m); meet_active(m)
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "editCard", m); meet_active(m)
     items, x = part_find(m, p)
     if x["userId"] in (m.get("chair"), m.get("secretary")):
         raise RpcError("Председателя и секретаря нельзя исключить из состава — измените их в карточке совещания")
@@ -2232,7 +2360,7 @@ def h_meeting_parts_remove(db, cur, u, p):
 @reg("meeting.participants.invite")
 def h_meeting_parts_invite(db, cur, u, p):
     """Направление приглашений (MTG-05 8.2, 8.4): статус «Направлено» и уведомление сотруднику."""
-    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "editCard", m); meet_active(m)
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "editCard", m); meet_active(m)
     if m.get("status") != "Запланировано":
         raise RpcError("Приглашения направляются на запланированное совещание (сейчас: %s)" % m["status"])
     items, picked = part_pick(m, p)
@@ -2262,7 +2390,7 @@ def h_meeting_parts_respond(db, cur, u, p):
     items = part_norm(m, u["id"])
     target = p.get("userId") or u["id"]
     if target != u["id"]:
-        guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "editCard", m)                 # за другого — только с правом редактирования
+        guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "editCard", m)                 # за другого — только с правом редактирования
     x = next((a for a in items if a["userId"] == target), None)
     if not x: raise RpcError("Сотрудник не включён в состав совещания", "Участники", 404, "NOT_FOUND")
     st = p.get("status")
@@ -2289,7 +2417,7 @@ def h_meeting_parts_respond(db, cur, u, p):
 @reg("meeting.participants.attendance")
 def h_meeting_parts_attendance(db, cur, u, p):
     """Отметка фактического участия (MTG-05 8.3): только по факту, не по открытию карточки."""
-    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "editCard", m)
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "editCard", m)
     _part_started(m)
     items, x = part_find(m, p)
     st = p.get("participation") or p.get("status")
@@ -2311,7 +2439,7 @@ def h_meeting_parts_attendance(db, cur, u, p):
 @reg("meeting.participants.bulk")
 def h_meeting_parts_bulk(db, cur, u, p):
     """Массовое изменение статуса приглашения или участия — с обязательным подтверждением (MTG-05 8.4)."""
-    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "editCard", m)
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "editCard", m)
     invite = p.get("invite"); part = p.get("participation")
     if bool(invite) == bool(part):
         raise RpcError("Укажите одно изменение: статус приглашения (invite) либо участия (participation)")
@@ -2361,7 +2489,7 @@ def h_meeting_parts_bulk(db, cur, u, p):
 @reg("meeting.participants.actual")
 def h_meeting_parts_actual(db, cur, u, p):
     """Регистрация фактического состава участников после проведения совещания (§2.7)."""
-    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "editCard", m)
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "editCard", m)
     if m.get("status") not in ("Проведено", "Протокол утверждён"):
         raise RpcError("Фактический состав регистрируется после проведения совещания (сейчас: %s)" % m["status"])
     items = part_norm(m, u["id"])
@@ -2507,7 +2635,7 @@ def _directive_from_decision(db, cur, u, m, d, p=None):
 @reg("meeting.decision.add")
 def h_meeting_decision(db, cur, u, p):
     """Регистрация решения совещания (MTG-11 §14.1): самостоятельный номер, тип, статус, срок."""
-    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "decisions", m)
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "decisions", m)
     d = _dec_register(db, cur, u, m, p)
     t = None
     if p.get("createTask"): t = _directive_from_decision(db, cur, u, m, d, p)
@@ -2527,7 +2655,7 @@ def h_meeting_decision(db, cur, u, p):
 @reg("meeting.decision.toTask")
 def h_meeting_decision_task(db, cur, u, p):
     """Преобразование решения в поручение. Повторное создание — только с явным подтверждением (ТЗ §2.10)."""
-    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "directives", m)
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "directives", m)
     d = next((x for x in m["decisions"] if x["id"] == p["did"]), None)
     if not d: raise RpcError("Решение не найдено")
     existing = [x for x in dec_task_ids(d) if db.get_ent(cur, "task", x)]
@@ -2542,7 +2670,7 @@ def h_meeting_decision_task(db, cur, u, p):
 @reg("meeting.decision.update")
 def h_meeting_decision_update(db, cur, u, p):
     """Правка решения не создаёт поручение повторно (ТЗ §2.10): связи сохраняются."""
-    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "decisions", m)
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "decisions", m)
     d = dec_of(m, p.get("did") or p.get("decisionId") or "")
     if not d: raise RpcError("Решение не найдено")
     if d["status"] in ("Исполнено", "Отменено"):
@@ -2783,7 +2911,7 @@ def _meet_log(m, by, action, **kw):
 @reg("meeting.materials.add")
 def h_meeting_material_add(db, cur, u, p):
     """Предварительные материалы совещания (§2.5): документ M09 либо ссылка (ЛВС/внешний ресурс)."""
-    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "editCard", m); meet_active(m)
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "editCard", m); meet_active(m)
     mats = materials_of(m)
     if len(mats) >= MEET_MATERIALS_MAX:
         raise RpcError("Материалов к совещанию — не более %d" % MEET_MATERIALS_MAX)
@@ -2844,7 +2972,7 @@ def h_meeting_material_add(db, cur, u, p):
 
 @reg("meeting.materials.remove")
 def h_meeting_material_remove(db, cur, u, p):
-    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "editCard", m)
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "editCard", m)
     req(p, "materialId")
     mats = mat_norm(m)
     keep = [x for x in mats if x.get("id") != p["materialId"]]
@@ -2859,7 +2987,7 @@ def h_meeting_material_remove(db, cur, u, p):
 @reg("meeting.projects.set")
 def h_meeting_projects_set(db, cur, u, p):
     """Регистрация связанных проектов совещания (§2.5)."""
-    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "editCard", m); meet_active(m)
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "editCard", m); meet_active(m)
     ids = _meet_projects_validate(db, cur, p.get("projects") or [])
     was = set(mprojects_of(m))
     m["projects"] = ids
@@ -2873,7 +3001,7 @@ def h_meeting_projects_set(db, cur, u, p):
 @reg("meeting.reschedule")
 def h_meeting_reschedule(db, cur, u, p):
     """Перенос совещания с основанием, историей и пересчётом напоминаний (§2.5, M12 §8.2)."""
-    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "editCard", m); meet_active(m)
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "editCard", m); meet_active(m)
     if run_of(m)["status"] == "Идёт":
         raise RpcError("Совещание проводится — завершите рассмотрение (MTG-08), затем переносите")
     req(p, "date", "reason")
@@ -2906,7 +3034,7 @@ def h_meeting_reschedule(db, cur, u, p):
 @reg("meeting.cancel")
 def h_meeting_cancel(db, cur, u, p):
     """Отмена совещания с основанием: статус, снятие напоминаний, оповещение (§2.5)."""
-    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "editCard", m)
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "editCard", m)
     if run_of(m)["status"] == "Идёт":
         raise RpcError("Совещание проводится — завершите рассмотрение (MTG-08), затем отменяйте")
     req(p, "reason")
@@ -2933,7 +3061,7 @@ def h_meeting_cancel(db, cur, u, p):
 @reg("meeting.restore")
 def h_meeting_restore(db, cur, u, p):
     """Возобновление отменённого совещания (§2.5: изменение параметров и возврат в расписание)."""
-    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "editCard", m)
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "editCard", m)
     if m["status"] != MEET_CANCELLED: raise RpcError("Возобновить можно только отменённое совещание")
     reason = (p.get("reason") or "Возобновлено по решению председателя").strip()[:500]
     if p.get("date"):
@@ -2957,7 +3085,7 @@ def h_meeting_restore(db, cur, u, p):
 @reg("meeting.series.update")
 def h_meeting_series_update(db, cur, u, p):
     """Изменение расписания регулярного совещания (головная карточка серии)."""
-    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "editCard", m); meet_active(m)
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "editCard", m); meet_active(m)
     r = rec_of(m)
     if r["seriesId"] and not r["master"]:
         raise RpcError("Расписание изменяется в головной карточке серии %s" % r["seriesId"])
@@ -2997,7 +3125,7 @@ def h_meeting_series_update(db, cur, u, p):
 @reg("meeting.series.generate")
 def h_meeting_series_generate(db, cur, u, p):
     """Создание очередных совещаний серии отдельными карточками (§2.5)."""
-    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "editCard", m); meet_active(m)
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "editCard", m); meet_active(m)
     r = rec_of(m)
     if not r["master"] or r["freq"] == "none":
         raise RpcError("Совещание не является головной карточкой регулярной серии")
@@ -3014,7 +3142,7 @@ def h_meeting_series_generate(db, cur, u, p):
 @reg("meeting.series.skip")
 def h_meeting_series_skip(db, cur, u, p):
     """Пропуск даты серии: существующая карточка отменяется, будущая дата не создаётся (§2.5)."""
-    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "editCard", m)
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "editCard", m)
     r = rec_of(m)
     if not r["master"]: raise RpcError("Пропуск даты выполняется в головной карточке серии")
     req(p, "date", "reason")
@@ -3453,7 +3581,7 @@ def directive_control_cycle(db, cur):
 @reg("directive.control")
 def h_directive_control(db, cur, u, p):
     """Контроль сроков (ТЗ §2.11.1): шесть категорий отклонений с указанием получателей уведомления."""
-    guard(db, cur, u, "meetings", "view")
+    guard(db, cur, u, "meetings", "view"); mguard(db, cur, u, "control")
     cfg = dir_control_cfg(db, cur)
     active = _active_ids(db, cur)
     f = p or {}
@@ -3770,7 +3898,7 @@ def directive_report_html(rep):
 @reg("directive.report")
 def h_directive_report(db, cur, u, p):
     """Отчёт по поручениям (ТЗ §2.11.2). save=true — снимок в реестре отчётов M13."""
-    guard(db, cur, u, "meetings", "view")
+    guard(db, cur, u, "meetings", "view"); mguard(db, cur, u, "reports")
     kind = (p or {}).get("kind") or "registry"
     rep = directive_report_data(db, cur, u, kind, p or {})
     saved = None
@@ -3933,13 +4061,14 @@ def h_admin_perm(db, cur, u, p):
     sync_m = ""
     if mod == "meetings":
         mp = meet_perms_of(db, cur)
-        base = BASE_MEETPERMS.get(MEET_ROLE_MAP.get(role, "viewer"), [])
+        mrole = MEET_ROLE_MAP.get(role, "viewer")          # ключ матрицы M16 — роль участия (§2.14)
+        base = BASE_MEETPERMS.get(mrole, [])
         link = {"view": ["view"], "create": ["create"], "edit": ["editCard"], "approve": ["approve"],
                 "export": ["reports"], "delete": []}[op]
         changed = False
         # точечное снятие/установка соответствующего базового права роли (без перезаписи персональных настроек других прав)
         for mr in link:
-            lst = mp.setdefault(role, list(base))
+            lst = mp.setdefault(mrole, list(base))
             if on and mr not in lst: lst.append(mr); changed = True
             if not on and mr in lst: lst.remove(mr); changed = True
         if changed:
@@ -4847,7 +4976,7 @@ def _role_of(db, cur, user_id):
 def h_meeting_protocol(db, cur, u, p):
     """Формирование протокола: DOCX + PDF регистрируются в M09 как версии документа (ТЗ §2.8, §2.12)."""
     m = get_req(db, cur, "meeting", p["id"])
-    guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "protocolEdit", m)
+    guard(db, cur, u, "meetings", "export", m); mguard(db, cur, u, "protocolEdit", m)
     guard(db, cur, u, "docs", "create")
     fmts = [f for f in (p.get("formats") or ["docx", "pdf"])]
     reg = _protocol_register(db, cur, u, m, fmts,
@@ -4943,7 +5072,7 @@ def _protocol_register(db, cur, u, m, fmts, note):
 @reg("protocol.route")
 def h_protocol_route(db, cur, u, p):
     """Настройка маршрута согласования (ТЗ §2.9): состав и порядок согласующих."""
-    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "protocolEdit", m)
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "protocolEdit", m)
     pr = prot_of(m)
     if pr["status"] not in PROTOCOL_EDITABLE:
         raise RpcError("Маршрут нельзя менять в статусе «%s»" % pr["status"], "Протокол")
@@ -4967,7 +5096,7 @@ def h_protocol_route(db, cur, u, p):
 @reg("protocol.send")
 def h_protocol_send(db, cur, u, p):
     """Направление протокола на согласование: фиксируется дата, маршрут и первый согласующий."""
-    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "protocolEdit", m)
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "protocolEdit", m)
     if m["status"] not in ("Проведено", "Протокол утверждён"):
         raise RpcError("Направить можно протокол проведённого совещания", "Протокол")
     pr = prot_of(m)
@@ -4990,7 +5119,7 @@ def h_protocol_send(db, cur, u, p):
 @reg("protocol.review")
 def h_protocol_review(db, cur, u, p):
     """Результат согласования: «Согласовано» либо «Замечания» (возврат на доработку)."""
-    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "view", m)
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "approveRoute", m)
     pr = prot_of(m)
     if pr["status"] != "Направлен на согласование":
         raise RpcError("Протокол не на согласовании (статус «%s»)" % pr["status"], "Протокол")
@@ -5077,7 +5206,7 @@ def _protocol_approve(db, cur, u, m, note=""):
 
 @reg("protocol.approve")
 def h_protocol_approve(db, cur, u, p):
-    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "approve", m)
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "approve", m); mguard(db, cur, u, "approve", m)
     if m["status"] not in ("Проведено", "Протокол утверждён"):
         raise RpcError("Утверждать можно протокол проведённого совещания", "Протокол")
     reg = _protocol_approve(db, cur, u, m, p.get("note", ""))
@@ -5088,7 +5217,7 @@ def h_protocol_approve(db, cur, u, p):
 @reg("protocol.newVersion")
 def h_protocol_new_version(db, cur, u, p):
     """Новая редакция утверждённого протокола: история предыдущих редакций сохраняется."""
-    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "editCard", m)
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "editCard", m)
     pr = prot_of(m)
     if pr["status"] not in ("Утверждён", "Опубликован", "Архивный"):
         raise RpcError("Новая редакция создаётся из утверждённого протокола", "Протокол")
@@ -5105,7 +5234,7 @@ def h_protocol_new_version(db, cur, u, p):
 
 @reg("protocol.publish")
 def h_protocol_publish(db, cur, u, p):
-    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "approve", m)
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "approve", m); mguard(db, cur, u, "approve", m)
     pr = prot_of(m)
     if pr["status"] != "Утверждён": raise RpcError("Опубликовать можно утверждённый протокол", "Протокол")
     pr["status"] = "Опубликован"; pr["publishedAt"] = now_ms()
@@ -5121,7 +5250,7 @@ def h_protocol_publish(db, cur, u, p):
 
 @reg("protocol.archive")
 def h_protocol_archive(db, cur, u, p):
-    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "protocolEdit", m)
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "approve", m); mguard(db, cur, u, "protocolEdit", m)
     pr = prot_of(m)
     if pr["status"] not in ("Утверждён", "Опубликован"): raise RpcError("В архив переводится утверждённый протокол", "Протокол")
     pr["status"] = "Архивный"
@@ -5529,7 +5658,7 @@ def _tpl_save_new(db, cur, u, t):
 @reg("template.create")
 def h_template_create(db, cur, u, p):
     """Создание шаблона администратором (§2.8.1)."""
-    guard(db, cur, u, "admin", "edit")
+    guard(db, cur, u, "admin", "edit"); mguard(db, cur, u, "templates")
     req(p, "name")
     name = str(p["name"]).strip()[:200]
     kind = p.get("kind") or "Пользовательский"
@@ -5550,7 +5679,7 @@ def h_template_create(db, cur, u, p):
 @reg("template.copy")
 def h_template_copy(db, cur, u, p):
     """Копирование шаблона (MTG-10): новая запись версии 1."""
-    guard(db, cur, u, "admin", "edit")
+    guard(db, cur, u, "admin", "edit"); mguard(db, cur, u, "templates")
     src = get_req(db, cur, "template", p["id"])
     name = str(p.get("name") or ("%s (копия)" % src["name"])).strip()[:200]
     for x in db.all_ent(cur, "template"):
@@ -5568,7 +5697,7 @@ def h_template_copy(db, cur, u, p):
 def h_template_update(db, cur, u, p):
     """Изменение шаблона: версия +1, предыдущая сохраняется в истории.
     Ранее сформированные протоколы не изменяются (в версии хранится снимок шаблона)."""
-    guard(db, cur, u, "admin", "edit")
+    guard(db, cur, u, "admin", "edit"); mguard(db, cur, u, "templates")
     t = get_req(db, cur, "template", p["id"])
     if t["status"] != "Действует": raise RpcError("Архивный шаблон не редактируется: восстановите его", "Шаблон протокола")
     before = tpl_pub(t)
@@ -5607,7 +5736,7 @@ def h_template_update(db, cur, u, p):
 @reg("template.default")
 def h_template_default(db, cur, u, p):
     """Признак «шаблон по умолчанию» — единственный в библиотеке."""
-    guard(db, cur, u, "admin", "edit")
+    guard(db, cur, u, "admin", "edit"); mguard(db, cur, u, "templates")
     t = get_req(db, cur, "template", p["id"])
     if t["status"] != "Действует": raise RpcError("Архивный шаблон не может быть шаблоном по умолчанию", "Шаблон протокола")
     for o in db.all_ent(cur, "template"):
@@ -5621,7 +5750,7 @@ def h_template_default(db, cur, u, p):
 
 @reg("template.archive")
 def h_template_archive(db, cur, u, p):
-    guard(db, cur, u, "admin", "edit")
+    guard(db, cur, u, "admin", "edit"); mguard(db, cur, u, "templates")
     t = get_req(db, cur, "template", p["id"])
     if t["status"] == "Архивный": raise RpcError("Шаблон уже в архиве", "Шаблон протокола")
     if t.get("isDefault"):
@@ -5639,7 +5768,7 @@ def h_template_archive(db, cur, u, p):
 
 @reg("template.restore")
 def h_template_restore(db, cur, u, p):
-    guard(db, cur, u, "admin", "edit")
+    guard(db, cur, u, "admin", "edit"); mguard(db, cur, u, "templates")
     t = get_req(db, cur, "template", p["id"])
     if t["status"] != "Архивный": raise RpcError("Шаблон не в архиве", "Шаблон протокола")
     t["status"] = "Действует"; t["updatedAt"] = now_ms(); t["updatedBy"] = u["id"]
@@ -5651,7 +5780,7 @@ def h_template_restore(db, cur, u, p):
 @reg("template.rollback")
 def h_template_rollback(db, cur, u, p):
     """Восстановление предыдущей версии шаблона (MTG-10)."""
-    guard(db, cur, u, "admin", "edit")
+    guard(db, cur, u, "admin", "edit"); mguard(db, cur, u, "templates")
     t = get_req(db, cur, "template", p["id"])
     hist = t.get("history") or []
     if not hist: raise RpcError("У шаблона нет сохранённых предыдущих версий", "Шаблон протокола")
@@ -5716,7 +5845,7 @@ def h_template_preview(db, cur, u, p):
 @reg("meeting.requisites")
 def h_meeting_requisites(db, cur, u, p):
     """Реквизиты протокола: организация/подразделение, место, формат, организатор, номер, дата, шаблон."""
-    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "editCard", m)
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "editCard", m)
     _prot_editable(m)
     rq = req_of(db, cur, m)
     for k in ("org", "department", "place", "number"):
@@ -5771,7 +5900,7 @@ def h_protocol_draft_get(db, cur, u, p):
 @reg("meeting.protocol.draft.save")
 def h_protocol_draft_save(db, cur, u, p):
     """Сохранение черновика: ручная правка заголовков и текста разделов, автозаполнение вкл/выкл."""
-    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "editCard", m)
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "editCard", m)
     pr = _prot_editable(m)
     tpl = tpl_for_meeting(db, cur, m)
     cur_secs = {s["key"]: s for s in protocol_sections(db, cur, m, tpl)}
@@ -5815,7 +5944,7 @@ def h_protocol_draft_save(db, cur, u, p):
 @reg("meeting.protocol.section.add")
 def h_protocol_section_add(db, cur, u, p):
     """Добавление раздела протокола вручную (§2.8.3)."""
-    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "editCard", m)
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "editCard", m)
     pr = _prot_editable(m)
     req(p, "title")
     title = str(p["title"]).strip()[:200]
@@ -5841,7 +5970,7 @@ def h_protocol_section_add(db, cur, u, p):
 @reg("meeting.protocol.section.remove")
 def h_protocol_section_remove(db, cur, u, p):
     """Удаление раздела протокола: обязательные разделы §2.8.2 удалить нельзя."""
-    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "editCard", m)
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "editCard", m)
     pr = _prot_editable(m)
     req(p, "key")
     secs = {s["key"]: s for s in protocol_sections(db, cur, m)}
@@ -5864,7 +5993,7 @@ def h_protocol_section_remove(db, cur, u, p):
 @reg("meeting.protocol.attach")
 def h_protocol_attach(db, cur, u, p):
     """Приложение к протоколу (§2.8.2 п.8): документ M09 с фиксацией версии либо ссылка."""
-    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "editCard", m)
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "editCard", m)
     pr = _prot_editable(m)
     dr = draft_of(m)
     if len(dr["attachments"]) >= 20: raise RpcError("Не более 20 приложений к протоколу", "Протокол")
@@ -5895,7 +6024,7 @@ def h_protocol_attach(db, cur, u, p):
 
 @reg("meeting.protocol.detach")
 def h_protocol_detach(db, cur, u, p):
-    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "editCard", m)
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "editCard", m)
     pr = _prot_editable(m)
     req(p, "attId")
     dr = draft_of(m)
@@ -5929,7 +6058,7 @@ def h_protocol_preview(db, cur, u, p):
 @reg("meeting.agenda.discussion")
 def h_agenda_discussion(db, cur, u, p):
     """Рассмотрение вопроса (§2.8.2 п.4): обсуждение, замечания и предложения, выявленные проблемы."""
-    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "editCard", m)
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "editCard", m)
     ag = m.get("agenda") or []
     a = None
     if p.get("itemId"): a = next((x for x in ag if x["id"] == p["itemId"]), None)
@@ -6083,7 +6212,7 @@ def h_meeting_material_list(db, cur, u, p):
 @reg("meeting.materials.update")
 def h_meeting_material_update(db, cur, u, p):
     """Изменение реквизитов материала §10.1: название, тип, автор, статус, примечание, вопрос."""
-    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "editCard", m); meet_active(m)
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "editCard", m); meet_active(m)
     mats, x = _mat_find(m, p)
     was = {k: x.get(k) for k in ("name", "type", "author", "status", "note", "itemId")}
     if "name" in p:
@@ -6111,7 +6240,7 @@ def h_meeting_material_update(db, cur, u, p):
 @reg("meeting.materials.link")
 def h_meeting_material_link(db, cur, u, p):
     """Связывание материала с вопросом повестки (§10.3). Пустой itemId — снятие связи."""
-    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "editCard", m); meet_active(m)
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "editCard", m); meet_active(m)
     mats, x = _mat_find(m, p)
     item_id = _mat_check_item(m, p.get("itemId") or "")
     if x.get("itemId") == item_id:
@@ -6164,7 +6293,7 @@ def h_meeting_material_check(db, cur, u, p):
 @reg("meeting.materials.refresh")
 def h_meeting_material_refresh(db, cur, u, p):
     """Явное обновление зафиксированной версии документа M09 (§10.3) — комплект меняется осознанно."""
-    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "editCard", m); meet_active(m)
+    m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "editCard", m); meet_active(m)
     mats, x = _mat_find(m, p)
     if x["kind"] != "doc": raise RpcError("Обновление версии доступно для материала из M09")
     d, latest = _mat_doc_latest(db, cur, x.get("docId"))
@@ -6202,7 +6331,7 @@ def store_material_file(db, user, mid, mat_id, v, name, body):
         try:
             with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
                 m = get_req(db, cur, "meeting", mid)
-                guard(db, cur, user, "meetings", "view", m); mguard(db, cur, user, "editCard", m); meet_active(m)
+                guard(db, cur, user, "meetings", "edit", m); mguard(db, cur, user, "editCard", m); meet_active(m)
                 mats, x = _mat_find(m, {"materialId": mat_id})
                 if x["kind"] != "file": raise RpcError("Файл загружается только для материала вида «Загруженный файл»")
                 if int(v) != x.get("v", 1): raise RpcError("Версия материала не найдена: %s" % v, "Материалы", 404, "NOT_FOUND")
@@ -6371,7 +6500,7 @@ def _run_view(db, cur, m):
 
 
 def _run_guard_edit(db, cur, u, m):
-    guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "agenda", m); meet_active(m)
+    guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "agenda", m); meet_active(m)
     if m["status"] in ("Проведено", "Протокол утверждён"):
         raise RpcError("Совещание уже проведено — ход рассмотрения не изменяется", "Ход совещания")
     return m
@@ -8141,7 +8270,7 @@ def main():
     args = ap.parse_args()
     log_init(args.log_level, args.log_dir)
     LOG.info("Режим запуска: %s · версия %s · Python %s · %s",
-             " ".join(sys.argv[1:]) or "сервер", VERSION, platform.python_version(), platform.platform())
+             log_mask(" ".join(sys.argv[1:])) or "сервер", VERSION, platform.python_version(), platform.platform())
     if args.version:
         print("%s %s (%s, Python %s)" % (APP_NAME, VERSION, "EXE" if getattr(sys, "frozen", False) else "script", platform.python_version()))
         sys.exit(0)
@@ -8267,7 +8396,7 @@ def main():
 
 # ================= Установка и настройка через EXE (ТЗ §7) =================
 CONFIG_PATH = os.path.join(BASE_DIR, "supip.ini")
-SCHEMA_VERSION = 8   # 2 — уведомления (v1.4.0), 3 — маршрут протокола (v1.5.0), 4 — поручения (v1.6.0), 5 — планирование совещаний (v1.10.0), 6 — участники совещания (v1.13.0), 7 — шаблоны протокола (v1.14.0), 8 — ход проведения (v1.15.0)
+SCHEMA_VERSION = 9   # 2 — уведомления (v1.4.0), 3 — маршрут протокола (v1.5.0), 4 — поручения (v1.6.0), 5 — планирование совещаний (v1.10.0), 6 — участники совещания (v1.13.0), 7 — шаблоны протокола (v1.14.0), 8 — ход проведения (v1.15.0), 9 — права участия M16 (v1.17.0)
 MIGRATIONS = {   # {версия: [SQL, ...]} — применяется по порядку при старте/обновлении
     2: [  # v1.4.0: центр уведомлений и напоминаний
         """CREATE TABLE IF NOT EXISTS notifications(
@@ -8324,6 +8453,10 @@ MIGRATIONS = {   # {версия: [SQL, ...]} — применяется по п
     ],
     8: [  # v1.15.0: рабочая форма проведения совещания (MTG-08) и материалы (MTG-07)
         "ALTER TABLE meetings ADD COLUMN IF NOT EXISTS run JSONB NOT NULL DEFAULT '{}'",
+    ],
+    9: [  # v1.17.0: персональные роли участия и права M16 на совещании (ТТ-2 §2.14)
+        "ALTER TABLE meetings ADD COLUMN IF NOT EXISTS meet_roles JSONB NOT NULL DEFAULT '{}'",
+        "ALTER TABLE meetings ADD COLUMN IF NOT EXISTS meet_rights JSONB NOT NULL DEFAULT '{}'",
     ],
 }
 

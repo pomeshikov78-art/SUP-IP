@@ -259,39 +259,66 @@ def main():
         check("сходимость: сохранение совещания работает", _save_meeting(srv, db) is True)
         check("сходимость: эталонный набор не дублируется", srv.seed(db) is False)
 
-        print("== F. Обновление прежней версии (метка 6 → 8) ==")
+        print("== F. Обновление прежней версии (метка 6 → 9) ==")
         exec_sql(db, "ALTER TABLE meetings DROP COLUMN requisites",
                  "ALTER TABLE meetings DROP COLUMN protocol_draft",
                  "ALTER TABLE meetings DROP COLUMN run",
+                 "ALTER TABLE meetings DROP COLUMN meet_roles",
+                 "ALTER TABLE meetings DROP COLUMN meet_rights",
                  "DROP TABLE templates",
                  "UPDATE meta SET v='6' WHERE k='schema'")
         db.pool.closeall()
         db = srv.DB(tmp_dsn)
         applied = srv.migrate(db)
-        check("обновление: миграции 7 и 8 применены по порядку", applied == [7, 8], applied)
+        check("обновление: миграции 7, 8 и 9 применены по порядку", applied == [7, 8, 9], applied)
         check("обновление: метка версии схемы обновлена",
               str(scalar(db, "SELECT v FROM meta WHERE k='schema'")) == str(srv.SCHEMA_VERSION))
         mc = cols_of(db, "meetings")
         check("обновление: колонки реквизитов и черновика", "requisites" in mc and "protocol_draft" in mc)
         check("обновление: колонка хода проведения (миграция 8)", "run" in mc, sorted(mc))
+        check("обновление: колонки прав участия M16 (миграция 9)",
+              "meet_roles" in mc and "meet_rights" in mc, sorted(mc))
         check("обновление: журнал TECH о миграциях",
               scalar(db, "SELECT COUNT(*) FROM events WHERE cat='TECH' AND action LIKE '%Миграции%'") >= 1)
         check("обновление: повторный запуск без миграций", srv.migrate(db) == [])
         check("обновление: данные сохранены", scalar(db, "SELECT COUNT(*) FROM users") >= 8)
 
-        print("== G. Обновление с версии 1.14.x (метка 7 → 8) ==")
-        exec_sql(db, "ALTER TABLE meetings DROP COLUMN run", "UPDATE meta SET v='7' WHERE k='schema'")
+        print("== G. Обновление с версии 1.14.x (метка 7 → 9) ==")
+        exec_sql(db, "ALTER TABLE meetings DROP COLUMN run",
+                 "ALTER TABLE meetings DROP COLUMN meet_roles",
+                 "ALTER TABLE meetings DROP COLUMN meet_rights",
+                 "UPDATE meta SET v='7' WHERE k='schema'")
         db.pool.closeall()
         db = srv.DB(tmp_dsn)
         applied = srv.migrate(db)
-        check("обновление: применена только миграция 8", applied == [8], applied)
+        check("обновление: применены миграции 8 и 9", applied == [8, 9], applied)
         check("обновление: ход проведения восстановлен", "run" in cols_of(db, "meetings"))
         check("обновление: таблица шаблонов протокола не затронута",
               scalar(db, "SELECT COUNT(*) FROM information_schema.tables WHERE table_name='templates'") == 1)
         check("обновление: сохранение хода проведения работает",
               scalar(db, "SELECT COUNT(*) FROM meetings WHERE run IS NOT NULL") >= 1)
-        check("обновление: метка версии схемы — 8",
-              str(scalar(db, "SELECT v FROM meta WHERE k='schema'")) == "8")
+        check("обновление: метка версии схемы — 9",
+              str(scalar(db, "SELECT v FROM meta WHERE k='schema'")) == "9")
+
+        print("== H. Обновление с версии 1.16.x (метка 8 → 9): права участия M16 ==")
+        exec_sql(db, "ALTER TABLE meetings DROP COLUMN meet_roles",
+                 "ALTER TABLE meetings DROP COLUMN meet_rights",
+                 "UPDATE meta SET v='8' WHERE k='schema'")
+        db.pool.closeall()
+        db = srv.DB(tmp_dsn)
+        applied = srv.migrate(db)
+        check("обновление 1.16.x: применена только миграция 9", applied == [9], applied)
+        mc = cols_of(db, "meetings")
+        check("обновление 1.16.x: колонки ролей участия и прав созданы",
+              "meet_roles" in mc and "meet_rights" in mc, sorted(mc))
+        check("обновление 1.16.x: ход проведения и шаблоны не затронуты",
+              "run" in mc and scalar(db, "SELECT COUNT(*) FROM information_schema.tables WHERE table_name='templates'") == 1)
+        check("обновление 1.16.x: значения по умолчанию — пустой объект",
+              scalar(db, "SELECT COUNT(*) FROM meetings WHERE meet_roles='{}' AND meet_rights='{}'") >= 1)
+        check("обновление 1.16.x: сохранение персональных прав работает", _save_meet_rights(srv, db) is True)
+        check("обновление 1.16.x: метка версии схемы — 9",
+              str(scalar(db, "SELECT v FROM meta WHERE k='schema'")) == "9")
+        check("обновление 1.16.x: повторный запуск без миграций", srv.migrate(db) == [])
     finally:
         try:
             if db is not None: db.pool.closeall()
@@ -304,6 +331,26 @@ def main():
 
     print("\nИТОГ: %d ok, %d FAIL, %d пропуск" % (ok, fail, skip))
     sys.exit(1 if fail else 0)
+
+
+def _save_meet_rights(srv, db):
+    """Сохранение персональных ролей участия и прав M16 (ТТ-2 §2.14) после миграции 9."""
+    conn = db.get()
+    try:
+        with conn.cursor(cursor_factory=srv.psycopg2.extras.RealDictCursor) as cur:
+            m = db.all_ent(cur, "meeting")[0]
+            m["meetRoles"] = {"u5": "secretary"}
+            m["meetRights"] = {"u5": ["view", "editCard", "decisions"]}
+            db.save_ent(cur, "meeting", m)
+            got = db.get_ent(cur, "meeting", m["id"])
+            okv = (got.get("meetRoles") or {}).get("u5") == "secretary" and "decisions" in (got.get("meetRights") or {}).get("u5", [])
+        conn.commit()
+        return okv
+    except Exception as e:
+        print("    _save_meet_rights:", e)
+        return False
+    finally:
+        db.put(conn)
 
 
 def _save_meeting(srv, db):

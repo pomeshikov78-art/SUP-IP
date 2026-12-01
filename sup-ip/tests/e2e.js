@@ -1,7 +1,10 @@
 const puppeteer = require('puppeteer');
 const BASE = 'http://127.0.0.1:8000';
 let PASS=0, FAIL=0;
-const ok=(name,cond,extra='')=>{ if(cond){PASS++;console.log('  ok  '+name);} else {FAIL++;console.log('FAIL  '+name+'  '+extra);} };
+let GC_HOOK=null;
+const ok=(name,cond,extra='')=>{ if(cond){PASS++;console.log('  ok  '+name);} else {FAIL++;console.log('FAIL  '+name+'  '+extra);}
+ // среда с 1 ГБ ОЗУ: сборка мусора в странице каждые 20 проверок удерживает рендерер от OOM
+ if(GC_HOOK && (PASS+FAIL)%20===0) GC_HOOK(); };
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 // ожидание условия вместо фиксированной паузы: одиночный RPC может занять больше секунды
 const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=false;try{v=await fn();}catch(e){v=false;}
@@ -13,12 +16,25 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
    '--disable-extensions','--mute-audio','--renderer-process-limit=1','--disable-background-networking',
    '--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows',
    '--disable-features=Translate,BackForwardCache,MediaRouter,OptimizationHints,CalculateNativeWinOcclusion',
-   '--no-first-run','--no-default-browser-check','--disable-default-apps','--js-flags=--max-old-space-size=384']});
+   '--no-first-run','--no-default-browser-check','--disable-default-apps','--no-zygote',
+   '--in-process-gpu','--disable-gpu-compositing','--disable-features=Vulkan','--single-process',
+   '--js-flags=--max-old-space-size=192 --expose-gc']});
  const page = await browser.newPage();
  // скриншоты — отладочные артефакты; в стеснённой по памяти среде их сбой не должен прерывать испытания
- const shot = async name => { try{ await page.screenshot({path:'/tmp/e2e/'+name}); }catch(e){ console.log('  (скриншот пропущен: '+name+')'); } };
+ const SHOTS = process.env.E2E_SHOTS !== '0';   // в стеснённой по памяти среде снимки можно отключить
+ // Сборка мусора в странице выполняется между разделами НЕЗАВИСИМО от снимков: без неё
+ // рендерер накапливает состояние и убивается по памяти в среде с 1 ГБ ОЗУ.
+ const gcNow = async () => { try{ await page.evaluate(()=>{ if(window.gc) window.gc(); }); }catch(e){} };
+ GC_HOOK = gcNow;
+ const shot = async name => { if(SHOTS){ try{ await page.screenshot({path:'/tmp/e2e/'+name}); }catch(e){ console.log('  (скриншот пропущен: '+name+')'); } }
+  await gcNow(); };
  await page.setViewport({width:1440,height:900});
  const errors=[];
+ // Страховка от блокировки страницы: нативный confirm(), открытый после асинхронного RPC,
+ // может появиться вне окна локального обработчика и остановить рендерер навсегда.
+ // Отложенный обработчик закрывает такой диалог; если его уже закрыл локальный обработчик —
+ // повторный accept() отклоняется и подавляется.
+ page.on('dialog', d=>{ setTimeout(()=>{ d.accept().catch(()=>{}); }, 1500); });
  page.on('pageerror',e=>errors.push('pageerror: '+e.message));
  page.on('console',m=>{ if(m.type()==='error' && !/401|403|400|429|Failed to load resource/.test(m.text())) errors.push('console: '+m.text()); });
 
@@ -39,13 +55,14 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await page.evaluate(()=>{ App.pickUser('volkova'); });
  await page.click('.login-row .btn.pri');
  await page.waitForSelector('.shell',{timeout:10000});
+ await page.evaluate(()=>stopPolling());   // фоновый опрос состояния отключён: экономия памяти
  ok('оболочка после входа', await page.$('.sidebar')!==null);
  await sleep(400);
  ok('дашборд: KPI виджеты', (await page.$$('.kpi')).length>=4);
  ok('роль РП видна', (await page.evaluate(()=>App.user.role))==='pm');
  await shot('shot_dash.png');
 
- console.log('== Модули: рендер ==');
+ await gcNow(); console.log('== Модули: рендер ==');
  for(const [key,sel] of [['portfolio','.tbl'],['tasks','.tbl'],['kanban','.kb-col'],['gantt','svg'],['resources','.card'],['time','.tbl'],['control','.card'],['risks','.tbl'],['docs','.tbl'],['calcs','.tbl'],['analytics','svg'],['calendar','.cal-cell'],['reports','.card'],['meetings','.tbl'],['journal','.tbl'],['builder','.scenario']]){
   await page.evaluate(k=>nav(k),key);
   await sleep(250);
@@ -53,7 +70,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
   ok('рендер '+key, has);
  }
 
- console.log('== Создание проекта через форму ==');
+ await gcNow(); console.log('== Создание проекта через форму ==');
  await page.evaluate(()=>nav('portfolio'));
  await sleep(250);
  await page.evaluate(()=>App.projModal(null));
@@ -70,7 +87,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  ok('проект создан на сервере', !!pcode, pcode);
  ok('drawer открыт с кодом', (await page.evaluate(()=>document.getElementById('drawer-root').textContent)).includes(pcode||'@@'));
 
- console.log('== Задача + канбан + гант ==');
+ await gcNow(); console.log('== Задача + канбан + гант ==');
  const tid = await page.evaluate(async()=>{
   const p=DB.projects.find(x=>x.name==='E2E проект браузера');
   const r=await rpc('task.create',{projectId:p.id,title:'E2E задача',assignee:'u5',start:'2026-12-01',end:'2026-12-10',planHours:24,priority:'Высокий',initialStatus:'Готова к выполнению'});
@@ -87,7 +104,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await sleep(300);
  ok('гант отрисован', await page.$('svg')!==null);
 
- console.log('== Трудозатраты через форму ==');
+ await gcNow(); console.log('== Трудозатраты через форму ==');
  await page.evaluate(()=>nav('time'));
  await sleep(250);
  await page.evaluate(()=>App.timeModal(null));
@@ -102,7 +119,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await sleep(600);
  ok('часы записаны (сервер)', await page.evaluate(()=>DB.time.some(e=>e.comment!==undefined&&e.hours===4&&e.date==='2026-11-24')));
 
- console.log('== Расчёт через мастер ==');
+ await gcNow(); console.log('== Расчёт через мастер ==');
  const calcOk = await page.evaluate(async()=>{
   const p=DB.projects.find(x=>x.name==='E2E проект браузера');
   const r=await rpc('calc.run',{model:'link',title:'E2E бюджет',projectId:p.id,inputs:{f:5000,d:10,ptx:20,gtx:20,grx:20,lmisc:5,sens:-90}});
@@ -110,7 +127,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  });
  ok('расчёт выполнен сервером', calcOk===true);
 
- console.log('== Документ: реальная загрузка файла ==');
+ await gcNow(); console.log('== Документ: реальная загрузка файла ==');
  const fs=require('fs');
  fs.writeFileSync('/tmp/e2e/test_doc.txt','E2E file content — проверка хранилища M09');
  await page.evaluate(()=>nav('docs'));
@@ -136,7 +153,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  ok('файл сохранён на сервере (stored)', fileCheck.stored===true);
  ok('скачивание = загруженному', fileCheck.match===true);
 
- console.log('== Отчёт и журнал ==');
+ await gcNow(); console.log('== Отчёт и журнал ==');
  await page.evaluate(()=>nav('reports'));
  await sleep(250);
  await page.evaluate(()=>App.reportGen());
@@ -147,7 +164,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await sleep(300);
  ok('журнал содержит BUSINESS', (await page.evaluate(()=>document.getElementById('view').textContent)).includes('BUSINESS'));
 
- console.log('== Центр уведомлений и напоминаний (M12 §8) ==');
+ await gcNow(); console.log('== Центр уведомлений и напоминаний (M12 §8) ==');
  // совещание создаёт другой пользователь (администратор) — приглашение должно прийти в браузер РП
  const mtRes = await rpcAs(admCookie,'meeting.create',{title:'E2E совещание уведомлений',type:'Оперативное',
   date:new Date(Date.now()+864e5).toISOString().slice(0,10),time:'11:00',chair:'u2',secretary:'u4',attendees:['u3','u5']});
@@ -187,7 +204,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await page.evaluate(()=>rpc('notif.prefs',{prefs:{'task.overdue':true}}));
  await sleep(300);
 
- console.log('== Напоминания совещания и события ==');
+ await gcNow(); console.log('== Напоминания совещания и события ==');
  await page.evaluate(m=>{App.f.meetTab='info';openMeeting(m);},mid);
  await sleep(400);
  ok('блок напоминаний в карточке совещания', (await page.evaluate(()=>document.getElementById('drawer-root').textContent)).includes('Напоминания'));
@@ -226,7 +243,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await page.evaluate(()=>nav('meetings'));
  await sleep(250);
 
- console.log('== M16 §2.5: планирование совещаний ==');
+ await gcNow(); console.log('== M16 §2.5: планирование совещаний ==');
  const planBase = Date.now();
  const planDate = new Date(planBase+14*864e5).toISOString().slice(0,10);
  const moveDate = new Date(planBase+17*864e5).toISOString().slice(0,10);
@@ -301,7 +318,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  ok('ссылка ЛВС прикреплена как материал', (await txtOf('#mp-mat-n'))==='2' && (await drawerTxt()).includes('Смета на сетевом ресурсе'));
  const dlgPlan = d=>d.accept();
  page.on('dialog',dlgPlan);
- await page.evaluate(()=>document.querySelectorAll('.mp-mat-del')[1].click());
+ await page.evaluate(()=>{setTimeout(()=>{ document.querySelectorAll('.mp-mat-del')[1].click(); },0);});
  await sleep(700);
  page.off('dialog',dlgPlan);
  ok('материал открепляется от совещания', (await txtOf('#mp-mat-n'))==='1');
@@ -407,7 +424,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await page.evaluate(()=>{App.f.mt={tab:'next'};renderView();});
  await sleep(300);
 
- console.log('== M16 §2.7 / MTG-05: участники совещания ==');
+ await gcNow(); console.log('== M16 §2.7 / MTG-05: участники совещания ==');
  const ptToday = new Date().toISOString().slice(0,10);
  const ptDate = off => new Date(Date.now()+off*864e5).toISOString().slice(0,10);
  const ptRes = await rpcAs(admCookie,'meeting.create',{title:'E2E участники MTG-05',type:'Техническое',
@@ -516,7 +533,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
   document.getElementById('pb-comment').value='Вернулся с объекта';
  });
  page.on('dialog',dlgPt);
- await page.evaluate(()=>document.getElementById('pb-save').click());
+ await page.evaluate(()=>{setTimeout(()=>{ document.getElementById('pb-save').click(); },0);});
  await waitFor(async()=>(await txtOf('#mpa-att'))==='4 / 0 / 0', 15000);
  page.off('dialog',dlgPt);
  ok('массовая операция выполнена после подтверждения', (await txtOf('#mpa-att'))==='4 / 0 / 0', await txtOf('#mpa-att'));
@@ -545,7 +562,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await sleep(900);
  ok('ещё один участник добавлен', (await txtOf('#mpa-n'))==='5');
  page.on('dialog',dlgPt);
- await page.evaluate(()=>document.querySelector('#mpa-row-u4 .mpa-del').click());
+ await page.evaluate(()=>{setTimeout(()=>{ document.querySelector('#mpa-row-u4 .mpa-del').click(); },0);});
  await sleep(1000);
  page.off('dialog',dlgPt);
  ok('участник без отметки исключён из состава', (await txtOf('#mpa-n'))==='4');
@@ -567,7 +584,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await page.evaluate(()=>{App.f.mt={tab:'next'};nav('meetings');});
  await sleep(300);
 
- console.log('== M16 §2.6 / MTG-06: формирование повестки ==');
+ await gcNow(); console.log('== M16 §2.6 / MTG-06: формирование повестки ==');
  const agToday = new Date().toISOString().slice(0,10);
  const agDate = off => new Date(Date.now()+off*864e5).toISOString().slice(0,10);
  const agRes = await rpcAs(admCookie,'meeting.create',{title:'E2E повестка MTG-06',type:'Техническое',
@@ -681,7 +698,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  ok('ссылка ЛВС прикреплена к вопросу', (await txtOf('#ma-mat'))==='2');
  const dlgAg = d=>{ d.accept().catch(()=>{}); };
  page.on('dialog',dlgAg);
- await page.evaluate(()=>document.querySelectorAll('.agm-del')[1].click());
+ await page.evaluate(()=>{setTimeout(()=>{ document.querySelectorAll('.agm-del')[1].click(); },0);});
  await sleep(900);
  ok('материал откреплён от вопроса', (await txtOf('#ma-mat'))==='1');
  page.off('dialog',dlgAg);
@@ -731,7 +748,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  // удаление вопроса без решений
  page.on('dialog',dlgAg);
  const agN0 = await page.evaluate(m=>DB.meetings.find(x=>x.id===m).agenda.length,agMid);
- await page.evaluate(()=>document.querySelectorAll('.ma-del')[1].click());
+ await page.evaluate(()=>{setTimeout(()=>{ document.querySelectorAll('.ma-del')[1].click(); },0);});
  await sleep(900);
  page.off('dialog',dlgAg);
  ok('вопрос без решений удалён из повестки', (await page.evaluate(m=>DB.meetings.find(x=>x.id===m).agenda.length,agMid))===agN0-1);
@@ -789,7 +806,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await page.evaluate(()=>{App.closeDrawer();App.f.mt={tab:'next'};nav('meetings');});
  await sleep(300);
 
- console.log('== M16 §2.9: маршрут согласования и версии протокола ==');
+ await gcNow(); console.log('== M16 §2.9: маршрут согласования и версии протокола ==');
  // совещание готовит администратор, секретарь — текущий пользователь браузера (volkova, u3)
  const sessOf = async login => {
   const r = await fetch(BASE+'/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({login,password:'demo'})});
@@ -884,7 +901,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  ok('статус «Опубликован»', (await protTxt()).includes('Опубликован'));
  const dlg = async d=>{ await d.accept(); };
  page.on('dialog',dlg);
- await page.evaluate(()=>document.getElementById('pr-newver').click());
+ await page.evaluate(()=>{setTimeout(()=>{ document.getElementById('pr-newver').click(); },0);});
  await sleep(800);
  page.off('dialog',dlg);
  ok('новая редакция создана из интерфейса', await page.evaluate(m=>{const x=DB.meetings.find(y=>y.id===m);return x.protocol.status==='Черновик'&&x.protocol.versions.length===1;},pmid));
@@ -894,7 +911,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  ok('режим «Протоколы» в реестре совещаний', (await page.evaluate(()=>document.getElementById('view').textContent)).includes('E2E протокол согласования'));
  await shot('shot_protocol_versions.png');
 
- console.log('== M16 §2.10: поручения из решений совещаний ==');
+ await gcNow(); console.log('== M16 §2.10: поручения из решений совещаний ==');
  const drRes = await rpcAs(admCookie,'meeting.create',{title:'E2E поручения из решений',type:'Оперативное',
   date:new Date().toISOString().slice(0,10),time:'08:00',chair:'u2',secretary:'u3',attendees:['u5','u6']});
  const dmid=(drRes.result||{}).id;
@@ -919,7 +936,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
   document.getElementById('dr-crit').value='Отчёт подписан испытательной группой';
   document.querySelector('.dr-co[value="u6"]').checked=true;
  });
- await page.evaluate(()=>document.getElementById('dr-save').click());
+ await page.evaluate(()=>{setTimeout(()=>{ document.getElementById('dr-save').click(); },0);});
  await sleep(900);
  const dt = await page.evaluate(m=>{
   const d=DB.meetings.find(x=>x.id===m).decisions[0];
@@ -963,7 +980,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await shot('shot_directive_list.png');
  await page.evaluate(()=>App.closeDrawer());
 
- console.log('== M16 §2.11: реестр поручений и приёмка результата ==');
+ await gcNow(); console.log('== M16 §2.11: реестр поручений и приёмка результата ==');
  await page.evaluate(()=>{nav('meetings');App.f.mt.tab='dir';App.f.mt.df={};renderView();});
  await sleep(450);
  ok('реестр поручений открыт', await page.$('#dir-registry')!==null);
@@ -1009,6 +1026,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await page.evaluate(()=>{App.pickUser('morozov');});
  await page.click('.login-row .btn.pri');
  await page.waitForSelector('.shell',{timeout:10000});
+ await page.evaluate(()=>stopPolling());   // фоновый опрос состояния отключён: экономия памяти
  await sleep(500);
  await page.evaluate(async t=>{await rpc('task.status',{id:t,to:'В работе'});await rpc('task.status',{id:t,to:'На проверке',result:'E2E результат поручения'});},rtid);
  await sleep(700);
@@ -1030,7 +1048,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await page.evaluate(()=>{App.f.mt.tab='dir';App.f.mt.df={};renderView();});
  await sleep(350);
 
- console.log('== M16 §2.11.1: контроль сроков поручений ==');
+ await gcNow(); console.log('== M16 §2.11.1: контроль сроков поручений ==');
  await page.evaluate(()=>{App.closeDrawer();App.closeModal(true);nav('meetings');App.f.mt.tab='ctl';App.dirCtl=null;renderView();});
  await sleep(900);
  ok('режим «Контроль сроков» открыт', await page.$('#dir-control')!==null);
@@ -1076,7 +1094,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await sleep(700);
  ok('обновление данных контроля работает', await page.$('#dir-control')!==null);
 
- console.log('== M16 §2.11.2: отчётность по поручениям ==');
+ await gcNow(); console.log('== M16 §2.11.2: отчётность по поручениям ==');
  await page.evaluate(()=>{App.f.mt.tab='rep';App.dirRep=null;renderView();});
  await sleep(500);
  ok('режим «Отчётность» открыт', await page.$('#drp-kind')!==null);
@@ -1112,12 +1130,13 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await sleep(1200);
  ok('выгрузка отчёта сервером (CSV)', (await page.evaluate(()=>document.getElementById('toasts').textContent)).includes('Документ сформирован сервером'));
 
- console.log('== M16 §2.11.1: настройка контроля администратором ==');
+ await gcNow(); console.log('== M16 §2.11.1: настройка контроля администратором ==');
  await page.evaluate(()=>{App.closeDrawer();App.closeModal(true);App.logout();});
  await page.waitForSelector('.login-box',{timeout:10000});
  await page.evaluate(()=>{App.pickUser('admin');});
  await page.click('.login-row .btn.pri');
  await page.waitForSelector('.shell',{timeout:10000});
+ await page.evaluate(()=>stopPolling());   // фоновый опрос состояния отключён: экономия памяти
  await sleep(500);
  await page.evaluate(()=>{nav('meetings');App.f.mt.tab='ctl';App.dirCtl=null;renderView();});
  await sleep(900);
@@ -1153,7 +1172,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await page.evaluate(()=>{App.closeDrawer();App.closeModal(true);});
  await sleep(300);
 
- console.log('== Фильтры-списки: обработчик изменения ==');
+ await gcNow(); console.log('== Фильтры-списки: обработчик изменения ==');
  await page.evaluate(()=>{nav('tasks');App.f.tk.proj='';renderView();});
  await sleep(300);
  const filterWorks = await page.evaluate(()=>{
@@ -1166,12 +1185,13 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await page.evaluate(()=>{App.f.tk.proj='';renderView();});
  await sleep(200);
 
- console.log('== Права: наблюдатель ==');
+ await gcNow(); console.log('== Права: наблюдатель ==');
  await page.evaluate(()=>App.logout());
  await page.waitForSelector('.login-box',{timeout:10000});
  await page.evaluate(()=>{ App.pickUser('zaytseva'); });
  await page.click('.login-row .btn.pri');
  await page.waitForSelector('.shell',{timeout:10000});
+ await page.evaluate(()=>stopPolling());   // фоновый опрос состояния отключён: экономия памяти
  await sleep(300);
  ok('наблюдатель: нет M14 в навигации', !(await page.evaluate(()=>[...document.querySelectorAll('.nav a')].some(a=>a.textContent.includes('Администрирование')))));
  const denied = await page.evaluate(async()=>{ const r=await rpc('project.create',{name:'x',cat:'НИОКР',pm:'u3',start:'2026-12-01',end:'2026-12-10',budgetHours:10}); return r===false; });
@@ -1179,12 +1199,13 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await sleep(200);
  ok('тост 403 показан', (await page.evaluate(()=>document.getElementById('toasts').textContent)).includes('403'));
 
- console.log('== M14: планировщик уведомлений ==');
+ await gcNow(); console.log('== M14: планировщик уведомлений ==');
  await page.evaluate(()=>App.logout());
  await page.waitForSelector('.login-box',{timeout:10000});
  await page.evaluate(()=>{ App.pickUser('admin'); });
  await page.click('.login-row .btn.pri');
  await page.waitForSelector('.shell',{timeout:10000});
+ await page.evaluate(()=>stopPolling());   // фоновый опрос состояния отключён: экономия памяти
  await page.evaluate(()=>{ nav('admin'); App.f.adm='sys'; renderView(); });
  await sleep(400);
  ok('карточка планировщика в M14', (await page.evaluate(()=>document.getElementById('view').textContent)).includes('Планировщик уведомлений и напоминаний'));
@@ -1205,7 +1226,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  ok('третий цикл также без дублей', (await page.evaluate(()=>document.getElementById('toasts').textContent)).includes('Доставлено уведомлений: 0'));
  await shot('shot_notif_admin.png');
 
- console.log('== M14: файловые журналы ==');
+ await gcNow(); console.log('== M14: файловые журналы ==');
  ok('карточка файловых журналов', (await page.evaluate(()=>document.getElementById('view').textContent)).includes('Файловые журналы'));
  await page.evaluate(()=>App.logs('supip.log'));
  await sleep(700);
@@ -1223,7 +1244,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  ok('журнал клиента (буфер браузера)', (await page.evaluate(()=>document.getElementById('modal-root').textContent)).includes('Журнал клиента'));
  await page.evaluate(()=>App.closeModal(true));
 
- console.log('== M05: правка справочника сотрудников администратором ==');
+ await gcNow(); console.log('== M05: правка справочника сотрудников администратором ==');
  await page.evaluate(()=>nav('resources'));
  await sleep(450);
  ok('администратору доступна правка справочника', (await page.$$('.res-edit')).length>0);
@@ -1236,7 +1257,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  ok('подразделение сотрудника сохранено', (await page.$eval('#res-row-u7',e=>e.textContent)).includes('Группа испытаний и измерений'));
 
 
- console.log('== M16 §2.8: библиотека шаблонов протокола (MTG-10) ==');
+ await gcNow(); console.log('== M16 §2.8: библиотека шаблонов протокола (MTG-10) ==');
  await page.evaluate(()=>{nav('meetings');App.f.mt=App.f.mt||{};App.f.mt.tab='next';renderView();});
  await sleep(450);
  await page.click('#mt-tab-tpl');
@@ -1274,7 +1295,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await sleep(800);
  const dlg28b8a = d=>{d.accept().catch(()=>{});};
  page.on('dialog', dlg28b8a);
- await page.evaluate(id=>App.tplArchive(id), tpl28Id);
+ await page.evaluate(id=>{setTimeout(()=>{ App.tplArchive(id); },0);}, tpl28Id);
  await sleep(900);
  page.off('dialog', dlg28b8a);
  ok('шаблон переведён в архив', (await page.evaluate(id=>(DB.templates.find(t=>t.id===id)||{}).status, tpl28Id))==='Архивный');
@@ -1289,7 +1310,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  ok('версия шаблона восстановлена', (await page.evaluate(id=>(DB.templates.find(t=>t.id===id)||{}).version, tpl28Id))===3);
  await shot('shot_templates.png');
 
- console.log('== M16 §2.8: редактор протокола (MTG-09) ==');
+ await gcNow(); console.log('== M16 §2.8: редактор протокола (MTG-09) ==');
  const p28mid = await page.evaluate(async()=>{
   const m = await rpc('meeting.create',{title:'E2E протокол §2.8',type:'Техническое',
    date:new Date().toISOString().slice(0,10),time:'12:00',chair:'u2',secretary:'u3',attendees:['u2','u3','u5']});
@@ -1363,7 +1384,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await page.evaluate(()=>App.closeModal(true));
  const dlg28b = d=>{d.accept().catch(()=>{});};
  page.on('dialog', dlg28b);
- await page.evaluate(()=>document.querySelector('#pd-sections .pd-del').click());
+ await page.evaluate(()=>{setTimeout(()=>{ document.querySelector('#pd-sections .pd-del').click(); },0);});
  await sleep(1200);
  page.off('dialog', dlg28b);
  ok('пользовательский раздел удалён', (await page.evaluate(()=>App._pd.data.sections.some(s=>s.title==='9. Раздел E2E')))===false);
@@ -1374,7 +1395,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  ok('протокол выпущен в M09', (await page.evaluate(id=>DB.docs.some(d=>d.title.includes((DB.meetings.find(m=>m.id===id)||{}).code)), p28mid))===true);
  await page.evaluate(()=>App.closeDrawer());
 
- console.log('== M16 §10 / MTG-07: материалы совещания ==');
+ await gcNow(); console.log('== M16 §10 / MTG-07: материалы совещания ==');
  const m29id = await page.evaluate(async()=>{
   const r=await rpc('meeting.create',{title:'E2E материалы и проведение',type:'Оперативное',date:dISO(TODAY),
    time:'10:00',chair:'u2',secretary:'u3',attendees:['u2','u3','u5','u6']});
@@ -1445,7 +1466,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  ok('кнопка обновления версии показана', await page.$('#mat-row-'+mat29a.id+' .mat-refresh')!==null);
  const dlg29a = d=>{d.accept().catch(()=>{});};
  page.on('dialog', dlg29a);
- await page.evaluate(xid=>document.querySelector('#mat-row-'+xid+' .mat-refresh').click(), mat29a.id);
+ await page.evaluate(xid=>{setTimeout(()=>{ document.querySelector('#mat-row-'+xid+' .mat-refresh').click(); },0);}, mat29a.id);
  await waitFor(async()=>await page.evaluate((id,xid)=>{const x=matsOf(MEET(id)).find(y=>y.id===xid);return x&&x.docV>1;}, m29id, mat29a.id));
  page.off('dialog', dlg29a);
  const mat29a2 = await page.evaluate((id,xid)=>matsOf(MEET(id)).find(y=>y.id===xid), m29id, mat29a.id);
@@ -1485,12 +1506,12 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await shot('shot_materials.png');
  const dlg29b = d=>{d.accept().catch(()=>{});};
  page.on('dialog', dlg29b);
- await page.evaluate(xid=>document.querySelector('#mat-row-'+xid+' .mat-del').click(), mat29link.id);
+ await page.evaluate(xid=>{setTimeout(()=>{ document.querySelector('#mat-row-'+xid+' .mat-del').click(); },0);}, mat29link.id);
  await waitFor(async()=>await page.evaluate(id=>matsOf(MEET(id)).length===2, m29id));
  page.off('dialog', dlg29b);
  ok('материал откреплён от совещания', (await page.evaluate(id=>matsOf(MEET(id)).length, m29id))===2);
 
- console.log('== M16 §11 / MTG-08: рабочая форма проведения ==');
+ await gcNow(); console.log('== M16 §11 / MTG-08: рабочая форма проведения ==');
  await page.evaluate(id=>{App.f.meetTab='run';App._run=null;openMeeting(id);}, m29id);
  await sleep(700);
  ok('карточка рабочей формы MTG-08', await page.$('#run-card')!==null);
@@ -1533,7 +1554,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  let confirmMsg29='';
  const dlg29c = d=>{confirmMsg29=d.message();d.dismiss().catch(()=>{});};
  page.on('dialog', dlg29c);
- await page.evaluate(()=>document.getElementById('run-finish').click());
+ await page.evaluate(()=>{setTimeout(()=>{ document.getElementById('run-finish').click(); },0);});
  await waitFor(()=>confirmMsg29.length>0, 15000);
  page.off('dialog', dlg29c);
  ok('завершение требует подтверждения', confirmMsg29.includes('Не рассмотрены'), confirmMsg29.slice(0,120));
@@ -1570,7 +1591,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  ok('время рассмотрения обоих вопросов сохранено', (await page.evaluate(id=>MEET(id).agenda.every(a=>a.startedAt&&a.finishedAt), m29id))===true);
  await page.evaluate(()=>App.closeDrawer());
  await sleep(300);
- console.log('== M16 §14–15 / MTG-11/12: реестр решений и карточка решения ==');
+ await gcNow(); console.log('== M16 §14–15 / MTG-11/12: реестр решений и карточка решения ==');
  const m30id = await page.evaluate(async()=>{
   const r=await rpc('meeting.create',{title:'E2E реестр решений',type:'Оперативное',date:dISO(TODAY),
    time:'12:00',chair:'u2',secretary:'u3',attendees:['u2','u3','u5','u6']});
@@ -1710,12 +1731,89 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  ok('переход из реестра в карточку решения', await page.$('#dc-info')!==null);
  await page.evaluate(()=>App.closeDrawer());
  await sleep(200);
- console.log('== Сессия и выход ==');
+ await gcNow(); console.log('== M16 §2.14: матрица прав и права участия в совещании ==');
+ // вход администратором: настройка матрицы 12×8 доступна только роли «Администратор»
+ await page.evaluate(()=>App.logout());
+ await sleep(400);
+ await page.evaluate(()=>{ App.pickUser('admin'); });
+ await page.click('.login-row .btn.pri');
+ await page.waitForSelector('.shell',{timeout:10000});
+ await page.evaluate(()=>stopPolling());   // фоновый опрос состояния отключён: экономия памяти
+ await sleep(400);
+ await page.evaluate(()=>{nav('admin');App.f.adm='perms';renderView();});
+ await sleep(400);
+ ok('администрирование: матрица прав M16 отображается', await page.$('#perm-m16-card')!==null && await page.$('#perm-m16-table')!==null);
+ ok('матрица M16: 8 строк ролей участия', (await page.$$('#perm-m16-table tbody tr')).length===8,
+   (await page.$$('#perm-m16-table tbody tr')).length);
+ ok('матрица M16: 12 колонок прав + роль', (await page.$$('#perm-m16-table thead th')).length===13,
+   (await page.$$('#perm-m16-table thead th')).length);
+ ok('роль «Администратор» в матрице неизменяема', await page.$eval('#mp-cb-admin-view',e=>e.disabled));
+ ok('права роли «Наблюдатель» настраиваются', await page.$eval('#mp-cb-viewer-create',e=>!e.disabled));
+ await shot('shot_m16_matrix.png');
+ // включение права роли через интерфейс (перед каждым действием убеждаемся, что экран отрисован)
+ const ensureM16 = async()=>{ await page.evaluate(()=>{ if(!document.getElementById('perm-m16-table')){ nav('admin'); App.f.adm='perms'; renderView(); } });
+  await waitFor(async()=>await page.$('#mp-cb-controller-templates')!==null); };
+ await ensureM16();
+ await page.evaluate(()=>{const el=document.getElementById('mp-cb-controller-templates');el.checked=true;el.dispatchEvent(new Event('change'));});
+ await waitFor(async()=>await page.evaluate(()=>(DB.meetperms.controller||[]).includes('templates')));
+ ok('включение права M16 сохраняется на сервере', await page.evaluate(()=>(DB.meetperms.controller||[]).includes('templates')));
+ await ensureM16();
+ await page.evaluate(()=>{const el=document.getElementById('mp-cb-controller-templates');el.checked=false;el.dispatchEvent(new Event('change'));});
+ await waitFor(async()=>await page.evaluate(()=>!(DB.meetperms.controller||[]).includes('templates')));
+ ok('выключение права M16 сохраняется на сервере', await page.evaluate(()=>!(DB.meetperms.controller||[]).includes('templates')));
+ ok('матрица M16 по-прежнему содержит 8 ролей', await page.evaluate(()=>Object.keys(DB.meetperms).length===8));
+
+ // экран «Права участия» в карточке совещания
+ const mrid = await page.evaluate(()=>{const m=DB.meetings.find(x=>(x.attendees||[]).includes('u5'))||DB.meetings[0];return m?m.id:null;});
+ ok('совещание для экрана прав найдено', !!mrid);
+ await page.evaluate(id=>{nav('meetings');App.f.meetTab='rights';openMeeting(id);}, mrid);
+ await sleep(600);
+ ok('вкладка «Права участия» присутствует', await page.$('#mt-tab-rights')!==null);
+ ok('экран прав участия открыт', await page.$('#mr-card')!==null && await page.$('#mr-table')!==null);
+ ok('экран прав: участник, роль, 12 прав и сброс', (await page.$$('#mr-table thead th')).length===15,
+   (await page.$$('#mr-table thead th')).length);
+ ok('строка исполнителя присутствует', await page.$('#mr-row-u5')!==null);
+ ok('роль участия по должности показана в списке', (await page.$eval('#mr-role-u5',e=>e.options[0].textContent)).includes('Участник'));
+ await shot('shot_m16_rights.png');
+ // назначение роли участия независимо от должности
+ const ensureRights = async(sel)=>{ await page.evaluate(id=>{ if(!document.getElementById('mr-table')){ nav('meetings'); App.f.meetTab='rights'; openMeeting(id); } }, mrid);
+  await waitFor(async()=>await page.$(sel)!==null); };
+ await ensureRights('#mr-role-u5');
+ await page.evaluate(()=>{const el=document.getElementById('mr-role-u5');el.value='secretary';el.dispatchEvent(new Event('change'));});
+ await waitFor(async()=>await page.evaluate(id=>((MEET(id).meetRoles||{}).u5)==='secretary', mrid));
+ ok('роль участия «Секретарь» назначена через интерфейс',
+   await page.evaluate(id=>((MEET(id).meetRoles||{}).u5)==='secretary', mrid));
+ ok('после назначения право регистрации решений отмечено', await page.$eval('#mr-cb-u5-decisions',e=>e.checked));
+ ok('должностная роль исполнителя не изменилась', await page.evaluate(()=>U('u5').role==='exec'));
+ // персональное снятие права
+ await ensureRights('#mr-cb-u5-editCard');
+ await page.evaluate(()=>{const el=document.getElementById('mr-cb-u5-editCard');el.checked=false;el.dispatchEvent(new Event('change'));});
+ await waitFor(async()=>await page.evaluate(id=>{const o=(MEET(id).meetRights||{}).u5;return Array.isArray(o)&&!o.includes('editCard');}, mrid));
+ ok('персональное снятие права сохранено', await page.evaluate(id=>{const o=(MEET(id).meetRights||{}).u5;return Array.isArray(o)&&!o.includes('editCard');}, mrid));
+ ok('снятое право отображается неотмеченным', await page.$eval('#mr-cb-u5-editCard',e=>!e.checked));
+ // сброс персональных настроек
+ ok('кнопка сброса персональных настроек доступна', await page.$('#mr-clear-u5')!==null);
+ await ensureRights('#mr-clear-u5');
+ await page.evaluate(()=>document.getElementById('mr-clear-u5').click());
+ await waitFor(async()=>await page.evaluate(id=>!(MEET(id).meetRoles||{}).u5, mrid));
+ ok('сброс возвращает роль участия по должности',
+   await page.evaluate(id=>!(MEET(id).meetRoles||{}).u5 && !((MEET(id).meetRights||{}).u5), mrid));
+ // журнал событий настройки прав
+ await page.evaluate(()=>{App.closeDrawer();nav('journal');});
+ await sleep(500);
+ ok('журнал содержит событие назначения роли участия',
+   await page.evaluate(()=>DB.events.some(e=>(e.details||{}).event==='MEETING_RIGHTS_ROLE_SET')));
+ ok('журнал содержит событие изменения персональных прав',
+   await page.evaluate(()=>DB.events.some(e=>(e.details||{}).event==='MEETING_RIGHTS_CHANGED')));
+ ok('журнал содержит событие изменения матрицы M16',
+   await page.evaluate(()=>DB.events.some(e=>e.cat==='SECURITY'&&e.action==='Изменена матрица прав совещаний')));
+
+ await gcNow(); console.log('== Сессия и выход ==');
  await page.evaluate(()=>App.logout());
  await sleep(300);
  ok('после выхода экран входа', await page.$('.login-box')!==null);
 
- console.log('== Ошибки страницы ==');
+ await gcNow(); console.log('== Ошибки страницы ==');
  ok('нет pageerror/console.error', errors.length===0, errors.slice(0,4).join(' | '));
 
  await browser.close();
