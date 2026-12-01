@@ -62,8 +62,8 @@ class Client:
         c, j = self.req("GET", "/api/state")
         return j.get("state") or j.get("result") or j
 
-RIGHTS12 = ["view","create","editCard","agenda","protocols","protocolEdit","approveRoute","approve",
-            "decisions","directives","control","reports"]
+RIGHTS12 = ["view","create","editCard","agenda","protocolEdit","approveRoute","approve",
+            "decisions","directives","control","reports","templates"]
 ROLES8 = ["admin","head","chairman","secretary","participant","assignee","controller","viewer"]
 
 def main():
@@ -100,12 +100,12 @@ def main():
     check("meetmy администратора — всё true", all(sm.values()), sm)
 
     # ---------- 3. Guard'ы по правам M16 ----------
-    head = Client(); head.login("morozov")           # role=head
+    head = Client(); head.login("morozov")           # role=head -> head (матрица участия «head»)
     pm   = Client(); pm.login("volkova")             # role=pm -> chairman
     exe  = Client(); exe.login("novikov")            # role=exec -> participant
     obs  = Client(); obs.login("zaytseva")           # role=observer -> viewer
 
-    r, c, j = pm.res("meeting.create", {"title": "Права M16", "type": "Оперативное", "date": D(1),
+    r, c, j = pm.res("meeting.create", {"title": "Права M16", "type": "Оперативное", "date": D(0),
                                         "time": "11:00", "chair": "u3", "secretary": "u2",
                                         "attendees": ["u2", "u3", "u5", "u8"]})
     mid = (r or {}).get("id"); check("совещание создано (create)", c == 200 and mid, c)
@@ -129,16 +129,17 @@ def main():
     c, m_, code = pm.err("meeting.update", {"id": mid, "place": "Каб. 214"})
     check("chairman: meeting.update разрешён (editCard)", c == 200, (c, code, m_))
 
-    # снять у роли pm право editCard через матрицу участника? матрица keyed должностной ролью 'pm'
-    c, m_, code = adm.err("admin.meetperm", {"role": "pm", "right": "editCard", "on": False})
-    if c == 400:  # роль 'pm' вне 8 — ожидаемо; матрица keyed ролями участия
-        check("admin.meetperm: роль вне MEET_ROLES8 отклонена", True)
+    # матрица keyed восемью ролями участия (§2.14): отключение chairman.editCard влияет на pm
+    c, m_, code = adm.err("admin.meetperm", {"role": "ghost", "right": "view", "on": True})
+    check("admin.meetperm: роль вне MEET_ROLES8 отклонена", c == 400, (c, m_))
     c, m_, code = adm.err("admin.meetperm", {"role": "chairman", "right": "editCard", "on": False})
-    check("снять editCard у chairman — 400 (настройка идёт по должностным ролям)", c == 400, (c, m_))
-    # настройка по фактической роли пользователя ('pm' входит в perms-клавиатуру общей матрицы;
-    # meet_perms_of keyed теми же идентификаторами должностных ролей + 8 ролей участия)
-    c, m_, code = adm.err("admin.meetperm", {"role": "chairman", "right": "view", "on": True})
-    check("admin.meetperm chairman/view включение", c in (200, 400), (c, m_))
+    check("снять editCard у chairman — 200 (настройка по ролям участия §2.14)", c == 200, (c, m_))
+    c, m_, code = pm.err("meeting.update", {"id": mid, "place": "Каб. 215"})
+    check("после снятия: chairman(pm) meeting.update → 403", c == 403, (c, code, m_))
+    c, m_, code = adm.err("admin.meetperm", {"role": "chairman", "right": "editCard", "on": True})
+    check("вернуть editCard chairman — 200", c == 200, (c, m_))
+    c, m_, code = pm.err("meeting.update", {"id": mid, "place": "Каб. 216"})
+    check("после возврата: chairman(pm) meeting.update → 200", c == 200, (c, code, m_))
 
     # ---------- 4. Персональное наложение meetRights ----------
     # назначить novikov (u5) персональное право editCard на этом совещании нельзя из API без
@@ -153,15 +154,15 @@ def main():
     check("повестка добавлена", c == 200, c)
     r, c, j = pm.res("meeting.agenda.update", {"id": mid, "n": 1, "content": "Регламент M16"})
     check("повестка изменена (agenda)", c == 200, c)
-    r, c, j = pm.res("meeting.decision.add", {"id": mid, "n": 1, "text": "Утвердить матрицу 12×8",
-                                              "assignee": "u1", "deadline": D(7)})
+    r, c, j = pm.res("meeting.decision.add", {"id": mid, "agendaN": 1, "text": "Утвердить матрицу 12×8",
+                                              "resp": "u1", "due": D(7)})
     check("решение зарегистрировано (decisions)", c == 200, c)
     r, c, j = pm.res("meeting.conduct", {"id": mid})
     check("совещание проведено (conduct/editCard+status)", c == 200, c)
-    r, c, j = head.res("meeting.protocol", {"id": mid})
-    check("протокол сформирован (head protocolEdit)", c == 200, c)
-    r, c, j = head.res("meeting.approve", {"id": mid})
-    check("утверждение председателем/head (approve)", c in (200, 403), c)
+    r, c, j = pm.res("meeting.protocol", {"id": mid})
+    check("протокол сформирован (chairman protocolEdit)", c == 200, c)
+    r, c, j = pm.res("meeting.approve", {"id": mid})
+    check("утверждение председателем (approve)", c in (200, 400), c)
 
     st = adm.state()
     evs = set()

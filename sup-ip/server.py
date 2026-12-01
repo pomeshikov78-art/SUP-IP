@@ -118,7 +118,7 @@ BASE_MEETPERMS = {
     "admin":      ALLMR,
     "head":       ["view", "create", "editCard", "agenda", "protocolEdit", "approveRoute", "approve",
                    "decisions", "directives", "control", "reports"],
-    "chairman":   ["view", "create", "editCard", "agenda", "decisions", "directives", "approve", "control", "reports"],
+    "chairman":   ["view", "create", "editCard", "agenda", "protocolEdit", "decisions", "directives", "approve", "control", "reports"],
     "secretary":  ["view", "create", "editCard", "agenda", "protocolEdit", "decisions", "directives", "reports"],
     "participant":["view", "agenda", "protocolEdit", "approveRoute"],
     "assignee":   ["view", "control"],
@@ -139,15 +139,17 @@ def meet_perms_of(db, cur):
     return mp
 
 def mcan(db, cur, user, right, m=None):
-    """Проверка специализированного права M16: настройка роли + наложения участника + контекст объекта."""
-    role = user["role"]
-    granted = right in (meet_perms_of(db, cur).get(role) or [])
-    if role == "admin": granted = True
+    """Проверка специализированного права M16: настройка роли + наложения участника + контекст объекта.
+    Должностная роль пользователя маппится на роль участия (MEET_ROLE_MAP), затем берётся из матрицы 12×8."""
+    roleid = MEET_ROLE_MAP.get(user["role"], user["role"])   # участие в M16: 8 ролей (ТТ-2 §2.14)
+    mp = meet_perms_of(db, cur)
+    granted = right in (mp.get(roleid) or [])
+    if roleid == "admin": granted = True
     if m is not None and m.get("meetRights"):
         ov = m["meetRights"].get(user["id"])
         if ov is not None: granted = right in ov          # персональное назначение на совещании
     if not granted: return False
-    if m is not None and role != "admin":
+    if m is not None and roleid != "admin":
         st = m.get("status")
         if right == "editCard" and st == "Проведено":
             return user["id"] in (m.get("chair"), m.get("secretary"))
@@ -167,7 +169,7 @@ def mcan(db, cur, user, right, m=None):
 def mguard(db, cur, user, right, m=None):
     if not mcan(db, cur, user, right, m):
         raise RpcError("Роль «%s» не имеет права M16 «%s». Проверка выполнена ядром (ТТ-2 §2.14)." %
-                       (MEET_ROLES8.get(user["role"], user["role"]), dict(MEET_RIGHTS).get(right, right)),
+                       (MEET_ROLES8.get(MEET_ROLE_MAP.get(user["role"], user["role"]), user["role"]), dict(MEET_RIGHTS).get(right, right)),
                        title="403 · Недостаточно прав", status=403, code="FORBIDDEN")
 
 # Комбинированная проверка: общая матрица модуля + специализированное право M16 (§2.14)
