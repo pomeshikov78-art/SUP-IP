@@ -404,7 +404,10 @@ def main():
     print("== K. Права ролей и отменённое совещание ==")
     obs = Client(); obs.login("zaytseva")
     r, c, j = obs.res("meeting.participants.list", {"id": mid})
-    check("наблюдатель видит состав участников", c == 200 and len(r["items"]) >= 5, c)
+    check("наблюдатель вне состава: список участников закрыт (403)", c == 403, c)
+    adm.res("meeting.participants.add", {"id": mid, "userId": "u8", "role": "Наблюдатель"})
+    r, c, j = obs.res("meeting.participants.list", {"id": mid})
+    check("наблюдатель видит состав участников после включения в состав", c == 200 and len(r["items"]) >= 5, c)
     for act, payload in (("meeting.participants.add", {"id": mid, "userId": "u8"}),
                          ("meeting.participants.update", {"id": mid, "userId": "u5", "role": "Эксперт"}),
                          ("meeting.participants.remove", {"id": mid, "userId": "u5"}),

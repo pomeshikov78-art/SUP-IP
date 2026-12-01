@@ -305,6 +305,10 @@ def main():
     r, c, j = meet(adm, title="Права MTG-08")
     mid_p = (r or {}).get("id")
     adm.rpc("meeting.agenda.add", {"id": mid_p, "title": "Вопрос прав", "reporter": "u5"})
+    obs0 = Client(); obs0.login("zaytseva")
+    c, j = obs0.rpc("meeting.run.state", {"id": mid_p})
+    check("наблюдатель вне состава совещания: форма проведения закрыта (403)", c == 403, c)
+    adm.rpc("meeting.participants.add", {"id": mid_p, "userId": "u8", "role": "Наблюдатель"})
     for login, role in (("volkova", "руководитель проектов"), ("novikov", "исполнитель"), ("zaytseva", "наблюдатель")):
         cli = Client(); cli.login(login)
         c, j = cli.rpc("meeting.run.state", {"id": mid_p})

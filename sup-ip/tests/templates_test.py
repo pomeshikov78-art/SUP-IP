@@ -580,7 +580,9 @@ def main():
         c, msg = ex.err(act, payload)
         check("исполнителю отказано: %s" % act.split(".")[-1], c == 403, (c, msg))
     check("наблюдатель видит каталог шаблонов", len(tpls(ob)) >= 6)
-    check("наблюдатель открывает предпросмотр", bool(preview(ob, mid2).get("plain")))
+    check("наблюдатель вне состава совещания: предпросмотр закрыт", not preview(ob, mid2).get("plain"))
+    adm.res("meeting.participants.add", {"id": mid2, "userId": "u8", "role": "Наблюдатель"})
+    check("наблюдатель открывает предпросмотр после включения в состав", bool(preview(ob, mid2).get("plain")))
     c, msg = ob.err("meeting.protocol.draft.save", {"id": mid2, "conclusion": "Правка наблюдателя"})
     check("наблюдателю отказано в правке черновика", c == 403, (c, msg))
     c, msg = ob.err("template.create", {"name": "Шаблон наблюдателя", "blocks": blocks})
@@ -629,7 +631,7 @@ def main():
     check("реквизиты восстановлены значениями по умолчанию", d["requisites"]["number"].startswith("П-"), d["requisites"])
     check("черновик восстановлен по шаблону", len(d["sections"]) >= 10, len(d["sections"]))
     check("библиотека шаблонов воссоздана", len(tpls(adm)) >= 6, len(tpls(adm)))
-    check("версия схемы БД — 9", srv.SCHEMA_VERSION == 9, srv.SCHEMA_VERSION)
+    check("версия схемы БД — 10 (область доступа и политика паролей)", srv.SCHEMA_VERSION == 10, srv.SCHEMA_VERSION)
     check("миграция 9 добавляет права участия M16",
           any("meet_roles" in s for s in srv.MIGRATIONS[9]) and any("meet_rights" in s for s in srv.MIGRATIONS[9]))
     check("миграция 7 создаёт таблицу шаблонов",

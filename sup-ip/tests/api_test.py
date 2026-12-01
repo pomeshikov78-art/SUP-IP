@@ -175,8 +175,13 @@ def main():
     check("doc На согласовании", s == 200)
     s, j = pm.rpc("doc.status", id=did, to="Утверждён")
     check("doc Утверждён (у РП есть approve)", s == 200)
+    # SEC-01: наблюдатель без назначения на проект не получает файл (область доступа, ТТ-2 M14 §7)
     s, payload = obs.req("GET", "/api/files/%s/1" % did)
-    check("наблюдатель скачивает файл (view)", s == 200)
+    check("наблюдатель без доступа к проекту: файл закрыт (403)", s == 403, s)
+    s, j = adm.rpc("project.access", id=pid, grants=[{"userId": "u8", "level": "view"}])
+    check("администратор предоставил наблюдателю просмотр проекта", s == 200, j.get("error"))
+    s, payload = obs.req("GET", "/api/files/%s/1" % did)
+    check("наблюдатель скачивает файл после назначения доступа", s == 200, s)
 
     print("== Инженерные расчёты ==")
     good = {"f": 5000, "d": 10, "ptx": 20, "gtx": 20, "grx": 20, "lmisc": 5, "sens": -90}

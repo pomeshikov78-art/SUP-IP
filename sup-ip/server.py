@@ -39,7 +39,7 @@ except ImportError:
     docgen = None
 
 APP_NAME = "СУП-ИП"
-VERSION = "1.20.0"
+VERSION = "1.21.0"
 BASE_DIR = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 STATIC_DIR = os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))), "static")
 MAX_USERS_ONLINE = 10
@@ -149,6 +149,9 @@ def meet_role_of(user, m=None):
 def mcan(db, cur, user, right, m=None):
     """Проверка специализированного права M16: настройка роли + наложения участника + контекст объекта.
     Должностная роль пользователя маппится на роль участия (MEET_ROLE_MAP), затем берётся из матрицы 12×8."""
+    if m is not None and user["role"] != "admin":
+        # область доступа: совещание видно только участникам и в рамках доступных проектов (M14 §7)
+        if not meeting_visible(m, user, scope_ctx(db, cur, user)["projects"]): return False
     roleid = meet_role_of(user, m)                            # участие в M16: 8 ролей (ТТ-2 §2.14)
     mp = meet_perms_of(db, cur)
     granted = right in (mp.get(roleid) or [])
@@ -377,16 +380,22 @@ CREATE TABLE IF NOT EXISTS users(
   position TEXT NOT NULL DEFAULT '', capacity INT NOT NULL DEFAULT 8, color TEXT NOT NULL DEFAULT '#2563eb',
   blocked BOOLEAN NOT NULL DEFAULT FALSE, pass_salt TEXT NOT NULL, pass_hash TEXT NOT NULL,
   failed INT NOT NULL DEFAULT 0, lock_until BIGINT NOT NULL DEFAULT 0, absences JSONB NOT NULL DEFAULT '[]',
+  must_change BOOLEAN NOT NULL DEFAULT FALSE,
+  pass_changed BIGINT NOT NULL DEFAULT 0, pass_history JSONB NOT NULL DEFAULT '[]',
   department TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS sessions(
   token TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  created BIGINT NOT NULL, last_seen BIGINT NOT NULL);
+  created BIGINT NOT NULL, last_seen BIGINT NOT NULL,
+  ip TEXT NOT NULL DEFAULT '', agent TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'active', closed_at BIGINT NOT NULL DEFAULT 0,
+  close_reason TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS projects(
   id TEXT PRIMARY KEY, code TEXT UNIQUE NOT NULL, name TEXT NOT NULL, cat TEXT NOT NULL,
   status TEXT NOT NULL, pm TEXT REFERENCES users(id) ON DELETE SET NULL,
   start TEXT NOT NULL, "end" TEXT NOT NULL, budget_hours INT NOT NULL DEFAULT 0,
   team JSONB NOT NULL DEFAULT '[]', descr TEXT NOT NULL DEFAULT '',
-  baseline JSONB NOT NULL DEFAULT '{}', baseline_at BIGINT, created_at BIGINT NOT NULL);
+  baseline JSONB NOT NULL DEFAULT '{}', baseline_at BIGINT, created_at BIGINT NOT NULL,
+  access JSONB NOT NULL DEFAULT '[]');
 CREATE TABLE IF NOT EXISTS meetings(
   id TEXT PRIMARY KEY, code TEXT UNIQUE NOT NULL, title TEXT NOT NULL, type TEXT NOT NULL,
   date TEXT NOT NULL, mtime TEXT NOT NULL DEFAULT '', chair TEXT REFERENCES users(id) ON DELETE SET NULL,
@@ -481,7 +490,8 @@ CREATE INDEX IF NOT EXISTS ix_reminders_fire ON reminders(fire_at) WHERE sent_at
 ENT = {
  "project": ("projects", [("id","id","t"),("code","code","t"),("name","name","t"),("cat","cat","t"),("status","status","t"),
    ("pm","pm","t"),("start","start","t"),("end",'"end"',"t"),("budgetHours","budget_hours","i"),("team","team","j"),
-   ("desc","descr","t"),("baseline","baseline","j"),("baselineAt","baseline_at","i"),("createdAt","created_at","i")]),
+   ("desc","descr","t"),("baseline","baseline","j"),("baselineAt","baseline_at","i"),("createdAt","created_at","i"),
+   ("access","access","j")]),
  "task": ("tasks", [("id","id","t"),("code","code","t"),("projectId","project_id","t"),("parent","parent","t"),
    ("title","title","t"),("type","type","t"),("status","status","t"),("priority","priority","t"),("assignee","assignee","t"),
    ("start","start","t"),("end",'"end"',"t"),("planHours","plan_hours","i"),("progress","progress","i"),
@@ -522,6 +532,7 @@ class DB:
     def __init__(self, dsn):
         self.pool = psycopg2.pool.ThreadedConnectionPool(1, 12, dsn)
         self.wlock = threading.Lock()
+        self._tl = threading.local()      # кэш области доступа в пределах запроса
         conn = self.get()
         try:
             with conn.cursor() as cur:
@@ -553,7 +564,7 @@ class DB:
             if ty == "t" and v is None and js in ("seriesId",): v = ""   # записи прежних версий
             if ty == "b": v = bool(v)
             if ty == "j": v = psycopg2.extras.Json(v if v is not None else ([] if js in ("team","deps","comments","measures","history","events","attendees","agenda","decisions","participants","runs",
-                                                    "materials","projects","planLog","blocks","meetTypes") else {}))
+                                                    "materials","projects","planLog","blocks","meetTypes","access") else {}))
             vals[col.strip('"')] = v
         return vals
     def get_ent(self, cur, kind, id_):
@@ -605,20 +616,75 @@ class DB:
     def audit(self, cur, cat, level, user_id, module, action, obj="", obj_id="", details=None):
         cur.execute("INSERT INTO events(id,ts,cat,level,user_id,module,action,obj,obj_id,details) VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
                     (uid("e"), now_ms(), cat, level, user_id or "system", module, action, obj, obj_id or "", psycopg2.extras.Json(details or {})))
+    def deny(self, cur, user_id, module, action, obj="", obj_id="", details=None):
+        """Отказ безопасности (ТТ-2 M14 §12, §15): запись журнала сохраняется и при откате операции.
+
+        Обычная запись audit() откатывается вместе с транзакцией отклонённой операции, поэтому
+        отказ дополнительно запоминается в контексте запроса и записывается диспетчером после
+        отката — иначе попытки доступа к чужим объектам не попадали бы в журнал."""
+        rec = (user_id, module, action, obj, obj_id, details or {})
+        pend = getattr(self._tl, "denials", None)
+        if pend is None: pend = self._tl.denials = []
+        pend.append(rec)
+        self.audit(cur, "SECURITY", "warning", user_id, module, action, obj, obj_id, details)
+    def flush_denials(self, cur):
+        """Запись отложенных отказов после отката транзакции. Возвращает число записей."""
+        pend = getattr(self._tl, "denials", None) or []
+        self._tl.denials = []
+        for user_id, module, action, obj, obj_id, details in pend:
+            self.audit(cur, "SECURITY", "warning", user_id, module, action, obj, obj_id, details)
+        return len(pend)
     def users_public(self, cur):
         cur.execute("SELECT id,login,name,role,position,department,capacity,color,blocked,absences FROM users ORDER BY id")
         return [dict(r) for r in cur.fetchall()]
     def state(self, cur, me_id, user=None):
         s = {"v": 3, "rev": self.rev(cur), "me": me_id, "server": {"name": APP_NAME, "version": VERSION, "db": "PostgreSQL"}}
         s["users"] = self.users_public(cur)
+        if user and user.get("role") == "admin":
+            # признак обязательной смены пароля виден только администратору (M14 §5.2)
+            cur.execute("SELECT id, must_change, pass_changed FROM users")
+            mc = {r["id"]: r for r in cur.fetchall()}
+            for x in s["users"]:
+                r = mc.get(x["id"]) or {}
+                x["mustChange"] = bool(r.get("must_change"))
+                x["passChanged"] = r.get("pass_changed") or 0
+        if user is None:
+            cur.execute("SELECT id,login,name,role,position,department,blocked,must_change FROM users WHERE id=%s", (me_id,))
+            user = dict(cur.fetchone() or {"id": me_id, "role": "observer"})
+        raw = {}
         for kind, key in STATE_KEYS.items():
-            s[key] = self.all_ent(cur, kind, order="code" if kind not in ("time","report","calEvent") else "id")
+            raw[kind] = self.all_ent(cur, kind, order="code" if kind not in ("time","report","calEvent") else "id")
+            s[key] = raw[kind]
+        # --- Проекция по области доступа (ТТ-2 M14 §6.1, §7): только разрешённые объекты ---
+        sc = scope_ctx(self, cur, user, raw)
+        s["scope"] = {"role": user["role"], "projects": sc["projects"] if sc["projects"] is not None else "all",
+                      "dept": sorted(sc["dept"])}
+        if user["role"] != "admin":
+            pj = sc["projects"]
+            s["projects"] = [x for x in s["projects"] if x["id"] in pj]
+            s["tasks"] = [x for x in s["tasks"] if x.get("projectId") in pj or x["id"] in sc["tasks"]]
+            s["risks"] = [x for x in s["risks"] if not x.get("projectId") or x["projectId"] in pj]
+            s["docs"] = [x for x in s["docs"] if not x.get("projectId") or x["projectId"] in pj]
+            s["calcs"] = [x for x in s["calcs"] if not x.get("projectId") or x["projectId"] in pj]
+            s["meetings"] = [x for x in s["meetings"] if x["id"] in sc["meetings"]]
+            s["calEvents"] = [x for x in s["calEvents"] if not x.get("projectId") or x["projectId"] in pj
+                              or me_id in (x.get("participants") or [])]
+            s["reports"] = [x for x in s["reports"] if not x.get("projectId") or x["projectId"] in pj
+                            or x.get("by") == me_id]
+            # трудозатраты: свои записи всегда, чужие — только в области доступа и при праве просмотра
+            wide = user["role"] in ("head", "pm")
+            s["time"] = [x for x in s["time"] if x.get("userId") == me_id
+                         or (wide and x.get("projectId") in pj)]
         # шаблоны в состоянии — только каталог (блоки и история запрашиваются через template.get)
         s["templates"] = [tpl_pub(t) for t in s["templates"]]
         cur.execute("SELECT id,ts,cat,level,user_id,module,action,obj,obj_id,details FROM events ORDER BY ts DESC, id DESC LIMIT 800")
-        s["events"] = [{"id":r["id"],"ts":r["ts"],"cat":r["cat"],"level":r["level"],"user":r["user_id"],"module":r["module"],
-                        "action":r["action"],"obj":r["obj"],"objId":r["obj_id"],"details":r["details"]} for r in cur.fetchall()]
-        s["settings"] = self.settings(cur)
+        events = [{"id":r["id"],"ts":r["ts"],"cat":r["cat"],"level":r["level"],"user":r["user_id"],"module":r["module"],
+                   "action":r["action"],"obj":r["obj"],"objId":r["obj_id"],"details":r["details"]} for r in cur.fetchall()]
+        if user["role"] not in ("admin", "head"):
+            vis = {x["id"] for k in ("projects","tasks","risks","docs","calcs","meetings","reports") for x in s.get(k, [])}
+            events = [e for e in events if e["user"] == me_id or e["objId"] in vis]
+        s["events"] = events
+        s["settings"] = self.settings_public(cur, user)
         # ТТ-2 §2.14: матрица прав M16 (12×8) + персональные права текущего пользователя
         try:
             s["meetperms"] = meet_perms_of(self, cur)
@@ -629,11 +695,33 @@ class DB:
         items, unread = notif_list(self, cur, me_id, 100)
         s["notifications"] = items
         s["notifUnread"] = unread
-        cur.execute("SELECT id,owner_type,owner_id,user_id,offset_min,fire_at,sent_at FROM reminders ORDER BY fire_at")
+        rem_sql = "SELECT id,owner_type,owner_id,user_id,offset_min,fire_at,sent_at FROM reminders %s ORDER BY fire_at"
+        if user["role"] in ("admin", "head"):
+            cur.execute(rem_sql % "")
+        else:
+            cur.execute(rem_sql % "WHERE user_id=%s", (me_id,))
         s["reminders"] = [dict(r) for r in cur.fetchall()]
         cur.execute("SELECT id,meeting_id,decision_id,task_id,ts,by_user FROM meeting_tasks ORDER BY ts")
-        s["meetingTasks"] = [dict(r) for r in cur.fetchall()]
+        mt = [dict(r) for r in cur.fetchall()]
+        if user["role"] != "admin":
+            tids = {x["id"] for x in s["tasks"]}
+            mt = [x for x in mt if x["meeting_id"] in sc["meetings"] and x["task_id"] in tids]
+        s["meetingTasks"] = mt
+        s["mustChange"] = bool(user.get("must_change"))
         return s
+
+    def settings_public(self, cur, user):
+        """Настройки в состоянии: рабочие параметры всем, административные — только администратору."""
+        st = self.settings(cur) or {}
+        if user.get("role") == "admin": return st
+        pol = sec_policy(self, cur)
+        out = {k: st.get(k) for k in ("wip", "sessionMin", "loadWarn", "loadOver", "dicts")}
+        out["widgets"] = {user["id"]: (st.get("widgets") or {}).get(user["id"], [])} if (st.get("widgets") or {}).get(user["id"]) else {}
+        out["perms"] = {user["role"]: (st.get("perms") or {}).get(user["role"], {})}
+        out["security"] = {k: pol[k] for k in ("minLen", "complex", "maxFailed", "maxAgeDays",
+                                               "history", "minIntervalMin")}
+        out["accessLevels"] = ACCESS_NAMES
+        return out
 
 # ---------------- Демо-данные (эталонный набор) ----------------
 def seed(db):
@@ -656,8 +744,10 @@ def seed(db):
             for id_,login,name,role,pos,cap,color,dept in users:
                 salt,h = pass_hash("demo")
                 abs_ = [{"from":D(6),"to":D(10),"reason":"Отпуск"}] if id_=="u7" else []
-                cur.execute("INSERT INTO users(id,login,name,role,position,department,capacity,color,pass_salt,pass_hash,absences) VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
-                            (id_,login,name,role,pos,dept,cap,color,salt,h,psycopg2.extras.Json(abs_)))
+                cur.execute("INSERT INTO users(id,login,name,role,position,department,capacity,color,pass_salt,pass_hash,"
+                            "absences,pass_changed,pass_history) VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                            (id_,login,name,role,pos,dept,cap,color,salt,h,psycopg2.extras.Json(abs_),now,
+                             psycopg2.extras.Json([{"salt":salt,"hash":h,"ts":now}])))
             projects = [
                 dict(id="p1",code="П-2026-01",name="Модернизация радиорелейной линии РРЛ-240",cat="Модернизация",status="Выполняется",pm="u3",start=D(-45),end=D(40),budgetHours=1200,team=["u3","u5","u6","u7"],desc="Модернизация действующей радиорелейной линии: замена приёмопередатчиков, пересчёт бюджета радиолинии, пусконаладка и приёмочные испытания.",baseline={},baselineAt=None,createdAt=now-45*DAY*1000),
                 dict(id="p2",code="П-2026-02",name="Система мониторинга технологических параметров СМТП-3",cat="Разработка",status="Выполняется",pm="u4",start=D(-60),end=D(25),budgetHours=1600,team=["u4","u5","u6"],desc="Разработка аппаратно-программного комплекса сбора и визуализации технологических параметров производства.",baseline={},baselineAt=None,createdAt=now-60*DAY*1000),
@@ -670,7 +760,11 @@ def seed(db):
             projects[0]["baselineAt"]=now-12*DAY*1000
             projects[2]["baseline"]={"t16":{"start":D(-50),"end":D(-12)},"t17":{"start":D(-45),"end":D(-6)},"t18":{"start":D(-4),"end":D(5)},"t19":{"start":D(-10),"end":D(-10)}}
             projects[2]["baselineAt"]=now-20*DAY*1000
-            for p in projects: db.save_ent(cur,"project",p)
+            for p in projects:
+                # наблюдатель (специалист по качеству) получает явное назначение «Просмотр» —
+                # область доступа настраивается администратором, а не выводится из роли (ТТ-2 M14 §7)
+                p["access"] = [{"userId":"u8","level":"view","by":"u1","ts":now,"note":"Контроль качества: просмотр"}]
+                db.save_ent(cur,"project",p)
             tn=[0]
             def T(**kw):
                 tn[0]+=1
@@ -799,7 +893,13 @@ def seed(db):
             db.save_ent(cur,"time",dict(id="te%d"%ti,userId="u3",taskId="t27",projectId="p1",date=D(-7),hours=2,act="Совещания",comment="Еженедельное планирование",status="Утверждена",approvedBy="u2"))
             db.save_ent(cur,"calEvent",dict(id="ce1",title="Согласование ТЗ АКИ-12 с заказчиком",date=D(4),time="15:00",type="Событие",participants=["u4","u2"],note="В переговорной №2"))
             db.save_ent(cur,"calEvent",dict(id="ce2",title="Инвентаризация измерительной лаборатории",date=D(12),time="09:00",type="Событие",participants=["u7","u1"],note=""))
-            settings={"wip":8,"sessionMin":30,"loadWarn":85,"loadOver":100,
+            org_units_demo=[{"id":"Инженерное подразделение","name":"Инженерное подразделение","parent":None},
+                            {"id":"Группа управления проектами","name":"Группа управления проектами","parent":"Инженерное подразделение"},
+                            {"id":"Конструкторская группа","name":"Конструкторская группа","parent":"Инженерное подразделение"},
+                            {"id":"Расчётная группа","name":"Расчётная группа","parent":"Инженерное подразделение"},
+                            {"id":"Группа испытаний","name":"Группа испытаний","parent":"Инженерное подразделение"},
+                            {"id":"Служба качества","name":"Служба качества","parent":"Инженерное подразделение"}]
+            settings={"wip":8,"sessionMin":30,"loadWarn":85,"loadOver":100,"org":{"units":org_units_demo},
                       "dirControl":json.loads(json.dumps(DIR_CONTROL_DEF)),
                       "dicts":json.loads(json.dumps(DEFAULT_DICTS)),"perms":json.loads(json.dumps(BASE_PERMS)),
                       "widgets":{},"seq":{"proj":6,"task":28,"risk":8,"doc":9,"calc":20,"report":20,"meet":43}}
@@ -875,6 +975,268 @@ def can(db, cur, user, mod, op, obj=None):
 def guard(db, cur, user, mod, op, obj=None):
     if not can(db, cur, user, mod, op, obj):
         raise PermError(mod, op, user["role"])
+    # Область доступа проверяется на сервере для каждого объекта (ТТ-2 M14 §6.1, §7)
+    if obj and user["role"] != "admin" and not in_scope(db, cur, user, obj):
+        pid = obj.get("projectId") or obj.get("id")
+        db.deny(cur, user["id"], mod, "Отказано: объект вне области доступа",
+                "Операция", str(pid or ""), {"role": user["role"], "op": op, "project": pid})
+        raise ScopeError(mod, pid)
+
+# ---------------- Политика паролей и рабочая конфигурация (ТТ-2 M14 §5.2, §7) — v1.21.0 ----------------
+SECURITY_DEF = {"minLen": 12, "complex": True, "maxFailed": 3, "lockSec": 60,
+                "maxSessions": 3, "tempLen": 14,
+                # ТТ-2 M14 §5.2: срок действия, история паролей и минимальный интервал между сменами
+                "maxAgeDays": 0, "history": 5, "minIntervalMin": 0}
+WEAK_PASSWORDS = {"demo", "admin", "supip", "password", "password1", "password123", "qwerty",
+                  "qwerty123456", "12345678", "123456789", "1234567890", "123456789012",
+                  "1234567890123", "111111111111", "000000000000", "administrator",
+                  "changeme12345", "supip12345678", "demo12345678"}
+WEAK_STEMS = {"password", "qwerty", "admin", "administrator", "demo", "supip", "changeme", "welcome", "letmein"}
+WEAK_DSN_PASSWORDS = {"supip", "postgres", "password", "admin", "demo", "123456", ""}
+
+def sec_policy(db, cur):
+    st = db.settings(cur) or {}
+    pol = dict(SECURITY_DEF)
+    pol.update({k: v for k, v in (st.get("security") or {}).items() if k in SECURITY_DEF})
+    pol["minLen"] = max(8, int(pol["minLen"]))
+    return pol
+
+def check_password(pw, pol, login=None):
+    """Политика паролей ТТ-2 M14 §5.2: длина, сложность, запрет известных значений."""
+    if not isinstance(pw, str) or len(pw) < pol["minLen"]:
+        raise RpcError("Пароль: минимум %d символов (политика безопасности, ТТ-2 M14 §5.2)" % pol["minLen"],
+                       "Политика паролей", 400, "WEAK_PASSWORD")
+    if pol["complex"] and not (re.search(r"[A-Za-zА-Яа-яЁё]", pw) and re.search(r"\d", pw)):
+        raise RpcError("Пароль должен содержать и буквы, и цифры (политика безопасности)",
+                       "Политика паролей", 400, "WEAK_PASSWORD")
+    stem = re.sub(r"[^a-zа-яё]", "", pw.strip().lower())
+    if pw.strip().lower() in WEAK_PASSWORDS or stem in WEAK_STEMS:
+        raise RpcError("Пароль входит в перечень запрещённых (типовые и демонстрационные значения)",
+                       "Политика паролей", 400, "WEAK_PASSWORD")
+    if login and str(login).strip().lower() and str(login).strip().lower() in pw.strip().lower():
+        raise RpcError("Пароль не должен совпадать с логином или содержать его",
+                       "Политика паролей", 400, "WEAK_PASSWORD")
+    return True
+
+def password_history(cur, user_id, new_pw, pol):
+    """ТТ-2 M14 §5.2: история использованных паролей и минимальный интервал между сменами."""
+    cur.execute("SELECT pass_history, pass_changed, must_change FROM users WHERE id=%s", (user_id,))
+    r = cur.fetchone() or {}
+    hist = r.get("pass_history") or []
+    n = int(pol.get("history") or 0)
+    if n > 0:
+        for rec in hist[-n:]:
+            if pass_verify(new_pw, rec.get("salt", ""), rec.get("hash", "")):
+                raise RpcError("Пароль уже использовался: история последних %d паролей (ТТ-2 M14 §5.2)" % n,
+                               "Политика паролей", 400, "WEAK_PASSWORD")
+    gap = int(pol.get("minIntervalMin") or 0)
+    changed = int(r.get("pass_changed") or 0)
+    if gap > 0 and changed and not r.get("must_change") and now_ms() - changed < gap * 60_000:
+        left = max(1, (gap * 60_000 - (now_ms() - changed)) // 60_000 + 1)
+        raise RpcError("Минимальный интервал между сменами пароля %d мин: повторите через %d мин "
+                       "(ТТ-2 M14 §5.2)" % (gap, left), "Политика паролей", 400, "PASSWORD_TOO_SOON")
+    return hist
+
+def set_password(cur, user_id, pw, pol, must_change=False):
+    """Запись пароля: только хеш с индивидуальной солью (§5.2), отметка времени и история."""
+    hist = password_history(cur, user_id, pw, pol)
+    salt, h = pass_hash(pw)
+    ts = now_ms()
+    hist = (hist + [{"salt": salt, "hash": h, "ts": ts}])[-max(1, int(pol.get("history") or 0)):]
+    cur.execute("UPDATE users SET pass_salt=%s, pass_hash=%s, must_change=%s, pass_changed=%s, "
+                "pass_history=%s, failed=0, lock_until=0 WHERE id=%s",
+                (salt, h, bool(must_change), ts, psycopg2.extras.Json(hist), user_id))
+    return salt, h
+
+def password_expired(row, pol):
+    """Срок действия пароля (§5.2): 0 — не установлен политикой организации."""
+    days = int(pol.get("maxAgeDays") or 0)
+    changed = int(row.get("pass_changed") or 0)
+    return bool(days > 0 and changed and now_ms() - changed > days * DAY * 1000)
+
+def gen_password(n=14):
+    """Стойкий временный пароль: буквы верхнего/нижнего регистра, цифры, знак."""
+    alpha = "abcdefghijkmnopqrstuvwxyz"
+    upper = "ABCDEFGHJKLMNPQRSTUVWXYZ"
+    digits = "23456789"
+    marks = "!@#$%&*?"
+    pool = alpha + upper + digits
+    while True:
+        pw = (secrets.choice(upper) + secrets.choice(digits) + secrets.choice(marks)
+              + "".join(secrets.choice(pool) for _ in range(max(8, n) - 3)))
+        if re.search(r"[a-z]", pw) and re.search(r"[A-Z]", pw) and re.search(r"\d", pw):
+            return pw
+
+def security_check(cfg, db=None, profile=None):
+    """Конфигурационный аудит рабочей эксплуатации (ТТ-2 §7, M14 §5, §12).
+
+    Возвращает список нарушений: level=error — запуск в профиле prod запрещён,
+    level=warn — предупреждение для демонстрационного/отладочного профиля.
+    """
+    prof = (profile or cfg.get("profile") or "demo").lower()
+    prod = prof == "prod"
+    issues = []
+
+    def add(code, title, detail, hard=True):
+        issues.append({"code": code, "title": title, "detail": detail,
+                       "level": "error" if (hard and prod) else "warn"})
+
+    dsn = cfg.get("dsn") or ""
+    m = re.search(r"password=(\S*)", dsn)
+    if m and m.group(1).strip("'\"").lower() in WEAK_DSN_PASSWORDS:
+        add("DSN_WEAK", "Типовой пароль подключения к PostgreSQL",
+            "В строке подключения указан известный пароль. Задайте индивидуальный пароль роли СУБД.")
+    if not (cfg.get("cert") and cfg.get("key")):
+        add("NO_TLS", "HTTPS не включён",
+            "Рабочая эксплуатация в ЛВС требует TLS: укажите cert и key (мастер установки создаёт самоподписанный сертификат).")
+    if str(cfg.get("seed", "0")) in ("1", "true", "yes"):
+        add("SEED", "Включено заполнение демонстрационными данными",
+            "В рабочей конфигурации seed должен быть отключён.")
+    if cfg.get("host") in ("0.0.0.0", "::", ""):
+        add("BIND_ANY", "Прослушивание всех интерфейсов",
+            "Ограничьте адрес прослушивания адресом ЛВС сервера, если сервер имеет выход во внешние сети.", hard=False)
+    if db is not None:
+        conn = db.get()
+        try:
+            with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+                cur.execute("SELECT id,login,name,pass_salt,pass_hash,blocked FROM users WHERE NOT blocked")
+                rows = cur.fetchall()
+                demo = [r["login"] for r in rows if pass_verify("demo", r["pass_salt"], r["pass_hash"])]
+                if demo:
+                    add("DEMO_CREDENTIALS", "Учётные записи с демонстрационным паролем",
+                        "Пароль «demo» у: %s. Смените пароли или отключите учётные записи." % ", ".join(demo))
+                pol = sec_policy(db, cur)
+                if pol["minLen"] < 12:
+                    add("PASS_LEN", "Минимальная длина пароля меньше рекомендованной",
+                        "ТТ-2 M14 §5.2 рекомендует 12 символов; текущее значение %d." % pol["minLen"], hard=False)
+                if not pol["complex"]:
+                    add("PASS_COMPLEX", "Проверка сложности пароля отключена",
+                        "Включите требование букв и цифр.", hard=False)
+                cur.execute("SELECT COUNT(*) AS n FROM users WHERE role='admin' AND NOT blocked")
+                if cur.fetchone()["n"] == 0:
+                    add("NO_ADMIN", "Нет действующей учётной записи администратора",
+                        "Создайте администратора мастером установки.")
+        finally:
+            db.put(conn)
+    return {"profile": prof, "prod": prod, "issues": issues,
+            "errors": [x for x in issues if x["level"] == "error"],
+            "ok": not any(x["level"] == "error" for x in issues)}
+
+# ---------------- Область доступа (ТТ-2 M14 §6.1, §7) — v1.21.0 ----------------
+# Роль задаёт операции, область доступа — перечень объектов. Проекция выполняется на сервере
+# до формирования ответа API; сокрытие кнопок в интерфейсе защитой не считается.
+ACCESS_LEVELS = ["view", "participate", "edit", "manage", "approve", "sign"]
+ACCESS_NAMES = {"view": "Просмотр", "participate": "Участие", "edit": "Редактирование",
+                "manage": "Руководство проектом", "approve": "Согласование", "sign": "Утверждение"}
+ORG_ROOT = "Инженерное подразделение"
+
+class ScopeError(RpcError):
+    """Объект вне области доступа пользователя (ТТ-2 M14 §7)."""
+    def __init__(self, mod, obj_id):
+        super().__init__("Объект «%s» вне области доступа пользователя. Доступ к проектам и объектам "
+                         "назначается администратором или руководителем проекта (ТТ-2 M14 §6.1, §7)." % obj_id,
+                         title="403 · Вне области доступа", status=403, code="FORBIDDEN")
+        self.mod = mod; self.op = "scope"
+
+def org_units(db, cur):
+    """Организационная структура (ТТ-2 M14 §8): подразделения и вышестоящее звено.
+
+    Структура задаётся настройкой settings.org.units. Если она не задана, звенья выводятся
+    из справочника сотрудников: подразделение с собственным руководителем считается
+    самостоятельным звеном, подразделения без руководителя подчиняются единственному
+    такому звену. Прочие подразделения остаются самостоятельными до явной настройки."""
+    s = db.settings(cur) or {}
+    units = [dict(x) for x in ((s.get("org") or {}).get("units") or [])]
+    cur.execute("SELECT department, BOOL_OR(role='head') AS has_head FROM users "
+                "WHERE department IS NOT NULL AND department<>'' GROUP BY department ORDER BY department")
+    rows = cur.fetchall()
+    if units:
+        # подразделения, появившиеся после настройки структуры, — самостоятельные звенья
+        known = {x["id"] for x in units}
+        units += [{"id": r["department"], "name": r["department"], "parent": None}
+                  for r in rows if r["department"] not in known]
+        return units
+    roots = [r["department"] for r in rows if r["has_head"]]
+    parent = roots[0] if len(roots) == 1 else None
+    return [{"id": r["department"], "name": r["department"],
+             "parent": None if r["has_head"] else parent} for r in rows]
+
+def dept_subtree(db, cur, name):
+    """Подразделение и все подчинённые ему звенья."""
+    if not name: return set()
+    kids = {}
+    for x in org_units(db, cur): kids.setdefault(x.get("parent"), []).append(x["id"])
+    out, stack = set(), [name]
+    while stack:
+        n = stack.pop()
+        if n in out: continue
+        out.add(n); stack.extend(kids.get(n, []))
+    return out
+
+def project_access(pr, user, dept_of, subtree):
+    """Уровень доступа пользователя к проекту либо None (ТТ-2 §7: проектные области)."""
+    if user["role"] == "admin": return "manage"
+    for g in (pr.get("access") or []):
+        if g.get("userId") == user["id"] and g.get("level") in ACCESS_LEVELS: return g["level"]
+    if pr.get("pm") == user["id"]: return "manage"
+    team = pr.get("team") or []
+    if user["id"] in team: return "participate"
+    if user["role"] == "head" and subtree:
+        if dept_of.get(pr.get("pm")) in subtree: return "view"
+        if any(dept_of.get(t) in subtree for t in team): return "view"
+    return None
+
+def meeting_visible(m, user, projects):
+    if user["role"] == "admin": return True
+    if any(x in projects for x in (m.get("projects") or [])): return True
+    if user["id"] in (m.get("chair"), m.get("secretary"), m.get("createdBy")): return True
+    if any(x.get("userId") == user["id"] for x in (m.get("participants") or [])): return True
+    if user["id"] in (m.get("attendees") or []): return True
+    if not (m.get("projects") or []) and user["role"] == "head": return True
+    return False
+
+def access_scope(db, cur, user, raw=None):
+    """Область доступа: проекты с уровнями, персональные задачи, совещания, подразделения."""
+    raw = raw or {}
+    users = raw.get("users") or db.users_public(cur)
+    ud = {x["id"]: x for x in users}
+    dept_of = {k: (v.get("department") or "") for k, v in ud.items()}
+    subtree = dept_subtree(db, cur, dept_of.get(user["id"], "")) if user["role"] == "head" else set()
+    plist = raw.get("project") if "project" in raw else db.all_ent(cur, "project")
+    tlist = raw.get("task") if "task" in raw else db.all_ent(cur, "task")
+    mlist = raw.get("meeting") if "meeting" in raw else db.all_ent(cur, "meeting")
+    projects, mine = {}, set()
+    for pr in plist:
+        lv = project_access(pr, user, dept_of, subtree)
+        if lv: projects[pr["id"]] = lv
+    for t in tlist:
+        dr = dir_of(t) if t.get("type") == "directive" else {}
+        if user["id"] in [t.get("assignee"), dr.get("checker"), dr.get("controller")] + (dr.get("coassignees") or []):
+            mine.add(t["id"])
+            if t.get("projectId"): projects.setdefault(t["projectId"], "participate")
+    meetings = {m["id"] for m in mlist if meeting_visible(m, user, projects)}
+    return {"uid": user["id"], "role": user["role"], "projects": projects, "tasks": mine,
+            "meetings": meetings, "dept": subtree}
+
+def scope_ctx(db, cur, user, raw=None):
+    """Кэш области доступа в пределах запроса (инвалидируется изменением rev)."""
+    if user["role"] == "admin":
+        return {"uid": user["id"], "role": "admin", "projects": None, "tasks": None, "meetings": None, "dept": set()}
+    sc = getattr(db._tl, "scope", None)
+    rev = db.rev(cur)
+    if sc and sc["uid"] == user["id"] and sc.get("rev") == rev and raw is None: return sc
+    sc = access_scope(db, cur, user, raw); sc["rev"] = rev
+    db._tl.scope = sc
+    return sc
+
+def in_scope(db, cur, user, obj):
+    """Проверка области доступа для объекта с проектной принадлежностью."""
+    if not obj or user["role"] == "admin": return True
+    pid = obj.get("projectId")
+    if not pid and ("budgetHours" in obj or "baseline" in obj): pid = obj.get("id")
+    if not pid: return True
+    return pid in scope_ctx(db, cur, user)["projects"]
+
 
 # ---------------- RPC: вспомогательные ----------------
 HANDLERS = {}
@@ -999,6 +1361,127 @@ def h_proj_baseline(db, cur, u, p):
     db.audit(cur, "BUSINESS", "info", u["id"], "gantt", "Сохранён базовый план", "Проект", pr["id"], {"code": pr["code"], "tasks": len(pr["baseline"])})
     return pr, msg("Базовый план сохранён", "Снимок сроков зафиксирован; сравнение доступно на ганте и в M07")
 
+@reg("project.access")
+def h_proj_access(db, cur, u, p):
+    """Область доступа к проекту (ТТ-2 M14 §4.3, §7): просмотр/участие/редактирование/руководство/согласование/утверждение."""
+    pr = get_req(db, cur, "project", p["id"])
+    guard(db, cur, u, "portfolio", "edit", pr)
+    if u["role"] != "admin" and pr.get("pm") != u["id"]:
+        raise PermError("portfolio", "edit", u["role"])
+    if p.get("grants") is None:
+        return {"grants": pr.get("access") or [], "levels": ACCESS_NAMES,
+                "team": pr.get("team") or [], "pm": pr.get("pm")}, None
+    grants = p["grants"]
+    if not isinstance(grants, list): raise RpcError("Список назначений должен быть массивом")
+    if len(grants) > 50: raise RpcError("Не более 50 персональных назначений на проект")
+    out, seen = [], set()
+    for g in grants:
+        if not isinstance(g, dict): raise RpcError("Некорректная запись назначения")
+        uid_ = (g.get("userId") or "").strip()
+        lvl = (g.get("level") or "").strip()
+        if uid_ not in seen and lvl == "none":
+            seen.add(uid_); continue                      # отзыв назначения
+        if lvl not in ACCESS_LEVELS: raise RpcError("Неизвестный уровень доступа: %s. Допустимые: %s"
+                                                    % (lvl, ", ".join(ACCESS_LEVELS)))
+        cur.execute("SELECT id,name,blocked FROM users WHERE id=%s", (uid_,))
+        row = cur.fetchone()
+        if not row or row["blocked"]: raise RpcError("Пользователь не найден или заблокирован: %s" % uid_)
+        if uid_ in seen: raise RpcError("Повторное назначение пользователю: %s" % row["name"])
+        seen.add(uid_)
+        out.append({"userId": uid_, "level": lvl, "by": u["id"], "ts": now_ms(),
+                    "note": (g.get("note") or "")[:200]})
+    before = pr.get("access") or []
+    pr["access"] = out
+    db.save_ent(cur, "project", pr)
+    db.audit(cur, "SECURITY", "warning", u["id"], "portfolio", "Изменён доступ к проекту", "Проект", pr["id"],
+             {"code": pr["code"], "before": [{"u": x.get("userId"), "l": x.get("level")} for x in before],
+              "after": [{"u": x["userId"], "l": x["level"]} for x in out]})
+    return {"grants": out, "levels": ACCESS_NAMES}, msg("Доступ к проекту обновлён",
+                                                        "%s · назначений: %d" % (pr["code"], len(out)))
+
+@reg("admin.security")
+def h_admin_security(db, cur, u, p):
+    """Конфигурационный аудит безопасности (ТТ-2 §7, M14 §5): политика паролей, TLS, демо-учётные записи."""
+    guard(db, cur, u, "admin", "view")
+    pol = sec_policy(db, cur)
+    cfg = dict(CONFIG_RUNTIME or {})
+    if p.get("profile"): cfg["profile"] = p["profile"]
+    rep = security_check(cfg, None, cfg.get("profile"))
+    cur.execute("SELECT id,login,name,pass_salt,pass_hash,blocked,must_change,pass_changed FROM users WHERE NOT blocked")
+    rows = cur.fetchall()
+    demo = [r["login"] for r in rows if pass_verify("demo", r["pass_salt"], r["pass_hash"])]
+    if demo:
+        rep["issues"].append({"code": "DEMO_CREDENTIALS", "title": "Учётные записи с демонстрационным паролем",
+                              "detail": "Пароль «demo» у: %s" % ", ".join(demo),
+                              "level": "error" if rep["prod"] else "warn"})
+    if pol["minLen"] < 12:
+        rep["issues"].append({"code": "PASS_LEN", "title": "Минимальная длина пароля меньше рекомендованной",
+                              "detail": "ТТ-2 M14 §5.2 рекомендует 12 символов; текущее значение %d" % pol["minLen"],
+                              "level": "warn"})
+    rep["errors"] = [x for x in rep["issues"] if x["level"] == "error"]
+    rep["ok"] = not rep["errors"]
+    rep["policy"] = pol
+    rep["mustChange"] = [r["login"] for r in rows if r["must_change"]]
+    cur.execute("SELECT COUNT(*) AS n FROM sessions WHERE status='active'")
+    rep["sessions"] = cur.fetchone()["n"]
+    rep["expired"] = [r["login"] for r in rows if password_expired(r, pol)]
+    return rep, None
+
+@reg("admin.sessions")
+def h_admin_sessions(db, cur, u, p):
+    """Журнал сессий (ТТ-2 M14 §5.3): ID, пользователь, вход, активность, IP, браузер, статус, причина."""
+    guard(db, cur, u, "admin", "view")
+    limit = max(1, min(500, int(p.get("limit") or 100)))
+    where, args = "", []
+    if p.get("status") in ("active", "closed"):
+        where = "WHERE s.status=%s"; args = [p["status"]]
+    cur.execute("SELECT s.token, s.user_id, s.created, s.last_seen, s.ip, s.agent, s.status, s.closed_at, "
+                "s.close_reason, u.login, u.name FROM sessions s LEFT JOIN users u ON u.id=s.user_id " +
+                where + " ORDER BY s.status, s.last_seen DESC LIMIT %s", args + [limit])
+    out = []
+    for r in cur.fetchall():
+        out.append({"id": r["token"][:8], "userId": r["user_id"], "login": r["login"] or "—",
+                    "name": r["name"] or "—", "created": r["created"], "lastSeen": r["last_seen"],
+                    "ip": r["ip"], "agent": r["agent"], "status": r["status"],
+                    "closedAt": r["closed_at"], "reason": r["close_reason"],
+                    "mine": r["token"] == (getattr(db._tl, "token", "") or "")})
+    return {"sessions": out, "reasons": SESSION_REASONS,
+            "maxSessions": sec_policy(db, cur)["maxSessions"],
+            "idleMin": (db.settings(cur) or {}).get("sessionMin", 60)}, None
+
+@reg("admin.session.close")
+def h_admin_session_close(db, cur, u, p):
+    """Принудительное завершение сессии администратором (ТТ-2 M14 §5.1, §5.3)."""
+    guard(db, cur, u, "admin", "edit")
+    req(p, "id")
+    sid = str(p["id"])[:48]
+    cur.execute("SELECT token, user_id FROM sessions WHERE status='active' AND token LIKE %s", (sid + "%",))
+    r = cur.fetchone()
+    if not r: raise RpcError("Активная сессия не найдена", "Объект не найден", 404, "NOT_FOUND")
+    session_close(cur, "token=%s", (r["token"],), "admin")
+    db.audit(cur, "SECURITY", "warning", u["id"], "admin", "Сессия завершена администратором",
+             "Сессия", r["user_id"], {"session": sid[:8], "target": r["user_id"]})
+    return True, msg("Сессия завершена", "Пользователь должен войти заново")
+
+@reg("admin.securityPolicy")
+def h_admin_sec_policy(db, cur, u, p):
+    guard(db, cur, u, "admin", "edit")
+    st = db.settings(cur) or {}
+    pol = dict(SECURITY_DEF); pol.update(st.get("security") or {})
+    for k in ("minLen", "maxFailed", "lockSec", "maxSessions", "tempLen", "maxAgeDays", "history", "minIntervalMin"):
+        if k in p:
+            v = int(p[k])
+            lim = {"minLen": (8, 128), "maxFailed": (1, 10), "lockSec": (10, 3600),
+                   "maxSessions": (1, 10), "tempLen": (12, 64), "maxAgeDays": (0, 365),
+                   "history": (0, 24), "minIntervalMin": (0, 1440)}[k]
+            if not (lim[0] <= v <= lim[1]): raise RpcError("%s: допустимо %d…%d" % (k, lim[0], lim[1]))
+            pol[k] = v
+    if "complex" in p: pol["complex"] = bool(p["complex"])
+    st["security"] = pol
+    db.save_settings(cur, st)
+    db.audit(cur, "SECURITY", "warning", u["id"], "admin", "Изменена политика безопасности", "Настройки", "security", pol)
+    return pol, msg("Политика безопасности сохранена")
+
 @reg("project.delete")
 def h_proj_delete(db, cur, u, p):
     pr = get_req(db, cur, "project", p["id"]); guard(db, cur, u, "portfolio", "delete", pr)
@@ -1019,15 +1502,62 @@ def task_data_validate(db, cur, p, existing=None):
         dt = get_req(db, cur, "task", d["id"])
         if dt["projectId"] != p["projectId"]: raise RpcError("Зависимость должна ссылаться на задачу того же проекта")
         if existing and d["id"] == existing["id"]: raise RpcError("Задача не может зависеть от самой себя")
+    par = p.get("parent")
+    if par:
+        pt = get_req(db, cur, "task", par)
+        if pt["projectId"] != p["projectId"]: raise RpcError("Родительская задача должна принадлежать тому же проекту")
+        if existing and par == existing["id"]: raise RpcError("Задача не может быть родителем самой себя")
+        if existing:                      # запрет циклической иерархии (ТТ-2 M02 §1.5)
+            seen, cur_par = {existing["id"]}, pt.get("parent")
+            while cur_par:
+                if cur_par in seen: raise RpcError("Циклическая иерархия задач запрещена")
+                seen.add(cur_par)
+                up = db.get_ent(cur, "task", cur_par)
+                cur_par = up.get("parent") if up else None
     return dict(title=p["title"].strip()[:300], projectId=p["projectId"], type=typ, assignee=p["assignee"],
                 priority=p["priority"], start=p["start"], end=end,
                 planHours=0 if typ == "milestone" else max(0, int(p.get("planHours", 0))),
                 desc=p.get("desc", "")[:4000], deps=deps, parent=p.get("parent"))
 
+# Защищённые (управленческие) поля задачи: исполнитель не меняет постановку задачи
+TASK_MANAGED_FIELDS = ("projectId", "assignee", "parent", "deps", "planHours", "start", "end", "priority")
+
+def task_target_guard(db, cur, u, old, data):
+    """Права на исходный и каждый целевой объект при изменении связей (ТТ-2 M02 §1.9, M14 §6.3)."""
+    if u["role"] == "admin": return
+    changed = [k for k in TASK_MANAGED_FIELDS if data.get(k) != old.get(k)]
+    if u["role"] == "exec" and changed:
+        db.deny(cur, u["id"], "tasks", "Отказано: изменение управленческих полей задачи",
+                 "Задача", old["id"], {"fields": changed, "role": u["role"]})
+        raise RpcError("Исполнитель не изменяет постановку задачи (%s). Обратитесь к руководителю проекта."
+                       % ", ".join(changed), title="403 · Недостаточно прав", status=403, code="FORBIDDEN")
+    if data["projectId"] != old.get("projectId"):
+        guard(db, cur, u, "tasks", "create", {"projectId": data["projectId"]})   # право на целевой проект
+        if not can(db, cur, u, "tasks", "edit", old):
+            raise PermError("tasks", "edit", u["role"])
+    if data.get("assignee") != old.get("assignee"):
+        guard(db, cur, u, "tasks", "create", {"projectId": data["projectId"]})   # право назначения в проекте
+    if data.get("parent") != old.get("parent") or data.get("deps") != old.get("deps"):
+        guard(db, cur, u, "tasks", "create", {"projectId": data["projectId"]})
+    # исполнитель должен иметь доступ к проекту задачи (ТТ-2 M02 §1.4)
+    a = data.get("assignee")
+    if a:
+        cur.execute("SELECT id,name,role,department,blocked FROM users WHERE id=%s", (a,))
+        row = cur.fetchone()
+        if not row or row["blocked"]: raise RpcError("Исполнитель не найден или заблокирован: %s" % a)
+        pr = get_req(db, cur, "project", data["projectId"])
+        if row["role"] not in ("admin", "head") and a != pr.get("pm") and a not in (pr.get("team") or []) \
+           and not any(g.get("userId") == a and g.get("level") in ("participate", "edit", "manage")
+                       for g in (pr.get("access") or [])):
+            raise RpcError("Исполнитель «%s» не входит в состав проекта %s. Добавьте сотрудника в команду "
+                           "или предоставьте доступ к проекту (ТТ-2 M14 §7)." % (row["name"], pr["code"]),
+                           "Назначение вне проекта", 400, "ASSIGNEE_OUT_OF_PROJECT")
+
 @reg("task.create")
 def h_task_create(db, cur, u, p):
     data = task_data_validate(db, cur, p)
     guard(db, cur, u, "tasks", "create", {"projectId": p["projectId"]})
+    task_target_guard(db, cur, u, {}, data)
     st = p.get("initialStatus", "Черновик")
     if st not in ("Черновик", "Новая", "Запланирована", "Готова к выполнению"): st = "Черновик"
     tn = next_seq(db, cur, "task")
@@ -1045,7 +1575,8 @@ def h_task_create(db, cur, u, p):
 def h_task_update(db, cur, u, p):
     t = get_req(db, cur, "task", p["id"]); guard(db, cur, u, "tasks", "edit", t)
     data = task_data_validate(db, cur, p, t)
-    before = {k: t[k] for k in ("title", "start", "end", "assignee", "priority")}
+    task_target_guard(db, cur, u, t, data)      # BUG-002: права на целевые связи
+    before = {k: t[k] for k in ("title", "start", "end", "assignee", "priority", "projectId")}
     t.update(data)
     db.save_ent(cur, "task", t)
     if t.get("assignee") and t["assignee"] != before.get("assignee") and t["assignee"] != u["id"]:
@@ -1215,6 +1746,21 @@ def h_gantt_shift(db, cur, u, p):
     return t, msg("Сроки сдвинуты на %+d дн" % delta, ("Каскад: " + ", ".join(shifted)) if len(shifted) > 1 else "Базовый план сохранён без изменений")
 
 # ---------------- M06: трудозатраты ----------------
+def time_target_guard(db, cur, u, t, p):
+    """Трудозатраты: принадлежность задачи исполнителю и права на целевой объект (ТТ-2 M06, M14 §6.3)."""
+    if p.get("userId") and p["userId"] != u["id"] and u["role"] != "admin":
+        db.deny(cur, u["id"], "time", "Отказано: списание часов на другого пользователя",
+                 "Задача", t["id"], {"target": p["userId"], "role": u["role"]})
+        raise RpcError("Нельзя списывать трудозатраты за другого пользователя",
+                       title="403 · Недостаточно прав", status=403, code="FORBIDDEN")
+    if u["role"] in ("admin", "head", "pm"): return
+    dr = dir_of(t) if t.get("type") == "directive" else {}
+    if u["id"] not in [t.get("assignee")] + (dr.get("coassignees") or []):
+        db.deny(cur, u["id"], "time", "Отказано: часы на чужую задачу",
+                 "Задача", t["id"], {"assignee": t.get("assignee"), "role": u["role"]})
+        raise RpcError("Часы списываются только на задачу, где вы исполнитель или соисполнитель (ТТ-2 M06)",
+                       title="403 · Недостаточно прав", status=403, code="FORBIDDEN")
+
 @reg("time.create")
 def h_time_create(db, cur, u, p):
     req(p, "date", "hours", "taskId", "act")
@@ -1224,6 +1770,7 @@ def h_time_create(db, cur, u, p):
     if p["date"] > dISO(today()): raise RpcError("Нельзя списывать часы на будущую дату")
     t = get_req(db, cur, "task", p["taskId"])
     guard(db, cur, u, "time", "create", {"projectId": t["projectId"]})
+    time_target_guard(db, cur, u, t, p)
     e = dict(id=uid("te"), userId=u["id"], taskId=t["id"], projectId=t["projectId"], date=p["date"], hours=hours,
              act=p["act"], comment=p.get("comment", "")[:500], status="Черновик", approvedBy=None)
     db.save_ent(cur, "time", e)
@@ -1233,6 +1780,10 @@ def h_time_create(db, cur, u, p):
 @reg("time.update")
 def h_time_update(db, cur, u, p):
     e = get_req(db, cur, "time", p["id"]); guard(db, cur, u, "time", "edit", e)
+    if e["userId"] != u["id"] and u["role"] not in ("admin", "head"):
+        db.deny(cur, u["id"], "time", "Отказано: изменение чужих трудозатрат",
+                 "Трудозатраты", e["id"], {"owner": e["userId"], "role": u["role"]})
+        raise PermError("time", "edit", u["role"])
     if e["status"] != "Черновик": raise RpcError("Изменять можно только записи в статусе «Черновик»")
     hours = float(p.get("hours", e["hours"]))
     if not (0 < hours <= 12): raise RpcError("Часы: от 0,5 до 12")
@@ -1240,8 +1791,11 @@ def h_time_update(db, cur, u, p):
         check_date(p["date"])
         if p["date"] > dISO(today()): raise RpcError("Нельзя списывать часы на будущую дату")
         e["date"] = p["date"]
-    if p.get("taskId"):
-        t = get_req(db, cur, "task", p["taskId"]); e["taskId"] = t["id"]; e["projectId"] = t["projectId"]
+    if p.get("taskId") and p["taskId"] != e["taskId"]:
+        t = get_req(db, cur, "task", p["taskId"])
+        guard(db, cur, u, "time", "create", {"projectId": t["projectId"]})   # право на целевой проект
+        time_target_guard(db, cur, u, t, p)
+        e["taskId"] = t["id"]; e["projectId"] = t["projectId"]
     e["hours"] = hours
     if p.get("act"): e["act"] = p["act"]
     e["comment"] = p.get("comment", e["comment"])[:500]
@@ -4878,14 +5432,22 @@ def h_user_create(db, cur, u, p):
     cur.execute("SELECT 1 FROM users WHERE login=%s", (p["login"].strip().lower(),))
     if cur.fetchone(): raise RpcError("Логин уже занят")
     colors = ["#2563eb", "#16a34a", "#ea580c", "#7c3aed", "#0891b2", "#c026d3", "#ca8a04"]
-    salt, h = pass_hash(p.get("password") or "demo")
+    pol = sec_policy(db, cur)
+    temp = p.get("password") or gen_password(pol["tempLen"])
+    check_password(temp, pol, p["login"])
+    salt, h = pass_hash(temp)
     id_ = uid("u")
-    cur.execute("INSERT INTO users(id,login,name,role,position,department,capacity,color,pass_salt,pass_hash) VALUES(%s,%s,%s,%s,%s,%s,8,%s,%s,%s)",
+    ts = now_ms()
+    cur.execute("INSERT INTO users(id,login,name,role,position,department,capacity,color,pass_salt,pass_hash,"
+                "must_change,pass_changed,pass_history) VALUES(%s,%s,%s,%s,%s,%s,8,%s,%s,%s,TRUE,%s,%s)",
                 (id_, p["login"].strip().lower(), p["name"].strip()[:100], p["role"], p.get("position", "Инженер")[:100],
                  (p.get("department") or "Инженерное подразделение")[:100],
-                 colors[secrets.randbelow(len(colors))], salt, h))
+                 colors[secrets.randbelow(len(colors))], salt, h, ts,
+                 psycopg2.extras.Json([{"salt": salt, "hash": h, "ts": ts}])))
     db.audit(cur, "SECURITY", "info", u["id"], "admin", "Создана учётная запись", "Пользователь", id_, {"login": p["login"], "role": p["role"]})
-    return True, msg("Пользователь создан", "Пароль по умолчанию: demo")
+    return {"id": id_, "temporary": temp if not p.get("password") else None, "mustChange": True}, msg(
+        "Пользователь создан", ("Временный пароль: %s · передайте защищённым способом; смена при первом входе обязательна" % temp)
+        if not p.get("password") else "Смена пароля при первом входе обязательна")
 
 @reg("admin.user.role")
 def h_user_role(db, cur, u, p):
@@ -4903,7 +5465,7 @@ def h_user_block(db, cur, u, p):
     cur.execute("UPDATE users SET blocked=NOT blocked WHERE id=%s RETURNING blocked, name", (p["id"],))
     r = cur.fetchone()
     if not r: raise RpcError("Пользователь не найден")
-    if r["blocked"]: cur.execute("DELETE FROM sessions WHERE user_id=%s", (p["id"],))
+    if r["blocked"]: session_close(cur, "user_id=%s", (p["id"],), "block")
     db.audit(cur, "SECURITY", "warning", u["id"], "admin",
              "Учётная запись заблокирована" if r["blocked"] else "Учётная запись разблокирована", "Пользователь", p["id"], {"user": r["name"]})
     return True, msg(r["name"] + ": " + ("заблокирована" if r["blocked"] else "разблокирована"))
@@ -4911,22 +5473,30 @@ def h_user_block(db, cur, u, p):
 @reg("admin.user.password")
 def h_user_password(db, cur, u, p):
     guard(db, cur, u, "admin", "edit")
-    req(p, "id", "password")
-    if len(p["password"]) < 4: raise RpcError("Пароль: минимум 4 символа")
-    salt, h = pass_hash(p["password"])
-    cur.execute("UPDATE users SET pass_salt=%s, pass_hash=%s, failed=0, lock_until=0 WHERE id=%s", (salt, h, p["id"]))
+    req(p, "id")
+    cur.execute("SELECT login FROM users WHERE id=%s", (p["id"],))
+    row = cur.fetchone()
+    if not row: raise RpcError("Пользователь не найден", "Объект не найден", 404, "NOT_FOUND")
+    pol = sec_policy(db, cur)
+    pw = p.get("password") or gen_password(pol["tempLen"])
+    check_password(pw, pol, row["login"])
+    set_password(cur, p["id"], pw, pol, must_change=True)
+    session_close(cur, "user_id=%s", (p["id"],), "password")   # отзыв сессий при смене пароля (§5.3)
     db.audit(cur, "SECURITY", "warning", u["id"], "admin", "Сброшен пароль пользователя", "Пользователь", p["id"], {})
-    return True, msg("Пароль сброшен")
+    return {"temporary": pw if not p.get("password") else None, "mustChange": True}, msg(
+        "Пароль сброшен", ("Временный пароль: %s · передайте пользователю защищённым способом; смена при первом входе обязательна" % pw)
+        if not p.get("password") else "Сессии пользователя завершены; смена пароля при входе обязательна")
 
 @reg("auth.password")
 def h_auth_password(db, cur, u, p):
     req(p, "old", "new")
-    if len(p["new"]) < 4: raise RpcError("Новый пароль: минимум 4 символа")
+    check_password(p["new"], sec_policy(db, cur), u["login"])
     cur.execute("SELECT pass_salt, pass_hash FROM users WHERE id=%s", (u["id"],))
     r = cur.fetchone()
     if not pass_verify(p["old"], r["pass_salt"], r["pass_hash"]): raise RpcError("Текущий пароль указан неверно")
-    salt, h = pass_hash(p["new"])
-    cur.execute("UPDATE users SET pass_salt=%s, pass_hash=%s WHERE id=%s", (salt, h, u["id"]))
+    if p["old"] == p["new"]: raise RpcError("Новый пароль должен отличаться от текущего")
+    set_password(cur, u["id"], p["new"], sec_policy(db, cur), must_change=False)
+    session_close(cur, "user_id=%s AND token<>%s", (u["id"], getattr(db._tl, "token", "") or ""), "password")
     db.audit(cur, "SECURITY", "info", u["id"], "admin", "Пользователь сменил пароль", "Пользователь", u["id"], {})
     return True, msg("Пароль изменён")
 
@@ -5049,7 +5619,7 @@ def h_admin_diag(db, cur, u, p):
 @reg("admin.reset")
 def h_admin_reset(db, cur, u, p):
     guard(db, cur, u, "admin", "delete")
-    cur.execute("SELECT token, user_id, created FROM sessions")
+    cur.execute("SELECT token, user_id, created, ip, agent FROM sessions WHERE status='active'")
     keep_sessions = cur.fetchall()
     for tbl in ("notifications","reminders","meeting_tasks","doc_versions","docs","calcs","time_entries","tasks","risks","meetings","projects","cal_events","reports","events","settings","templates","users"):
         cur.execute("DELETE FROM " + tbl)
@@ -5061,8 +5631,8 @@ def h_admin_reset(db, cur, u, p):
     for s in keep_sessions:
         cur.execute("SELECT 1 FROM users WHERE id=%s AND NOT blocked", (s["user_id"],))
         if cur.fetchone():
-            cur.execute("INSERT INTO sessions(token,user_id,created,last_seen) VALUES(%s,%s,%s,%s) ON CONFLICT DO NOTHING",
-                        (s["token"], s["user_id"], s["created"], now_ms()))
+            cur.execute("INSERT INTO sessions(token,user_id,created,last_seen,ip,agent) VALUES(%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING",
+                        (s["token"], s["user_id"], s["created"], now_ms(), s["ip"], s["agent"]))
     cur.execute("SELECT 1 FROM users WHERE id=%s", (u["id"],))
     if not cur.fetchone(): raise RpcError("Демо-данные восстановлены; войдите заново", "Сессия сброшена", 401, "RESEED")
     db.audit(cur, "TECH", "warning", u["id"], "admin", "Демо-данные восстановлены из эталонного набора", "БД", "", {})
@@ -8482,7 +9052,7 @@ def notification_worker(db, period=30):
         time.sleep(period)
 
 # ---------------- Диспетчер RPC ----------------
-def dispatch(db, user, action, payload):
+def dispatch(db, user, action, payload, token=None):
     h = HANDLERS.get(action)
     if not h:
         LOG.warning("RPC %s: неизвестная операция (пользователь %s)", action, user.get("login"))
@@ -8493,7 +9063,16 @@ def dispatch(db, user, action, payload):
         try:
             with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
                 try:
+                    db._tl.token = token
+                    db._tl.denials = []
+                    # ТТ-2 M14 §5.2: смена пароля при первом входе обязательна
+                    if user.get("must_change") and action not in ("auth.password", "client.log", "notif.list",
+                                                                  "auth.logout"):
+                        raise RpcError("Требуется смена пароля: администратор выдал временный пароль. "
+                                       "Задайте собственный пароль по политике безопасности (ТТ-2 M14 §5.2).",
+                                       title="403 · Требуется смена пароля", status=403, code="PASSWORD_CHANGE_REQUIRED")
                     result, m = h(db, cur, user, payload or {})
+                    db._tl.denials = []
                     db.bump(cur)
                     conn.commit()
                     state = db.state(cur, user["id"], user)
@@ -8510,11 +9089,13 @@ def dispatch(db, user, action, payload):
                 except RpcError as e:
                     conn.rollback()
                     LOG.warning("RPC %s · %s · ошибка %s: %s", action, user.get("login"), e.code, e)
+                    if db.flush_denials(cur): conn.commit()   # отказы безопасности фиксируются и при откате
                     state = db.state(cur, user["id"], user)
                     return {"ok": False, "error": {"code": e.code, "title": e.title, "message": str(e)}, "state": state, "status": e.status}
                 except Exception as e:
                     conn.rollback()
                     LOG.error("RPC %s · %s · ВНУТРЕННЯЯ ОШИБКА: %s\n%s", action, user.get("login"), e, traceback.format_exc())
+                    db.flush_denials(cur)
                     db.audit(cur, "TECH", "error", user["id"], "dash", "Ошибка операции %s: %s" % (action, e), "Операция", action, {})
                     conn.commit()
                     state = db.state(cur, user["id"], user)
@@ -8527,6 +9108,7 @@ DATA_DIR = os.path.join(BASE_DIR, "data")
 FILES_DIR = os.path.join(DATA_DIR, "files")
 COOKIE = "supip_sid"
 TLS_ON = False
+CONFIG_RUNTIME = {}   # действующая конфигурация сервера (для аудита безопасности)
 
 # ---------------- Файловые журналы (ТЗ §15: контроль, разбор ошибок и противоречий) ----------------
 # Журнал не зависит от БД: он пишется и тогда, когда PostgreSQL недоступен, — поэтому причины
@@ -8648,18 +9230,51 @@ def session_user(db, token):
     conn = db.get()
     try:
         with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
-            cur.execute("SELECT s.user_id, s.last_seen, u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=%s", (token,))
+            cur.execute("SELECT s.user_id, s.last_seen, u.* FROM sessions s JOIN users u ON u.id=s.user_id "
+                        "WHERE s.token=%s AND s.status='active'", (token,))
             r = cur.fetchone()
             if not r: conn.commit(); return None
             idle_min = (db.settings(cur) or {}).get("sessionMin", 60)
             if now_ms() - r["last_seen"] > idle_min * 60_000 or r["blocked"]:
-                cur.execute("DELETE FROM sessions WHERE token=%s", (token,)); conn.commit(); return None
+                session_close(cur, "token=%s", (token,), "block" if r["blocked"] else "idle"); conn.commit(); return None
             cur.execute("UPDATE sessions SET last_seen=%s WHERE token=%s", (now_ms(), token)); conn.commit()
-            return {k: r[k] for k in ("id","login","name","role","position","capacity","color","blocked","absences")}
+            # must_change и department обязательны: блокировка до смены пароля (§5.2) и область доступа (§7)
+            return {k: r[k] for k in ("id","login","name","role","position","department","capacity","color",
+                                      "blocked","absences","must_change")}
     finally:
         db.put(conn)
 
-def do_login(db, login, password, ip):
+SESSION_REASONS = {"logout": "Выход пользователя", "idle": "Неактивность (тайм-аут сессии)",
+                   "limit": "Превышен лимит одновременных сессий", "password": "Смена пароля",
+                   "block": "Блокировка учётной записи", "admin": "Завершена администратором",
+                   "reset": "Восстановление демо-набора", "restore": "Восстановление из копии"}
+
+def session_close(cur, where, params=(), reason="logout"):
+    """Завершение сессий с фиксацией времени и причины (ТТ-2 M14 §5.3).
+
+    Записи не удаляются: журнал сессий хранит ID, пользователя, время входа, последнюю
+    активность, IP, тип браузера, статус, время и причину завершения."""
+    cur.execute("UPDATE sessions SET status='closed', closed_at=%s, close_reason=%s "
+                "WHERE status='active' AND (" + where + ")",
+                (now_ms(), SESSION_REASONS.get(reason, reason)) + tuple(params))
+    return cur.rowcount
+
+def session_trim(cur, keep=500):
+    """Ограничение журнала завершённых сессий (автономная эксплуатация без роста БД)."""
+    cur.execute("DELETE FROM sessions WHERE status='closed' AND token NOT IN "
+                "(SELECT token FROM sessions WHERE status='closed' ORDER BY closed_at DESC LIMIT %s)", (keep,))
+
+def browser_of(agent):
+    """Тип браузера по заголовку User-Agent (ТТ-2 M14 §5.3), без внешних служб."""
+    a = agent or ""
+    for key, name in (("Edg/", "Edge"), ("OPR/", "Opera"), ("YaBrowser/", "Яндекс.Браузер"),
+                      ("Chrome/", "Chrome"), ("Firefox/", "Firefox"), ("Safari/", "Safari")):
+        if key in a:
+            ver = a.split(key, 1)[1].split(" ")[0].split(".")[0]
+            return "%s %s" % (name, ver)
+    return (a[:60] or "не определён")
+
+def do_login(db, login, password, ip, agent=""):
     login = (login or "").strip().lower(); password = password or ""
     with db.wlock:
         conn = db.get()
@@ -8678,26 +9293,43 @@ def do_login(db, login, password, ip):
                 if u["lock_until"] > now_ms():
                     secs = math.ceil((u["lock_until"] - now_ms()) / 1000)
                     conn.commit(); raise RpcError("Слишком много неудачных попыток. Повторите через %d с." % secs, "Временная блокировка", 429, "LOCKED")
+                pol = sec_policy(db, cur)
                 if not pass_verify(password, u["pass_salt"], u["pass_hash"]):
                     failed = u["failed"] + 1; lock = 0
-                    if failed >= 3: lock = now_ms() + 60_000; failed = 0
+                    if failed >= pol["maxFailed"]: lock = now_ms() + pol["lockSec"] * 1000; failed = 0
                     cur.execute("UPDATE users SET failed=%s, lock_until=%s WHERE id=%s", (failed, lock, u["id"]))
                     db.audit(cur, "SECURITY", "warning", u["id"], "admin",
-                             "Неуспешный вход: неверный пароль" + (" · блокировка 60 с" if lock else ""), "Сессия", u["id"], {"ip": ip, "attempt": failed or 3})
+                             "Неуспешный вход: неверный пароль" + (" · блокировка %d с" % pol["lockSec"] if lock else ""),
+                             "Сессия", u["id"], {"ip": ip, "attempt": failed or pol["maxFailed"]})
                     conn.commit()
-                    LOG.warning("ВХОД отклонён: неверный пароль '%s' с %s%s", login, ip, " · блокировка 60 с" if lock else "")
-                    raise RpcError("Неверный логин или пароль" + (" · вход заблокирован на 60 с" if lock else " · осталось попыток: %d" % (3 - failed)),
+                    LOG.warning("ВХОД отклонён: неверный пароль '%s' с %s%s", login, ip,
+                                " · блокировка %d с" % pol["lockSec"] if lock else "")
+                    raise RpcError("Неверный логин или пароль" +
+                                   (" · вход заблокирован на %d с" % pol["lockSec"] if lock
+                                    else " · осталось попыток: %d" % (pol["maxFailed"] - failed)),
                                    "Вход отклонён", 401, "BAD_CREDENTIALS")
+                # срок действия пароля (§5.2): по истечении смена обязательна при входе
+                if password_expired(u, pol) and not u["must_change"]:
+                    cur.execute("UPDATE users SET must_change=TRUE WHERE id=%s", (u["id"],))
+                    u["must_change"] = True
+                    db.audit(cur, "SECURITY", "warning", u["id"], "admin", "Истёк срок действия пароля",
+                             "Пользователь", u["id"], {"maxAgeDays": pol["maxAgeDays"]})
                 s = db.settings(cur) or {}
                 idle = s.get("sessionMin", 60) * 60_000
-                cur.execute("DELETE FROM sessions WHERE last_seen < %s", (now_ms() - idle,))
-                cur.execute("SELECT DISTINCT user_id FROM sessions")
+                session_close(cur, "last_seen < %s", (now_ms() - idle,), "idle")
+                session_trim(cur)
+                cur.execute("SELECT DISTINCT user_id FROM sessions WHERE status='active'")
                 active = {r["user_id"] for r in cur.fetchall()}
                 if u["id"] not in active and len(active) >= MAX_USERS_ONLINE:
                     conn.commit(); raise RpcError("Достигнут лимит %d одновременных пользователей (ТЗ §2). Попробуйте позже." % MAX_USERS_ONLINE,
                                                   "Лимит сессий", 429, "SESSION_LIMIT")
                 token = secrets.token_hex(24)
-                cur.execute("INSERT INTO sessions(token,user_id,created,last_seen) VALUES(%s,%s,%s,%s)", (token, u["id"], now_ms(), now_ms()))
+                cur.execute("SELECT token FROM sessions WHERE user_id=%s AND status='active' ORDER BY last_seen DESC", (u["id"],))
+                old_tok = [r["token"] for r in cur.fetchall()]
+                for t in old_tok[max(0, pol["maxSessions"] - 1):]:
+                    session_close(cur, "token=%s", (t,), "limit")
+                cur.execute("INSERT INTO sessions(token,user_id,created,last_seen,ip,agent) VALUES(%s,%s,%s,%s,%s,%s)",
+                            (token, u["id"], now_ms(), now_ms(), ip or "", browser_of(agent)))
                 cur.execute("UPDATE users SET failed=0, lock_until=0 WHERE id=%s", (u["id"],))
                 db.audit(cur, "SECURITY", "info", u["id"], "admin", "Вход в систему", "Сессия", u["id"], {"ip": ip, "role": u["role"]})
                 LOG.info("ВХОД: %s (%s) с %s", u["login"], u["role"], ip)
@@ -8713,7 +9345,7 @@ def do_logout(db, token, user):
         conn = db.get()
         try:
             with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
-                cur.execute("DELETE FROM sessions WHERE token=%s", (token,))
+                session_close(cur, "token=%s", (token,), "logout")
                 if user: db.audit(cur, "SECURITY", "info", user["id"], "admin", "Выход из системы", "Сессия", user["id"], {})
                 db.bump(cur); conn.commit()
         finally:
@@ -8930,7 +9562,8 @@ class App(http.server.BaseHTTPRequestHandler):
             db = self.db
             if path == "/api/login":
                 p = self.body_json()
-                token, state = do_login(db, p.get("login"), p.get("password"), self.client_address[0])
+                token, state = do_login(db, p.get("login"), p.get("password"), self.client_address[0],
+                                        self.headers.get("User-Agent", ""))
                 return self.send_json({"ok": True, "state": state}, cookie=token)
             if path == "/api/logout":
                 u = session_user(db, self.token())
@@ -8939,7 +9572,7 @@ class App(http.server.BaseHTTPRequestHandler):
             u = self.need_user()
             if path == "/api/rpc":
                 p = self.body_json()
-                res = dispatch(db, u, p.get("action", ""), p.get("payload") or {})
+                res = dispatch(db, u, p.get("action", ""), p.get("payload") or {}, self.token())
                 status = 200 if res.get("ok") else res.pop("status", 400)
                 return self.send_json(res, status)
             if path == "/api/export":
@@ -9054,7 +9687,7 @@ class App(http.server.BaseHTTPRequestHandler):
             conn = db.get()
             try:
                 with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
-                    cur.execute("SELECT COUNT(DISTINCT user_id) AS n FROM sessions WHERE last_seen > %s", (now_ms() - 60*60_000,))
+                    cur.execute("SELECT COUNT(DISTINCT user_id) AS n FROM sessions WHERE status='active' AND last_seen > %s", (now_ms() - 60*60_000,))
                     online = cur.fetchone()["n"]; rev = db.rev(cur)
                 conn.commit()
             finally: db.put(conn)
@@ -9153,6 +9786,8 @@ def main():
     ap.add_argument("--cert", help="PEM-сертификат для HTTPS")
     ap.add_argument("--key", help="PEM-ключ для HTTPS")
     ap.add_argument("--config", help="путь к supip.ini (по умолчанию рядом с EXE/скриптом)")
+    ap.add_argument("--profile", choices=("dev", "demo", "prod"), help="профиль эксплуатации: dev|demo|prod (prod запрещает небезопасные настройки)")
+    ap.add_argument("--security-check", action="store_true", help="аудит рабочей конфигурации и выход (код 5 при нарушениях)")
     ap.add_argument("--no-seed", action="store_true", help="не заполнять демо-данные при пустой БД")
     ap.add_argument("--install", action="store_true", help="мастер установки и настройки (ТЗ §7.3)")
     ap.add_argument("--install-auto", metavar="INI", help="автоматическая установка по параметрам из INI (для установщика)")
@@ -9204,6 +9839,26 @@ def main():
         sys.exit(2)
     applied = migrate(db)
     LOG.info("Схема БД: версия %s%s", SCHEMA_VERSION, "; применены миграции %s" % applied if applied else "")
+    profile = (args.profile or cfg.get("profile") or "demo").lower()
+    cfg["profile"] = profile
+    CONFIG_RUNTIME.update({"host": host, "port": port, "dsn": dsn, "cert": cert or "", "key": key or "",
+                           "seed": cfg.get("seed", "1"), "profile": profile})
+    sec = security_check(cfg, db, profile)
+    for it in sec["issues"]:
+        (LOG.error if it["level"] == "error" else LOG.warning)("Безопасность [%s]: %s — %s", it["code"], it["title"], it["detail"])
+    if args.security_check:
+        print("Профиль эксплуатации: %s" % profile)
+        if not sec["issues"]: print("Нарушений рабочей конфигурации не выявлено.")
+        for it in sec["issues"]:
+            print("  [%s] %s: %s — %s" % (it["level"].upper(), it["code"], it["title"], it["detail"]))
+        sys.exit(5 if sec["errors"] else 0)
+    if sec["errors"]:
+        LOG.critical("Запуск в профиле prod отклонён: %d нарушений рабочей конфигурации", len(sec["errors"]))
+        print("Запуск в рабочем профиле (prod) отклонён — нарушения безопасности конфигурации:")
+        for it in sec["errors"]:
+            print("  • %s: %s\n    %s" % (it["code"], it["title"], it["detail"]))
+        print("Устраните нарушения мастером установки (SUP-IP.exe --install) или запустите с --profile demo для демонстрации.")
+        sys.exit(5)
     if args.health:
         ok = True
         conn = db.get()
@@ -9293,7 +9948,7 @@ def main():
 
 # ================= Установка и настройка через EXE (ТЗ §7) =================
 CONFIG_PATH = os.path.join(BASE_DIR, "supip.ini")
-SCHEMA_VERSION = 9   # 2 — уведомления (v1.4.0), 3 — маршрут протокола (v1.5.0), 4 — поручения (v1.6.0), 5 — планирование совещаний (v1.10.0), 6 — участники совещания (v1.13.0), 7 — шаблоны протокола (v1.14.0), 8 — ход проведения (v1.15.0), 9 — права участия M16 (v1.17.0)
+SCHEMA_VERSION = 10   # 2 — уведомления (v1.4.0), 3 — маршрут протокола (v1.5.0), 4 — поручения (v1.6.0), 5 — планирование совещаний (v1.10.0), 6 — участники совещания (v1.13.0), 7 — шаблоны протокола (v1.14.0), 8 — ход проведения (v1.15.0), 9 — права участия M16 (v1.17.0), 10 — область доступа и политика паролей (v1.21.0)
 MIGRATIONS = {   # {версия: [SQL, ...]} — применяется по порядку при старте/обновлении
     2: [  # v1.4.0: центр уведомлений и напоминаний
         """CREATE TABLE IF NOT EXISTS notifications(
@@ -9355,6 +10010,17 @@ MIGRATIONS = {   # {версия: [SQL, ...]} — применяется по п
         "ALTER TABLE meetings ADD COLUMN IF NOT EXISTS meet_roles JSONB NOT NULL DEFAULT '{}'",
         "ALTER TABLE meetings ADD COLUMN IF NOT EXISTS meet_rights JSONB NOT NULL DEFAULT '{}'",
     ],
+    10: [  # v1.21.0: область доступа к проектам и требование смены пароля при первом входе
+        "ALTER TABLE projects ADD COLUMN IF NOT EXISTS access JSONB NOT NULL DEFAULT '[]'",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change BOOLEAN NOT NULL DEFAULT FALSE",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS pass_changed BIGINT NOT NULL DEFAULT 0",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS pass_history JSONB NOT NULL DEFAULT '[]'",
+        "ALTER TABLE sessions ADD COLUMN IF NOT EXISTS ip TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE sessions ADD COLUMN IF NOT EXISTS agent TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE sessions ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'active'",
+        "ALTER TABLE sessions ADD COLUMN IF NOT EXISTS closed_at BIGINT NOT NULL DEFAULT 0",
+        "ALTER TABLE sessions ADD COLUMN IF NOT EXISTS close_reason TEXT NOT NULL DEFAULT ''",
+    ],
 }
 
 def migrate(db):
@@ -9381,14 +10047,14 @@ def load_config(path=None):
     """Конфигурация supip.ini (рядом с EXE/скриптом). CLI и env имеют приоритет."""
     cfg = {"host": "0.0.0.0", "port": "8000",
            "dsn": "host=127.0.0.1 port=5432 dbname=supip user=supip password=supip",
-           "cert": "", "key": "", "seed": "1",
+           "cert": "", "key": "", "seed": "1", "profile": "demo",
            "log_level": "INFO", "log_dir": "", "log_max_mb": "10", "log_keep": "5"}
     p = path or CONFIG_PATH
     if os.path.isfile(p):
         cp = configparser.ConfigParser()
         cp.read(p, encoding="utf-8")
         if cp.has_section("server"):
-            for k in ("host", "port", "dsn", "cert", "key", "seed"):
+            for k in ("host", "port", "dsn", "cert", "key", "seed", "profile"):
                 if cp.has_option("server", k): cfg[k] = cp.get("server", k)
         if cp.has_section("logs"):
             for k in ("log_level", "log_dir", "log_max_mb", "log_keep"):

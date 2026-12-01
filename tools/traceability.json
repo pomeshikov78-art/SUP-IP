@@ -1,9 +1,9 @@
 {
  "app": "СУП-ИП",
- "version": "1.20.0",
+ "version": "1.21.0",
  "schema": 1,
  "baseline": {
-  "commit": "70700f71ca53a230efebe5f311a633ce704f32ea",
+  "commit": "2021459667fba35ee691c1f8b9c023f43e8c7b84",
   "source": "uploads/ТТ-2.docx",
   "criteria": 943
  },
@@ -2053,7 +2053,7 @@
    "expect": "Пользователь не может изменять чужие объекты без полномочий",
    "src_line": 4147,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "task.create",
     "task.update",
@@ -2065,11 +2065,15 @@
    "tables": [
     "tasks"
    ],
-   "tests": [],
+   "tests": [
+    "security_test.py"
+   ],
    "view": "tasks",
    "verify": "API-испытание",
+   "evidence": [
+    "security_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -2199,24 +2203,28 @@
    "priority": "P0",
    "title": "Права проверяются на исходный и на каждый целевой объект при изменении связей",
    "tt2": "ТТ-2 M02 §1.9, M06, M14 §6.3",
-   "status": "Дефект",
+   "status": "Подтверждено",
    "defect": "BUG-002",
    "api": [
     "task.update",
+    "task.create",
+    "time.create",
     "time.update"
    ],
    "tables": [
     "tasks",
     "time_entries"
    ],
-   "tests_planned": [
+   "tests": [
     "security_test.py"
    ],
    "verify": "Испытания перемещения, переназначения, смены taskId/projectId",
    "release": "v1.21.0",
    "kind": "system",
-   "evidence": [],
-   "tests": [],
+   "evidence": [
+    "security_test.py"
+   ],
+   "tests_planned": [],
    "note": ""
   },
   {
@@ -8875,7 +8883,7 @@
    "expect": "Проверяются все записи",
    "src_line": 6334,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "time.create",
     "time.update",
@@ -8886,11 +8894,15 @@
    "tables": [
     "time_entries"
    ],
-   "tests": [],
+   "tests": [
+    "security_test.py"
+   ],
    "view": "time",
    "verify": "API-испытание",
+   "evidence": [
+    "security_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -22914,7 +22926,7 @@
    "expect": "Пароль изменяется по политике",
    "src_line": 11763,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "admin.user.create",
     "admin.user.role",
@@ -22928,11 +22940,15 @@
     "sessions",
     "settings"
    ],
-   "tests": [],
+   "tests": [
+    "security_test.py"
+   ],
    "view": "admin",
    "verify": "API-испытание",
+   "evidence": [
+    "security_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -22947,7 +22963,7 @@
    "expect": "В БД отсутствуют открытые пароли",
    "src_line": 11766,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "admin.user.create",
     "admin.user.role",
@@ -22961,11 +22977,15 @@
     "sessions",
     "settings"
    ],
-   "tests": [],
+   "tests": [
+    "security_test.py"
+   ],
    "view": "admin",
    "verify": "API-испытание",
+   "evidence": [
+    "security_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -23013,7 +23033,7 @@
    "expect": "Администратор может завершить сессию",
    "src_line": 11772,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "admin.user.create",
     "admin.user.role",
@@ -23027,11 +23047,15 @@
     "sessions",
     "settings"
    ],
-   "tests": [],
+   "tests": [
+    "security_test.py"
+   ],
    "view": "admin",
    "verify": "API-испытание",
+   "evidence": [
+    "security_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -23112,7 +23136,7 @@
    "expect": "Пользователь видит только разрешённые объекты",
    "src_line": 11781,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "admin.user.create",
     "admin.user.role",
@@ -23126,11 +23150,15 @@
     "sessions",
     "settings"
    ],
-   "tests": [],
+   "tests": [
+    "security_test.py"
+   ],
    "view": "admin",
    "verify": "API-испытание",
+   "evidence": [
+    "security_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -23742,24 +23770,28 @@
    "priority": "P0",
    "title": "Пользователь получает только разрешённые ему объекты и проекты (серверная проекция)",
    "tt2": "ТТ-2 M14 §6.1, §7, критерий 12",
-   "status": "Дефект",
+   "status": "Подтверждено",
    "defect": "BUG-001",
    "api": [
-    "admin.perm"
+    "admin.perm",
+    "project.access"
    ],
    "tables": [
     "users",
     "projects",
     "settings"
    ],
-   "tests_planned": [
+   "tests": [
+    "e2e.js",
     "security_test.py"
    ],
    "verify": "Негативные API-испытания по каждой роли и двум проектам",
    "release": "v1.21.0",
    "kind": "system",
-   "evidence": [],
-   "tests": [],
+   "evidence": [
+    "security_test.py"
+   ],
+   "tests_planned": [],
    "note": ""
   },
   {
@@ -23769,24 +23801,31 @@
    "priority": "P0",
    "title": "Политика паролей, блокировка входа, сессии, безопасная рабочая конфигурация",
    "tt2": "ТТ-2 M14 §5.1–5.3, критерии 5–13",
-   "status": "Дефект",
+   "status": "Подтверждено",
    "defect": "BUG-004",
    "api": [
     "auth.password",
-    "admin.user.password"
+    "admin.user.password",
+    "admin.securityPolicy",
+    "admin.security",
+    "admin.sessions",
+    "admin.session.close"
    ],
    "tables": [
     "users",
     "sessions"
    ],
-   "tests_planned": [
+   "tests": [
+    "e2e.js",
     "security_test.py"
    ],
    "verify": "Конфигурационный аудит + испытания auth/session",
    "release": "v1.21.0",
    "kind": "system",
-   "evidence": [],
-   "tests": [],
+   "evidence": [
+    "security_test.py"
+   ],
+   "tests_planned": [],
    "note": ""
   },
   {
@@ -27877,18 +27916,28 @@
    "where": [
     [
      "sup-ip/server.py",
-     "def state(self, cur, me_id, user=None):"
+     "# --- Проекция по области доступа (ТТ-2 M14 §6.1, §7)"
     ],
     [
      "sup-ip/server.py",
-     "for kind, key in STATE_KEYS.items():"
+     "def scope_ctx(db, cur, user, raw=None):"
+    ],
+    [
+     "sup-ip/server.py",
+     "def project_access(pr, user, dept_of, subtree):"
+    ],
+    [
+     "sup-ip/static/index.html",
+     "if(tab==='acl'){"
     ]
    ],
    "fix": "Серверная проекция каждого набора по субъекту, роли, проекту и объекту до формирования ответа",
    "closure": "Негативные API-испытания для каждой роли и двух проектов",
    "test": "security_test.py",
-   "evidence": [],
-   "status": "Открыт"
+   "evidence": [
+    "security_test.py"
+   ],
+   "status": "Закрыт"
   },
   {
    "id": "BUG-002",
@@ -27900,18 +27949,24 @@
    "where": [
     [
      "sup-ip/server.py",
-     "def h_task_update(db, cur, u, p):"
+     "TASK_MANAGED_FIELDS"
     ],
     [
      "sup-ip/server.py",
-     "def task_data_validate(db, cur, p, existing=None):"
+     "ASSIGNEE_OUT_OF_PROJECT"
+    ],
+    [
+     "sup-ip/server.py",
+     "Циклическая иерархия задач запрещена"
     ]
    ],
    "fix": "Проверять исходный и каждый целевой объект до записи; отклонять операцию транзакционно",
    "closure": "Запрещённые переносы, переназначения и перепривязки отклоняются",
    "test": "security_test.py",
-   "evidence": [],
-   "status": "Открыт"
+   "evidence": [
+    "security_test.py"
+   ],
+   "status": "Закрыт"
   },
   {
    "id": "BUG-003",
@@ -27923,18 +27978,20 @@
    "where": [
     [
      "sup-ip/server.py",
-     "def h_time_create(db, cur, u, p):"
+     "def time_target_guard(db, cur, u, t, p):"
     ],
     [
      "sup-ip/server.py",
-     "def h_time_update(db, cur, u, p):"
+     "Нельзя списывать трудозатраты за другого пользователя"
     ]
    ],
    "fix": "Проверять пользователя, исполнителя, taskId, projectId, период и право операции",
    "closure": "Подмена taskId/projectId/пользователя блокируется",
    "test": "security_test.py",
-   "evidence": [],
-   "status": "Открыт"
+   "evidence": [
+    "security_test.py"
+   ],
+   "status": "Закрыт"
   },
   {
    "id": "BUG-004",
@@ -27946,22 +28003,32 @@
    "where": [
     [
      "sup-ip/server.py",
-     "if len(p[\"password\"]) < 4: raise RpcError(\"Пароль: минимум 4 символа\")"
+     "def check_password(pw, pol, login=None):"
     ],
     [
      "sup-ip/server.py",
-     "if len(p[\"new\"]) < 4: raise RpcError(\"Новый пароль: минимум 4 символа\")"
+     "def password_history(cur, user_id, new_pw, pol):"
     ],
     [
      "sup-ip/server.py",
-     "\"dsn\": \"host=127.0.0.1 port=5432 dbname=supip user=supip password=supip\""
+     "def security_check(cfg, db=None, profile=None):"
+    ],
+    [
+     "sup-ip/server.py",
+     "def session_close(cur, where, params=(), reason=\"logout\"):"
+    ],
+    [
+     "sup-ip/static/index.html",
+     "App.forcePass=function(){"
     ]
    ],
    "fix": "Разделить профили dev/demo/prod, политика паролей, запрет известных секретов в prod, контроль bind и HTTPS",
    "closure": "Скан конфигурации и запуск с небезопасными значениями отклоняются",
    "test": "security_test.py",
-   "evidence": [],
-   "status": "Открыт"
+   "evidence": [
+    "security_test.py"
+   ],
+   "status": "Закрыт"
   },
   {
    "id": "BUG-005",
@@ -28065,7 +28132,7 @@
     ],
     [
      "sup-ip/server.py",
-     "def dispatch(db, user, action, payload):"
+     "def dispatch(db, user, action, payload, token=None):"
     ]
    ],
    "fix": "Разделение чтения и записи, сокращение критических секций и полных снимков",
@@ -28769,10 +28836,10 @@
   },
   "M02": {
    "total": 62,
-   "done": 0,
+   "done": 2,
    "partial": 0,
-   "open": 60,
-   "defect": 2,
+   "open": 59,
+   "defect": 1,
    "absent": 0
   },
   "M03": {
@@ -28801,9 +28868,9 @@
   },
   "M06": {
    "total": 59,
-   "done": 0,
+   "done": 1,
    "partial": 0,
-   "open": 59,
+   "open": 58,
    "defect": 0,
    "absent": 0
   },
@@ -28865,10 +28932,10 @@
   },
   "M14": {
    "total": 34,
-   "done": 0,
+   "done": 6,
    "partial": 1,
-   "open": 28,
-   "defect": 4,
+   "open": 24,
+   "defect": 2,
    "absent": 1
   },
   "M15": {
@@ -28914,10 +28981,10 @@
  },
  "totals": {
   "requirements": 992,
-  "confirmed": 12,
+  "confirmed": 21,
   "acceptance_done": 1,
   "defects": 16,
-  "defects_open": 16,
-  "p0_open": 7
+  "defects_open": 12,
+  "p0_open": 3
  }
 }

@@ -324,6 +324,10 @@ def main():
     check("сводка: связаны с вопросами 2", S.get("linked") == 2, S)
 
     print("== I. Права ролей ==")
+    obs0 = Client(); obs0.login("zaytseva")
+    c, j = obs0.rpc("meeting.materials.list", {"id": mid})
+    check("наблюдатель вне состава совещания: материалы закрыты (403)", c == 403, c)
+    adm.rpc("meeting.participants.add", {"id": mid, "userId": "u8", "role": "Наблюдатель"})
     for login, role in (("volkova", "руководитель проектов"), ("novikov", "исполнитель"), ("zaytseva", "наблюдатель")):
         cli = Client(); cli.login(login)
         c, j = cli.rpc("meeting.materials.list", {"id": mid})

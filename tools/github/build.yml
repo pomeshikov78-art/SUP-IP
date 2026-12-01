@@ -70,6 +70,9 @@ jobs:
       - name: Испытания API
         working-directory: sup-ip
         run: python tests/api_test.py --base http://127.0.0.1:8000
+      - name: Испытания безопасности и области доступа (этап 1)
+        working-directory: sup-ip
+        run: python tests/security_test.py --base http://127.0.0.1:8000
       - name: Испытания выгрузки DOCX/XLSX/PDF
         working-directory: sup-ip
         run: python tests/export_test.py --base http://127.0.0.1:8000

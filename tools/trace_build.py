@@ -65,7 +65,9 @@ def evidence():
             txt = open(os.path.join(TESTS_DIR, fn), encoding="utf-8").read()
         except Exception:
             continue
-        for m in re.finditer(r"\b(?:TR|FIX):\s*([A-Za-z0-9\-,.\s]+)", txt):
+        # метки перечисляются в одной строке: перевод строки не входит в список,
+        # иначе метка TR: «съедает» следующую строку FIX: и дефекты не закрываются
+        for m in re.finditer(r"\b(?:TR|FIX):[ \t]*([A-Za-z0-9\-,. \t]+)", txt):
             for tok in re.split(r"[,\s]+", m.group(1).strip()):
                 tok = tok.strip().rstrip(".")
                 if re.match(r"^(?:AC|TP|ST|SYS|SEC|DATA|OPS|PERF|LOG|MTG|DASH|BUG|AT)-[A-Za-z0-9.\-]+$", tok):
