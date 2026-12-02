@@ -753,7 +753,7 @@ function can(mod, op, obj){
  return true;
 }
 function deny(mod, op, obj){
- toast('err','403 · Недостаточно прав','Операция «'+(OP_RU[op]||op)+'» недоступна для роли «'+(App.user?ROLES[App.user.role].name:'—')+'». Авторитетная проверка выполняется сервером; отказ фиксируется в журнале M15.');
+ toast('err','403 · Недостаточно прав','Операция «'+(OP_RU[op]||op)+'» недоступна для роли «'+(App.user?(App.user.roleName||ROLES[App.user.role].name):'—')+'». Авторитетная проверка выполняется сервером; отказ фиксируется в журнале M15.');
  return false;
 }
 function objLabel(mod){ return {portfolio:'Проект',tasks:'Задача',risks:'Риск',docs:'Документ',calcs:'Расчёт',time:'Трудозатраты',meetings:'Совещание',reports:'Отчёт',calendar:'Событие'}[mod]||'Объект'; }
@@ -938,7 +938,7 @@ function dh(code, title, badges){ return '<div class="dh"><div style="flex:1"><d
 const badge=(txt,c,bg)=>'<span class="badge" style="color:'+c+';background:'+bg+'"><span class="bd"></span>'+esc(txt)+'</span>';
 const stBadge=s=>{const x=TST[s]||PST[s]||TS_ST[s]||DOC_ST[s]||{c:'#64748b',bg:'#f1f5f9'};return badge(s,x.c,x.bg);};
 const prioChip=p=>'<span class="prio" style="color:'+(PRIO[p]||'#64748b')+'">▲ '+esc(p)+'</span>';
-const avatar=(u,cls)=>'<span class="avatar '+(cls||'')+'" style="background:'+u.color+'" title="'+esc(u.name)+' · '+esc(ROLES[u.role]?ROLES[u.role].name:'')+'">'+esc(initials(u.name))+'</span>';
+const avatar=(u,cls)=>'<span class="avatar '+(cls||'')+'" style="background:'+u.color+'" title="'+esc(u.name)+' · '+esc((u.roleName||(ROLES[u.role]?(u.roleName||ROLES[u.role].name):'')))+'">'+esc(initials(u.name))+'</span>';
 const progressBar=(v,cls)=>'<div class="prow"><div class="progress '+(cls||'')+'" style="flex:1"><i style="width:'+clamp(v,0,100)+'%"></i></div><b>'+Math.round(v)+'%</b></div>';
 const emptyBlock=(title,hint,icon)=>'<div class="empty">'+ic(icon||'search')+'<b>'+esc(title)+'</b><p>'+esc(hint||'')+'</p></div>';
 function overdueMark(t){ return taskOverdue(t)?'<span class="overdue">'+ic('alert')+'просрочка '+overDays(t)+' дн</span>':''; }
@@ -1108,7 +1108,7 @@ function renderLogin(){
   '<div class="login-right">'+
    '<h2>Вход в систему</h2><div class="hint">'+(SERVER.profile==='demo'?'Демо-учётки: пароль <b>demo</b>. Нажмите на карточку, чтобы подставить логин, или введите свой.':'Введите логин и пароль, выданные администратором.')+'</div>'+
    (SERVER.profile==='demo'?'<div class="user-grid">'+DEMO_ACCOUNTS.map(u=>
-    '<button class="user-pick'+(App.loginSel===u.login?' sel':'')+'" onclick="App.pickUser(\''+u.login+'\')">'+avatar(u)+'<span><span class="nm">'+esc(u.name)+'</span><br><span class="rl">'+esc(ROLES[u.role].name)+'</span></span></button>').join('')+'</div>':'')+
+    '<button class="user-pick'+(App.loginSel===u.login?' sel':'')+'" onclick="App.pickUser(\''+u.login+'\')">'+avatar(u)+'<span><span class="nm">'+esc(u.name)+'</span><br><span class="rl">'+esc((u.roleName||ROLES[u.role].name))+'</span></span></button>').join('')+'</div>':'')+
    '<div class="login-row"><input id="login-user" type="text" placeholder="Логин" value="'+esc(App.loginSel||'')+'" style="max-width:130px"><input id="login-pass" type="password" placeholder="Пароль" value="'+(SERVER.profile==='demo'?'demo':'')+'" onkeydown="if(event.key===\'Enter\')App.doLogin()"><button class="btn pri" onclick="App.doLogin()">'+ic('logout')+' Войти</button></div>'+
    '<div class="login-err" id="login-err"></div>'+
    '<div class="login-foot"><span>'+ic('shield')+' Права проверяются сервером на каждую операцию; входы и отказы — журнал SECURITY (M15)</span></div>'+
@@ -1129,7 +1129,7 @@ App.doLogin=async function(){
   DB=j.state; App.user=DB.users.find(u=>u.id===DB.me); App.lastSync=new Date(); App.loginSel=login;
   App.view=can('dash','view')?'dash':'portfolio';
   renderShell(); startPolling();
-  toast('ok','Добро пожаловать, '+App.user.name+'!','Роль: '+ROLES[App.user.role].name+' · доступные модули определены матрицей прав');
+  toast('ok','Добро пожаловать, '+App.user.name+'!','Роль: '+(App.user.roleName||ROLES[App.user.role].name)+' · доступные модули определены матрицей прав');
  }catch(e){ err.textContent='Сервер недоступен: '+e.message; }
 };
 App.logout=async function(){
@@ -1170,7 +1170,7 @@ function renderShell(){
    '<div class="searchbox">'+ic('search')+'<input id="gsearch" placeholder="Быстрый поиск: проекты, задачи, риски…" oninput="App.search(this.value)" onfocus="App.search(this.value)" autocomplete="off"><kbd>Ctrl K</kbd><div id="search-pop"></div></div>'+
    '<div class="sync" id="sync" title="Единое ядро на сервере: все клиенты работают с одной БД PostgreSQL"><span class="dot"></span><span>сервер · <span id="sync-time">'+(App.lastSync?fmtT(App.lastSync):fmtT(new Date()))+'</span></span></div>'+
    '<button class="iconbtn" onclick="App.notifs()" title="Уведомления">'+ic('bell')+'<span class="bdg" id="notif-bdg" style="display:none"></span></button>'+
-   '<div class="userchip" onclick="App.profile()">'+avatar(u)+'<span><span class="un">'+esc(u.name)+'</span><br><span class="ur">'+esc(ROLES[u.role].name)+'</span></span>'+ic('chevD')+'</div>'+
+   '<div class="userchip" onclick="App.profile()">'+avatar(u)+'<span><span class="un">'+esc(u.name)+'</span><br><span class="ur">'+esc((u.roleName||ROLES[u.role].name))+'</span></span>'+ic('chevD')+'</div>'+
   '</header>'+
   '<main class="main" id="main" onclick="App.closePopups(event)"><div class="view" id="view"></div></main>'+
  '</div>';
@@ -1237,7 +1237,7 @@ App.changePass=function(){
 App.profile=function(){
  const u=App.user;
  openModal(mh('Профиль пользователя','users')+
- '<div class="mb"><div class="flex mb14">'+avatar(u,'lg')+'<div><b style="font-size:15px">'+esc(u.name)+'</b><div class="mut small">'+esc(u.position)+'</div></div><span class="spacer"></span>'+badge(ROLES[u.role].name,ROLES[u.role].color,'#f1f5f9')+'</div>'+
+ '<div class="mb"><div class="flex mb14">'+avatar(u,'lg')+'<div><b style="font-size:15px">'+esc(u.name)+'</b><div class="mut small">'+esc(u.position)+'</div></div><span class="spacer"></span>'+badge((u.roleName||ROLES[u.role].name),ROLES[u.role].color,'#f1f5f9')+'</div>'+
  '<div class="stat-line"><span>Логин</span><b>'+esc(u.login)+'</b></div>'+
  '<div class="stat-line"><span>Доступные модули</span><b>'+MODULES.filter(m=>can(m.key,'view')).length+' из '+MODULES.length+'</b></div>'+
  '<div class="stat-line"><span>Норма времени</span><b>'+u.capacity+' ч/день</b></div>'+
@@ -1257,7 +1257,7 @@ function renderView(){
  const holder=$('#view'); if(!holder) return;
  const m=MOD[App.view];
  if(!can(App.view,'view')){
-  holder.innerHTML='<div class="card noaccess">'+ic('lock')+'<h3>403 · Доступ к модулю запрещён</h3><p>Роль «'+esc(ROLES[App.user.role].name)+'» не имеет права просмотра модуля '+m.code+' «'+m.name+'». Проверка выполнена ядром; событие записано в журнал.</p><button class="btn mt14" onclick="nav(\'dash\')">На главный дашборд</button></div>';
+  holder.innerHTML='<div class="card noaccess">'+ic('lock')+'<h3>403 · Доступ к модулю запрещён</h3><p>Роль «'+esc((App.user.roleName||ROLES[App.user.role].name))+'» не имеет права просмотра модуля '+m.code+' «'+m.name+'». Проверка выполнена ядром; событие записано в журнал.</p><button class="btn mt14" onclick="nav(\'dash\')">На главный дашборд</button></div>';
   return;
  }
  /* состояние загрузки (ТЗ: для каждого экрана определены состояния) */
@@ -1526,7 +1526,7 @@ function openProject(pid){
   (bl.length?'<div class="card"><div class="ch">'+ic('save')+'Базовый план от '+fmtD(dISO(new Date(p.baselineAt)))+'</div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Задача</th><th>Базовый финиш</th><th>Текущий финиш</th><th>Отклонение</th></tr></thead><tbody>'+bl.map(([tid,b])=>{const t=T_(tid);if(!t)return '';const dv=t.end?diffD(t.end,b.end):0;return '<tr onclick="openTask(\''+tid+'\')"><td>'+esc(t.title)+'</td><td>'+fmtD(b.end)+'</td><td>'+fmtD(t.end)+'</td><td>'+(dv>0?'<span class="overdue">+'+dv+' дн</span>':dv<0?'<span style="color:var(--ok);font-weight:700">'+dv+' дн</span>':'<span class="mut">0</span>')+'</td></tr>';}).join('')+'</tbody></table></div></div>':emptyBlock('Базовый план не сохранён','Утвердите план и сохраните снимок сроков','save'));
  }
  if(tab==='team'){
-  body='<div class="list-rows">'+p.team.map(uid_=>{const u=U(uid_);const ts=DB.tasks.filter(t=>t.projectId===pid&&t.assignee===uid_&&!DONE_ST.includes(t.status)&&t.status!=='Отменена');return '<div class="lr" style="cursor:default">'+avatar(u)+'<div class="lt"><b>'+esc(u.name)+'</b><small>'+esc(u.position)+' · '+ROLES[u.role].name+'</small></div><span class="chip">активных задач: '+ts.length+'</span><span class="chip">'+fmtN(sum(ts.map(t=>t.planHours)))+' ч план</span></div>';}).join('')+'</div>';
+  body='<div class="list-rows">'+p.team.map(uid_=>{const u=U(uid_);const ts=DB.tasks.filter(t=>t.projectId===pid&&t.assignee===uid_&&!DONE_ST.includes(t.status)&&t.status!=='Отменена');return '<div class="lr" style="cursor:default">'+avatar(u)+'<div class="lt"><b>'+esc(u.name)+'</b><small>'+esc(u.position)+' · '+(u.roleName||ROLES[u.role].name)+'</small></div><span class="chip">активных задач: '+ts.length+'</span><span class="chip">'+fmtN(sum(ts.map(t=>t.planHours)))+' ч план</span></div>';}).join('')+'</div>';
  }
  if(tab==='risks'){
   const rs=DB.risks.filter(r=>r.projectId===pid);
@@ -2086,7 +2086,7 @@ Views.resources=function(){
  '</div>'+
  '<div class="card mt14" id="res-directory"><div class="ch">'+ic('users')+'Справочник сотрудников<span class="r small mut">единый справочник: ФИО, должность, подразделение (ТЗ §2.7, M05 §3.5)</span></div><div class="cb">'+
   '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>ФИО</th><th>Должность</th><th>Подразделение</th><th>Роль в системе</th><th>Норма, ч/день</th><th>Состояние</th>'+(can('admin','edit')?'<th>Действия</th>':'')+'</tr></thead><tbody>'+
-  DB.users.map(u=>'<tr id="res-row-'+u.id+'"><td><div class="flex">'+avatar(u,'sm')+'<b class="small">'+esc(u.name)+'</b></div></td><td class="small">'+esc(u.position||'—')+'</td><td class="small">'+esc(u.department||'—')+'</td><td class="small">'+esc(ROLES[u.role]?ROLES[u.role].name:u.role)+'</td><td class="num small">'+(u.capacity||'—')+'</td><td class="small">'+(u.blocked?'заблокирован':'активен')+'</td>'+
+  DB.users.map(u=>'<tr id="res-row-'+u.id+'"><td><div class="flex">'+avatar(u,'sm')+'<b class="small">'+esc(u.name)+'</b></div></td><td class="small">'+esc(u.position||'—')+'</td><td class="small">'+esc(u.department||'—')+'</td><td class="small">'+esc(ROLES[u.role]?(u.roleName||ROLES[u.role].name):u.role)+'</td><td class="num small">'+(u.capacity||'—')+'</td><td class="small">'+(u.blocked?'заблокирован':'активен')+'</td>'+
    (can('admin','edit')?'<td><button class="btn sm res-edit" onclick="App.userProfile(\''+u.id+'\')">'+ic('edit')+'</button></td>':'')+'</tr>').join('')+
   '</tbody></table></div>'+
  '</div></div>';
@@ -2129,7 +2129,7 @@ App.resCard=function(uid_){
  const u=U(uid_);
  const ts=DB.tasks.filter(t=>t.assignee===uid_&&t.status!=='Отменена').sort((a,b)=>a.end<b.end?-1:1);
  const hours=sum(DB.time.filter(x=>x.userId===uid_&&x.status==='Утверждена').map(x=>x.hours));
- openDrawer(dh(ROLES[u.role].name,u.name,badge(u.position,'#475569','#f1f5f9'))+
+ openDrawer(dh((u.roleName||ROLES[u.role].name),u.name,badge(u.position,'#475569','#f1f5f9'))+
  '<div class="db">'+
   '<div class="stat-line"><span>Норма времени</span><b>'+(u.capacity||'—')+' ч/день</b></div>'+
   '<div class="stat-line"><span>Утверждённые трудозатраты (всего)</span><b>'+fmtN(hours)+' ч</b></div>'+
@@ -5937,7 +5937,7 @@ function meetRightsBlock(m){
    const assigned=(m.meetRoles||{})[id]||'';
    const over=(m.meetRights||{})[id];
    const isAdmin=u.role==='admin';
-   return '<tr class="nohover" id="mr-row-'+id+'"><td><b>'+esc(u.name)+'</b><div class="small mut">'+esc(ROLES[u.role]?ROLES[u.role].name:u.role)+
+   return '<tr class="nohover" id="mr-row-'+id+'"><td><b>'+esc(u.name)+'</b><div class="small mut">'+esc(ROLES[u.role]?(u.roleName||ROLES[u.role].name):u.role)+
     (id===m.chair?' · председатель':'')+(id===m.secretary?' · секретарь':'')+'</div></td>'+
     '<td><select id="mr-role-'+id+'" '+(may&&!isAdmin?'':'disabled')+' onchange="App.meetRoleSet(\''+m.id+'\',\''+id+'\',this.value)">'+
     '<option value=""'+(assigned?'':' selected')+'>по должности · '+MEET_ROLES8_RU[meetRoleOf(u,m)]+'</option>'+
@@ -6022,7 +6022,7 @@ Views.admin=function(){
  let body='';
  if(tab==='users'){
   body='<div class="card"><div class="ch">'+ic('users')+'Учётные записи ('+DB.users.length+' / 10 по ТЗ)'+(can('admin','create')?'<span class="r"><button class="btn sm pri" onclick="App.userModal()">'+ic('plus')+' Пользователь</button></span>':'')+'</div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Сотрудник</th><th>Логин</th><th>Роль</th><th>Норма, ч/д</th><th>Статус</th><th>Действия</th></tr></thead><tbody>'+
-  DB.users.map(u=>'<tr class="nohover"><td><div class="flex">'+avatar(u)+'<div><b>'+esc(u.name)+'</b><div class="sub">'+esc(u.position)+'</div></div></div></td><td class="small">'+esc(u.login)+'</td><td>'+(can('admin','edit')&&u.id!==App.user.id?sel('ur-'+u.id,Object.entries(ROLES).map(([k,v])=>[k,v.name]),u.role,'onchange="App.userRole(\''+u.id+'\',this.value)"'):badge(ROLES[u.role].name,ROLES[u.role].color,'#f1f5f9'))+'</td><td class="num">'+u.capacity+'</td><td>'+(u.blocked?badge('Заблокирована','#dc2626','#fee2e2'):badge('Активна','#16a34a','#dcfce7'))+'</td><td class="nowrap">'+
+  DB.users.map(u=>'<tr class="nohover"><td><div class="flex">'+avatar(u)+'<div><b>'+esc(u.name)+'</b><div class="sub">'+esc(u.position)+'</div></div></div></td><td class="small">'+esc(u.login)+'</td><td>'+(can('admin','edit')&&u.id!==App.user.id?sel('ur-'+u.id,Object.entries(ROLES).map(([k,v])=>[k,v.name]),u.role,'onchange="App.userRole(\''+u.id+'\',this.value)"'):badge((u.roleName||ROLES[u.role].name),ROLES[u.role].color,'#f1f5f9'))+'</td><td class="num">'+u.capacity+'</td><td>'+(u.blocked?badge('Заблокирована','#dc2626','#fee2e2'):badge('Активна','#16a34a','#dcfce7'))+'</td><td class="nowrap">'+
    (can('admin','edit')&&u.id!==App.user.id?'<button class="btn sm '+(u.blocked?'ok':'danger')+'" onclick="App.userBlock(\''+u.id+'\')">'+ic(u.blocked?'check':'lock')+' '+(u.blocked?'Разблокировать':'Блокировать')+'</button>':'<span class="small mut">'+(u.id===App.user.id?'текущая сессия':'')+'</span>')+'</td></tr>').join('')+
   '</tbody></table></div></div>'+
   '<div class="help-note mt14">'+ic('shield')+'<div>Политика безопасности: '+(SERVER.profile==='demo'?'пароль демо-учёток — <b>demo</b>; ':'пароли выдаёт администратор; в рабочем профиле минимум 12 символов, буквы и цифры; ')+ '3 неудачные попытки блокируют вход на 60 секунд; неактивная сессия завершается через '+DB.settings.sessionMin+' мин; все входы/выходы и отказы — категория SECURITY в M15.</div></div>';

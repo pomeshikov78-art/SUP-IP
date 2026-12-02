@@ -1,9 +1,9 @@
 {
  "app": "СУП-ИП",
- "version": "1.25.0",
+ "version": "1.26.0",
  "schema": 1,
  "baseline": {
-  "commit": "3c251256c4fba993ca9426c9b2c75412eec71f47",
+  "commit": "66f9ed7820c15baf98dbfd10b97df9ea0e8e55da",
   "source": "uploads/ТТ-2.docx",
   "criteria": 943
  },
@@ -23844,24 +23844,28 @@
    "priority": "P1",
    "title": "Пользовательские роли и назначение полномочий (ADM01…ADM10 — исходный набор)",
    "tt2": "ТТ-2 M14 §6.2, критерии 10–11",
-   "status": "Не реализовано",
+   "status": "Подтверждено",
    "defect": "BUG-014",
    "api": [
     "admin.user.role",
-    "admin.perm"
+    "admin.perm",
+    "admin.role.create",
+    "admin.role.list"
    ],
    "tables": [
     "users",
     "settings"
    ],
-   "tests_planned": [
-    "role_test.py"
+   "tests": [
+    "security_test.py"
    ],
    "verify": "CRUD ролей, матрица прав, испытания делегирования",
-   "release": "v1.25.0",
+   "release": "v1.26.0",
    "kind": "system",
-   "evidence": [],
-   "tests": [],
+   "evidence": [
+    "security_test.py"
+   ],
+   "tests_planned": [],
    "note": ""
   },
   {
@@ -28242,7 +28246,7 @@
    "priority": "P1",
    "component": "M14 / роли",
    "req": "SEC-04",
-   "release": "v1.25.0",
+   "release": "v1.26.0",
    "title": "Пять фиксированных ролей вместо расширяемой ролевой модели",
    "where": [
     [
@@ -28253,8 +28257,10 @@
    "fix": "CRUD пользовательских ролей, матрица полномочий, области доступа",
    "closure": "M14 критерии 10–11 и испытания делегирования",
    "test": "security_test.py",
-   "evidence": [],
-   "status": "Открыт"
+   "evidence": [
+    "security_test.py"
+   ],
+   "status": "Закрыт"
   },
   {
    "id": "BUG-015",
@@ -28946,11 +28952,11 @@
   },
   "M14": {
    "total": 34,
-   "done": 4,
+   "done": 5,
    "partial": 1,
    "open": 28,
    "defect": 0,
-   "absent": 1
+   "absent": 0
   },
   "M15": {
    "total": 29,
@@ -28995,10 +29001,10 @@
  },
  "totals": {
   "requirements": 992,
-  "confirmed": 22,
+  "confirmed": 23,
   "acceptance_done": 1,
   "defects": 16,
-  "defects_open": 4,
+  "defects_open": 3,
   "p0_open": 0
  }
 }

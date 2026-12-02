@@ -40,7 +40,7 @@ except ImportError:
     docgen = None
 
 APP_NAME = "СУП-ИП"
-VERSION = "1.25.0"
+VERSION = "1.26.0"
 BASE_DIR = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 STATIC_DIR = os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))), "static")
 MAX_USERS_ONLINE = 10
@@ -129,6 +129,33 @@ BASE_MEETPERMS = {
 }
 # Маппинг должностных ролей (5) на роль участия в совещаниях (8) — совместимость настроек (§7 план risk)
 MEET_ROLE_MAP = {"admin": "admin", "head": "head", "pm": "chairman", "exec": "participant", "observer": "viewer"}
+
+# ---------------- M14: расширяемая ролевая модель (этап 4, BUG-014) ----------------
+# Пользовательская роль наследует ПОВЕДЕНИЕ базовой роли (pm/exec/observer) — объектные проверки
+# и область доступа остаются прежними; матрица полномочий модулей настраивается независимо.
+# Привилегированные поведения (admin/head) пользовательским ролям не выдаются.
+CUSTOM_ROLE_BASES = ("pm", "exec", "observer")
+def custom_roles_of(db, cur):
+    return (db.settings(cur) or {}).get("customRoles", {}) or {}
+def role_perms_of(db, cur, user):
+    """Эффективная матрица полномочий модулей: пользовательская роль или базовая."""
+    s = db.settings(cur) or {}
+    cr = user.get("custom_role")
+    if cr and cr in s.get("customRoles", {}):
+        return s["customRoles"][cr].get("perms", {})
+    return s.get("perms", {}).get(user["role"], {})
+def role_label(db, cur, user):
+    cr = user.get("custom_role")
+    if cr:
+        c = custom_roles_of(db, cur).get(cr)
+        if c: return c["name"]
+    return ROLES.get(user["role"], user["role"])
+def resolve_role(db, cur, role_in):
+    """role_in → (базовое поведение, id пользовательской роли|None)."""
+    cr = custom_roles_of(db, cur)
+    if role_in in cr: return cr[role_in]["base"], role_in
+    if role_in in ROLES: return role_in, None
+    raise RpcError("Неизвестная роль")
 
 def meet_perms_of(db, cur):
     """Настройки прав M16 с backward-compatible миграцией из отсутствующих/общей матрицы.
@@ -391,7 +418,8 @@ CREATE TABLE IF NOT EXISTS users(
   position TEXT NOT NULL DEFAULT '', capacity INT NOT NULL DEFAULT 8, color TEXT NOT NULL DEFAULT '#2563eb',
   blocked BOOLEAN NOT NULL DEFAULT FALSE, pass_salt TEXT NOT NULL, pass_hash TEXT NOT NULL,
   failed INT NOT NULL DEFAULT 0, lock_until BIGINT NOT NULL DEFAULT 0, absences JSONB NOT NULL DEFAULT '[]',
-  department TEXT NOT NULL DEFAULT '', access_scope TEXT NOT NULL DEFAULT 'assigned', access_projects JSONB NOT NULL DEFAULT '[]');
+  department TEXT NOT NULL DEFAULT '', access_scope TEXT NOT NULL DEFAULT 'assigned', access_projects JSONB NOT NULL DEFAULT '[]',
+  custom_role TEXT);
 CREATE TABLE IF NOT EXISTS sessions(
   token TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   created BIGINT NOT NULL, last_seen BIGINT NOT NULL);
@@ -719,7 +747,7 @@ class DB:
             changed = {}
             for e in entries: changed.update(e["entities"])
         perms = self.settings(cur)["perms"]
-        role_perms = perms.get(user["role"], {})
+        role_perms = role_perms_of(self, cur, user)
         policy = access_policy(self, cur, user)
         changed_out, removed_out = {}, {}
         for (kind, id_), deleted in changed.items():
@@ -752,11 +780,14 @@ class DB:
         users = []
         for x in self.users_public(cur):
             public = {k:x[k] for k in ("id","name","role","position","department","color")}
+            public["customRole"] = x.get("customRole"); public["roleName"] = x.get("roleName")
             if full_directory or x["id"] == me_id:
                 public.update(login=x["login"], capacity=x["capacity"], blocked=x["blocked"], absences=x["absences"], accessProjects=x.get("accessProjects", []))
             users.append(public)
         s["users"] = users
         s["access"] = {"scope": policy["scope"], "projects": sorted(policy["projects"]) if policy["projects"] is not None else None}
+        s["roles"] = {**{k: {"name": v} for k, v in ROLES.items()},
+                      **{k: {"name": c["name"], "base": c["base"]} for k, c in custom_roles_of(self, cur).items()}}
         cur.execute("SELECT id,ts,cat,level,user_id,module,action,obj,obj_id,details FROM events ORDER BY ts DESC, id DESC LIMIT 800")
         events = []
         for r in cur.fetchall():
@@ -878,8 +909,15 @@ class DB:
                     self._state_cache.popitem(last=False)
             return RawJSON(raw)
     def users_public(self, cur):
-        cur.execute("SELECT id,login,name,role,position,department,capacity,color,blocked,absences,access_scope, access_projects FROM users ORDER BY id")
-        return [dict(r, accessScope=r["access_scope"], accessProjects=r["access_projects"]) for r in cur.fetchall()]
+        cur.execute("SELECT id,login,name,role,custom_role,position,department,capacity,color,blocked,absences,access_scope, access_projects FROM users ORDER BY id")
+        rows = cur.fetchall()
+        crs = custom_roles_of(self, cur)
+        out = []
+        for r in rows:
+            d = dict(r, accessScope=r["access_scope"], accessProjects=r["access_projects"], customRole=r["custom_role"])
+            d["roleName"] = crs[r["custom_role"]]["name"] if r["custom_role"] in crs else ROLES.get(r["role"], r["role"])
+            out.append(d)
+        return out
     def state(self, cur, me_id, user=None, rev=None):
         if user is None:
             cur.execute("SELECT * FROM users WHERE id=%s", (me_id,))
@@ -891,7 +929,7 @@ class DB:
              "server": {"name": APP_NAME, "version": VERSION, "db": "PostgreSQL", "profile": RUN_PROFILE}}
         policy = access_policy(self, cur, user)
         perms = self.settings(cur)["perms"]
-        role_perms = perms.get(user["role"], {})
+        role_perms = role_perms_of(self, cur, user)
         visible = {}
         allrows = self._state_rows(cur, rev)
         for kind, key in STATE_KEYS.items():
@@ -907,11 +945,14 @@ class DB:
         users = []
         for x in self.users_public(cur):
             public = {k:x[k] for k in ("id","name","role","position","department","color")}
+            public["customRole"] = x.get("customRole"); public["roleName"] = x.get("roleName")
             if full_directory or x["id"] == me_id:
                 public.update(login=x["login"], capacity=x["capacity"], blocked=x["blocked"], absences=x["absences"], accessProjects=x.get("accessProjects", []))
             users.append(public)
         s["users"] = users
         s["access"] = {"scope": policy["scope"], "projects": sorted(policy["projects"]) if policy["projects"] is not None else None}
+        s["roles"] = {**{k: {"name": v} for k, v in ROLES.items()},
+                      **{k: {"name": c["name"], "base": c["base"]} for k, c in custom_roles_of(self, cur).items()}}
         cur.execute("SELECT id,ts,cat,level,user_id,module,action,obj,obj_id,details FROM events ORDER BY ts DESC, id DESC LIMIT 800")
         events = []
         for r in cur.fetchall():
@@ -1313,8 +1354,8 @@ def object_visible(db, cur, user, kind, obj, policy=None):
     return project_visible(db, cur, user, obj.get("projectId"), a)
 
 def can(db, cur, user, mod, op, obj=None):
-    perms = db.settings(cur)["perms"]
-    if op not in perms.get(user["role"], {}).get(mod, []): return False
+    perms = role_perms_of(db, cur, user)
+    if op not in perms.get(mod, []): return False
     role = user["role"]
     # Архивный проект доступен для просмотра/выгрузки и архивных операций, но не для рабочих изменений.
     if op not in ("view", "export", "delete") and obj:
@@ -5523,11 +5564,67 @@ def h_resource_update(db, cur, u, p):
     return True, msg("Параметры ресурса сохранены", "Матрица загрузки пересчитана")
 
 # ---------------- M14: администрирование ----------------
+@reg("admin.role.list")
+def h_role_list(db, cur, u, p):
+    guard(db, cur, u, "admin", "view")
+    crs = custom_roles_of(db, cur)
+    cur.execute("SELECT custom_role, COUNT(*) AS n FROM users WHERE custom_role IS NOT NULL GROUP BY custom_role")
+    used = {r["custom_role"]: r["n"] for r in cur.fetchall()}
+    builtin = [{"id": k, "name": v, "base": k, "builtin": True, "users": 0} for k, v in ROLES.items()]
+    custom = [{"id": k, "name": c["name"], "base": c["base"], "builtin": False,
+               "perms": c.get("perms", {}), "users": used.get(k, 0)} for k, c in crs.items()]
+    return {"builtin": builtin, "custom": custom, "bases": [{"id": b, "name": ROLES[b]} for b in CUSTOM_ROLE_BASES]}, None
+
+@reg("admin.role.create")
+def h_role_create(db, cur, u, p):
+    guard(db, cur, u, "admin", "create")
+    name = api_str(p, "name", required=True, maxlen=100, label="Наименование роли").strip()
+    base = p.get("base")
+    if base not in CUSTOM_ROLE_BASES: raise RpcError("Базовая роль должна быть одной из: %s" % ", ".join(CUSTOM_ROLE_BASES))
+    if not name: raise RpcError("Наименование роли обязательно")
+    s = db.settings(cur)
+    crs = s.setdefault("customRoles", {})
+    if any(c["name"].lower() == name.lower() for c in crs.values()) or name.lower() in (v.lower() for v in ROLES.values()):
+        raise RpcError("Роль с таким наименованием уже существует")
+    rid = uid("role")
+    crs[rid] = {"name": name, "base": base, "perms": {m: list(BASE_PERMS[base].get(m, [])) for m in MODULES}}
+    db.save_settings(cur, s)
+    db.audit(cur, "SECURITY", "info", u["id"], "admin", "Создана пользовательская роль", "Роль", rid, {"name": name, "base": base})
+    return {"id": rid, "name": name, "base": base}, msg("Роль создана", name + " · поведение: " + ROLES[base])
+
+@reg("admin.role.update")
+def h_role_update(db, cur, u, p):
+    guard(db, cur, u, "admin", "edit")
+    rid = api_str(p, "id", required=True, label="Роль")
+    s = db.settings(cur); crs = s.get("customRoles", {})
+    if rid not in crs: raise RpcError("Пользовательская роль не найдена", "Роль", 404, "NOT_FOUND")
+    name = api_str(p, "name", default=crs[rid]["name"], maxlen=100, label="Наименование роли").strip()
+    if not name: raise RpcError("Наименование роли обязательно")
+    if any(k != rid and c["name"].lower() == name.lower() for k, c in crs.items()):
+        raise RpcError("Роль с таким наименованием уже существует")
+    crs[rid]["name"] = name
+    db.save_settings(cur, s)
+    db.audit(cur, "SECURITY", "info", u["id"], "admin", "Переименована пользовательская роль", "Роль", rid, {"name": name})
+    return {"id": rid, "name": name}, msg("Роль переименована", name)
+
+@reg("admin.role.delete")
+def h_role_delete(db, cur, u, p):
+    guard(db, cur, u, "admin", "delete")
+    rid = api_str(p, "id", required=True, label="Роль")
+    s = db.settings(cur); crs = s.get("customRoles", {})
+    if rid not in crs: raise RpcError("Пользовательская роль не найдена", "Роль", 404, "NOT_FOUND")
+    cur.execute("SELECT COUNT(*) AS n FROM users WHERE custom_role=%s", (rid,))
+    if cur.fetchone()["n"]: raise RpcError("Роль назначена пользователям — сначала измените их роль")
+    name = crs.pop(rid)["name"]
+    db.save_settings(cur, s)
+    db.audit(cur, "SECURITY", "warning", u["id"], "admin", "Удалена пользовательская роль", "Роль", rid, {"name": name})
+    return True, msg("Роль удалена", name)
+
 @reg("admin.user.create")
 def h_user_create(db, cur, u, p):
     guard(db, cur, u, "admin", "create")
     req(p, "name", "login", "role")
-    if p["role"] not in ROLES: raise RpcError("Неизвестная роль")
+    base, custom = resolve_role(db, cur, p["role"])
     cur.execute("SELECT COUNT(*) AS n FROM users")
     if cur.fetchone()["n"] >= MAX_USERS_ONLINE: raise RpcError("Лимит 10 пользователей (ограничение лицензии по ТЗ)")
     cur.execute("SELECT 1 FROM users WHERE login=%s", (p["login"].strip().lower(),))
@@ -5538,8 +5635,8 @@ def h_user_create(db, cur, u, p):
     salt, h = pass_hash(password)
     access_projects = validate_access_projects(db, cur, p.get("accessProjects") or [])
     id_ = uid("u")
-    cur.execute("INSERT INTO users(id,login,name,role,position,department,capacity,color,pass_salt,pass_hash,access_projects) VALUES(%s,%s,%s,%s,%s,%s,8,%s,%s,%s,%s)",
-                (id_, p["login"].strip().lower(), p["name"].strip()[:100], p["role"], p.get("position", "Инженер")[:100],
+    cur.execute("INSERT INTO users(id,login,name,role,custom_role,position,department,capacity,color,pass_salt,pass_hash,access_projects) VALUES(%s,%s,%s,%s,%s,%s,%s,8,%s,%s,%s,%s)",
+                (id_, p["login"].strip().lower(), p["name"].strip()[:100], base, custom, p.get("position", "Инженер")[:100],
                  (p.get("department") or "Инженерное подразделение")[:100],
                  colors[secrets.randbelow(len(colors))], salt, h, psycopg2.extras.Json(access_projects)))
     db.audit(cur, "SECURITY", "info", u["id"], "admin", "Создана учётная запись", "Пользователь", id_, {"login": p["login"], "role": p["role"]})
@@ -5549,12 +5646,13 @@ def h_user_create(db, cur, u, p):
 def h_user_role(db, cur, u, p):
     guard(db, cur, u, "admin", "edit")
     if p["id"] == u["id"]: raise RpcError("Нельзя менять роль собственной учётной записи")
-    if p["role"] not in ROLES: raise RpcError("Неизвестная роль")
-    cur.execute("UPDATE users SET role=%s WHERE id=%s RETURNING id", (p["role"], p["id"]))
+    base, custom = resolve_role(db, cur, p["role"])
+    cur.execute("UPDATE users SET role=%s, custom_role=%s WHERE id=%s RETURNING id", (base, custom, p["id"]))
     if not cur.fetchone(): raise RpcError("Пользователь не найден", "Пользователь", 404, "NOT_FOUND")
     cur.execute("DELETE FROM sessions WHERE user_id=%s", (p["id"],))
-    db.audit(cur, "SECURITY", "warning", u["id"], "admin", "Изменена роль пользователя", "Пользователь", p["id"], {"role": p["role"]})
-    return True, msg("Роль изменена: " + ROLES[p["role"]])
+    label = custom_roles_of(db, cur)[custom]["name"] if custom else ROLES[base]
+    db.audit(cur, "SECURITY", "warning", u["id"], "admin", "Изменена роль пользователя", "Пользователь", p["id"], {"role": p["role"], "base": base})
+    return True, msg("Роль изменена: " + label)
 
 @reg("admin.user.block")
 def h_user_block(db, cur, u, p):
@@ -5598,6 +5696,19 @@ def h_auth_password(db, cur, u, p):
 def h_admin_perm(db, cur, u, p):
     guard(db, cur, u, "admin", "edit")
     role, mod, op, on = p["role"], p["module"], p["op"], bool(p["on"])
+    crs = custom_roles_of(db, cur)
+    if role in crs:
+        if mod not in MODULES or op not in OPS: raise RpcError("Некорректные параметры")
+        s = db.settings(cur)
+        cperms = s["customRoles"][role].setdefault("perms", {})
+        cur_set = set(cperms.get(mod, []))
+        cur_set.add(op) if on else cur_set.discard(op)
+        if cur_set & {"create", "edit", "approve"}: cur_set.add("view")
+        cperms[mod] = sorted(cur_set, key=OPS.index)
+        db.save_settings(cur, s)
+        db.audit(cur, "SECURITY", "info", u["id"], "admin", "Изменены права пользовательской роли", "Роль", role,
+                 {"module": mod, "op": op, "on": on})
+        return True, msg("Права роли обновлены", crs[role]["name"] + " · " + MODULES[mod])
     if role == "admin": raise RpcError("Роль Администратор неизменяема")
     if role not in ROLES or mod not in MODULES or op not in OPS: raise RpcError("Некорректные параметры")
     s = db.settings(cur)
@@ -9234,7 +9345,7 @@ def notification_worker(db, period=30):
 # Этап 3 (BUG-009): чтения не берут глобальную блокировку записи и не увеличивают ревизию.
 # Список явный: обработчик считается чтением, только если он не меняет данные и не пишет аудит.
 READ_ACTIONS = {
-    "gantt.impact", "gantt.critical", "meeting.rights.get", "meeting.series.list", "directive.list", "directive.card",
+    "gantt.impact", "gantt.critical", "admin.role.list", "meeting.rights.get", "meeting.series.list", "directive.list", "directive.card",
     "directive.control", "directive.escalation.get", "directive.reportKinds", "admin.meetperm.get",
     "admin.logs", "template.list", "template.get", "template.preview", "meeting.protocol.draft.get",
     "meeting.protocol.preview", "meeting.materials.list", "meeting.run.state", "meeting.decisions.list",
@@ -9528,7 +9639,10 @@ def session_user(db, token):
             if now_ms() - r["last_seen"] > idle_min * 60_000 or r["blocked"]:
                 cur.execute("DELETE FROM sessions WHERE token=%s", (token,)); conn.commit(); return None
             cur.execute("UPDATE sessions SET last_seen=%s WHERE token=%s", (now_ms(), token)); conn.commit()
-            return {k: r[k] for k in ("id","login","name","role","position","capacity","color","blocked","absences")}
+            u = {k: r[k] for k in ("id","login","name","role","custom_role","position","capacity","color","blocked","absences")}
+            crs = custom_roles_of(db, cur)
+            u["roleName"] = crs[u["custom_role"]]["name"] if u.get("custom_role") in crs else ROLES.get(u["role"], u["role"])
+            return u
     finally:
         db.put(conn)
 
@@ -10513,7 +10627,7 @@ def main():
 
 # ================= Установка и настройка через EXE (ТЗ §7) =================
 CONFIG_PATH = os.path.join(BASE_DIR, "supip.ini")
-SCHEMA_VERSION = 12   # 2 — уведомления (v1.4.0), 3 — маршрут протокола (v1.5.0), 4 — поручения (v1.6.0), 5 — планирование совещаний (v1.10.0), 6 — участники совещания (v1.13.0), 7 — шаблоны протокола (v1.14.0), 8 — ход проведения (v1.15.0), 9 — права участия M16 (v1.17.0)
+SCHEMA_VERSION = 13   # 2 — уведомления (v1.4.0), 3 — маршрут протокола (v1.5.0), 4 — поручения (v1.6.0), 5 — планирование совещаний (v1.10.0), 6 — участники совещания (v1.13.0), 7 — шаблоны протокола (v1.14.0), 8 — ход проведения (v1.15.0), 9 — права участия M16 (v1.17.0)
 MIGRATIONS = {   # {версия: [SQL, ...]} — применяется по порядку при старте/обновлении
     2: [  # v1.4.0: центр уведомлений и напоминаний
         """CREATE TABLE IF NOT EXISTS notifications(
@@ -10597,6 +10711,9 @@ MIGRATIONS = {   # {версия: [SQL, ...]} — применяется по п
         "ALTER TABLE reports ADD COLUMN IF NOT EXISTS revision BIGINT NOT NULL DEFAULT 1",
         # Отбор поручений в SQL (PERF-01): реестры/отчёты M13/M15 не сканируют все задачи.
         "CREATE INDEX IF NOT EXISTS ix_tasks_directive ON tasks(code) WHERE type='directive'",
+    ],
+    13: [  # v1.26.0: расширяемая ролевая модель M14 (BUG-014) — пользовательские роли
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS custom_role TEXT",
     ],
 }
 
