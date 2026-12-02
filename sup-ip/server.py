@@ -40,7 +40,7 @@ except ImportError:
     docgen = None
 
 APP_NAME = "СУП-ИП"
-VERSION = "1.24.0"
+VERSION = "1.25.0"
 BASE_DIR = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 STATIC_DIR = os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))), "static")
 MAX_USERS_ONLINE = 10
@@ -1510,6 +1510,106 @@ def h_proj_unarchive(db, cur, u, p):
              {"code": pr["code"], "from": before, "to": to, "event": "PROJECT_UNARCHIVED"})
     return pr, msg("Проект возвращён из архива", pr["code"] + " · статус «%s»" % to)
 
+# ---------------- M02/M04: граф зависимостей и иерархия (этап 4, BUG-008) ----------------
+DEP_TYPES = ("FS", "SS", "FF", "SF")
+MAX_LAG = 365
+MAX_WBS_DEPTH = 20
+
+def normalize_deps(deps):
+    """Приводит зависимости к {id, type∈FS/SS/FF/SF, lag∈[-365,365]}; без дублей."""
+    if not isinstance(deps, list): raise RpcError("Зависимости должны быть списком", "Запрос", 400, "VALIDATION")
+    if len(deps) > 500: raise RpcError("Слишком много зависимостей (максимум 500)", "Запрос", 400, "VALIDATION")
+    out, seen = [], set()
+    for d in deps:
+        if not isinstance(d, dict): raise RpcError("Зависимость должна быть объектом {id, type, lag}", "Запрос", 400, "VALIDATION")
+        did = d.get("id")
+        if not isinstance(did, str) or not did: raise RpcError("Зависимость: не указан идентификатор задачи", "Запрос", 400, "VALIDATION")
+        if did in seen: raise RpcError("Зависимость %s указана дважды" % did, "Запрос", 400, "VALIDATION")
+        seen.add(did)
+        typ = d.get("type", "FS")
+        if typ not in DEP_TYPES: raise RpcError("Тип связи должен быть одним из FS/SS/FF/SF", "Запрос", 400, "VALIDATION")
+        lag = api_int(d, "lag", default=0, lo=-MAX_LAG, hi=MAX_LAG, label="Лаг, дней")
+        out.append({"id": did, "type": typ, "lag": lag})
+    return out
+
+def project_graph(db, cur, project_id):
+    cur.execute("SELECT id, deps, parent FROM tasks WHERE project_id=%s", (project_id,))
+    rows = cur.fetchall()
+    dep = {r["id"]: [d["id"] for d in (r["deps"] or []) if isinstance(d, dict) and d.get("id")] for r in rows}
+    par = {r["id"]: r["parent"] for r in rows}
+    return dep, par
+
+def check_dep_cycle(dep, task_id, new_deps):
+    """DAG-валидация: proposed-зависимость не должна создавать цикл (итеративный DFS)."""
+    g = dict(dep); nid = task_id or "__new__"
+    g[nid] = [d["id"] for d in new_deps]
+    WHITE, GREY, BLACK = 0, 1, 2
+    color = {k: WHITE for k in g}
+    for start in g:
+        if color[start] != WHITE: continue
+        color[start] = GREY
+        stack = [(start, iter(g.get(start, [])))]
+        while stack:
+            node, it = stack[-1]; advanced = False
+            for nb in it:
+                if nb not in g: continue
+                if color[nb] == GREY:
+                    raise RpcError("Циклическая зависимость задач недопустима (граф должен быть DAG, ТЗ M02/M04)",
+                                   "Цикл в графе зависимостей", 400, "CYCLE")
+                if color[nb] == WHITE:
+                    color[nb] = GREY; stack.append((nb, iter(g.get(nb, [])))); advanced = True; break
+            if not advanced:
+                color[node] = BLACK; stack.pop()
+
+def check_parent_cycle(par, task_id, new_parent):
+    """WBS-валидация: родительская цепочка без циклов и с ограничением глубины."""
+    p = dict(par); nid = task_id or "__new__"
+    p[nid] = new_parent
+    seen = set(); node = nid; depth = 0
+    while node:
+        if node in seen:
+            raise RpcError("Циклическая иерархия задач (WBS) недопустима", "Цикл в иерархии задач", 400, "CYCLE")
+        seen.add(node); depth += 1
+        if depth > MAX_WBS_DEPTH:
+            raise RpcError("Превышена максимальная глубина иерархии задач (%d уровней)" % MAX_WBS_DEPTH, "Иерархия задач", 400, "VALIDATION")
+        node = p.get(node)
+
+def gantt_critical_path(db, cur, project_id):
+    """Критический путь (CPM, связи FS с лагом): самый длинный путь в DAG по длительности."""
+    cur.execute('SELECT id, code, title, start, "end", deps FROM tasks WHERE project_id=%s', (project_id,))
+    rows = cur.fetchall()
+    tasks = {r["id"]: r for r in rows}
+    if not tasks: return {"path": [], "critical": [], "durationDays": 0, "tasks": []}
+    dur = {i: (diffD(r["end"], r["start"]) + 1 if r["start"] and r["end"] else 0) for i, r in tasks.items()}
+    preds = {i: [d for d in (r["deps"] or []) if isinstance(d, dict) and d.get("id") in tasks] for i, r in tasks.items()}
+    indeg = {i: 0 for i in tasks}; succ = {i: [] for i in tasks}
+    for i, ds in preds.items():
+        for d in ds:
+            succ[d["id"]].append(i); indeg[i] += 1
+    q = collections.deque([i for i in tasks if indeg[i] == 0]); order = []
+    while q:
+        n = q.popleft(); order.append(n)
+        for m in succ[n]:
+            indeg[m] -= 1
+            if indeg[m] == 0: q.append(m)
+    if len(order) != len(tasks):
+        raise RpcError("Граф зависимостей содержит цикл — критический путь не рассчитывается", "Цикл в графе", 400, "CYCLE")
+    ef = {}; pred_best = {}
+    for n in order:
+        best = 0; bp = None
+        for d in preds[n]:
+            cand = ef.get(d["id"], 0) + ((d.get("lag") or 0) if d.get("type", "FS") == "FS" else 0)
+            if cand > best: best = cand; bp = d["id"]
+        ef[n] = best + dur[n]; pred_best[n] = bp
+    end_node = max(tasks, key=lambda i: ef[i])
+    path = []; n = end_node
+    while n is not None:
+        path.append(n); n = pred_best[n]
+    path.reverse()
+    return {"path": path, "critical": path, "durationDays": ef[end_node],
+            "tasks": [{"id": i, "code": tasks[i]["code"], "title": tasks[i]["title"],
+                       "durationDays": dur[i], "earlyFinish": ef[i]} for i in path]}
+
 # ---------------- M02: задачи ----------------
 def task_data_validate(db, cur, p, existing=None, user=None):
     req(p, "title", "projectId", "start", "end", "assignee", "priority")
@@ -1526,19 +1626,21 @@ def task_data_validate(db, cur, p, existing=None, user=None):
                 raise PermError("tasks", "edit", user["role"])
     cur.execute("SELECT id FROM users WHERE id=%s AND NOT blocked", (p["assignee"],))
     if not cur.fetchone(): raise RpcError("Исполнитель не найден или заблокирован")
+    dep_graph, par_graph = project_graph(db, cur, pr["id"])
     parent = p.get("parent")
     if parent:
         pt = get_req(db, cur, "task", parent)
         if pt["projectId"] != pr["id"]: raise RpcError("Родительская задача должна принадлежать тому же проекту")
         if existing and parent == existing["id"]: raise RpcError("Задача не может быть своим родителем")
         if user: guard(db, cur, user, "tasks", "view", pt)
-    deps = p.get("deps", [])
-    if not isinstance(deps, list): raise RpcError("Зависимости должны быть списком")
+        check_parent_cycle(par_graph, existing["id"] if existing else None, parent)
+    deps = normalize_deps(p.get("deps", []))
     for d in deps:
         dt = get_req(db, cur, "task", d["id"])
         if dt["projectId"] != p["projectId"]: raise RpcError("Зависимость должна ссылаться на задачу того же проекта")
         if existing and d["id"] == existing["id"]: raise RpcError("Задача не может зависеть от самой себя")
         if user: guard(db, cur, user, "tasks", "view", dt)
+    check_dep_cycle(dep_graph, existing["id"] if existing else None, deps)
     return dict(title=p["title"].strip()[:300], projectId=p["projectId"], type=typ, assignee=p["assignee"],
                 priority=p["priority"], start=p["start"], end=end,
                 planHours=0 if typ == "milestone" else api_int(p,"planHours",default=0,lo=0,hi=1_000_000,label="Плановые часы"),
@@ -1680,10 +1782,11 @@ def gantt_affected(db, cur, t, delta):
         for d in x["deps"]:
             if d["id"] != t["id"]: continue
             viol = False
-            if d["type"] == "FS": viol = diffD(addWk(new_end, 1 + (d.get("lag") or 0)), x["start"]) > 0
-            elif d["type"] == "SS": viol = diffD(new_start, x["start"]) > 0
-            elif d["type"] == "FF": viol = diffD(new_end, x["end"]) > 0
-            elif d["type"] == "SF": viol = diffD(new_start, x["end"]) > 0
+            lag = d.get("lag") or 0
+            if d["type"] == "FS": viol = diffD(addWk(new_end, 1 + lag), x["start"]) > 0
+            elif d["type"] == "SS": viol = diffD(new_start, x["start"]) + lag > 0
+            elif d["type"] == "FF": viol = diffD(new_end, x["end"]) + lag > 0
+            elif d["type"] == "SF": viol = diffD(new_start, x["end"]) + lag > 0
             if viol: out.append({"taskId": x["id"], "dep": d})
     return out
 
@@ -1696,6 +1799,12 @@ def h_gantt_impact(db, cur, u, p):
     aff = gantt_affected(db, cur, t, delta)
     return {"affected": aff, "newStart": dISO(parseD(t["start"]) + datetime.timedelta(days=delta)),
             "newEnd": dISO(parseD(t["end"]) + datetime.timedelta(days=delta))}, None
+
+@reg("gantt.critical")
+def h_gantt_critical(db, cur, u, p):
+    pr = get_req(db, cur, "project", api_str(p, "projectId", required=True, label="Проект"))
+    guard(db, cur, u, "gantt", "view", pr)
+    return gantt_critical_path(db, cur, pr["id"]), None
 
 @reg("gantt.shift")
 def h_gantt_shift(db, cur, u, p):
@@ -1728,6 +1837,7 @@ def h_gantt_shift(db, cur, u, p):
                     if d["type"] == "FS": need = diffD(addWk(ct["end"], 1 + lag), x["start"])
                     elif d["type"] == "SS": need = diffD(ct["start"], x["start"]) + lag
                     elif d["type"] == "FF": need = diffD(ct["end"], x["end"]) + lag
+                    elif d["type"] == "SF": need = diffD(ct["start"], x["end"]) + lag
                     if need > 0:
                         shift(x, need); seen.add(x["id"]); queue.append(x["id"])
     db.audit(cur, "BUSINESS", "warning", u["id"], "gantt", "Сроки изменены на диаграмме Ганта", "Задача", t["id"],
@@ -9124,7 +9234,7 @@ def notification_worker(db, period=30):
 # Этап 3 (BUG-009): чтения не берут глобальную блокировку записи и не увеличивают ревизию.
 # Список явный: обработчик считается чтением, только если он не меняет данные и не пишет аудит.
 READ_ACTIONS = {
-    "gantt.impact", "meeting.rights.get", "meeting.series.list", "directive.list", "directive.card",
+    "gantt.impact", "gantt.critical", "meeting.rights.get", "meeting.series.list", "directive.list", "directive.card",
     "directive.control", "directive.escalation.get", "directive.reportKinds", "admin.meetperm.get",
     "admin.logs", "template.list", "template.get", "template.preview", "meeting.protocol.draft.get",
     "meeting.protocol.preview", "meeting.materials.list", "meeting.run.state", "meeting.decisions.list",

@@ -143,6 +143,9 @@ jobs:
         env:
           SUPIP_DSN: host=127.0.0.1 port=5432 dbname=supip user=supip password=supip
         run: python tests/cache_test.py
+      - name: Испытания графа зависимостей и иерархии (этап 4, BUG-008)
+        working-directory: sup-ip
+        run: python tests/graph_test.py --base http://127.0.0.1:8000
       - name: Испытания дельта-синхронизации (этап 4, PERF-01)
         working-directory: sup-ip
         run: python tests/delta_test.py --base http://127.0.0.1:8000

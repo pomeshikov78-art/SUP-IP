@@ -1,9 +1,9 @@
 {
  "app": "СУП-ИП",
- "version": "1.24.0",
+ "version": "1.25.0",
  "schema": 1,
  "baseline": {
-  "commit": "a7cf2ce5e25096754b430fd83b61eba06e8b6b29",
+  "commit": "3c251256c4fba993ca9426c9b2c75412eec71f47",
   "source": "uploads/ТТ-2.docx",
   "criteria": 943
  },
@@ -2200,23 +2200,26 @@
    "priority": "P1",
    "title": "Связи проектов, задач, зависимостей и подчинённости не нарушаются (DAG и WBS)",
    "tt2": "ТТ-2 M02 §1.5–1.8, M04 §1.6",
-   "status": "Дефект",
+   "status": "Подтверждено",
    "defect": "BUG-008",
    "api": [
     "task.create",
-    "task.update"
+    "task.update",
+    "gantt.critical"
    ],
    "tables": [
     "tasks"
    ],
-   "tests_planned": [
+   "tests": [
     "graph_test.py"
    ],
    "verify": "Эталонные модели циклов, ссылочной целостности и иерархии",
-   "release": "v1.24.0",
+   "release": "v1.25.0",
    "kind": "system",
-   "evidence": [],
-   "tests": [],
+   "evidence": [
+    "graph_test.py"
+   ],
+   "tests_planned": [],
    "note": ""
   },
   {
@@ -28105,7 +28108,7 @@
    "priority": "P1",
    "component": "M02/M04 / граф",
    "req": "DATA-01",
-   "release": "v1.24.0",
+   "release": "v1.25.0",
    "title": "Нет полной проверки циклов зависимостей и иерархии; не все типы связей и лаги",
    "where": [
     [
@@ -28116,8 +28119,10 @@
    "fix": "DAG/WBS-валидация, типы FS/SS/FF/SF, лаги, календари, критический путь",
    "closure": "Эталонные расчётные модели подтверждаются испытаниями",
    "test": "graph_test.py",
-   "evidence": [],
-   "status": "Открыт"
+   "evidence": [
+    "graph_test.py"
+   ],
+   "status": "Закрыт"
   },
   {
    "id": "BUG-009",
@@ -28845,10 +28850,10 @@
   },
   "M02": {
    "total": 62,
-   "done": 1,
+   "done": 2,
    "partial": 0,
    "open": 60,
-   "defect": 1,
+   "defect": 0,
    "absent": 0
   },
   "M03": {
@@ -28990,10 +28995,10 @@
  },
  "totals": {
   "requirements": 992,
-  "confirmed": 21,
+  "confirmed": 22,
   "acceptance_done": 1,
   "defects": 16,
-  "defects_open": 5,
+  "defects_open": 4,
   "p0_open": 0
  }
 }
