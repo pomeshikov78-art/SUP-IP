@@ -114,7 +114,7 @@ def main():
     s, j = adm.rpc('task.create', projectId=pid, title='Веха приёмки', type='milestone', assignee=uid, priority='Средний',
                    start='2026-12-10', end='2026-12-12', planHours=5)
     ok = s == 200 and j['result']['end'] == j['result']['start'] and j['result']['planHours'] == 0
-    check('AC-M04-20 веха нормализует end и hours', ok, j)
+    check('веха нормализует end и hours (данные для шкалы M04)', ok, j)
     vid = j.get('result', {}).get('id') if s == 200 else None
     if vid:
         s, j = adm.rpc('task.delete', id=vid)
@@ -122,7 +122,7 @@ def main():
     s, j = adm.rpc('task.delete', id='no-such')
     check('TP-M02-10 удаление несуществующей задачи → 404', s == 404, j)
 
-    print('== M03/M05: ресурсы ==')
+    print('== M05: ресурсы ==')
     s, j = adm.rpc('resource.update', userId=uid, capacity=0)
     check('AC-M05-04 capacity вне диапазона отклонена', s == 400, j)
     s, j = adm.rpc('resource.update', userId=uid, absence={'from': '2026-12-10', 'to': '2026-12-01'})
@@ -130,7 +130,7 @@ def main():
     s, j = adm.rpc('resource.update', userId=uid, capacity=8, clearAbsences=True)
     check('AC-M05-14 параметры ресурса сохранены', s == 200, j)
 
-    print('== M04: трудозатраты ==')
+    print('== M06: трудозатраты ==')
     s, j = adm.rpc('time.create', taskId=tid, date='2026-12-01', hours=2, act='Разработка', comment='приёмка')
     eid = j.get('result', {}).get('id') if s == 200 else None
     check('AC-M06-01 запись трудозатрат создана', s == 200 and eid, j)
@@ -142,7 +142,7 @@ def main():
     s, j = adm.rpc('time.sendWeek', mon='2026-12-07')
     check('TP-M06-12 отправка недели без черновиков отклонена', s == 400, j)
 
-    print('== M06/M08: риски ==')
+    print('== M08: риски ==')
     s, j = adm.rpc('risk.create', projectId=pid, title='Приёмочный риск', cat='Технические', p=3, i=4, owner=uid,
                    strategy='Снижение', review='2026-12-15', status='Открыт')
     rid = j.get('result', {}).get('id') if s == 200 else None
@@ -199,11 +199,11 @@ def main():
     print('== M14/M15: роли и журнал ==')
     obs = Client(); obs.login('zaytseva')
     s, j = obs.rpc('admin.logs')
-    check('AC-M14-07 журнал недоступен наблюдателю', s == 403, j)
+    check('файловые журналы недоступны наблюдателю', s == 403, j)
     s, j = obs.rpc('audit.catalog')
-    check('AC-M15-01 каталог аудита недоступен наблюдателю', s == 403, j)
+    check('каталог аудита недоступен наблюдателю', s == 403, j)
     s, j = adm.rpc('audit.catalog')
-    check('AC-M15-02 каталог аудита доступен администратору', s == 200, j)
+    check('каталог аудита доступен администратору', s == 200, j)
 
     adm.rpc('admin.reset')
     print('\nИТОГО: %d ok, %d FAIL' % (PASS, FAIL))

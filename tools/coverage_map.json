@@ -416,9 +416,9 @@
   ]
  },
  "AC-M04-20": {
-  "suite": "acceptance_gaps_test.py",
+  "suite": "acceptance_ui_test.js",
   "checks": [
-   "AC-M04-20 веха нормализует end и hours"
+   "TP-M04-06 веха на шкале"
   ]
  },
  "AC-M04-24": {
@@ -1168,24 +1168,21 @@
   ]
  },
  "AC-M14-22": {
-  "suite": "api_test.py",
+  "suite": "acceptance_m14_m15_test.py",
   "checks": [
-   "backup скачан",
-   "backup содержит 19 таблиц"
+   "TP-M14-22 резервная копия включает audit_archives"
   ]
  },
  "AC-M14-23": {
-  "suite": "api_test.py",
+  "suite": "acceptance_m14_m15_test.py",
   "checks": [
-   "backup скачан",
-   "backup содержит 19 таблиц"
+   "TP-M14-23 manifest содержит контрольную точку журнала"
   ]
  },
  "AC-M14-24": {
-  "suite": "api_test.py",
+  "suite": "acceptance_m14_m15_test.py",
   "checks": [
-   "restore админом",
-   "сессия жива после restore"
+   "AC-M14-24 восстановление комплекта с журналом выполнено"
   ]
  },
  "AC-M14-26": {
@@ -1203,21 +1200,21 @@
   ]
  },
  "AC-M14-07": {
-  "suite": "acceptance_gaps_test.py",
+  "suite": "acceptance_m14_m15_test.py",
   "checks": [
-   "AC-M14-07 журнал недоступен наблюдателю"
+   "AC-M14-07 в БД отсутствуют открытые пароли"
   ]
  },
  "AC-M15-01": {
-  "suite": "acceptance_gaps_test.py",
+  "suite": "acceptance_m14_m15_test.py",
   "checks": [
-   "AC-M15-01 каталог аудита недоступен наблюдателю"
+   "AC-M15-01 успешный вход зафиксирован с correlationId"
   ]
  },
  "AC-M15-02": {
-  "suite": "acceptance_gaps_test.py",
+  "suite": "acceptance_m14_m15_test.py",
   "checks": [
-   "AC-M15-02 каталог аудита доступен администратору"
+   "AC-M15-02 неуспешный вход зафиксирован с correlationId"
   ]
  },
  "AC-M15-03": {
@@ -1649,7 +1646,7 @@
   ]
  },
  "AC-M14-17": {
-  "suite": "acceptance_core_test.py",
+  "suite": "acceptance_m14_m15_test.py",
   "checks": [
    "AC-M14-17 настройки сохранены"
   ]
@@ -1673,15 +1670,17 @@
   ]
  },
  "AC-M15-24": {
-  "suite": "acceptance_core_test.py",
+  "suite": "acceptance_m14_m15_test.py",
   "checks": [
-   "AC-M15-24 журнал входит в резервную копию"
+   "TP-M14-22 резервная копия включает audit_archives",
+   "TP-M14-23 manifest содержит контрольную точку журнала"
   ]
  },
  "AC-M15-25": {
-  "suite": "acceptance_core_test.py",
+  "suite": "acceptance_m14_m15_test.py",
   "checks": [
-   "AC-M15-25 журнал восстановлен из копии"
+   "AC-M14-24 восстановление комплекта с журналом выполнено",
+   "TP-M15-09 целостность журнала после восстановления"
   ]
  },
  "TP-M01-18": {
@@ -1841,21 +1840,110 @@
   ]
  },
  "AC-M15-10": {
-  "suite": "acceptance_ui_test.js",
+  "suite": "acceptance_m14_m15_test.py",
   "checks": [
-   "AC-M15-10 поиск по журналу"
+   "TP-M15-03 поиск по деталям находит событие"
   ]
  },
  "AC-M15-11": {
-  "suite": "acceptance_ui_test.js",
+  "suite": "acceptance_m14_m15_test.py",
   "checks": [
-   "AC-M15-11 комбинированные фильтры журнала"
+   "TP-M15-04 фильтры категории и уровня работают"
   ]
  },
  "AC-M03-09": {
   "suite": "acceptance_ui_test.js",
   "checks": [
    "AC-M03-09 наблюдателю недоступно создание на доске"
+  ]
+ },
+ "AC-M15-09": {
+  "suite": "acceptance_m14_m15_test.py",
+  "checks": [
+   "LOG-09 несколько событий одной операции связаны correlationId",
+   "TP-M15-01 клиентское событие принимает correlationId"
+  ]
+ },
+ "AC-M15-15": {
+  "suite": "acceptance_m14_m15_test.py",
+  "checks": [
+   "TP-M15-02 цепочка корреляции найдена"
+  ]
+ },
+ "AC-M15-17": {
+  "suite": "acceptance_m14_m15_test.py",
+  "checks": [
+   "LOG-09 изменение записи выявляется hash-chain",
+   "TP-M15-05 контрольная точка создана отдельно",
+   "TP-M15-06 после восстановления записи цепочка снова корректна"
+  ]
+ },
+ "AC-M15-18": {
+  "suite": "acceptance_m14_m15_test.py",
+  "checks": [
+   "LOG-12 архивная копия создана",
+   "LOG-12 первичные записи не удалены при архивировании"
+  ]
+ },
+ "AC-M15-19": {
+  "suite": "acceptance_m14_m15_test.py",
+  "checks": [
+   "TP-M15-07 архивные копии участвуют в поиске",
+   "TP-M15-08 каталог архивов содержит контрольную сумму"
+  ]
+ },
+ "AC-M15-23": {
+  "suite": "acceptance_m14_m15_test.py",
+  "checks": [
+   "LOG-12 отказ журнала регистрируется и операция отклоняется"
+  ]
+ },
+ "AC-M14-09": {
+  "suite": "acceptance_m14_m15_test.py",
+  "checks": [
+   "AC-M14-09 администратор видит сессии",
+   "AC-M14-09 администратор завершает сессию",
+   "TP-M14-09 завершённая сессия больше не действует"
+  ]
+ },
+ "AC-M14-14": {
+  "suite": "acceptance_m14_m15_test.py",
+  "checks": [
+   "AC-M14-14 подразделения и группы созданы"
+  ]
+ },
+ "AC-M14-15": {
+  "suite": "acceptance_m14_m15_test.py",
+  "checks": [
+   "AC-M14-15 история назначений сохраняет предыдущую роль",
+   "TP-M14-15 назначение роли выполнено"
+  ]
+ },
+ "AC-M14-18": {
+  "suite": "acceptance_m14_m15_test.py",
+  "checks": [
+   "AC-M14-18 история изменений настроек доступна"
+  ]
+ },
+ "AC-M14-19": {
+  "suite": "acceptance_m14_m15_test.py",
+  "checks": [
+   "AC-M14-19 каталог модулей доступен",
+   "AC-M14-19 модуль отключён",
+   "TP-M14-19 операции отключённого модуля запрещены"
+  ]
+ },
+ "AC-M14-20": {
+  "suite": "acceptance_m14_m15_test.py",
+  "checks": [
+   "AC-M14-20 модуль включён обратно",
+   "AC-M14-20 данные отключённого модуля сохранены"
+  ]
+ },
+ "AC-M14-21": {
+  "suite": "acceptance_m14_m15_test.py",
+  "checks": [
+   "AC-M14-21 состояние служб отображается"
   ]
  }
 }

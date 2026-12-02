@@ -132,8 +132,22 @@
 | `admin.dict.add` | `h_dict_add` | — |
 | `admin.dict.remove` | `h_dict_remove` | — |
 | `admin.sys` | `h_admin_sys` | — |
+| `admin.settings.history` | `h_admin_settings_history` | — |
+| `admin.sessions` | `h_admin_sessions` | — |
+| `admin.session.revoke` | `h_admin_session_revoke` | — |
+| `admin.org` | `h_admin_org` | — |
+| `admin.org.save` | `h_admin_org_save` | — |
+| `admin.modules` | `h_admin_modules` | — |
+| `admin.module.set` | `h_admin_module_set` | — |
+| `admin.services` | `h_admin_services` | — |
+| `admin.assignment.history` | `h_admin_assignment_history` | Файловые журналы для M14: список, последние стро |
 | `admin.logs` | `h_admin_logs` | Файловые журналы для M14: список, последние строки, каталог и уровень (ТЗ §15).""" |
 | `audit.catalog` | `h_audit_catalog` | Каталог событий M15: категории, уровни, модули и типовые события с фактическими счётчиками.""" |
+| `audit.search` | `h_audit_search` | — |
+| `audit.chain` | `h_audit_chain` | — |
+| `audit.integrity` | `h_audit_integrity` | — |
+| `audit.archive` | `h_audit_archive` | — |
+| `audit.archives` | `h_audit_archives` | — |
 | `admin.diag` | `h_admin_diag` | — |
 | `admin.reset` | `h_admin_reset` | — |
 | `builder.set` | `h_builder_set` | — |

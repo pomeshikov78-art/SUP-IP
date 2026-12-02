@@ -6060,6 +6060,7 @@ Views.admin=function(){
   '<div class="card"><div class="ch">'+ic('settings')+'Параметры системы</div><div class="cb form">'+
    '<div class="row">'+field('WIP-лимит «В работе» (M03)',inp('sy-wip',DB.settings.wip,'number','min="1" max="20"'))+field('Таймаут сессии, мин',inp('sy-sess',DB.settings.sessionMin,'number','min="5" max="480"'))+'</div>'+
    '<div class="row">'+field('Порог внимания загрузки, %',inp('sy-warn',DB.settings.loadWarn,'number','min="50" max="100"'))+field('Порог перегрузки, %',inp('sy-over',DB.settings.loadOver,'number','min="80" max="200"'))+'</div>'+
+   '<div class="row">'+field('Хранение журнала до архивации, дн (M15)',inp('sy-audit-days',DB.settings.auditRetentionDays||365,'number','min="30" max="3650"'))+'</div>'+
    '<button class="btn pri" onclick="App.sysSave()">'+ic('save')+' Сохранить параметры</button>'+
   '</div></div>'+
   '<div class="card"><div class="ch">'+ic('db')+'Данные и резервирование</div><div class="cb">'+
@@ -6137,7 +6138,7 @@ App.dictRemove=function(k,i){
  rpc('admin.dict.remove',{dict:k,index:i});
 };
 App.sysSave=function(){
- rpc('admin.sys',{wip:parseInt(val('sy-wip'))||8,sessionMin:parseInt(val('sy-sess'))||60,loadWarn:parseInt(val('sy-warn'))||85,loadOver:parseInt(val('sy-over'))||100});
+ rpc('admin.sys',{wip:parseInt(val('sy-wip'))||8,sessionMin:parseInt(val('sy-sess'))||60,loadWarn:parseInt(val('sy-warn'))||85,loadOver:parseInt(val('sy-over'))||100,auditRetentionDays:parseInt(val('sy-audit-days'))||365});
 };
 App.backup=function(){
  if(!guard('admin','export'))return;
@@ -6202,7 +6203,7 @@ Views.journal=function(){
  if(f.q)rows=rows.filter(e=>(e.action+' '+e.obj+' '+e.objId).toLowerCase().includes(f.q.toLowerCase()));
  const counts={}; DB.events.forEach(e=>counts[e.cat]=(counts[e.cat]||0)+1);
  return '<div class="page-head"><div><h2>Журнал событий</h2><div class="desc">Централизованная регистрация всех действий: AUDIT (изменения данных), BUSINESS (бизнес-операции), TECH (системные), SECURITY (доступ), INTEGRATION (обмен/экспорт). Журнал пишется ядром при каждой мутации — включая отказы в правах.</div></div>'+
- '<div class="acts"><button class="btn" onclick="App.jrCatalog()">'+ic('journal')+' Каталог событий</button>'+(can('journal','export')?'<button class="btn" onclick="App.jrExport()">'+ic('excel')+' CSV</button>':'')+docBtns('journal')+'</div></div>'+
+ '<div class="acts"><button class="btn" onclick="App.jrIntegrity()">'+ic('shield')+' Целостность</button><button class="btn" onclick="App.jrArchive()">'+ic('db')+' Архив</button><button class="btn" onclick="App.jrSearch()">Поиск в БД</button><button class="btn" onclick="App.jrCatalog()">'+ic('journal')+' Каталог событий</button>'+(can('journal','export')?'<button class="btn" onclick="App.jrExport()">'+ic('excel')+' CSV</button>':'')+docBtns('journal')+'</div></div>'+
  '<div class="grid" style="grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:14px">'+Object.entries(EV_CATS).map(([k,v])=>
   '<div class="kpi tone-acc" onclick="App.f.jr.cat=App.f.jr.cat===\''+k+'\'?\'\':\''+k+'\';renderView()" style="'+(f.cat===k?'border-color:'+v.c+';box-shadow:0 0 0 3px '+v.c+'22':'')+'"><span class="ki" style="background:'+v.c+'18;color:'+v.c+'">'+ic({AUDIT:'journal',BUSINESS:'tasks',TECH:'wrench',SECURITY:'shield',INTEGRATION:'link'}[k])+'</span><span class="kv" style="color:'+v.c+'">'+(counts[k]||0)+'</span><span class="kl">'+v.n+'</span><span class="ks">'+k+'</span></div>').join('')+
  '</div>'+
@@ -6225,12 +6226,20 @@ App.jrOpen=function(eid){
   '<div class="stat-line"><span>Модуль</span><b>'+(MOD[e.module]?MOD[e.module].code+' · '+MOD[e.module].name:e.module)+'</b></div>'+
   '<div class="stat-line"><span>Объект</span><b>'+esc(e.obj)+' '+esc(e.objId)+'</b></div>'+
   '<div class="stat-line"><span>Идентификатор записи</span><b>'+e.id+'</b></div>'+
+  '<div class="stat-line"><span>Последовательный номер</span><b>'+(e.seq||'—')+'</b></div>'+
+  '<div class="stat-line"><span>Correlation ID</span><b>'+esc(e.correlationId||'—')+'</b></div>'+
+  '<div class="stat-line"><span>SHA-256</span><b class="small">'+esc(e.hash||'—')+'</b></div>'+
+  (e.correlationId?'<button class="btn mt8" onclick="App.jrChain(\''+e.correlationId+'\')">'+ic('link')+' Связанные события</button>':'')+
   '<h4 style="margin:14px 0 6px">Полезная нагрузка (before / after)</h4>'+
   '<div class="codebox">'+esc(JSON.stringify(e.details,null,2))+'</div>'+
   (e.objId&&T_(e.objId)?'<button class="btn mt14" onclick="App.closeDrawer();openTask(\''+e.objId+'\')">'+ic('tasks')+' Открыть задачу</button>':'')+
   (e.objId&&P(e.objId)?'<button class="btn mt14" onclick="App.closeDrawer();openProject(\''+e.objId+'\')">'+ic('folder')+' Открыть проект</button>':'')+
  '</div><div class="df"><button class="btn" onclick="App.closeDrawer()">Закрыть</button></div>');
 };
+App.jrIntegrity=function(){ rpc('audit.integrity',{}).then(v=>{ if(!v)return; openDrawer(dh('M15 · Целостность журнала','SHA-256 hash-chain','<span class="chip">'+fmtDT(Date.now())+'</span>')+'<div class="db"><div class="stat-line"><span>Результат</span><b>'+(v.ok?'OK':'НАРУШЕНИЕ')+'</b></div><div class="stat-line"><span>Проверено записей</span><b>'+v.checked+'</b></div><div class="stat-line"><span>Контрольная точка</span><b>'+(v.checkpoint&&v.checkpoint.ok?'OK':esc((v.checkpoint&&v.checkpoint.reason)||'нет'))+'</b></div><div class="codebox">'+esc(JSON.stringify(v.errors,null,2))+'</div><p class="small mut mt8">Цепочка выявляет изменение/удаление/перестановку записей. Контрольная точка хранится отдельно в файловом хранилище и входит в резервный комплект. Согласованное переписывание журнала и контрольной точки администратором ОС требует внешнего неизменяемого архива по политике заказчика.</p></div><div class="df"><button class="btn" onclick="App.closeDrawer()">Закрыть</button></div>'); }); };
+App.jrArchive=function(){ if(!guard('admin','edit'))return; const reason=prompt('Причина архивации (для записей свежее политики хранения):','Плановая архивная копия'); if(reason===null)return; rpc('audit.archive',{reason:reason}).then(r=>{ if(r)toast('ok','Архивная копия',r.count+' событий; первичные записи сохранены'); }); };
+App.jrSearch=function(){ const q=prompt('Поиск по действию, объекту или деталям:',App.f.jr.q||''); if(q===null)return; rpc('audit.search',{q:q,includeArchives:true,limit:500}).then(r=>{ if(!r)return; openDrawer(dh('M15 · Поиск в журнале','Первичные и архивные записи','<span class="chip">'+esc(q)+'</span>')+'<div class="db"><div class="small mut mb8">Первичных: '+r.items.length+' · архивных: '+r.archives.length+'</div><pre class="logbox">'+esc(JSON.stringify(r.items.concat(r.archives),null,2))+'</pre></div><div class="df"><button class="btn" onclick="App.closeDrawer()">Закрыть</button></div>'); }); };
+App.jrChain=function(cid){ rpc('audit.chain',{correlationId:cid}).then(r=>{ if(!r)return; openDrawer(dh('M15 · Корреляция','Связанные события','<span class="chip">'+esc(cid)+'</span>')+'<div class="db"><pre class="logbox">'+esc(JSON.stringify(r.items,null,2))+'</pre></div><div class="df"><button class="btn" onclick="App.closeDrawer()">Закрыть</button></div>'); }); };
 App.jrCatalog=function(){
  rpc('audit.catalog',{}).then(c=>{
   if(!c)return;

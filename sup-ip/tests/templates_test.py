@@ -358,7 +358,7 @@ def main():
     print("== G. Редактор черновика протокола (§2.8.3) ==")
     d = draft(adm, mid)
     check("черновик содержит разделы шаблона", len(d["sections"]) >= 10, len(d["sections"]))
-    check("статус протокола — подготовка", d["status"] == "Подготовка", d["status"])
+    check("статус протокола — черновик после проведения", d["status"] == "Черновик", d["status"])
     check("черновик доступен для правки", d["editable"] is True)
     check("реквизиты переданы в черновик", d["requisites"]["number"] == "П-2026-118", d["requisites"])
     ctx = d["context"]
@@ -630,7 +630,7 @@ def main():
     check("реквизиты восстановлены значениями по умолчанию", d["requisites"]["number"].startswith("П-"), d["requisites"])
     check("черновик восстановлен по шаблону", len(d["sections"]) >= 10, len(d["sections"]))
     check("библиотека шаблонов воссоздана", len(tpls(adm)) >= 6, len(tpls(adm)))
-    check("версия схемы БД — 13", srv.SCHEMA_VERSION == 13, srv.SCHEMA_VERSION)
+    check("версия схемы БД — 15", srv.SCHEMA_VERSION == 15, srv.SCHEMA_VERSION)
     check("миграция 9 добавляет права участия M16",
           any("meet_roles" in s for s in srv.MIGRATIONS[9]) and any("meet_rights" in s for s in srv.MIGRATIONS[9]))
     check("миграция 7 создаёт таблицу шаблонов",

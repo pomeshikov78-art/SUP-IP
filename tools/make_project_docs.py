@@ -64,9 +64,9 @@ def main():
 | Компонент | Файл | Ответственность |
 |---|---|---|
 | HTTP/RPC-сервер | `sup-ip/server.py` | сессии, ACL, RPC, экспорт, журналы, планировщик |
-| Схема и миграции | `sup-ip/schema.sql`, `sup-ip/migrations/` | PostgreSQL, версия схемы, convergence |
-| Клиентское ядро | `sup-ip/static/app.js`, `sup-ip/static/core.js` | состояние, дельта-синхронизация, маршрутизация |
-| Экранные модули | `sup-ip/static/m*.js`, `dashboards.js` | M00–M17, конструктор панелей |
+| Схема и миграции | `sup-ip/server.py` (SCHEMA/MIGRATIONS) | PostgreSQL, версия схемы, convergence |
+| Клиентское ядро | `sup-ip/static/index.html` | состояние, дельта-синхронизация, маршрутизация |
+| Экранные модули | `sup-ip/static/index.html`, `sup-ip/static/dashboards.js` | M00–M17, конструктор панелей |
 | Генерация документов | `sup-ip/docgen.py` | DOCX/XLSX/PDF/CSV/HTML без внешних зависимостей |
 | Эксплуатация | `sup-ip/deployment.py`, `sup-ip/installer/` | снимки, откат, NSIS, служба Windows |
 | Испытания | `sup-ip/tests/`, `tools/run_acceptance.py` | API/E2E/нагрузка/протоколы |
@@ -75,7 +75,7 @@ def main():
 1. Браузер вызывает `/api/login`, `/api/state`, `/api/rpc`.
 2. Сервер проверяет сессию, Origin/Referer, матрицу прав и ревизию объекта.
 3. Изменения сохраняются в PostgreSQL и файловом хранилище атомарно.
-4. События пишутся в журнал M15; планировщик формирует уведомления M14.
+4. События пишутся в журнал M15 с correlation ID и SHA-256 цепочкой; планировщик формирует уведомления.
 5. Клиент получает полную или дельта-выдачу и обновляет экраны.
 
 ## Границы доверия
@@ -112,26 +112,28 @@ def main():
         lines.append(f'| `{name}` | ' + ', '.join(f'`{c}` {t}' for c, t in cols) + ' |')
     (DOCS / 'СХЕМА-БД.md').write_text('\n'.join(lines) + '\n', encoding='utf-8')
 
-    mods = {
-        'M00': ('Пользователи и доступ', 'server.py, static/m00.js', 'users, sessions, roles'),
-        'M01': ('Портфель проектов', 'server.py, static/m01.js', 'projects'),
-        'M02': ('Задачи и графики', 'server.py, static/m02.js, graph.js', 'tasks'),
-        'M03': ('Ресурсы', 'server.py, static/m03.js', 'users.capacity/absences'),
-        'M04': ('Трудозатраты', 'server.py, static/m04.js', 'time_entries'),
-        'M05': ('Бюджеты', 'server.py, static/m05.js', 'projects.budgetHours'),
-        'M06': ('Контроль', 'server.py, static/m06.js', 'tasks, projects, events'),
-        'M07': ('Контроль отклонений', 'server.py, static/m07.js', 'events, notifications'),
-        'M08': ('Риски', 'server.py, static/m08.js', 'risks'),
-        'M09': ('Документы', 'server.py, static/m09.js, docgen.py', 'docs, doc_versions, files'),
-        'M10': ('Расчёты', 'server.py, static/m10.js', 'calcs'),
-        'M11': ('Аналитика', 'server.py, static/m11.js, dashboards.js', 'settings, snapshots'),
-        'M12': ('Календарь', 'server.py, static/m12.js', 'calendar_events'),
-        'M13': ('Отчётность', 'server.py, static/m13.js, docgen.py', 'reports'),
-        'M14': ('Уведомления и эксплуатация', 'server.py, static/m14.js, deployment.py', 'notifications, events'),
-        'M15': ('Аудит и журналы', 'server.py, static/m15.js', 'events'),
-        'M16': ('Совещания и поручения', 'server.py, static/m16.js', 'meetings, tasks.directive'),
-        'M17': ('Панели руководителя', 'dashboards.py, static/dashboards.js', 'settings.dashboards'),
+    # Нумерация модулей берётся из авторитетного MODULES сервера, а не из отдельной копии.
+    mm = re.search(r'MODULES\s*=\s*\{(.*?)\}', SERVER, re.S).group(1)
+    pairs = re.findall(r'"(\w+)"\s*:\s*"(M\d+)"', mm)
+    names = {
+        'M00': 'Дашборд', 'M01': 'Портфель проектов', 'M02': 'Задачи', 'M03': 'Канбан',
+        'M04': 'Диаграмма Ганта', 'M05': 'Ресурсы', 'M06': 'Трудозатраты', 'M07': 'Контроль',
+        'M08': 'Риски', 'M09': 'Документы', 'M10': 'Инженерные расчёты', 'M11': 'Аналитика',
+        'M12': 'Календарь', 'M13': 'Отчётность', 'M14': 'Администрирование', 'M15': 'Журнал событий',
+        'M16': 'Совещания и поручения', 'M17': 'Конструктор панелей',
     }
+    data = {
+        'M00': 'settings.widgets, sessions', 'M01': 'projects', 'M02': 'tasks', 'M03': 'tasks.status, settings.wip',
+        'M04': 'tasks.start/end/deps, projects.baseline', 'M05': 'users.capacity/absences, time_entries',
+        'M06': 'time_entries', 'M07': 'tasks, projects, events', 'M08': 'risks', 'M09': 'docs, doc_versions, files',
+        'M10': 'calcs', 'M11': 'dashboards, metrics, snapshots', 'M12': 'cal_events, reminders',
+        'M13': 'reports, notifications', 'M14': 'users, settings, sessions, backup', 'M15': 'events, audit_archives',
+        'M16': 'meetings, meeting_tasks, templates', 'M17': 'dashboards, metrics',
+    }
+    mods = {}
+    for key, mid in pairs:
+        files = 'dashboards.py, static/dashboards.js' if mid == 'M17' else 'server.py, static/index.html'
+        mods[mid] = (names.get(mid, key), files, data.get(mid, key))
     lines = [f'# Модульные карты СУП-ИП {ver}', '']
     for mid, (name, files, data) in mods.items():
         lines += [f'## {mid} — {name}', f'- Код: `{files}`', f'- Данные: `{data}`',

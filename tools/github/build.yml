@@ -92,7 +92,7 @@ jobs:
         run: python tests/protocol_test.py --base http://127.0.0.1:8000
       - name: Целевые проверки непокрытых критериев (acceptance_gaps)
         working-directory: sup-ip
-        run: python tests/acceptance_gaps_test.py --base http://127.0.0.1:8000
+        run: python tests/acceptance_gaps_test.py acceptance_m14_m15_test.py --base http://127.0.0.1:8000
       - name: Целевые API-проверки связей/workflow/аудита (acceptance_core)
         working-directory: sup-ip
         run: python tests/acceptance_core_test.py --base http://127.0.0.1:8000

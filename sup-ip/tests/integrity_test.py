@@ -191,7 +191,7 @@ def main():
             after_projects = adm.state()["projects"]
             check("БД откачена после сбоя восстановления", len(after_projects) == len(before_projects))
             c, data, _ = adm.req("GET", "/api/files/%s/1" % did)
-            check("файлы откачены после сбоя восстановления", c == 200 and data == body1)
+            check("файлы откачены после сбоя восстановления", c == 200 and data == body1, (c, data[:40] if isinstance(data,bytes) else data))
         except Exception as e:
             check("прямая проверка отката восстановления", False, e)
         finally:

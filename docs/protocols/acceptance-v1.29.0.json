@@ -1,5 +1,5 @@
 {
-  "started_at": "2026-12-02T15:24:55Z",
+  "started_at": "2026-12-02T16:54:27Z",
   "environment": {
     "platform": "Linux-5.10.134-013.15.kangaroo.al8.x86_64-x86_64-with-glibc2.36",
     "python": "3.11.2",
@@ -18,7 +18,7 @@
       "returncode": 0,
       "passed": 76,
       "failed": 0,
-      "seconds": 7.4,
+      "seconds": 7.1,
       "checks": [
         {
           "name": "catalog accessible",
@@ -411,7 +411,7 @@
       "returncode": 0,
       "passed": 27,
       "failed": 0,
-      "seconds": 13.3,
+      "seconds": 12.8,
       "checks": [
         {
           "name": "M17 открывается",
@@ -559,7 +559,7 @@
       "returncode": 0,
       "passed": 53,
       "failed": 0,
-      "seconds": 6.8,
+      "seconds": 5.8,
       "checks": [
         {
           "name": "создание совещания",
@@ -837,7 +837,7 @@
       "returncode": 0,
       "passed": 100,
       "failed": 0,
-      "seconds": 6.5,
+      "seconds": 5.2,
       "checks": [
         {
           "name": "вход администратора",
@@ -1423,7 +1423,7 @@
       "returncode": 0,
       "passed": 94,
       "failed": 0,
-      "seconds": 8.0,
+      "seconds": 5.8,
       "checks": [
         {
           "name": "health 200 + PostgreSQL",
@@ -1856,7 +1856,7 @@
           "detail": ""
         },
         {
-          "name": "backup содержит 19 таблиц",
+          "name": "backup содержит 20 таблиц",
           "passed": true,
           "detail": ""
         },
@@ -1896,7 +1896,7 @@
           "detail": ""
         }
       ],
-      "log_tail": "== Здоровье и анонимный доступ ==\n  ok  health 200 + PostgreSQL\n  ok  bootstrap анонимный\n  ok  state без сессии → 401\n  ok  rpc без сессии → 401\n== Вход и состояние ==\n  ok  неверный пароль → 401\n  ok  вход администратора\n  ok  state: 8 пользователей, 6 проектов, 28 задач\n  ok  state: rev/settings/PostgreSQL\n  ok  поллинг same=true\n== Права: наблюдатель ==\n  ok  observer project.create → 403\n  ok  отказ записан в SECURITY-журнал\n== Проекты и задачи (РП volkova/u3) ==\n  ok  project.create\n  ok  код проекта П-YYYY-NN\n  ok  team нормализован (РП + исполнители)\n  ok  end<start отклонён\n  ok  task.create\n  ok  task.create с зависимостью FS\n  ok  веха: end нормализован к start, часы 0\n  ok  переход В работе\n  ok  На проверке без результата → NEED_RESULT\n  ok  нелегальный переход отклонён\n  ok  На проверке с результатом\n  ok  Принята → прогресс 100\n  ok  комментарий задачи\n== Исполнитель: ограничения ==\n  ok  исполнитель не может принять задачу\n  ok  исполнитель не удаляет проекты\n== Канбан и Гант ==\n  ok  kanban.move → В работе\n  ok  kanban: move без результата отклонён\n  ok  gantt.impact считает каскад\n  ok  gantt.shift применён\n  ok  delta>365 отклонён\n== Трудозатраты ==\n  ok  hours>12 отклонён\n  ok  time.create\n  ok  time Отправлена\n  ok  правка не-черновика отклонена\n  ok  РП утверждает часы\n== Риски ==\n  ok  p=6 отклонён\n  ok  risk.create\n  ok  переоценка пишет историю\n  ok  мера добавлена\n  ok  мера выполнена\n  ok  риск реализован\n== Документы и файлы ==\n  ok  doc.create\n  ok  загрузка файла v1\n  ok  скачивание файла = загруженному\n  ok  новая версия сбрасывает статус\n  ok  doc На согласовании\n  ok  doc Утверждён (у РП есть approve)\n  ok  наблюдатель без назначения не скачивает чужой файл\n  ok  наблюдатель скачивает файл после назначения проекта\n== Инженерные расчёты ==\n  ok  calc.run link\n  ok  FSPL≈126.42 дБ\n  ok  запас ≥10 → ok\n  ok  невалидный ввод отклонён\n  ok  calc.verify\n  ok  rerun сбрасывает проверку\n== Совещания и поручения ==\n  ok  meeting.create\n  ok  код СОВ-2026-NNN\n  ok  повестка\n  ok  проведено\n  ok  решение → поручение\n  ok  РП не утверждает протокол (нет approve)\n  ok  протокол направлен на согласование\n  ok  админ утверждает протокол\n== Отчёты, календарь, ресурсы, дашборд ==\n  ok  report.save\n  ok  РП не может утверждать отчёт (нет approve)\n  ok  админ утверждает отчёт\n  ok  calendar.create\n  ok  resource.update\n  ok  builder.set\n  ok  неизвестный виджет отклонён\n  ok  builder.preset\n== Администрирование и безопасность ==\n  ok  РП не админ → 403\n  ok  admin.user.create\n  ok  блокировка\n  ok  заблокированный не входит\n  ok  разблокировка\n  ok  admin.perm выдача\n  ok  observer создаёт после выдачи права\n  ok  admin.perm отзыв\n  ok  диагностика 5 проверок\n  ok  диагностика: матрица прав M16 12×8 исправна\n  ok  client.log INTEGRATION\n  ok  client.log SECURITY запрещён\n== Логин-лок (3 ошибки → 60 с) ==\n  ok  после 3 ошибок даже верный пароль → 429\n== Резервная копия и восстановление ==\n  ok  backup скачан\n  ok  backup содержит 19 таблиц\n  ok  restore не-админом → 403\n  ok  restore админом\n  ok  сессия жива после restore\n== Выход и сброс демо-данных ==\n  ok  admin.reset\n  ok  после reset снова 28 задач\n  ok  logout\n  ok  после logout 401\n\nИТОГ: 94 ok, 0 FAIL\n"
+      "log_tail": "== Здоровье и анонимный доступ ==\n  ok  health 200 + PostgreSQL\n  ok  bootstrap анонимный\n  ok  state без сессии → 401\n  ok  rpc без сессии → 401\n== Вход и состояние ==\n  ok  неверный пароль → 401\n  ok  вход администратора\n  ok  state: 8 пользователей, 6 проектов, 28 задач\n  ok  state: rev/settings/PostgreSQL\n  ok  поллинг same=true\n== Права: наблюдатель ==\n  ok  observer project.create → 403\n  ok  отказ записан в SECURITY-журнал\n== Проекты и задачи (РП volkova/u3) ==\n  ok  project.create\n  ok  код проекта П-YYYY-NN\n  ok  team нормализован (РП + исполнители)\n  ok  end<start отклонён\n  ok  task.create\n  ok  task.create с зависимостью FS\n  ok  веха: end нормализован к start, часы 0\n  ok  переход В работе\n  ok  На проверке без результата → NEED_RESULT\n  ok  нелегальный переход отклонён\n  ok  На проверке с результатом\n  ok  Принята → прогресс 100\n  ok  комментарий задачи\n== Исполнитель: ограничения ==\n  ok  исполнитель не может принять задачу\n  ok  исполнитель не удаляет проекты\n== Канбан и Гант ==\n  ok  kanban.move → В работе\n  ok  kanban: move без результата отклонён\n  ok  gantt.impact считает каскад\n  ok  gantt.shift применён\n  ok  delta>365 отклонён\n== Трудозатраты ==\n  ok  hours>12 отклонён\n  ok  time.create\n  ok  time Отправлена\n  ok  правка не-черновика отклонена\n  ok  РП утверждает часы\n== Риски ==\n  ok  p=6 отклонён\n  ok  risk.create\n  ok  переоценка пишет историю\n  ok  мера добавлена\n  ok  мера выполнена\n  ok  риск реализован\n== Документы и файлы ==\n  ok  doc.create\n  ok  загрузка файла v1\n  ok  скачивание файла = загруженному\n  ok  новая версия сбрасывает статус\n  ok  doc На согласовании\n  ok  doc Утверждён (у РП есть approve)\n  ok  наблюдатель без назначения не скачивает чужой файл\n  ok  наблюдатель скачивает файл после назначения проекта\n== Инженерные расчёты ==\n  ok  calc.run link\n  ok  FSPL≈126.42 дБ\n  ok  запас ≥10 → ok\n  ok  невалидный ввод отклонён\n  ok  calc.verify\n  ok  rerun сбрасывает проверку\n== Совещания и поручения ==\n  ok  meeting.create\n  ok  код СОВ-2026-NNN\n  ok  повестка\n  ok  проведено\n  ok  решение → поручение\n  ok  РП не утверждает протокол (нет approve)\n  ok  протокол направлен на согласование\n  ok  админ утверждает протокол\n== Отчёты, календарь, ресурсы, дашборд ==\n  ok  report.save\n  ok  РП не может утверждать отчёт (нет approve)\n  ok  админ утверждает отчёт\n  ok  calendar.create\n  ok  resource.update\n  ok  builder.set\n  ok  неизвестный виджет отклонён\n  ok  builder.preset\n== Администрирование и безопасность ==\n  ok  РП не админ → 403\n  ok  admin.user.create\n  ok  блокировка\n  ok  заблокированный не входит\n  ok  разблокировка\n  ok  admin.perm выдача\n  ok  observer создаёт после выдачи права\n  ok  admin.perm отзыв\n  ok  диагностика 5 проверок\n  ok  диагностика: матрица прав M16 12×8 исправна\n  ok  client.log INTEGRATION\n  ok  client.log SECURITY запрещён\n== Логин-лок (3 ошибки → 60 с) ==\n  ok  после 3 ошибок даже верный пароль → 429\n== Резервная копия и восстановление ==\n  ok  backup скачан\n  ok  backup содержит 20 таблиц\n  ok  restore не-админом → 403\n  ok  restore админом\n  ok  сессия жива после restore\n== Выход и сброс демо-данных ==\n  ok  admin.reset\n  ok  после reset снова 28 задач\n  ok  logout\n  ok  после logout 401\n\nИТОГ: 94 ok, 0 FAIL\n"
     },
     "graph_test.py": {
       "command": [
@@ -1906,7 +1906,7 @@
       "returncode": 0,
       "passed": 25,
       "failed": 0,
-      "seconds": 4.8,
+      "seconds": 4.9,
       "checks": [
         {
           "name": "неверный тип связи отклонён",
@@ -2036,18 +2036,6 @@
       ],
       "log_tail": "== Граф зависимостей и иерархия (BUG-008) ==\n  ok   неверный тип связи отклонён\n  ok   лаг вне диапазона отклонён\n  ok   зависимости не список отклонены\n  ok   зависимость без id отклонена\n  ok   зависимость не объект отклонена\n  ok   дубль зависимости отклонён\n  ok   тип по умолчанию FS\n  ok   SS/лаг сохранены\n  ok   B зависит от A (DAG допустим)\n  ok   цикл A→B→A отклонён\n  ok   самозависимость отклонена\n  ok   цикл A→B→C→A отклонён\n  ok   кросс-проектная зависимость отклонена\n  ok   B родитель A допустим\n  ok   цикл иерархии A↔B отклонён\n  ok   самородительство отклонено\n  ok   кросс-проектный родитель отклонён\n  ok   цепочка из 21 уровня отклонена по глубине\n  ok   критический путь рассчитан\n  ok   критический путь CA→CB→CC\n  ok   длительность критического пути 14 дн\n  ok   критический путь непустого проекта\n  ok   gantt.impact отвечает\n  ok   каскад SF сдвигает последователя\n  ok   SF последователь сдвинут по окончанию\n\nИТОГ: 25 ok, 0 FAIL\n"
     },
-    "resources_test.py": {
-      "command": [
-        "/usr/bin/python3",
-        "tests/resources_test.py"
-      ],
-      "returncode": 2,
-      "passed": 0,
-      "failed": 0,
-      "seconds": 0.0,
-      "checks": [],
-      "log_tail": "/usr/bin/python3: can't open file '/tmp/arena/tenants/71ebd7cc-b365-41c5-863c-79f587b1df1f/sessions/d3cac310-042f-5257-a8cc-fedca380f250/workspace/SUP-IP/sup-ip/tests/resources_test.py': [Errno 2] No such file or directory\n"
-    },
     "validation_test.py": {
       "command": [
         "/usr/bin/python3",
@@ -2056,7 +2044,7 @@
       "returncode": 0,
       "passed": 82,
       "failed": 0,
-      "seconds": 2.8,
+      "seconds": 2.6,
       "checks": [
         {
           "name": "budgetHours строкой '1500' → 200",
@@ -2479,7 +2467,7 @@
       "returncode": 0,
       "passed": 99,
       "failed": 0,
-      "seconds": 2.8,
+      "seconds": 2.4,
       "checks": [
         {
           "name": "вход администратора",
@@ -2987,7 +2975,7 @@
       "returncode": 0,
       "passed": 44,
       "failed": 0,
-      "seconds": 2.3,
+      "seconds": 2.5,
       "checks": [
         {
           "name": "audit.catalog → 200",
@@ -3220,7 +3208,7 @@
       "returncode": 0,
       "passed": 41,
       "failed": 0,
-      "seconds": 1.6,
+      "seconds": 1.7,
       "checks": [
         {
           "name": "вход администратора",
@@ -3438,7 +3426,7 @@
       "returncode": 0,
       "passed": 66,
       "failed": 0,
-      "seconds": 2.0,
+      "seconds": 1.8,
       "checks": [
         {
           "name": "baseline: кэш == БД (admin)",
@@ -3779,9 +3767,9 @@
         "tests/schema_test.py"
       ],
       "returncode": 0,
-      "passed": 426,
+      "passed": 441,
       "failed": 0,
-      "seconds": 1.0,
+      "seconds": 0.9,
       "checks": [
         {
           "name": "базовая схема разбирается",
@@ -3825,6 +3813,11 @@
         },
         {
           "name": "схема содержит таблицу metrics (миграция 14)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "схема содержит таблицу audit_archives (миграция 15)",
           "passed": true,
           "detail": ""
         },
@@ -4139,6 +4132,46 @@
           "detail": ""
         },
         {
+          "name": "схема содержит колонку events.seq (миграция 15)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "тип events.seq совпадает с миграцией",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "схема содержит колонку events.correlation_id (миграция 15)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "тип events.correlation_id совпадает с миграцией",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "схема содержит колонку events.prev_hash (миграция 15)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "тип events.prev_hash совпадает с миграцией",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "схема содержит колонку events.hash (миграция 15)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "тип events.hash совпадает с миграцией",
+          "passed": true,
+          "detail": ""
+        },
+        {
           "name": "схема содержит индекс ix_notif_user (миграция 2)",
           "passed": true,
           "detail": ""
@@ -4180,6 +4213,16 @@
         },
         {
           "name": "схема содержит индекс ix_dashboards_owner (миграция 14)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "схема содержит индекс ix_events_correlation (миграция 15)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "схема содержит индекс ix_audit_archives_to (миграция 15)",
           "passed": true,
           "detail": ""
         },
@@ -5404,6 +5447,16 @@
           "detail": ""
         },
         {
+          "name": "копия: таблица audit_archives есть в схеме",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "копия покрывает таблицу audit_archives",
+          "passed": true,
+          "detail": ""
+        },
+        {
           "name": "копия покрывает таблицу cal_events",
           "passed": true,
           "detail": ""
@@ -5594,6 +5647,11 @@
           "detail": ""
         },
         {
+          "name": "восстановление вставляет таблицу audit_archives",
+          "passed": true,
+          "detail": ""
+        },
+        {
           "name": "восстановление: обязательные таблицы — подмножество копии",
           "passed": true,
           "detail": ""
@@ -5640,6 +5698,11 @@
         },
         {
           "name": "новая база: таблица templates",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "новая база: таблица audit_archives создана",
           "passed": true,
           "detail": ""
         },
@@ -5914,7 +5977,7 @@
           "detail": ""
         }
       ],
-      "log_tail": "тавляет таблицу meetings\n  ok  восстановление вставляет таблицу risks\n  ok  восстановление вставляет таблицу tasks\n  ok  восстановление вставляет таблицу docs\n  ok  восстановление вставляет таблицу doc_versions\n  ok  восстановление вставляет таблицу calcs\n  ok  восстановление вставляет таблицу time_entries\n  ok  восстановление вставляет таблицу cal_events\n  ok  восстановление вставляет таблицу reports\n  ok  восстановление вставляет таблицу events\n  ok  восстановление вставляет таблицу settings\n  ok  восстановление вставляет таблицу notifications\n  ok  восстановление вставляет таблицу reminders\n  ok  восстановление вставляет таблицу meeting_tasks\n  ok  восстановление вставляет таблицу templates\n  ok  восстановление: обязательные таблицы — подмножество копии\n== D. Инициализация НОВОЙ базы ==\n  ok  новая база: метка версии схемы\n  ok  новая база: миграции не требуются\n  ok  новая база: meetings.requisites\n  ok  новая база: meetings.protocol_draft\n  ok  новая база: meetings.participants\n  ok  новая база: meetings.actual_composition\n  ok  новая база: meetings.protocol\n  ok  новая база: meetings.materials\n  ok  новая база: таблица templates\n  ok  новая база: таблица cal_events создана\n  ok  новая база: таблица calcs создана\n  ok  новая база: таблица dashboards создана\n  ok  новая база: таблица doc_versions создана\n  ok  новая база: таблица docs создана\n  ok  новая база: таблица events создана\n  ok  новая база: таблица meeting_tasks создана\n  ok  новая база: таблица meetings создана\n  ok  новая база: таблица meta создана\n  ok  новая база: таблица metrics создана\n  ok  новая база: таблица notifications создана\n  ok  новая база: таблица projects создана\n  ok  новая база: таблица reminders создана\n  ok  новая база: таблица reports создана\n  ok  новая база: таблица risks создана\n  ok  новая база: таблица sessions создана\n  ok  новая база: таблица settings создана\n  ok  новая база: таблица tasks создана\n  ok  новая база: таблица templates создана\n  ok  новая база: таблица time_entries создана\n  ok  новая база: таблица users создана\n  ok  новая база: эталонный набор заполнен\n  ok  новая база: пользователи\n  ok  новая база: совещания\n  ok  новая база: сохранение совещания с реквизитами\n  ok  новая база: базовые шаблоны §2.8.1\n  ok  новая база: шаблон по умолчанию\n  ok  новая база: повторное заполнение идемпотентно\n  ok  новая база: повторное создание шаблонов идемпотентно\n== E. Сходимость схемы (база с опережающей меткой версии) ==\n  ok  сходимость: meetings.requisites восстановлена\n  ok  сходимость: meetings.protocol_draft восстановлена\n  ok  сходимость: таблица templates восстановлена\n  ok  сходимость: сохранение совещания работает\n  ok  сходимость: эталонный набор не дублируется\n== F. Обновление прежней версии (метка 6 → 9) ==\n  ok  обновление: миграции 7…12 применены по порядку\n  ok  обновление: метка версии схемы обновлена\n  ok  обновление: колонки реквизитов и черновика\n  ok  обновление: колонка хода проведения (миграция 8)\n  ok  обновление: колонки прав участия M16 (миграция 9)\n  ok  обновление: журнал TECH о миграциях\n  ok  обновление: повторный запуск без миграций\n  ok  обновление: данные сохранены\n== G. Обновление с версии 1.14.x (метка 7 → 9) ==\n  ok  обновление: применены миграции 8…12\n  ok  обновление: ход проведения восстановлен\n  ok  обновление: таблица шаблонов протокола не затронута\n  ok  обновление: сохранение хода проведения работает\n  ok  обновление: метка версии схемы — 12\n== H. Обновление с версии 1.16.x (метка 8 → 9): права участия M16 ==\n  ok  обновление 1.16.x: применены миграции 9…12\n  ok  обновление 1.16.x: колонки ролей участия и прав созданы\n  ok  обновление 1.16.x: ход проведения и шаблоны не затронуты\n  ok  обновление 1.16.x: значения по умолчанию — пустой объект\n  ok  обновление 1.16.x: сохранение персональных прав работает\n  ok  обновление 1.16.x: метка версии схемы — 12\n  ok  обновление 1.16.x: повторный запуск без миграций\n  (временная база supip_schema_test_24580 удалена)\n\nИТОГ: 426 ok, 0 FAIL, 0 пропуск\n"
+      "log_tail": "блицу tasks\n  ok  восстановление вставляет таблицу docs\n  ok  восстановление вставляет таблицу doc_versions\n  ok  восстановление вставляет таблицу calcs\n  ok  восстановление вставляет таблицу time_entries\n  ok  восстановление вставляет таблицу cal_events\n  ok  восстановление вставляет таблицу reports\n  ok  восстановление вставляет таблицу events\n  ok  восстановление вставляет таблицу settings\n  ok  восстановление вставляет таблицу notifications\n  ok  восстановление вставляет таблицу reminders\n  ok  восстановление вставляет таблицу meeting_tasks\n  ok  восстановление вставляет таблицу templates\n  ok  восстановление вставляет таблицу audit_archives\n  ok  восстановление: обязательные таблицы — подмножество копии\n== D. Инициализация НОВОЙ базы ==\n  ok  новая база: метка версии схемы\n  ok  новая база: миграции не требуются\n  ok  новая база: meetings.requisites\n  ok  новая база: meetings.protocol_draft\n  ok  новая база: meetings.participants\n  ok  новая база: meetings.actual_composition\n  ok  новая база: meetings.protocol\n  ok  новая база: meetings.materials\n  ok  новая база: таблица templates\n  ok  новая база: таблица audit_archives создана\n  ok  новая база: таблица cal_events создана\n  ok  новая база: таблица calcs создана\n  ok  новая база: таблица dashboards создана\n  ok  новая база: таблица doc_versions создана\n  ok  новая база: таблица docs создана\n  ok  новая база: таблица events создана\n  ok  новая база: таблица meeting_tasks создана\n  ok  новая база: таблица meetings создана\n  ok  новая база: таблица meta создана\n  ok  новая база: таблица metrics создана\n  ok  новая база: таблица notifications создана\n  ok  новая база: таблица projects создана\n  ok  новая база: таблица reminders создана\n  ok  новая база: таблица reports создана\n  ok  новая база: таблица risks создана\n  ok  новая база: таблица sessions создана\n  ok  новая база: таблица settings создана\n  ok  новая база: таблица tasks создана\n  ok  новая база: таблица templates создана\n  ok  новая база: таблица time_entries создана\n  ok  новая база: таблица users создана\n  ok  новая база: эталонный набор заполнен\n  ok  новая база: пользователи\n  ok  новая база: совещания\n  ok  новая база: сохранение совещания с реквизитами\n  ok  новая база: базовые шаблоны §2.8.1\n  ok  новая база: шаблон по умолчанию\n  ok  новая база: повторное заполнение идемпотентно\n  ok  новая база: повторное создание шаблонов идемпотентно\n== E. Сходимость схемы (база с опережающей меткой версии) ==\n  ok  сходимость: meetings.requisites восстановлена\n  ok  сходимость: meetings.protocol_draft восстановлена\n  ok  сходимость: таблица templates восстановлена\n  ok  сходимость: сохранение совещания работает\n  ok  сходимость: эталонный набор не дублируется\n== F. Обновление прежней версии (метка 6 → 9) ==\n  ok  обновление: миграции 7…12 применены по порядку\n  ok  обновление: метка версии схемы обновлена\n  ok  обновление: колонки реквизитов и черновика\n  ok  обновление: колонка хода проведения (миграция 8)\n  ok  обновление: колонки прав участия M16 (миграция 9)\n  ok  обновление: журнал TECH о миграциях\n  ok  обновление: повторный запуск без миграций\n  ok  обновление: данные сохранены\n== G. Обновление с версии 1.14.x (метка 7 → 9) ==\n  ok  обновление: применены миграции 8…12\n  ok  обновление: ход проведения восстановлен\n  ok  обновление: таблица шаблонов протокола не затронута\n  ok  обновление: сохранение хода проведения работает\n  ok  обновление: метка версии схемы — 12\n== H. Обновление с версии 1.16.x (метка 8 → 9): права участия M16 ==\n  ok  обновление 1.16.x: применены миграции 9…12\n  ok  обновление 1.16.x: колонки ролей участия и прав созданы\n  ok  обновление 1.16.x: ход проведения и шаблоны не затронуты\n  ok  обновление 1.16.x: значения по умолчанию — пустой объект\n  ok  обновление 1.16.x: сохранение персональных прав работает\n  ok  обновление 1.16.x: метка версии схемы — 12\n  ok  обновление 1.16.x: повторный запуск без миграций\n  (временная база supip_schema_test_30521 удалена)\n\nИТОГ: 441 ok, 0 FAIL, 0 пропуск\n"
     },
     "security_test.py": {
       "command": [
@@ -5924,7 +5987,7 @@
       "returncode": 0,
       "passed": 105,
       "failed": 0,
-      "seconds": 6.6,
+      "seconds": 5.8,
       "checks": [
         {
           "name": "вход администратора",
@@ -6462,7 +6525,7 @@
       "returncode": 0,
       "passed": 22,
       "failed": 0,
-      "seconds": 4.9,
+      "seconds": 4.6,
       "checks": [
         {
           "name": "revision присутствует в state проекта",
@@ -6575,7 +6638,7 @@
           "detail": ""
         }
       ],
-      "log_tail": "== Ревизии записей ==\n  ok  revision присутствует в state проекта\n  ok  revision присутствует в state задачи\n  ok  project.update → 200\n  ok  ревизия выросла после изменения\n  ok  ревизия растёт последовательно\n== Оптимистичная блокировка: expectedRevision ==\n  ok  устаревшая ревизия → 409 CONFLICT\n  ok  конфликт не применил изменение\n  ok  актуальная ревизия → 200\n  ok  без expectedRevision совместимость сохранена\n  ok  комментарий задачи применён\n  ok  task expectedRevision=1 устарел → 409\n  ok  expectedRevision не число → 400\n== Два пользователя: конфликт редактирования ==\n  ok  РП видит проект\n  ok  администратор изменил первым\n  ok  РП со старой ревизией → 409\n  ok  данные администратора не перезаписаны\n== Параллельные чтения не сериализуются ==\n  ok  8 параллельных чтений → 200\n  ok  чтения выполняются параллельно (wall < 0.8×суммы)\n      wall=0.212s sum=1.483s\n== Конкурентные записи: целостность и ревизии ==\n  ok  6 конкурентных мутаций → 200\n  ok  все 6 комментариев сохранены (без потерянных обновлений)\n  ok  ревизия задачи выросла на 6\n== Чтение во время записи: согласованный снимок ==\n  ok  чтения во время записей без ошибок\n\nИТОГ: 22 ok, 0 FAIL\n"
+      "log_tail": "== Ревизии записей ==\n  ok  revision присутствует в state проекта\n  ok  revision присутствует в state задачи\n  ok  project.update → 200\n  ok  ревизия выросла после изменения\n  ok  ревизия растёт последовательно\n== Оптимистичная блокировка: expectedRevision ==\n  ok  устаревшая ревизия → 409 CONFLICT\n  ok  конфликт не применил изменение\n  ok  актуальная ревизия → 200\n  ok  без expectedRevision совместимость сохранена\n  ok  комментарий задачи применён\n  ok  task expectedRevision=1 устарел → 409\n  ok  expectedRevision не число → 400\n== Два пользователя: конфликт редактирования ==\n  ok  РП видит проект\n  ok  администратор изменил первым\n  ok  РП со старой ревизией → 409\n  ok  данные администратора не перезаписаны\n== Параллельные чтения не сериализуются ==\n  ok  8 параллельных чтений → 200\n  ok  чтения выполняются параллельно (wall < 0.8×суммы)\n      wall=0.193s sum=1.416s\n== Конкурентные записи: целостность и ревизии ==\n  ok  6 конкурентных мутаций → 200\n  ok  все 6 комментариев сохранены (без потерянных обновлений)\n  ok  ревизия задачи выросла на 6\n== Чтение во время записи: согласованный снимок ==\n  ok  чтения во время записей без ошибок\n\nИТОГ: 22 ok, 0 FAIL\n"
     },
     "integrity_test.py": {
       "command": [
@@ -6585,7 +6648,7 @@
       "returncode": 0,
       "passed": 41,
       "failed": 0,
-      "seconds": 6.7,
+      "seconds": 4.4,
       "checks": [
         {
           "name": "загрузка файла версии 200",
@@ -6793,7 +6856,7 @@
           "detail": ""
         }
       ],
-      "log_tail": "Восстановление ZIP не выполнено: Traceback (most recent call last):\n  File \"/tmp/arena/tenants/71ebd7cc-b365-41c5-863c-79f587b1df1f/sessions/d3cac310-042f-5257-a8cc-fedca380f250/workspace/SUP-IP/sup-ip/server.py\", line 10217, in restore_backup_zip\n    _insert_backup_rows(cur, tables)\n  File \"/tmp/arena/tenants/71ebd7cc-b365-41c5-863c-79f587b1df1f/sessions/d3cac310-042f-5257-a8cc-fedca380f250/workspace/SUP-IP/sup-ip/tests/integrity_test.py\", line 181, in failing_ins\n    raise RuntimeError(\"inject restore failure\")\nRuntimeError: inject restore failure\n\n== A. Атомарная публикация файла версии (BUG-007) ==\n  ok  загрузка файла версии 200\n  ok  скачанный файл совпадает с загруженным\n  ok  метаданные версии хранят SHA-256\n  ok  atomic_publish: сбой commit поднят\n  ok  atomic_publish: прежний файл сохранён после сбоя commit\n  ok  atomic_publish: временные файлы убраны\n  ok  atomic_publish: успешная публикация\n  ok  повреждённый файл версии → FILE_CORRUPT, не демо-текст\n  ok  отсутствующий файл версии → FILE_MISSING, не демо-текст\n== B. Резервный комплект: БД + файлы + конфигурация + manifest (BUG-005) ==\n  ok  JSON-комплект содержит tables/config/files/manifest\n  ok  manifest фиксирует SHA-256 таблиц и конфигурации\n  ok  файл документа включён в комплект с SHA-256\n  ok  конфигурация комплекта не содержит пароль DSN\n  ok  SHA-256 таблиц совпадает с manifest\n  ok  ZIP-комплект отдаётся как application/zip\n  ok  ZIP содержит tables/config/manifest/files\n  ok  ZIP manifest SHA-256 таблиц совпадает\n  ok  ZIP содержит файл документа с совпадающей суммой\n== C. Проверка комплекта до восстановления и откат (BUG-006) ==\n  ok  повреждённые таблицы JSON отклонены до изменений\n  ok  состояние не изменилось после отклонённого комплекта\n  ok  повреждённый файл ZIP отклонён по SHA-256\n  ok  файл на сервере не заменён повреждённым комплектом\n  ok  неполный ZIP отклонён\n  ok  сбой вставки восстановления поднят\n  ok  БД откачена после сбоя восстановления\n  ok  файлы откачены после сбоя восстановления\n== D. Восстановление комплекта и сверка данных/файлов (BUG-005) ==\n  ok  после сброса тестовый проект отсутствует\n  ok  восстановление ZIP-комплекта 200\n  ok  проект восстановлен из комплекта\n  ok  задача восстановлена из комплекта\n  ok  файл восстановлен побайтно\n  ok  SHA-256 восстановленной версии совпадает\n== E. Архив проекта вместо разрушительного каскада (BUG-011) ==\n  ok  project.delete архивирует, а не удаляет\n  ok  задачи архивного проекта сохранены\n  ok  документы архивного проекта сохранены\n  ok  файл архивного проекта доступен\n  ok  изменение задачи архивного проекта заблокировано\n  ok  изменение архивного проекта заблокировано\n  ok  архивирование зафиксировано в журнале\n  ok  возврат из архива восстанавливает прежний статус\n  ok  после возврата задача снова редактируется\n\nИТОГ: 41 ok, 0 FAIL\n"
+      "log_tail": "Восстановление ZIP не выполнено: Traceback (most recent call last):\n  File \"/tmp/arena/tenants/71ebd7cc-b365-41c5-863c-79f587b1df1f/sessions/d3cac310-042f-5257-a8cc-fedca380f250/workspace/SUP-IP/sup-ip/server.py\", line 10598, in restore_backup_zip\n    _insert_backup_rows(cur, tables)\n  File \"/tmp/arena/tenants/71ebd7cc-b365-41c5-863c-79f587b1df1f/sessions/d3cac310-042f-5257-a8cc-fedca380f250/workspace/SUP-IP/sup-ip/tests/integrity_test.py\", line 181, in failing_ins\n    raise RuntimeError(\"inject restore failure\")\nRuntimeError: inject restore failure\n\n== A. Атомарная публикация файла версии (BUG-007) ==\n  ok  загрузка файла версии 200\n  ok  скачанный файл совпадает с загруженным\n  ok  метаданные версии хранят SHA-256\n  ok  atomic_publish: сбой commit поднят\n  ok  atomic_publish: прежний файл сохранён после сбоя commit\n  ok  atomic_publish: временные файлы убраны\n  ok  atomic_publish: успешная публикация\n  ok  повреждённый файл версии → FILE_CORRUPT, не демо-текст\n  ok  отсутствующий файл версии → FILE_MISSING, не демо-текст\n== B. Резервный комплект: БД + файлы + конфигурация + manifest (BUG-005) ==\n  ok  JSON-комплект содержит tables/config/files/manifest\n  ok  manifest фиксирует SHA-256 таблиц и конфигурации\n  ok  файл документа включён в комплект с SHA-256\n  ok  конфигурация комплекта не содержит пароль DSN\n  ok  SHA-256 таблиц совпадает с manifest\n  ok  ZIP-комплект отдаётся как application/zip\n  ok  ZIP содержит tables/config/manifest/files\n  ok  ZIP manifest SHA-256 таблиц совпадает\n  ok  ZIP содержит файл документа с совпадающей суммой\n== C. Проверка комплекта до восстановления и откат (BUG-006) ==\n  ok  повреждённые таблицы JSON отклонены до изменений\n  ok  состояние не изменилось после отклонённого комплекта\n  ok  повреждённый файл ZIP отклонён по SHA-256\n  ok  файл на сервере не заменён повреждённым комплектом\n  ok  неполный ZIP отклонён\n  ok  сбой вставки восстановления поднят\n  ok  БД откачена после сбоя восстановления\n  ok  файлы откачены после сбоя восстановления\n== D. Восстановление комплекта и сверка данных/файлов (BUG-005) ==\n  ok  после сброса тестовый проект отсутствует\n  ok  восстановление ZIP-комплекта 200\n  ok  проект восстановлен из комплекта\n  ok  задача восстановлена из комплекта\n  ok  файл восстановлен побайтно\n  ok  SHA-256 восстановленной версии совпадает\n== E. Архив проекта вместо разрушительного каскада (BUG-011) ==\n  ok  project.delete архивирует, а не удаляет\n  ok  задачи архивного проекта сохранены\n  ok  документы архивного проекта сохранены\n  ok  файл архивного проекта доступен\n  ok  изменение задачи архивного проекта заблокировано\n  ok  изменение архивного проекта заблокировано\n  ok  архивирование зафиксировано в журнале\n  ok  возврат из архива восстанавливает прежний статус\n  ok  после возврата задача снова редактируется\n\nИТОГ: 41 ok, 0 FAIL\n"
     },
     "docgen_test.py": {
       "command": [
@@ -7051,7 +7114,7 @@
       "returncode": 0,
       "passed": 191,
       "failed": 0,
-      "seconds": 3.4,
+      "seconds": 3.1,
       "checks": [
         {
           "name": "проба /api/health отвечает",
@@ -8019,7 +8082,7 @@
       "returncode": 0,
       "passed": 16,
       "failed": 0,
-      "seconds": 0.1,
+      "seconds": 0.0,
       "checks": [
         {
           "name": "snapshot outside install",
@@ -8104,6 +8167,1504 @@
       ],
       "log_tail": "  ok  snapshot outside install\n  ok  snapshot hashes recorded\n  ok  program rolled back\n  ok  config rolled back\n  ok  data preserved\n  ok  schema downgrade blocked\n  ok  corrupt snapshot rejected\n  ok  offline bundle verifies without network\n  ok  tampered bundle rejected\n  ok  restored bundle verifies\n  ok  missing file rejected\n  ok  NSIS aborts when upgrade backup fails\n  ok  NSIS keeps program rollback copy\n  ok  NSIS restores program on setup failure\n  ok  NSIS has offline PostgreSQL mode\n  ok  NSIS deletes secret install.ini\n\nИТОГ deployment: 16 ok, 0 FAIL\n"
     },
+    "templates_test.py": {
+      "command": [
+        "/usr/bin/python3",
+        "tests/templates_test.py"
+      ],
+      "returncode": 0,
+      "passed": 297,
+      "failed": 0,
+      "seconds": 7.3,
+      "checks": [
+        {
+          "name": "вход администратора",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в библиотеке 6 базовых шаблонов",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "базовый шаблон: рабочего совещания",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "базовый шаблон: технического совещания",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "базовый шаблон: оперативного совещания",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "базовый шаблон: совещания по проекту",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "базовый шаблон: научно-технического совещания",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "базовый шаблон: совещания по контролю исполнения поручений",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "коды шаблонов ШАБ-001…ШАБ-006",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "все базовые шаблоны действуют",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "все базовые шаблоны версии 1",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "ровно один шаблон по умолчанию",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "у шаблонов указаны автор и дата изменения",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "каталог содержит число блоков",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "справочник видов шаблонов передан",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "справочник типов блоков передан (13 типов)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "переменные meeting.* переданы (15 шт.)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "переменная meeting.number",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "переменная meeting.date",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "переменная meeting.title",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "переменная meeting.location",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "переменная meeting.chairperson",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "переменная meeting.secretary",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "переменная meeting.organizer",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "переменная meeting.participants",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "переменная meeting.agenda",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "переменная meeting.decisions",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "переменная meeting.assignments",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "переменная meeting.attachments",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в базовом шаблоне есть блок «title»",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в базовом шаблоне есть блок «requisites»",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в базовом шаблоне есть блок «participants»",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в базовом шаблоне есть блок «agenda»",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в базовом шаблоне есть блок «discussion»",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в базовом шаблоне есть блок «decisions»",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в базовом шаблоне есть блок «tasks»",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в базовом шаблоне есть блок «attachments»",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в базовом шаблоне есть блок «signatures»",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в базовом шаблоне есть блок «text»",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в базовом шаблоне есть блок «footer»",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в базовом шаблоне есть блок «numbering»",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "обязательные разделы §2.8.2 помечены",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "история версий пуста у нового шаблона",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "ШАБ-002: обязательные разделы присутствуют",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "ШАБ-003: обязательные разделы присутствуют",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "ШАБ-004: обязательные разделы присутствуют",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "ШАБ-005: обязательные разделы присутствуют",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "ШАБ-006: обязательные разделы присутствуют",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "шаблон технического совещания применяется к техническому совещанию",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "у шаблона НТС есть блок выводов",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "у шаблона контроля поручений есть сводка просрочек",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "фильтр по виду шаблона",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "фильтр по виду совещания",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "фильтр по статусу «Действует»",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "фильтр по статусу «Архивный» пуст",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "неизвестный статус шаблона отклонён",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "несуществующий шаблон: 404",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "совещание создано",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "для технического совещания выбран ШАБ-002",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "для оперативного совещания выбран ШАБ-001",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "для совещания с заказчиком выбран ШАБ-004",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "организация заполнена автоматически",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "номер протокола заполнен автоматически",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "дата протокола равна дате совещания",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "организатор по умолчанию — секретарь",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "формат проведения по умолчанию очный",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "реквизиты сохранены",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "организация изменена",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "подразделение сохранено",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "место проведения сохранено",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "формат проведения сохранён",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "организатор изменён",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "номер протокола изменён",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "дата протокола изменена",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "реквизиты: отклонено «format»",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "реквизиты: отклонено «date»",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "реквизиты: отклонено «organizer»",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "реквизиты: отклонено «org»",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "реквизиты: отклонено «number»",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "реквизиты: отклонено «templateId»",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "номер протокола не может повторяться",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "шаблон выбран вручную",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "шаблон создан",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "новому шаблону присвоен код ШАБ-007",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "новый шаблон версии 1 и действует",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "блоки нормализованы (идентификаторы присвоены)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "обязательность блоков проставлена",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "необязательный текстовый блок помечен",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "создание отклонено: обязательное",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "создание отклонено: уже существует",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "создание отклонено: вид шаблона",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "создание отклонено: тип блока",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "создание отклонено: переменная",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "создание отклонено: обязательные разделы",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "создание отклонено: хотя бы один",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "создание отклонено: только один",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "создание отклонено: не более",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "повторяющийся идентификатор блока отклонён",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "шаблон скопирован",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "копия имеет версию 1",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "копия повторяет состав блоков",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "копия не является шаблоном по умолчанию",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "копия с существующим названием отклонена",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "копирование базового шаблона",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "шаблон обновлён",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "версия шаблона увеличена",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "история версий сохранена",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в истории указаны автор и примечание",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "новый состав блоков применён",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "версия 3 после изменения названия",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "восстановление версии 1 выполнено",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "откат создал версию 4",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "состав блоков возвращён к версии 1",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "название возвращено к версии 1",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "несуществующая версия: 404",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "откат без истории отклонён",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "шаблон назначен по умолчанию",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "признак «по умолчанию» единственный",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "прежний шаблон по умолчанию снят",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "шаблон по умолчанию не архивируется",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "архивирование используемого шаблона требует подтверждения",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "архивирование с подтверждением выполнено",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "совещание с архивным шаблоном откатилось к шаблону по виду",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "архивный шаблон нельзя выбрать",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "архивный шаблон не редактируется",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "архивный шаблон не назначается по умолчанию",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "шаблон восстановлен из архива",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "повторное восстановление отклонено",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "предпросмотр шаблона на демо-данных",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "переменные подставлены в предпросмотре",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "колонтитул подставлен",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "предпросмотр шаблона на данных совещания",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "рассмотрение вопроса зафиксировано",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "обсуждение сохранено",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "замечания и предложения сохранены",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "выявленные проблемы сохранены",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в истории вопроса отмечено рассмотрение",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "обсуждение: отклонено (вопрос повестки)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "обсуждение: отклонено (не найден)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "обсуждение: отклонено (хотя бы одно)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "обсуждение второго вопроса",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "черновик содержит разделы шаблона",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "статус протокола — черновик после проведения",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "черновик доступен для правки",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "реквизиты переданы в черновик",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "контекст: председатель",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "контекст: секретарь",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "контекст: организатор из реквизитов",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "контекст: место проведения",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "контекст: повестка",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "контекст: участники",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "черновик сохранён",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "статус протокола стал «Черновик»",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "заголовок раздела изменён вручную",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "ручной текст раздела сохранён",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "автозаполнение раздела сохранено",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "заключение сохранено",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "дата и автор правки зафиксированы",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "автозаполнение необязательного раздела отключено",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "обязательный раздел нельзя отключить от данных",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "раздел без автозаполнения требует текста",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "черновик: отклонено (не найден)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "черновик: отклонено (ключ раздела)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "черновик: отклонено (наименование раздела)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "черновик: отклонено (переменная)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "раздел добавлен",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "добавленный раздел в черновике",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "добавленный раздел помечен как пользовательский",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "повторное наименование раздела отклонено",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "раздел без наименования отклонён",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "обязательный раздел не удаляется",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "раздел шаблона не удаляется из черновика",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "удаление несуществующего раздела: 404",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "пользовательский раздел удалён",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в M09 есть документ с версией",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "документ M09 приложен",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "версия документа зафиксирована",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "код документа сохранён в приложении",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "примечание приложения сохранено",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "повторное приложение той же версии отклонено",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "несуществующая версия документа: 404",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "несуществующий документ: 404",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "приложение-ссылка добавлено",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "повторное наименование приложения отклонено",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "приложение без наименования отклонено",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "приложений в черновике: 2",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "приложение удалено",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "удаление несуществующего приложения: 404",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "предпросмотр содержит организацию",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "предпросмотр содержит номер и дату протокола",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "предпросмотр содержит место и формат",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "предпросмотр содержит участников",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "предпросмотр содержит повестку",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "предпросмотр содержит обсуждение",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "предпросмотр содержит замечания",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "предпросмотр содержит проблемы",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "предпросмотр содержит решения",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "предпросмотр содержит поручения",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "предпросмотр содержит подписи",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "предпросмотр содержит приложения",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "предпросмотр содержит ручную правку",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "предпросмотр содержит заключение",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "контрольная сумма предпросмотра рассчитана",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "предпросмотр HTML построен",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в HTML есть реквизиты протокола",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "протокол сформирован",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "DOCX и PDF зарегистрированы",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в ответе указан применённый шаблон",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в ответе указаны реквизиты",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "DOCX содержит разделы шаблона",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "DOCX содержит реквизиты организации",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "DOCX содержит номер и дату протокола",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "DOCX содержит место и формат",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "DOCX содержит организатора",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "DOCX содержит изменённый заголовок раздела",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "DOCX содержит обсуждение, замечания и проблемы",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "DOCX содержит соисполнителей и критерий завершения",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "DOCX содержит статус контроля поручений",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "DOCX содержит приложения к протоколу",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "DOCX содержит заключение",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "DOCX содержит ручную правку раздела",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "DOCX содержит подписи председателя и секретаря",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "протокол PDF выгружен",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "недопустимый формат протокола отклонён",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "протокол утверждён",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в версии сохранён снимок шаблона",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в версии сохранена версия шаблона",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в версии сохранены реквизиты",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в версии сохранён состав разделов",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в версии сохранены приложения",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в версии сохранена контрольная сумма (64 символа)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в версии сохранено заключение",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "шаблон изменён после утверждения протокола",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "снимок утверждённой версии не изменился",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "контрольная сумма утверждённой версии прежняя",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "утверждённый протокол не редактируется",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "реквизиты утверждённого протокола не изменяются",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "раздел в утверждённый протокол не добавляется",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "приложение в утверждённый протокол не добавляется",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "создана новая редакция",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "новая редакция доступна для правки",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "правка новой редакции сохранена",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "история редакций сохранена",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "новая редакция использует новую версию шаблона",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "руководитель проектов видит каталог шаблонов",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "руководитель проектов открывает шаблон",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "руководитель проектов меняет реквизиты",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "руководитель проектов правит черновик",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "РП отказано: template.create",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "РП отказано: template.update",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "РП отказано: template.copy",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "РП отказано: template.default",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "РП отказано: template.archive",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "РП отказано: template.restore",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "РП отказано: template.rollback",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "исполнителю отказано: create",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "исполнителю отказано: requisites",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "исполнителю отказано: save",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "исполнителю отказано: add",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "исполнителю отказано: attach",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "исполнителю отказано: discussion",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "наблюдатель видит каталог шаблонов",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "наблюдатель открывает предпросмотр",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "наблюдателю отказано в правке черновика",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "наблюдателю отказано в создании шаблона",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "событие M15: Создан шаблон протокола",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "событие M15: Скопирован шаблон протокола",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "событие M15: Изменён шаблон протокола",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "событие M15: Изменён шаблон протокола по умолчанию",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "событие M15: Шаблон протокола переведён в архив",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "событие M15: Шаблон протокола восстановлен из архива",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "событие M15: Восстановлена версия шаблона протокола",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "событие M15: Изменены реквизиты протокола",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "событие M15: Сохранён черновик протокола",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "событие M15: Добавлен раздел протокола",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "событие M15: Удалён раздел протокола",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "событие M15: Добавлено приложение к протоколу",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "событие M15: Удалено приложение протокола",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "событие M15: Зафиксировано обсуждение вопроса",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в событии указан код шаблона и тип события",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "журнал содержит операции с шаблонами",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "резервная копия содержит таблицу шаблонов",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в копии 6+ шаблонов",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в копии сохранены реквизиты совещания",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в копии сохранён черновик протокола",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "восстановление из копии выполнено",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "после восстановления шаблоны на месте",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "после восстановления реквизиты сохранены",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "после восстановления черновик сохранён",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "копия прежней версии (без шаблонов) восстановлена",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "реквизиты восстановлены значениями по умолчанию",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "черновик восстановлен по шаблону",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "библиотека шаблонов воссоздана",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "версия схемы БД — 15",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "миграция 9 добавляет права участия M16",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "миграция 7 создаёт таблицу шаблонов",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "миграция 7 добавляет реквизиты и черновик",
+          "passed": true,
+          "detail": ""
+        }
+      ],
+      "log_tail": " применённый шаблон\n  ok  в ответе указаны реквизиты\n  ok  DOCX содержит разделы шаблона\n  ok  DOCX содержит реквизиты организации\n  ok  DOCX содержит номер и дату протокола\n  ok  DOCX содержит место и формат\n  ok  DOCX содержит организатора\n  ok  DOCX содержит изменённый заголовок раздела\n  ok  DOCX содержит обсуждение, замечания и проблемы\n  ok  DOCX содержит соисполнителей и критерий завершения\n  ok  DOCX содержит статус контроля поручений\n  ok  DOCX содержит приложения к протоколу\n  ok  DOCX содержит заключение\n  ok  DOCX содержит ручную правку раздела\n  ok  DOCX содержит подписи председателя и секретаря\n  ok  протокол PDF выгружен\n  ok  недопустимый формат протокола отклонён\n== K. Неизменность выпущенных протоколов при изменении шаблона ==\n  ok  протокол утверждён\n  ok  в версии сохранён снимок шаблона\n  ok  в версии сохранена версия шаблона\n  ok  в версии сохранены реквизиты\n  ok  в версии сохранён состав разделов\n  ok  в версии сохранены приложения\n  ok  в версии сохранена контрольная сумма (64 символа)\n  ok  в версии сохранено заключение\n  ok  шаблон изменён после утверждения протокола\n  ok  снимок утверждённой версии не изменился\n  ok  контрольная сумма утверждённой версии прежняя\n  ok  утверждённый протокол не редактируется\n  ok  реквизиты утверждённого протокола не изменяются\n  ok  раздел в утверждённый протокол не добавляется\n  ok  приложение в утверждённый протокол не добавляется\n  ok  создана новая редакция\n  ok  новая редакция доступна для правки\n  ok  правка новой редакции сохранена\n  ok  история редакций сохранена\n  ok  новая редакция использует новую версию шаблона\n== L. Права доступа (§2.14) ==\n  ok  руководитель проектов видит каталог шаблонов\n  ok  руководитель проектов открывает шаблон\n  ok  руководитель проектов меняет реквизиты\n  ok  руководитель проектов правит черновик\n  ok  РП отказано: template.create\n  ok  РП отказано: template.update\n  ok  РП отказано: template.copy\n  ok  РП отказано: template.default\n  ok  РП отказано: template.archive\n  ok  РП отказано: template.restore\n  ok  РП отказано: template.rollback\n  ok  исполнителю отказано: create\n  ok  исполнителю отказано: requisites\n  ok  исполнителю отказано: save\n  ok  исполнителю отказано: add\n  ok  исполнителю отказано: attach\n  ok  исполнителю отказано: discussion\n  ok  наблюдатель видит каталог шаблонов\n  ok  наблюдатель открывает предпросмотр\n  ok  наблюдателю отказано в правке черновика\n  ok  наблюдателю отказано в создании шаблона\n== M. Аудит, журнал и сохранность данных ==\n  ok  событие M15: Создан шаблон протокола\n  ok  событие M15: Скопирован шаблон протокола\n  ok  событие M15: Изменён шаблон протокола\n  ok  событие M15: Изменён шаблон протокола по умолчанию\n  ok  событие M15: Шаблон протокола переведён в архив\n  ok  событие M15: Шаблон протокола восстановлен из архива\n  ok  событие M15: Восстановлена версия шаблона протокола\n  ok  событие M15: Изменены реквизиты протокола\n  ok  событие M15: Сохранён черновик протокола\n  ok  событие M15: Добавлен раздел протокола\n  ok  событие M15: Удалён раздел протокола\n  ok  событие M15: Добавлено приложение к протоколу\n  ok  событие M15: Удалено приложение протокола\n  ok  событие M15: Зафиксировано обсуждение вопроса\n  ok  в событии указан код шаблона и тип события\n  ok  журнал содержит операции с шаблонами\n  ok  резервная копия содержит таблицу шаблонов\n  ok  в копии 6+ шаблонов\n  ok  в копии сохранены реквизиты совещания\n  ok  в копии сохранён черновик протокола\n  ok  восстановление из копии выполнено\n  ok  после восстановления шаблоны на месте\n  ok  после восстановления реквизиты сохранены\n  ok  после восстановления черновик сохранён\n  ok  копия прежней версии (без шаблонов) восстановлена\n  ok  реквизиты восстановлены значениями по умолчанию\n  ok  черновик восстановлен по шаблону\n  ok  библиотека шаблонов воссоздана\n  ok  версия схемы БД — 15\n  ok  миграция 9 добавляет права участия M16\n  ok  миграция 7 создаёт таблицу шаблонов\n  ok  миграция 7 добавляет реквизиты и черновик\n\nИТОГ: 297 ok, 0 FAIL\n"
+    },
     "docs_test.py": {
       "command": [
         "/usr/bin/python3",
@@ -8112,7 +9673,7 @@
       "returncode": 0,
       "passed": 35,
       "failed": 0,
-      "seconds": 0.0,
+      "seconds": 0.1,
       "checks": [
         {
           "name": "документ существует: АРХИТЕКТУРА.md",
@@ -8353,7 +9914,7 @@
           "detail": ""
         },
         {
-          "name": "AC-M04-20 веха нормализует end и hours",
+          "name": "веха нормализует end и hours (данные для шкалы M04)",
           "passed": true,
           "detail": ""
         },
@@ -8483,22 +10044,801 @@
           "detail": ""
         },
         {
-          "name": "AC-M14-07 журнал недоступен наблюдателю",
+          "name": "файловые журналы недоступны наблюдателю",
           "passed": true,
           "detail": ""
         },
         {
-          "name": "AC-M15-01 каталог аудита недоступен наблюдателю",
+          "name": "каталог аудита недоступен наблюдателю",
           "passed": true,
           "detail": ""
         },
         {
-          "name": "AC-M15-02 каталог аудита доступен администратору",
+          "name": "каталог аудита доступен администратору",
           "passed": true,
           "detail": ""
         }
       ],
-      "log_tail": "== M01: проект, базовый план, архив ==\n  ok  AC-M01-14 пустое наименование проекта отклонено\n  ok  AC-M01-07 недопустимый статус проекта отклонён\n  ok  AC-M01-06 базовый план проекта сохранён\n  ok  AC-M11-19 базовый план не меняется при правке задачи\n  ok  AC-M01-08 возврат неархивного проекта отклонён\n  ok  TP-M01-08 удаление несуществующего проекта → 404\n== M02: задачи, прогресс, удаление ==\n  ok  AC-M02-06 прогресс >100 отклонён\n  ok  TP-M02-06 отрицательный прогресс отклонён\n  ok  TP-M02-17 пустой комментарий отклонён\n  ok  AC-M02-07 недопустимый статус задачи отклонён\n  ok  AC-M04-20 веха нормализует end и hours\n  ok  TP-M02-10 задача удалена\n  ok  TP-M02-10 удаление несуществующей задачи → 404\n== M03/M05: ресурсы ==\n  ok  AC-M05-04 capacity вне диапазона отклонена\n  ok  TP-M05-11 период недоступности to<from отклонён\n  ok  AC-M05-14 параметры ресурса сохранены\n== M04: трудозатраты ==\n  ok  AC-M06-01 запись трудозатрат создана\n  ok  AC-M06-13 черновик трудозатрат удалён\n  ok  TP-M06-13 повторное удаление → 404\n  ok  TP-M06-12 отправка недели без черновиков отклонена\n== M06/M08: риски ==\n  ok  AC-M08-01 риск создан\n  ok  AC-M08-12 остаточный риск p вне диапазона отклонён\n  ok  AC-M08-12 остаточный риск рассчитан отдельно\n  ok  TP-M08-19 риск удалён\n== M09: документы ==\n  ok  AC-M09-05 карточка документа создана\n  ok  AC-M09-15 недопустимый статус документа отклонён\n  ok  TP-M09-33 документ удалён\n== M10: расчёты ==\n  ok  AC-M10-01 расчёт создан\n  ok  AC-M10-07 повторный запуск с невалидным вводом отклонён\n  ok  TP-M10-21 расчёт удалён\n== M12: календарь ==\n  ok  AC-M12-06 некорректная дата события отклонена\n  ok  TP-M12-12 событие создано\n  ok  TP-M12-14 событие удалено\n== M13: отчёты ==\n  ok  AC-M13-07 снимок отчёта сохранён\n  ok  AC-M13-09 отчёт утверждён администратором\n  ok  TP-M13-04 слишком большой отчёт отклонён\n== M14/M15: роли и журнал ==\n  ok  AC-M14-07 журнал недоступен наблюдателю\n  ok  AC-M15-01 каталог аудита недоступен наблюдателю\n  ok  AC-M15-02 каталог аудита доступен администратору\n\nИТОГО: 39 ok, 0 FAIL\n"
+      "log_tail": "== M01: проект, базовый план, архив ==\n  ok  AC-M01-14 пустое наименование проекта отклонено\n  ok  AC-M01-07 недопустимый статус проекта отклонён\n  ok  AC-M01-06 базовый план проекта сохранён\n  ok  AC-M11-19 базовый план не меняется при правке задачи\n  ok  AC-M01-08 возврат неархивного проекта отклонён\n  ok  TP-M01-08 удаление несуществующего проекта → 404\n== M02: задачи, прогресс, удаление ==\n  ok  AC-M02-06 прогресс >100 отклонён\n  ok  TP-M02-06 отрицательный прогресс отклонён\n  ok  TP-M02-17 пустой комментарий отклонён\n  ok  AC-M02-07 недопустимый статус задачи отклонён\n  ok  веха нормализует end и hours (данные для шкалы M04)\n  ok  TP-M02-10 задача удалена\n  ok  TP-M02-10 удаление несуществующей задачи → 404\n== M05: ресурсы ==\n  ok  AC-M05-04 capacity вне диапазона отклонена\n  ok  TP-M05-11 период недоступности to<from отклонён\n  ok  AC-M05-14 параметры ресурса сохранены\n== M06: трудозатраты ==\n  ok  AC-M06-01 запись трудозатрат создана\n  ok  AC-M06-13 черновик трудозатрат удалён\n  ok  TP-M06-13 повторное удаление → 404\n  ok  TP-M06-12 отправка недели без черновиков отклонена\n== M08: риски ==\n  ok  AC-M08-01 риск создан\n  ok  AC-M08-12 остаточный риск p вне диапазона отклонён\n  ok  AC-M08-12 остаточный риск рассчитан отдельно\n  ok  TP-M08-19 риск удалён\n== M09: документы ==\n  ok  AC-M09-05 карточка документа создана\n  ok  AC-M09-15 недопустимый статус документа отклонён\n  ok  TP-M09-33 документ удалён\n== M10: расчёты ==\n  ok  AC-M10-01 расчёт создан\n  ok  AC-M10-07 повторный запуск с невалидным вводом отклонён\n  ok  TP-M10-21 расчёт удалён\n== M12: календарь ==\n  ok  AC-M12-06 некорректная дата события отклонена\n  ok  TP-M12-12 событие создано\n  ok  TP-M12-14 событие удалено\n== M13: отчёты ==\n  ok  AC-M13-07 снимок отчёта сохранён\n  ok  AC-M13-09 отчёт утверждён администратором\n  ok  TP-M13-04 слишком большой отчёт отклонён\n== M14/M15: роли и журнал ==\n  ok  файловые журналы недоступны наблюдателю\n  ok  каталог аудита недоступен наблюдателю\n  ok  каталог аудита доступен администратору\n\nИТОГО: 39 ok, 0 FAIL\n"
+    },
+    "acceptance_m14_m15_test.py": {
+      "command": [
+        "/usr/bin/python3",
+        "tests/acceptance_m14_m15_test.py"
+      ],
+      "returncode": 0,
+      "passed": 35,
+      "failed": 0,
+      "seconds": 3.5,
+      "checks": [
+        {
+          "name": "AC-M15-01 успешный вход зафиксирован с correlationId",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M15-02 неуспешный вход зафиксирован с correlationId",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M15-01 клиентское событие принимает correlationId",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M15-02 цепочка корреляции найдена",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "LOG-09 несколько событий одной операции связаны correlationId",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M15-03 поиск по деталям находит событие",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M15-04 фильтры категории и уровня работают",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "LOG-09 первичная проверка hash-chain успешна",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M15-05 контрольная точка создана отдельно",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "LOG-09 изменение записи выявляется hash-chain",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M15-06 после восстановления записи цепочка снова корректна",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "LOG-12 архивная копия создана",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "LOG-12 первичные записи не удалены при архивировании",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M15-07 архивные копии участвуют в поиске",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M15-08 каталог архивов содержит контрольную сумму",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "LOG-12 отказ журнала регистрируется и операция отклоняется",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M14-22 резервная копия включает audit_archives",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M14-23 manifest содержит контрольную точку журнала",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M14-24 восстановление комплекта с журналом выполнено",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M15-09 целостность журнала после восстановления",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M14-09 администратор видит сессии",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M14-09 администратор завершает сессию",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M14-09 завершённая сессия больше не действует",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M14-14 подразделения и группы созданы",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M14-17 настройки сохранены",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M14-18 история изменений настроек доступна",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M14-15 назначение роли выполнено",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M14-15 история назначений сохраняет предыдущую роль",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M14-19 каталог модулей доступен",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M14-19 модуль отключён",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M14-19 операции отключённого модуля запрещены",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M14-20 модуль включён обратно",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M14-20 данные отключённого модуля сохранены",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M14-21 состояние служб отображается",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M14-07 в БД отсутствуют открытые пароли",
+          "passed": true,
+          "detail": ""
+        }
+      ],
+      "log_tail": "== M15: регистрация входа и корреляция ==\n  ok  AC-M15-01 успешный вход зафиксирован с correlationId\n  ok  AC-M15-02 неуспешный вход зафиксирован с correlationId\n  ok  TP-M15-01 клиентское событие принимает correlationId\n  ok  TP-M15-02 цепочка корреляции найдена\n  ok  LOG-09 несколько событий одной операции связаны correlationId\n== M15: поиск, целостность, архив ==\n  ok  TP-M15-03 поиск по деталям находит событие\n  ok  TP-M15-04 фильтры категории и уровня работают\n  ok  LOG-09 первичная проверка hash-chain успешна\n  ok  TP-M15-05 контрольная точка создана отдельно\n  ok  LOG-09 изменение записи выявляется hash-chain\n  ok  TP-M15-06 после восстановления записи цепочка снова корректна\n  ok  LOG-12 архивная копия создана\n  ok  LOG-12 первичные записи не удалены при архивировании\n  ok  TP-M15-07 архивные копии участвуют в поиске\n  ok  TP-M15-08 каталог архивов содержит контрольную сумму\n== M15: отказ журнала и резервная копия ==\n  ok  LOG-12 отказ журнала регистрируется и операция отклоняется\n  ok  TP-M14-22 резервная копия включает audit_archives\n  ok  TP-M14-23 manifest содержит контрольную точку журнала\n  ok  AC-M14-24 восстановление комплекта с журналом выполнено\n  ok  TP-M15-09 целостность журнала после восстановления\n== M14: сессии, оргструктура, настройки, модули, службы ==\n  ok  AC-M14-09 администратор видит сессии\n  ok  AC-M14-09 администратор завершает сессию\n  ok  TP-M14-09 завершённая сессия больше не действует\n  ok  AC-M14-14 подразделения и группы созданы\n  ok  AC-M14-17 настройки сохранены\n  ok  AC-M14-18 история изменений настроек доступна\n  ok  TP-M14-15 назначение роли выполнено\n  ok  AC-M14-15 история назначений сохраняет предыдущую роль\n  ok  AC-M14-19 каталог модулей доступен\n  ok  AC-M14-19 модуль отключён\n  ok  TP-M14-19 операции отключённого модуля запрещены\n  ok  AC-M14-20 модуль включён обратно\n  ok  AC-M14-20 данные отключённого модуля сохранены\n  ok  AC-M14-21 состояние служб отображается\n  ok  AC-M14-07 в БД отсутствуют открытые пароли\n\nИТОГО: 35 ok, 0 FAIL\n"
+    },
+    "acceptance_core_test.py": {
+      "command": [
+        "/usr/bin/python3",
+        "tests/acceptance_core_test.py"
+      ],
+      "returncode": 0,
+      "passed": 63,
+      "failed": 0,
+      "seconds": 4.6,
+      "checks": [
+        {
+          "name": "TP-M01-01 проект создан с обязательными полями",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M01-02 регистрационный номер проекта присвоен",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M01-05 команда проекта без дублей",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M01-04 атрибуты проекта изменены",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M01-06 этап создан в M02",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M01-13 допустимый переход проекта выполнен",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M01-20 закрытие проекта с открытыми задачами отклонено",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M01-11 паспорт проекта DOCX сформирован",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M01-17 реестр проектов сформирован",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M01-11 паспорт чужого проекта наблюдателю недоступен",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M02-03 задача связана с проектом",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M02-04 исполнитель сохранён",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M02-07 подзадача создана",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M03-02 коды задач уникальны",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M02-03 родитель из чужого проекта отклонён",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M03-10 задача перемещена внутри WBS",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M02-24 статус изменён через контур канбана",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M02-10 прогресс хранится отдельно от часов",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M06-05 трудозатраты связаны с проектом задачи",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M06-03 трудозатраты связаны с задачей",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M02-10 часы не изменили прогресс",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M06-05 будущая дата трудозатрат отклонена",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M06-12 запись отправлена",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M06-16 самоутверждение трудозатрат запрещено",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M06-14 запись отклонена уполномоченным",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M06-13 отклонённая запись не редактируется как черновик",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M03-08 превышение WIP отклонено ядром",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M03-26 WIP-лимит контролируется сервером",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M02-19 блокировка без причины отклонена",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M02-19 причина блокировки сохранена",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M02-20 снятие блокировки выполнено",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M03-16 передача без результата отклонена",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M03-17 результат передан на проверку",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M02-17 задача передана на проверку",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M02-18 возврат на доработку выполнен",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M02-22 чужая задача не изменена исполнителем",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M02-23 конфликт ревизии возвращён",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M02-24 история задачи содержит статус и блокировку",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M02-25 событие назначения передано в M14",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M04-14 сдвиг задачи не меняет базовый план",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M04-20 наблюдателю базовый план не изменяется",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M08-04 риск связан с проектом",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M08-12 владелец риска сохранён",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M09-12 документ связан с задачей",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M09-13 документ связан с риском",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M09-11 файл сохранён в хранилище",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M09-34 содержимое файла целостно",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M10-20 расчёт связан с проектом",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M10-32 расчёт связан с задачей",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M10-14 повторный запуск сохраняет предыдущий",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M10-03 версия модели не изменилась при пересчёте",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M10-15 входы и модель сохранены для воспроизведения",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M14-01 учётная запись создана",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M14-02 дубль логина отклонён",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M14-04 блокировка прекращает доступ",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M14-04 история пользователя сохранена",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M14-17 настройки сохранены",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M14-13 наблюдателю системная настройка запрещена",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M15-20 журнал выгружен в CSV",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M15-08 модуль-источник аудита указан",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M15-22 секрет не попал в журнал",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M15-24 журнал входит в резервную копию",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M15-25 журнал восстановлен из копии",
+          "passed": true,
+          "detail": ""
+        }
+      ],
+      "log_tail": "== M01: проект, шаблон, статусы, паспорт ==\n  ok  TP-M01-01 проект создан с обязательными полями\n  ok  TP-M01-02 регистрационный номер проекта присвоен\n  ok  TP-M01-05 команда проекта без дублей\n  ok  TP-M01-04 атрибуты проекта изменены\n  ok  TP-M01-06 этап создан в M02\n  ok  TP-M01-13 допустимый переход проекта выполнен\n  ok  TP-M01-20 закрытие проекта с открытыми задачами отклонено\n  ok  TP-M01-11 паспорт проекта DOCX сформирован\n  ok  TP-M01-17 реестр проектов сформирован\n  ok  TP-M01-11 паспорт чужого проекта наблюдателю недоступен\n== M02: связи, WBS, workflow, история, конфликт ==\n  ok  AC-M02-03 задача связана с проектом\n  ok  AC-M02-04 исполнитель сохранён\n  ok  TP-M02-07 подзадача создана\n  ok  TP-M03-02 коды задач уникальны\n  ok  TP-M02-03 родитель из чужого проекта отклонён\n  ok  TP-M03-10 задача перемещена внутри WBS\n  ok  TP-M02-24 статус изменён через контур канбана\n  ok  AC-M02-10 прогресс хранится отдельно от часов\n  ok  AC-M06-05 трудозатраты связаны с проектом задачи\n  ok  TP-M06-03 трудозатраты связаны с задачей\n  ok  AC-M02-10 часы не изменили прогресс\n  ok  TP-M06-05 будущая дата трудозатрат отклонена\n  ok  TP-M06-12 запись отправлена\n  ok  TP-M06-16 самоутверждение трудозатрат запрещено\n  ok  TP-M06-14 запись отклонена уполномоченным\n  ok  AC-M06-13 отклонённая запись не редактируется как черновик\n  ok  AC-M03-08 превышение WIP отклонено ядром\n  ok  TP-M03-26 WIP-лимит контролируется сервером\n  ok  TP-M02-19 блокировка без причины отклонена\n  ok  TP-M02-19 причина блокировки сохранена\n  ok  TP-M02-20 снятие блокировки выполнено\n  ok  TP-M03-16 передача без результата отклонена\n  ok  TP-M03-17 результат передан на проверку\n  ok  TP-M02-17 задача передана на проверку\n  ok  TP-M02-18 возврат на доработку выполнен\n  ok  AC-M02-22 чужая задача не изменена исполнителем\n  ok  AC-M02-23 конфликт ревизии возвращён\n  ok  AC-M02-24 история задачи содержит статус и блокировку\n  ok  AC-M02-25 событие назначения передано в M14\n== M04/M09/M10: базовый план, связи, воспроизводимость ==\n  ok  AC-M04-14 сдвиг задачи не меняет базовый план\n  ok  TP-M04-20 наблюдателю базовый план не изменяется\n  ok  TP-M08-04 риск связан с проектом\n  ok  TP-M08-12 владелец риска сохранён\n  ok  AC-M09-12 документ связан с задачей\n  ok  AC-M09-13 документ связан с риском\n  ok  TP-M09-11 файл сохранён в хранилище\n  ok  TP-M09-34 содержимое файла целостно\n  ok  AC-M10-20 расчёт связан с проектом\n  ok  TP-M10-32 расчёт связан с задачей\n  ok  AC-M10-14 повторный запуск сохраняет предыдущий\n  ok  AC-M10-03 версия модели не изменилась при пересчёте\n  ok  AC-M10-15 входы и модель сохранены для воспроизведения\n== M14/M15: администрация, аудит, резерв ==\n  ok  AC-M14-01 учётная запись создана\n  ok  AC-M14-02 дубль логина отклонён\n  ok  AC-M14-04 блокировка прекращает доступ\n  ok  AC-M14-04 история пользователя сохранена\n  ok  AC-M14-17 настройки сохранены\n  ok  AC-M14-13 наблюдателю системная настройка запрещена\n  ok  AC-M15-20 журнал выгружен в CSV\n  ok  AC-M15-08 модуль-источник аудита указан\n  ok  AC-M15-22 секрет не попал в журнал\n  ok  AC-M15-24 журнал входит в резервную копию\n  ok  AC-M15-25 журнал восстановлен из копии\n\nИТОГО: 63 ok, 0 FAIL\n"
+    },
+    "acceptance_ui_test.js": {
+      "command": [
+        "node",
+        "tests/acceptance_ui_test.js"
+      ],
+      "returncode": 0,
+      "passed": 50,
+      "failed": 0,
+      "seconds": 18.9,
+      "checks": [
+        {
+          "name": "TP-M00-05 KPI открывает детализированный список",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M01-18 поиск проекта по названию",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M01-03 карточка проекта открыта",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M01-16 прогресс рассчитан по трудоёмкости",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M01-08 связанные документы видны",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M01-09 связанные риски видны",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M02-20 поиск задач",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M02-21 комбинированные фильтры задач",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M02-11 иерархия WBS отображается",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M02-24 история задачи в карточке",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M03-04 задачи M02 на доске",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M03-03 статусы соответствуют колонкам",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M03-02 коды задач на карточках уникальны",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M03-07 недопустимый переход отклонён",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M03-24 drag-and-drop меняет статус",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M03-06 исходная задача M02 изменена",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M03-23 изменение видно в M02",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M03-13 фильтр исполнителя",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M03-25 перемещение журналировано",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M04-01 график проекта открыт",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M04-06 веха на шкале",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M04-08 базовый план отображается",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M04-09 отклонение от базового плана",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M04-07 прогресс отображается",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M04-03 масштаб перестраивает шкалу",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M04-04 переключение масштабов",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M04-10 критический путь на контрольной сети",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M04-15 критический путь выделен в SVG",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M04-20 вехи отображаются на шкале",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M12-01 календарь открыт",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M12-04 режим месяца",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M12-17 сроки задач M02",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M12-19 контрольная точка",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M12-20 совещание M16",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M12-09 события из первичных модулей",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M12-09 фильтр категории",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M12-02 просмотр дня",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M12-12 пользовательское событие создано",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M12-24 переход к исходному событию",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M12-06 событие создано через UI",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M12-26 операция календаря в M15",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M15-10 поиск по журналу",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M15-11 комбинированные фильтры журнала",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M15-08 модуль-источник виден",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M15-13 уровень события в карточке",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M15-16 нет элементов редактирования аудита",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "TP-M04-20 наблюдателю недоступно изменение базового плана",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M04-24 изменения ограничены полномочиями",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "AC-M03-09 наблюдателю недоступно создание на доске",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "нет pageerror",
+          "passed": true,
+          "detail": ""
+        }
+      ],
+      "log_tail": "  ok  TP-M00-05 KPI открывает детализированный список\n== M01/M02: реестры, поиск, карточки ==\n  ok  TP-M01-18 поиск проекта по названию\n  ok  TP-M01-03 карточка проекта открыта\n  ok  TP-M01-16 прогресс рассчитан по трудоёмкости\n  ok  TP-M01-08 связанные документы видны\n  ok  TP-M01-09 связанные риски видны\n  ok  AC-M02-20 поиск задач\n  ok  AC-M02-21 комбинированные фильтры задач\n  ok  AC-M02-11 иерархия WBS отображается\n  ok  AC-M02-24 история задачи в карточке\n== M03: канбан, drag-and-drop, синхронизация ==\n  ok  AC-M03-04 задачи M02 на доске\n  ok  AC-M03-03 статусы соответствуют колонкам\n  ok  TP-M03-02 коды задач на карточках уникальны\n  ok  AC-M03-07 недопустимый переход отклонён\n  ok  TP-M03-24 drag-and-drop меняет статус\n  ok  AC-M03-06 исходная задача M02 изменена\n  ok  AC-M03-23 изменение видно в M02\n  ok  AC-M03-13 фильтр исполнителя\n  ok  AC-M03-25 перемещение журналировано\n== M04: гант, масштаб, вехи, базовый план, критический путь ==\n  ok  AC-M04-01 график проекта открыт\n  ok  TP-M04-06 веха на шкале\n  ok  TP-M04-08 базовый план отображается\n  ok  TP-M04-09 отклонение от базового плана\n  ok  TP-M04-07 прогресс отображается\n  ok  AC-M04-03 масштаб перестраивает шкалу\n  ok  TP-M04-04 переключение масштабов\n  ok  AC-M04-10 критический путь на контрольной сети\n  ok  TP-M04-15 критический путь выделен в SVG\n  ok  AC-M04-20 вехи отображаются на шкале\n== M12: календарь, источники, фильтры, событие ==\n  ok  TP-M12-01 календарь открыт\n  ok  TP-M12-04 режим месяца\n  ok  TP-M12-17 сроки задач M02\n  ok  TP-M12-19 контрольная точка\n  ok  TP-M12-20 совещание M16\n  ok  AC-M12-09 события из первичных модулей\n  ok  TP-M12-09 фильтр категории\n  ok  TP-M12-02 просмотр дня\n  ok  TP-M12-12 пользовательское событие создано\n  ok  TP-M12-24 переход к исходному событию\n  ok  AC-M12-06 событие создано через UI\n  ok  AC-M12-26 операция календаря в M15\n== M15: журнал, фильтры, карточка события ==\n  ok  AC-M15-10 поиск по журналу\n  ok  AC-M15-11 комбинированные фильтры журнала\n  ok  AC-M15-08 модуль-источник виден\n  ok  AC-M15-13 уровень события в карточке\n  ok  AC-M15-16 нет элементов редактирования аудита\n== M04/M14: ролевые ограничения в UI ==\n  ok  TP-M04-20 наблюдателю недоступно изменение базового плана\n  ok  AC-M04-24 изменения ограничены полномочиями\n  ok  AC-M03-09 наблюдателю недоступно создание на доске\n  ok  нет pageerror\n\nИТОГО UI: 50 ok, 0 FAIL\n"
     },
     "load_test.py": {
       "command": [
@@ -8513,37 +10853,37 @@
       "returncode": 0,
       "passed": 7,
       "failed": 0,
-      "seconds": 16.9,
+      "seconds": 16.7,
       "checks": [
         {
           "name": "page p95 ≤ 2.0s",
           "passed": true,
-          "detail": "p95=0.556 max=0.837"
+          "detail": "p95=0.690 max=0.779"
         },
         {
           "name": "card p95 ≤ 2.0s",
           "passed": true,
-          "detail": "p95=0.375 max=0.398"
+          "detail": "p95=0.420 max=0.528"
         },
         {
           "name": "save p95 ≤ 2.0s",
           "passed": true,
-          "detail": "p95=0.415 max=0.468"
+          "detail": "p95=0.464 max=0.541"
         },
         {
           "name": "search p95 ≤ 3.0s",
           "passed": true,
-          "detail": "p95=0.369 max=0.476"
+          "detail": "p95=0.379 max=0.610"
         },
         {
           "name": "gantt p95 ≤ 5.0s",
           "passed": true,
-          "detail": "p95=0.495 max=0.571"
+          "detail": "p95=0.476 max=0.582"
         },
         {
           "name": "report p95 ≤ 10.0s",
           "passed": true,
-          "detail": "p95=0.410 max=0.558"
+          "detail": "p95=0.524 max=1.327"
         },
         {
           "name": "verdict OK",
@@ -8551,7 +10891,7 @@
           "detail": ""
         }
       ],
-      "log_tail": "Объём данных: проектов=6 задач=29 пользователей=10 раундов=6\nСоздан целевой набор: 100 проектов, 10000 задач\nОбъём после seed: проектов=106 задач=10029\nЦелевой набор удалён\n\n== Протокол нагрузки (ТТ-2 §9.1) ==\n  page    n= 60 p50= 0.265 p95= 0.556 max= 0.837  порог= 2.0  OK\n  card    n= 60 p50= 0.216 p95= 0.375 max= 0.398  порог= 2.0  OK\n  save    n= 60 p50= 0.284 p95= 0.415 max= 0.468  порог= 2.0  OK\n  search  n=120 p50= 0.240 p95= 0.369 max= 0.476  порог= 3.0  OK\n  gantt   n= 60 p50= 0.327 p95= 0.495 max= 0.571  порог= 5.0  OK\n  report  n= 60 p50= 0.320 p95= 0.410 max= 0.558  порог=10.0  OK\nВердикт: OK · общее время 14.9 с\nПротокол сохранён: /tmp/arena/tenants/71ebd7cc-b365-41c5-863c-79f587b1df1f/sessions/d3cac310-042f-5257-a8cc-fedca380f250/workspace/SUP-IP/docs/protocols/load-acceptance.json\n"
+      "log_tail": "Объём данных: проектов=6 задач=28 пользователей=10 раундов=6\nСоздан целевой набор: 100 проектов, 10000 задач\nОбъём после seed: проектов=106 задач=10028\nЦелевой набор удалён\n\n== Протокол нагрузки (ТТ-2 §9.1) ==\n  page    n= 60 p50= 0.245 p95= 0.690 max= 0.779  порог= 2.0  OK\n  card    n= 60 p50= 0.231 p95= 0.420 max= 0.528  порог= 2.0  OK\n  save    n= 60 p50= 0.291 p95= 0.464 max= 0.541  порог= 2.0  OK\n  search  n=120 p50= 0.224 p95= 0.379 max= 0.610  порог= 3.0  OK\n  gantt   n= 60 p50= 0.319 p95= 0.476 max= 0.582  порог= 5.0  OK\n  report  n= 60 p50= 0.367 p95= 0.524 max= 1.327  порог=10.0  OK\nВердикт: OK · общее время 14.8 с\nПротокол сохранён: /tmp/arena/tenants/71ebd7cc-b365-41c5-863c-79f587b1df1f/sessions/d3cac310-042f-5257-a8cc-fedca380f250/workspace/SUP-IP/docs/protocols/load-acceptance.json\n"
     },
     "e2e.js": {
       "command": [
@@ -8561,7 +10901,7 @@
       "returncode": 0,
       "passed": 506,
       "failed": 0,
-      "seconds": 251.7,
+      "seconds": 252.5,
       "checks": [
         {
           "name": "экран входа",
@@ -11097,7 +13437,6 @@
       "log_tail": "иксации обсуждения\n  ok  справа решения и поручения\n  ok  совещание начато из рабочей формы\n  ok  кнопки навигации и завершения\n  ok  первый вопрос «Рассматривается»\n  ok  время начала показано\n  ok  индикатор несохранённого черновика\n  ok  черновик автосохранён на сервере\n  ok  индикатор сохранения черновика\n  ok  рассмотрение зафиксировано в полях вопроса\n  ok  черновик очищен после фиксации\n  ok  вопрос отмечен рассмотренным\n  ok  счётчик рассмотренных обновлён\n  ok  длительность рассмотрения рассчитана\n  ok  «Следующий вопрос» перевёл к вопросу №2\n  ok  в списке слева виден статус первого вопроса\n  ok  завершение требует подтверждения\n  ok  после отказа совещание продолжается\n  ok  создание решения из рабочей формы\n  ok  решение отображается справа\n  ok  ответственный и срок решения видны\n  ok  кнопка «Создать поручение» доступна\n  ok  форма поручения из решения\n  ok  поручение отображается справа\n  ok  вопрос с решением рассмотрен без текста\n  ok  совещание завершено из рабочей формы\n  ok  время завершения показано\n  ok  форма закрыта для правки после завершения\n  ok  время рассмотрения обоих вопросов сохранено\n== M16 §14–15 / MTG-11/12: реестр решений и карточка решения ==\n  ok  совещание для MTG-11/12 создано\n  ok  вкладка «Решения» в карточке совещания\n  ok  форма регистрации: тип, статус, основание, критерии, даты, участники\n  ok  решение зарегистрировано со сквозным номером\n  ok  тип и статус при регистрации сохранены\n  ok  участник исполнения сохранён\n  ok  строка решения с номером и бейджем статуса\n  ok  карточка решения MTG-12 открыта\n  ok  пять вкладок карточки решения\n  ok  основные сведения: номер, протокол, вопрос, участники\n  ok  формулировка, основание и критерии видны\n  ok  блок готовности к «Исполнено»\n  ok  проверка готовности с сервера\n  ok  модалка статуса: только допустимые переходы\n  ok  переход «Проект»→«Принято» выполнен\n  ok  модалка правки MTG-12 со всеми полями\n  ok  правка срока перевела решение в «Изменено»\n  ok  комментарий добавлен и виден\n  ok  вкладка поручений пуста\n  ok  форма поручения из карточки решения\n  ok  поручение видно в карточке решения\n  ok  модалка связи: проект/задача/риск\n  ok  риск связан и виден\n  ok  модалка документа: M09 или ссылка ЛВС\n  ok  документ M09 приложен с версией\n  ok  история: регистрация, статусы, изменение, комментарий, связь, документ\n  ok  реестр решений MTG-11 открыт\n  ok  сводка реестра: всего/действующих/исполнено/просрочено/без поручений\n  ok  строка реестра содержит номер, тип и статус\n  ok  фильтр по типу работает\n  ok  комбинация фильтров тип+статус\n  ok  сброс фильтров возвращает все решения\n  ok  переход из реестра в карточку решения\n== M16 §2.14: матрица прав и права участия в совещании ==\n  ok  администрирование: матрица прав M16 отображается\n  ok  матрица M16: 8 строк ролей участия\n  ok  матрица M16: 12 колонок прав + роль\n  ok  роль «Администратор» в матрице неизменяема\n  ok  права роли «Наблюдатель» настраиваются\n  ok  включение права M16 сохраняется на сервере\n  ok  выключение права M16 сохраняется на сервере\n  ok  матрица M16 по-прежнему содержит 8 ролей\n  ok  совещание для экрана прав найдено\n  ok  вкладка «Права участия» присутствует\n  ok  экран прав участия открыт\n  ok  экран прав: участник, роль, 12 прав и сброс\n  ok  строка исполнителя присутствует\n  ok  роль участия по должности показана в списке\n  ok  роль участия «Секретарь» назначена через интерфейс\n  ok  после назначения право регистрации решений отмечено\n  ok  должностная роль исполнителя не изменилась\n  ok  персональное снятие права сохранено\n  ok  снятое право отображается неотмеченным\n  ok  кнопка сброса персональных настроек доступна\n  ok  сброс возвращает роль участия по должности\n  ok  журнал содержит событие назначения роли участия\n  ok  журнал содержит событие изменения персональных прав\n  ok  журнал содержит событие изменения матрицы M16\n== Сессия и выход ==\n  ok  после выхода экран входа\n== Ошибки страницы ==\n  ok  нет pageerror/console.error\n\nИТОГ E2E: 506 ok, 0 FAIL\n"
     }
   },
-  "merged_from": "2026-12-02T15:24:23Z",
-  "finished_at": "2026-12-02T15:25:03Z",
-  "ok": false
+  "finished_at": "2026-12-02T17:00:46Z",
+  "ok": true
 }
