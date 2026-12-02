@@ -3,7 +3,7 @@
  "version": "1.29.0",
  "schema": 1,
  "baseline": {
-  "commit": "90779cdad8cee4ad0e520d687fc83ac6c11fb106",
+  "commit": "0b3f74786b75b64219844168daa069d54c004e65",
   "source": "uploads/ТТ-2.docx",
   "criteria": 943
  },
@@ -6389,16 +6389,16 @@
     "projects"
    ],
    "tests": [
-    "acceptance_gaps_test.py"
+    "acceptance_ui_test.js"
    ],
    "view": "gantt",
    "verify": "E2E (интерфейс) + API-испытание",
    "checks": [
-    "AC-M04-20 веха нормализует end и hours"
+    "TP-M04-06 веха на шкале"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "acceptance_gaps_test.py"
+    "acceptance_ui_test.js"
    ],
    "tests_planned": [],
    "release": "",
@@ -25229,16 +25229,16 @@
     "settings"
    ],
    "tests": [
-    "acceptance_gaps_test.py"
+    "acceptance_m14_m15_test.py"
    ],
    "view": "admin",
    "verify": "API-испытание",
    "checks": [
-    "AC-M14-07 журнал недоступен наблюдателю"
+    "AC-M14-07 в БД отсутствуют открытые пароли"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "acceptance_gaps_test.py"
+    "acceptance_m14_m15_test.py"
    ],
    "tests_planned": [],
    "release": "",
@@ -25296,7 +25296,7 @@
    "expect": "Администратор может завершить сессию",
    "src_line": 11772,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "admin.user.create",
     "admin.user.role",
@@ -25310,11 +25310,21 @@
     "sessions",
     "settings"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_m14_m15_test.py"
+   ],
    "view": "admin",
    "verify": "API-испытание",
+   "checks": [
+    "AC-M14-09 администратор видит сессии",
+    "AC-M14-09 администратор завершает сессию",
+    "TP-M14-09 завершённая сессия больше не действует"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_m14_m15_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -25498,7 +25508,7 @@
    "expect": "Подразделения и группы создаются",
    "src_line": 11787,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "admin.user.create",
     "admin.user.role",
@@ -25512,11 +25522,19 @@
     "sessions",
     "settings"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_m14_m15_test.py"
+   ],
    "view": "admin",
    "verify": "API-испытание",
+   "checks": [
+    "AC-M14-14 подразделения и группы созданы"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_m14_m15_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -25531,7 +25549,7 @@
    "expect": "Предыдущие назначения сохраняются",
    "src_line": 11790,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "admin.user.create",
     "admin.user.role",
@@ -25545,11 +25563,20 @@
     "sessions",
     "settings"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_m14_m15_test.py"
+   ],
    "view": "admin",
    "verify": "API-испытание",
+   "checks": [
+    "AC-M14-15 история назначений сохраняет предыдущую роль",
+    "TP-M14-15 назначение роли выполнено"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_m14_m15_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -25621,7 +25648,7 @@
     "settings"
    ],
    "tests": [
-    "acceptance_core_test.py"
+    "acceptance_m14_m15_test.py"
    ],
    "view": "admin",
    "verify": "API-испытание",
@@ -25630,7 +25657,7 @@
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "acceptance_core_test.py"
+    "acceptance_m14_m15_test.py"
    ],
    "tests_planned": [],
    "release": "",
@@ -25647,7 +25674,7 @@
    "expect": "История изменений доступна",
    "src_line": 11799,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "admin.user.create",
     "admin.user.role",
@@ -25661,11 +25688,19 @@
     "sessions",
     "settings"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_m14_m15_test.py"
+   ],
    "view": "admin",
    "verify": "API-испытание",
+   "checks": [
+    "AC-M14-18 история изменений настроек доступна"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_m14_m15_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -25680,7 +25715,7 @@
    "expect": "Модуль можно включить и отключить",
    "src_line": 11802,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "admin.user.create",
     "admin.user.role",
@@ -25694,11 +25729,21 @@
     "sessions",
     "settings"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_m14_m15_test.py"
+   ],
    "view": "admin",
    "verify": "API-испытание",
+   "checks": [
+    "AC-M14-19 каталог модулей доступен",
+    "AC-M14-19 модуль отключён",
+    "TP-M14-19 операции отключённого модуля запрещены"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_m14_m15_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -25713,7 +25758,7 @@
    "expect": "Отключение модуля не удаляет его данные",
    "src_line": 11805,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "admin.user.create",
     "admin.user.role",
@@ -25727,11 +25772,20 @@
     "sessions",
     "settings"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_m14_m15_test.py"
+   ],
    "view": "admin",
    "verify": "API-испытание",
+   "checks": [
+    "AC-M14-20 модуль включён обратно",
+    "AC-M14-20 данные отключённого модуля сохранены"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_m14_m15_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -25746,7 +25800,7 @@
    "expect": "Отображается состояние служб",
    "src_line": 11808,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "admin.user.create",
     "admin.user.role",
@@ -25760,11 +25814,19 @@
     "sessions",
     "settings"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_m14_m15_test.py"
+   ],
    "view": "admin",
    "verify": "E2E (интерфейс) + API-испытание",
+   "checks": [
+    "AC-M14-21 состояние служб отображается"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_m14_m15_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -25794,17 +25856,16 @@
     "settings"
    ],
    "tests": [
-    "api_test.py"
+    "acceptance_m14_m15_test.py"
    ],
    "view": "admin",
    "verify": "API-испытание",
    "checks": [
-    "backup скачан",
-    "backup содержит 19 таблиц"
+    "TP-M14-22 резервная копия включает audit_archives"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "api_test.py"
+    "acceptance_m14_m15_test.py"
    ],
    "tests_planned": [],
    "release": "",
@@ -25836,17 +25897,16 @@
     "settings"
    ],
    "tests": [
-    "api_test.py"
+    "acceptance_m14_m15_test.py"
    ],
    "view": "admin",
    "verify": "API-испытание",
    "checks": [
-    "backup скачан",
-    "backup содержит 19 таблиц"
+    "TP-M14-23 manifest содержит контрольную точку журнала"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "api_test.py"
+    "acceptance_m14_m15_test.py"
    ],
    "tests_planned": [],
    "release": "",
@@ -25878,17 +25938,16 @@
     "settings"
    ],
    "tests": [
-    "api_test.py"
+    "acceptance_m14_m15_test.py"
    ],
    "view": "admin",
    "verify": "API-испытание",
    "checks": [
-    "restore админом",
-    "сессия жива после restore"
+    "AC-M14-24 восстановление комплекта с журналом выполнено"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "api_test.py"
+    "acceptance_m14_m15_test.py"
    ],
    "tests_planned": [],
    "release": "",
@@ -26234,16 +26293,16 @@
     "events"
    ],
    "tests": [
-    "acceptance_gaps_test.py"
+    "acceptance_m14_m15_test.py"
    ],
    "view": "journal",
    "verify": "API-испытание",
    "checks": [
-    "AC-M15-01 каталог аудита недоступен наблюдателю"
+    "AC-M15-01 успешный вход зафиксирован с correlationId"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "acceptance_gaps_test.py"
+    "acceptance_m14_m15_test.py"
    ],
    "tests_planned": [],
    "release": "",
@@ -26269,16 +26328,16 @@
     "events"
    ],
    "tests": [
-    "acceptance_gaps_test.py"
+    "acceptance_m14_m15_test.py"
    ],
    "view": "journal",
    "verify": "API-испытание",
    "checks": [
-    "AC-M15-02 каталог аудита доступен администратору"
+    "AC-M15-02 неуспешный вход зафиксирован с correlationId"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "acceptance_gaps_test.py"
+    "acceptance_m14_m15_test.py"
    ],
    "tests_planned": [],
    "release": "",
@@ -26509,7 +26568,7 @@
    "expect": "Сохраняется correlation_id",
    "src_line": 12494,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "admin.logs",
     "client.log"
@@ -26517,11 +26576,20 @@
    "tables": [
     "events"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_m14_m15_test.py"
+   ],
    "view": "journal",
    "verify": "API-испытание",
+   "checks": [
+    "LOG-09 несколько событий одной операции связаны correlationId",
+    "TP-M15-01 клиентское событие принимает correlationId"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_m14_m15_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -26545,16 +26613,16 @@
     "events"
    ],
    "tests": [
-    "acceptance_ui_test.js"
+    "acceptance_m14_m15_test.py"
    ],
    "view": "journal",
    "verify": "API-испытание",
    "checks": [
-    "AC-M15-10 поиск по журналу"
+    "TP-M15-03 поиск по деталям находит событие"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "acceptance_ui_test.js"
+    "acceptance_m14_m15_test.py"
    ],
    "tests_planned": [],
    "release": "",
@@ -26580,16 +26648,16 @@
     "events"
    ],
    "tests": [
-    "acceptance_ui_test.js"
+    "acceptance_m14_m15_test.py"
    ],
    "view": "journal",
    "verify": "API-испытание",
    "checks": [
-    "AC-M15-11 комбинированные фильтры журнала"
+    "TP-M15-04 фильтры категории и уровня работают"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "acceptance_ui_test.js"
+    "acceptance_m14_m15_test.py"
    ],
    "tests_planned": [],
    "release": "",
@@ -26704,7 +26772,7 @@
    "expect": "Связанные события объединяются",
    "src_line": 12512,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "admin.logs",
     "client.log"
@@ -26712,11 +26780,19 @@
    "tables": [
     "events"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_m14_m15_test.py"
+   ],
    "view": "journal",
    "verify": "API-испытание",
+   "checks": [
+    "TP-M15-02 цепочка корреляции найдена"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_m14_m15_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -26766,7 +26842,7 @@
    "expect": "Изменение контрольной записи выявляется",
    "src_line": 12518,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "admin.logs",
     "client.log"
@@ -26774,11 +26850,21 @@
    "tables": [
     "events"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_m14_m15_test.py"
+   ],
    "view": "journal",
    "verify": "API-испытание",
+   "checks": [
+    "LOG-09 изменение записи выявляется hash-chain",
+    "TP-M15-05 контрольная точка создана отдельно",
+    "TP-M15-06 после восстановления записи цепочка снова корректна"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_m14_m15_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -26793,7 +26879,7 @@
    "expect": "Архив формируется по политике",
    "src_line": 12521,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "admin.logs",
     "client.log"
@@ -26801,11 +26887,20 @@
    "tables": [
     "events"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_m14_m15_test.py"
+   ],
    "view": "journal",
    "verify": "API-испытание",
+   "checks": [
+    "LOG-12 архивная копия создана",
+    "LOG-12 первичные записи не удалены при архивировании"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_m14_m15_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -26820,7 +26915,7 @@
    "expect": "Архивные записи доступны для поиска",
    "src_line": 12524,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "admin.logs",
     "client.log"
@@ -26828,11 +26923,20 @@
    "tables": [
     "events"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_m14_m15_test.py"
+   ],
    "view": "journal",
    "verify": "API-испытание",
+   "checks": [
+    "TP-M15-07 архивные копии участвуют в поиске",
+    "TP-M15-08 каталог архивов содержит контрольную сумму"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_m14_m15_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -26954,7 +27058,7 @@
    "expect": "Сбой журналирования диагностируется",
    "src_line": 12536,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "admin.logs",
     "client.log"
@@ -26962,11 +27066,19 @@
    "tables": [
     "events"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_m14_m15_test.py"
+   ],
    "view": "journal",
    "verify": "API-испытание",
+   "checks": [
+    "LOG-12 отказ журнала регистрируется и операция отклоняется"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_m14_m15_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -26990,16 +27102,17 @@
     "events"
    ],
    "tests": [
-    "acceptance_core_test.py"
+    "acceptance_m14_m15_test.py"
    ],
    "view": "journal",
    "verify": "API-испытание",
    "checks": [
-    "AC-M15-24 журнал входит в резервную копию"
+    "TP-M14-22 резервная копия включает audit_archives",
+    "TP-M14-23 manifest содержит контрольную точку журнала"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "acceptance_core_test.py"
+    "acceptance_m14_m15_test.py"
    ],
    "tests_planned": [],
    "release": "",
@@ -27025,16 +27138,17 @@
     "events"
    ],
    "tests": [
-    "acceptance_core_test.py"
+    "acceptance_m14_m15_test.py"
    ],
    "view": "journal",
    "verify": "API-испытание",
    "checks": [
-    "AC-M15-25 журнал восстановлен из копии"
+    "AC-M14-24 восстановление комплекта с журналом выполнено",
+    "TP-M15-09 целостность журнала после восстановления"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "acceptance_core_test.py"
+    "acceptance_m14_m15_test.py"
    ],
    "tests_planned": [],
    "release": "",
@@ -31571,17 +31685,17 @@
   },
   "M14": {
    "total": 34,
-   "done": 24,
+   "done": 31,
    "partial": 1,
-   "open": 9,
+   "open": 2,
    "defect": 0,
    "absent": 0
   },
   "M15": {
    "total": 29,
-   "done": 19,
+   "done": 25,
    "partial": 0,
-   "open": 10,
+   "open": 4,
    "defect": 0,
    "absent": 0
   },
@@ -31620,7 +31734,7 @@
  },
  "totals": {
   "requirements": 992,
-  "confirmed": 326,
+  "confirmed": 339,
   "acceptance_done": 1,
   "defects": 16,
   "defects_open": 0,
