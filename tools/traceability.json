@@ -3,7 +3,7 @@
  "version": "1.29.0",
  "schema": 1,
  "baseline": {
-  "commit": "ce667edc042768e9f0b01eb2832e970769937602",
+  "commit": "90779cdad8cee4ad0e520d687fc83ac6c11fb106",
   "source": "uploads/ТТ-2.docx",
   "criteria": 943
  },
@@ -547,17 +547,16 @@
     "dashboards"
    ],
    "tests": [
-    "builder_test.py"
+    "acceptance_ui_test.js"
    ],
    "view": "dash",
    "verify": "E2E (интерфейс) + API-испытание",
    "checks": [
-    "preview returns data",
-    "project filter applied"
+    "TP-M00-05 KPI открывает детализированный список"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "builder_test.py"
+    "acceptance_ui_test.js"
    ],
    "tests_planned": [],
    "release": "",
@@ -923,17 +922,16 @@
     "projects"
    ],
    "tests": [
-    "api_test.py"
+    "acceptance_ui_test.js"
    ],
    "view": "portfolio",
    "verify": "E2E (интерфейс) + API-испытание",
    "checks": [
-    "project.create",
-    "team нормализован (РП + исполнители)"
+    "TP-M01-03 карточка проекта открыта"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "api_test.py"
+    "acceptance_ui_test.js"
    ],
    "tests_planned": [],
    "release": "",
@@ -963,16 +961,16 @@
     "projects"
    ],
    "tests": [
-    "api_test.py"
+    "acceptance_core_test.py"
    ],
    "view": "portfolio",
    "verify": "API-испытание",
    "checks": [
-    "project.create"
+    "TP-M01-04 атрибуты проекта изменены"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "api_test.py"
+    "acceptance_core_test.py"
    ],
    "tests_planned": [],
    "release": "",
@@ -1028,7 +1026,7 @@
    "expect": "Создание этапов проекта.",
    "src_line": 3302,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "project.create",
     "project.update",
@@ -1040,11 +1038,19 @@
    "tables": [
     "projects"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_core_test.py"
+   ],
    "view": "portfolio",
    "verify": "API-испытание",
+   "checks": [
+    "TP-M01-06 этап создан в M02"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_core_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -1111,16 +1117,16 @@
     "projects"
    ],
    "tests": [
-    "api_test.py"
+    "acceptance_ui_test.js"
    ],
    "view": "portfolio",
    "verify": "E2E (интерфейс) + API-испытание",
    "checks": [
-    "doc.create"
+    "TP-M01-08 связанные документы видны"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "api_test.py"
+    "acceptance_ui_test.js"
    ],
    "tests_planned": [],
    "release": "",
@@ -1150,16 +1156,16 @@
     "projects"
    ],
    "tests": [
-    "api_test.py"
+    "acceptance_ui_test.js"
    ],
    "view": "portfolio",
    "verify": "E2E (интерфейс) + API-испытание",
    "checks": [
-    "risk.create"
+    "TP-M01-09 связанные риски видны"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "api_test.py"
+    "acceptance_ui_test.js"
    ],
    "tests_planned": [],
    "release": "",
@@ -1229,16 +1235,16 @@
     "projects"
    ],
    "tests": [
-    "export_test.py"
+    "acceptance_core_test.py"
    ],
    "view": "portfolio",
    "verify": "API-испытание",
    "checks": [
-    "DOCX и XLSX доступны"
+    "TP-M01-11 паспорт проекта DOCX сформирован"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "export_test.py"
+    "acceptance_core_test.py"
    ],
    "tests_planned": [],
    "release": "",
@@ -1404,7 +1410,7 @@
    "expect": "Расчёт процента выполнения по выбранной методике.",
    "src_line": 3312,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "project.create",
     "project.update",
@@ -1416,11 +1422,19 @@
    "tables": [
     "projects"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_ui_test.js"
+   ],
    "view": "portfolio",
    "verify": "Расчётный эталон + API-испытание",
+   "checks": [
+    "TP-M01-16 прогресс рассчитан по трудоёмкости"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_ui_test.js"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -1435,7 +1449,7 @@
    "expect": "Формирование сводного реестра.",
    "src_line": 3313,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "project.create",
     "project.update",
@@ -1447,11 +1461,19 @@
    "tables": [
     "projects"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_core_test.py"
+   ],
    "view": "portfolio",
    "verify": "API-испытание",
+   "checks": [
+    "TP-M01-17 реестр проектов сформирован"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_core_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -1466,7 +1488,7 @@
    "expect": "Поиск и фильтрация проектов.",
    "src_line": 3314,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "project.create",
     "project.update",
@@ -1478,11 +1500,19 @@
    "tables": [
     "projects"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_ui_test.js"
+   ],
    "view": "portfolio",
    "verify": "API-испытание",
+   "checks": [
+    "TP-M01-18 поиск проекта по названию"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_ui_test.js"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -1536,7 +1566,7 @@
    "expect": "Закрытие проекта с проверкой условий.",
    "src_line": 3316,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "project.create",
     "project.update",
@@ -1548,11 +1578,19 @@
    "tables": [
     "projects"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_core_test.py"
+   ],
    "view": "portfolio",
    "verify": "API-испытание",
+   "checks": [
+    "TP-M01-20 закрытие проекта с открытыми задачами отклонено"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_core_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -1846,7 +1884,7 @@
    "expect": "Связь сохраняется",
    "src_line": 4090,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "task.create",
     "task.update",
@@ -1858,11 +1896,19 @@
    "tables": [
     "tasks"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_core_test.py"
+   ],
    "view": "tasks",
    "verify": "API-испытание",
+   "checks": [
+    "AC-M02-03 задача связана с проектом"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_core_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -1877,7 +1923,7 @@
    "expect": "Исполнитель отображается в карточке",
    "src_line": 4093,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "task.create",
     "task.update",
@@ -1889,11 +1935,19 @@
    "tables": [
     "tasks"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_core_test.py"
+   ],
    "view": "tasks",
    "verify": "E2E (интерфейс) + API-испытание",
+   "checks": [
+    "AC-M02-04 исполнитель сохранён"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_core_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -2079,7 +2133,7 @@
    "expect": "Часы не подменяют прогресс",
    "src_line": 4111,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "task.create",
     "task.update",
@@ -2091,11 +2145,20 @@
    "tables": [
     "tasks"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_core_test.py"
+   ],
    "view": "tasks",
    "verify": "API-испытание",
+   "checks": [
+    "AC-M02-10 прогресс хранится отдельно от часов",
+    "AC-M02-10 часы не изменили прогресс"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_core_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -2423,7 +2486,7 @@
    "expect": "Находятся задачи по заданным полям",
    "src_line": 4141,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "task.create",
     "task.update",
@@ -2435,11 +2498,19 @@
    "tables": [
     "tasks"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_ui_test.js"
+   ],
    "view": "tasks",
    "verify": "API-испытание",
+   "checks": [
+    "AC-M02-20 поиск задач"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_ui_test.js"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -2454,7 +2525,7 @@
    "expect": "Результат соответствует условиям",
    "src_line": 4144,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "task.create",
     "task.update",
@@ -2466,11 +2537,19 @@
    "tables": [
     "tasks"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_ui_test.js"
+   ],
    "view": "tasks",
    "verify": "API-испытание",
+   "checks": [
+    "AC-M02-21 комбинированные фильтры задач"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_ui_test.js"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -2485,7 +2564,7 @@
    "expect": "Пользователь не может изменять чужие объекты без полномочий",
    "src_line": 4147,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "task.create",
     "task.update",
@@ -2497,11 +2576,19 @@
    "tables": [
     "tasks"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_core_test.py"
+   ],
    "view": "tasks",
    "verify": "API-испытание",
+   "checks": [
+    "AC-M02-22 чужая задача не изменена исполнителем"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_core_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -2516,7 +2603,7 @@
    "expect": "Пользователь получает уведомление о конфликте",
    "src_line": 4150,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "task.create",
     "task.update",
@@ -2528,11 +2615,19 @@
    "tables": [
     "tasks"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_core_test.py"
+   ],
    "view": "tasks",
    "verify": "API-испытание",
+   "checks": [
+    "AC-M02-23 конфликт ревизии возвращён"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_core_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -2547,7 +2642,7 @@
    "expect": "Все значимые изменения фиксируются",
    "src_line": 4153,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "task.create",
     "task.update",
@@ -2559,11 +2654,19 @@
    "tables": [
     "tasks"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_core_test.py"
+   ],
    "view": "tasks",
    "verify": "API-испытание",
+   "checks": [
+    "AC-M02-24 история задачи содержит статус и блокировку"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_core_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -2578,7 +2681,7 @@
    "expect": "Смежные модули получают корректные события",
    "src_line": 4156,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "task.create",
     "task.update",
@@ -2590,11 +2693,19 @@
    "tables": [
     "tasks"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_core_test.py"
+   ],
    "view": "tasks",
    "verify": "API-испытание",
+   "checks": [
+    "AC-M02-25 событие назначения передано в M14"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_core_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -2749,7 +2860,7 @@
    "expect": "Проверка принадлежности этапа выбранному проекту.",
    "src_line": 16188,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "task.create",
     "task.update",
@@ -2761,11 +2872,19 @@
    "tables": [
     "tasks"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_core_test.py"
+   ],
    "view": "tasks",
    "verify": "API-испытание",
+   "checks": [
+    "TP-M02-03 родитель из чужого проекта отклонён"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_core_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -2881,7 +3000,7 @@
    "expect": "Создание подзадачи.",
    "src_line": 16192,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "task.create",
     "task.update",
@@ -2893,11 +3012,19 @@
    "tables": [
     "tasks"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_core_test.py"
+   ],
    "view": "tasks",
    "verify": "API-испытание",
+   "checks": [
+    "TP-M02-07 подзадача создана"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_core_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -3239,16 +3366,16 @@
     "tasks"
    ],
    "tests": [
-    "api_test.py"
+    "acceptance_core_test.py"
    ],
    "view": "tasks",
    "verify": "API-испытание",
    "checks": [
-    "комментарий задачи"
+    "TP-M02-17 задача передана на проверку"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "api_test.py"
+    "acceptance_core_test.py"
    ],
    "tests_planned": [],
    "release": "",
@@ -3265,7 +3392,7 @@
    "expect": "Возврат с проверки на доработку.",
    "src_line": 16203,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "task.create",
     "task.update",
@@ -3277,11 +3404,19 @@
    "tables": [
     "tasks"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_core_test.py"
+   ],
    "view": "tasks",
    "verify": "API-испытание",
+   "checks": [
+    "TP-M02-18 возврат на доработку выполнен"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_core_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -3296,7 +3431,7 @@
    "expect": "Блокировка задачи с обязательной причиной.",
    "src_line": 16204,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "task.create",
     "task.update",
@@ -3308,11 +3443,20 @@
    "tables": [
     "tasks"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_core_test.py"
+   ],
    "view": "tasks",
    "verify": "API-испытание",
+   "checks": [
+    "TP-M02-19 блокировка без причины отклонена",
+    "TP-M02-19 причина блокировки сохранена"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_core_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -3327,7 +3471,7 @@
    "expect": "Снятие блокировки с регистрацией результата.",
    "src_line": 16205,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "task.create",
     "task.update",
@@ -3339,11 +3483,19 @@
    "tables": [
     "tasks"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_core_test.py"
+   ],
    "view": "tasks",
    "verify": "API-испытание",
+   "checks": [
+    "TP-M02-20 снятие блокировки выполнено"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_core_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -3451,7 +3603,7 @@
    "expect": "Изменение статуса через drag-and-drop.",
    "src_line": 16209,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "task.create",
     "task.update",
@@ -3463,11 +3615,19 @@
    "tables": [
     "tasks"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_core_test.py"
+   ],
    "view": "tasks",
    "verify": "API-испытание",
+   "checks": [
+    "TP-M02-24 статус изменён через контур канбана"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_core_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -3875,18 +4035,26 @@
    "expect": "Статус корректно отображается",
    "src_line": 4550,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "kanban.move"
    ],
    "tables": [
     "tasks"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_ui_test.js"
+   ],
    "view": "kanban",
    "verify": "E2E (интерфейс) + API-испытание",
+   "checks": [
+    "AC-M03-03 статусы соответствуют колонкам"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_ui_test.js"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -3901,18 +4069,26 @@
    "expect": "Показываются задачи M02",
    "src_line": 4553,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "kanban.move"
    ],
    "tables": [
     "tasks"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_ui_test.js"
+   ],
    "view": "kanban",
    "verify": "E2E (интерфейс) + API-испытание",
+   "checks": [
+    "AC-M03-04 задачи M02 на доске"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_ui_test.js"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -4057,18 +4233,26 @@
    "expect": "Операция запрещается",
    "src_line": 4568,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "kanban.move"
    ],
    "tables": [
     "tasks"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_ui_test.js"
+   ],
    "view": "kanban",
    "verify": "E2E (интерфейс) + API-испытание",
+   "checks": [
+    "AC-M03-09 наблюдателю недоступно создание на доске"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_ui_test.js"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -4161,18 +4345,26 @@
    "expect": "Отображается соответствующая выборка",
    "src_line": 4580,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "kanban.move"
    ],
    "tables": [
     "tasks"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_ui_test.js"
+   ],
    "view": "kanban",
    "verify": "E2E (интерфейс) + API-испытание",
+   "checks": [
+    "AC-M03-13 фильтр исполнителя"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_ui_test.js"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -4481,18 +4673,26 @@
    "expect": "Действия фиксируются",
    "src_line": 4616,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "kanban.move"
    ],
    "tables": [
     "tasks"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_ui_test.js"
+   ],
    "view": "kanban",
    "verify": "E2E (интерфейс) + API-испытание",
+   "checks": [
+    "AC-M03-25 перемещение журналировано"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_ui_test.js"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -4541,18 +4741,26 @@
    "expect": "Проверка уникальности кода задачи.",
    "src_line": 16187,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "kanban.move"
    ],
    "tables": [
     "tasks"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_core_test.py"
+   ],
    "view": "kanban",
    "verify": "E2E (интерфейс) + API-испытание",
+   "checks": [
+    "TP-M03-02 коды задач уникальны"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_core_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -4774,18 +4982,26 @@
    "expect": "Перемещение задачи внутри дерева.",
    "src_line": 16195,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "kanban.move"
    ],
    "tables": [
     "tasks"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_core_test.py"
+   ],
    "view": "kanban",
    "verify": "E2E (интерфейс) + API-испытание",
+   "checks": [
+    "TP-M03-10 задача перемещена внутри WBS"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_core_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -4964,18 +5180,26 @@
    "expect": "Запрет завершения без обязательного результата.",
    "src_line": 16201,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "kanban.move"
    ],
    "tables": [
     "tasks"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_core_test.py"
+   ],
    "view": "kanban",
    "verify": "E2E (интерфейс) + API-испытание",
+   "checks": [
+    "TP-M03-16 передача без результата отклонена"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_core_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -4990,18 +5214,26 @@
    "expect": "Передача на проверку.",
    "src_line": 16202,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "kanban.move"
    ],
    "tables": [
     "tasks"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_core_test.py"
+   ],
    "view": "kanban",
    "verify": "E2E (интерфейс) + API-испытание",
+   "checks": [
+    "TP-M03-17 результат передан на проверку"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_core_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -5172,18 +5404,26 @@
    "expect": "Изменение статуса через drag-and-drop.",
    "src_line": 16209,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "kanban.move"
    ],
    "tables": [
     "tasks"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_ui_test.js"
+   ],
    "view": "kanban",
    "verify": "E2E (интерфейс) + API-испытание",
+   "checks": [
+    "TP-M03-24 drag-and-drop меняет статус"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_ui_test.js"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -5224,18 +5464,26 @@
    "expect": "Контроль WIP-лимита.",
    "src_line": 16211,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "kanban.move"
    ],
    "tables": [
     "tasks"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_core_test.py"
+   ],
    "view": "kanban",
    "verify": "E2E (интерфейс) + API-испытание",
+   "checks": [
+    "TP-M03-26 WIP-лимит контролируется сервером"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_core_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -5484,7 +5732,7 @@
    "expect": "Отображаются задачи и этапы",
    "src_line": 5100,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "gantt.impact",
     "gantt.shift",
@@ -5494,11 +5742,19 @@
     "tasks",
     "projects"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_ui_test.js"
+   ],
    "view": "gantt",
    "verify": "E2E (интерфейс) + API-испытание",
+   "checks": [
+    "AC-M04-01 график проекта открыт"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_ui_test.js"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -5542,7 +5798,7 @@
    "expect": "Шкала перестраивается",
    "src_line": 5106,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "gantt.impact",
     "gantt.shift",
@@ -5552,11 +5808,19 @@
     "tasks",
     "projects"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_ui_test.js"
+   ],
    "view": "gantt",
    "verify": "API-испытание",
+   "checks": [
+    "AC-M04-03 масштаб перестраивает шкалу"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_ui_test.js"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -5932,7 +6196,7 @@
    "expect": "Не изменяется напрямую",
    "src_line": 5139,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "gantt.impact",
     "gantt.shift",
@@ -5942,11 +6206,19 @@
     "tasks",
     "projects"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_core_test.py"
+   ],
    "view": "gantt",
    "verify": "API-испытание",
+   "checks": [
+    "AC-M04-14 сдвиг задачи не меняет базовый план"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_core_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -6383,7 +6655,7 @@
    "expect": "Переключение масштабов времени.",
    "src_line": 16932,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "gantt.impact",
     "gantt.shift",
@@ -6393,11 +6665,19 @@
     "tasks",
     "projects"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_ui_test.js"
+   ],
    "view": "gantt",
    "verify": "API-испытание",
+   "checks": [
+    "TP-M04-04 переключение масштабов"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_ui_test.js"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -6441,7 +6721,7 @@
    "expect": "Отображение контрольных точек.",
    "src_line": 16934,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "gantt.impact",
     "gantt.shift",
@@ -6451,11 +6731,19 @@
     "tasks",
     "projects"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_ui_test.js"
+   ],
    "view": "gantt",
    "verify": "E2E (интерфейс) + API-испытание",
+   "checks": [
+    "TP-M04-06 веха на шкале"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_ui_test.js"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -6470,7 +6758,7 @@
    "expect": "Отображение прогресса.",
    "src_line": 16935,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "gantt.impact",
     "gantt.shift",
@@ -6480,11 +6768,19 @@
     "tasks",
     "projects"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_ui_test.js"
+   ],
    "view": "gantt",
    "verify": "E2E (интерфейс) + API-испытание",
+   "checks": [
+    "TP-M04-07 прогресс отображается"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_ui_test.js"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -6499,7 +6795,7 @@
    "expect": "Отображение базового плана.",
    "src_line": 16936,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "gantt.impact",
     "gantt.shift",
@@ -6509,11 +6805,19 @@
     "tasks",
     "projects"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_ui_test.js"
+   ],
    "view": "gantt",
    "verify": "E2E (интерфейс) + API-испытание",
+   "checks": [
+    "TP-M04-08 базовый план отображается"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_ui_test.js"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -6528,7 +6832,7 @@
    "expect": "Сравнение базового и текущего плана.",
    "src_line": 16937,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "gantt.impact",
     "gantt.shift",
@@ -6538,11 +6842,19 @@
     "tasks",
     "projects"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_ui_test.js"
+   ],
    "view": "gantt",
    "verify": "API-испытание",
+   "checks": [
+    "TP-M04-09 отклонение от базового плана"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_ui_test.js"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -6910,7 +7222,7 @@
    "expect": "Запрет несанкционированного изменения базового плана.",
    "src_line": 16948,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "gantt.impact",
     "gantt.shift",
@@ -6920,11 +7232,19 @@
     "tasks",
     "projects"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_core_test.py"
+   ],
    "view": "gantt",
    "verify": "API-испытание",
+   "checks": [
+    "TP-M04-20 наблюдателю базовый план не изменяется"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_core_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -9232,7 +9552,7 @@
    "expect": "Связь с проектом сохраняется",
    "src_line": 6289,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "time.create",
     "time.update",
@@ -9243,11 +9563,19 @@
    "tables": [
     "time_entries"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_core_test.py"
+   ],
    "view": "time",
    "verify": "API-испытание",
+   "checks": [
+    "AC-M06-05 трудозатраты связаны с проектом задачи"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_core_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -9965,7 +10293,7 @@
    "expect": "Привязка записи к задаче.",
    "src_line": 18543,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "time.create",
     "time.update",
@@ -9976,11 +10304,19 @@
    "tables": [
     "time_entries"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_core_test.py"
+   ],
    "view": "time",
    "verify": "API-испытание",
+   "checks": [
+    "TP-M06-03 трудозатраты связаны с задачей"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_core_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -10025,7 +10361,7 @@
    "expect": "Проверка даты.",
    "src_line": 18545,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "time.create",
     "time.update",
@@ -10036,11 +10372,19 @@
    "tables": [
     "time_entries"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_core_test.py"
+   ],
    "view": "time",
    "verify": "API-испытание",
+   "checks": [
+    "TP-M06-05 будущая дата трудозатрат отклонена"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_core_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -10320,7 +10664,7 @@
    "expect": "Отклонение записи.",
    "src_line": 18554,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "time.create",
     "time.update",
@@ -10331,11 +10675,19 @@
    "tables": [
     "time_entries"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_core_test.py"
+   ],
    "view": "time",
    "verify": "API-испытание",
+   "checks": [
+    "TP-M06-14 запись отклонена уполномоченным"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_core_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -10380,7 +10732,7 @@
    "expect": "Проверка разделения полномочий.",
    "src_line": 18556,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "time.create",
     "time.update",
@@ -10391,11 +10743,19 @@
    "tables": [
     "time_entries"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_core_test.py"
+   ],
    "view": "time",
    "verify": "API-испытание",
+   "checks": [
+    "TP-M06-16 самоутверждение трудозатрат запрещено"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_core_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -13592,7 +13952,7 @@
    "expect": "Привязка к проекту.",
    "src_line": 20232,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "risk.create",
     "risk.update",
@@ -13604,11 +13964,19 @@
    "tables": [
     "risks"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_core_test.py"
+   ],
    "view": "risks",
    "verify": "API-испытание",
+   "checks": [
+    "TP-M08-04 риск связан с проектом"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_core_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -13840,7 +14208,7 @@
    "expect": "Назначение владельца.",
    "src_line": 20241,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "risk.create",
     "risk.update",
@@ -13852,11 +14220,19 @@
    "tables": [
     "risks"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_core_test.py"
+   ],
    "view": "risks",
    "verify": "API-испытание",
+   "checks": [
+    "TP-M08-12 владелец риска сохранён"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_core_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -14812,7 +15188,7 @@
    "expect": "Связь сохраняется",
    "src_line": 8185,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "doc.create",
     "doc.version",
@@ -14823,11 +15199,19 @@
     "docs",
     "doc_versions"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_core_test.py"
+   ],
    "view": "docs",
    "verify": "API-испытание",
+   "checks": [
+    "AC-M09-12 документ связан с задачей"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_core_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -14842,7 +15226,7 @@
    "expect": "Связь сохраняется",
    "src_line": 8188,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "doc.create",
     "doc.version",
@@ -14853,11 +15237,19 @@
     "docs",
     "doc_versions"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_core_test.py"
+   ],
    "view": "docs",
    "verify": "API-испытание",
+   "checks": [
+    "AC-M09-13 документ связан с риском"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_core_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -15630,7 +16022,7 @@
    "expect": "Сохранение в файловом хранилище.",
    "src_line": 20931,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "doc.create",
     "doc.version",
@@ -15641,11 +16033,19 @@
     "docs",
     "doc_versions"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_core_test.py"
+   ],
    "view": "docs",
    "verify": "API-испытание",
+   "checks": [
+    "TP-M09-11 файл сохранён в хранилище"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_core_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -16344,7 +16744,7 @@
    "expect": "Проверка целостности файла.",
    "src_line": 20954,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "doc.create",
     "doc.version",
@@ -16355,11 +16755,19 @@
     "docs",
     "doc_versions"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_core_test.py"
+   ],
    "view": "docs",
    "verify": "API-испытание",
+   "checks": [
+    "TP-M09-34 содержимое файла целостно"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_core_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -16620,7 +17028,7 @@
    "expect": "Старый расчёт не меняет версию модели",
    "src_line": 8962,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "calc.run",
     "calc.verify",
@@ -16630,11 +17038,19 @@
    "tables": [
     "calcs"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_core_test.py"
+   ],
    "view": "calcs",
    "verify": "Расчётный эталон + API-испытание",
+   "checks": [
+    "AC-M10-03 версия модели не изменилась при пересчёте"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_core_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -16964,7 +17380,7 @@
    "expect": "Создаётся новый запуск без перезаписи старого",
    "src_line": 8995,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "calc.run",
     "calc.verify",
@@ -16974,11 +17390,19 @@
    "tables": [
     "calcs"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_core_test.py"
+   ],
    "view": "calcs",
    "verify": "API-испытание",
+   "checks": [
+    "AC-M10-14 повторный запуск сохраняет предыдущий"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_core_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -16993,7 +17417,7 @@
    "expect": "Сохраняются модель, входы, движок и настройки",
    "src_line": 8998,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "calc.run",
     "calc.verify",
@@ -17003,11 +17427,19 @@
    "tables": [
     "calcs"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_core_test.py"
+   ],
    "view": "calcs",
    "verify": "API-испытание",
+   "checks": [
+    "AC-M10-15 входы и модель сохранены для воспроизведения"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_core_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -17146,7 +17578,7 @@
    "expect": "Расчёт связан с проектом и его этапом",
    "src_line": 9013,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "calc.run",
     "calc.verify",
@@ -17156,11 +17588,19 @@
    "tables": [
     "calcs"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_core_test.py"
+   ],
    "view": "calcs",
    "verify": "Расчётный эталон + API-испытание",
+   "checks": [
+    "AC-M10-20 расчёт связан с проектом"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_core_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -18330,7 +18770,7 @@
    "expect": "Связь с задачей.",
    "src_line": 21745,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "calc.run",
     "calc.verify",
@@ -18340,11 +18780,19 @@
    "tables": [
     "calcs"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_core_test.py"
+   ],
    "view": "calcs",
    "verify": "API-испытание",
+   "checks": [
+    "TP-M10-32 расчёт связан с задачей"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_core_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -20472,7 +20920,7 @@
    "expect": "Сроки поступают из первичных модулей",
    "src_line": 10182,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "calendar.create",
     "calendar.delete",
@@ -20486,11 +20934,19 @@
     "reminders",
     "notifications"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_ui_test.js"
+   ],
    "view": "calendar",
    "verify": "API-испытание",
+   "checks": [
+    "AC-M12-09 события из первичных модулей"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_ui_test.js"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -21053,7 +21509,7 @@
    "expect": "Изменения регистрируются в M15",
    "src_line": 10233,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "calendar.create",
     "calendar.delete",
@@ -21067,11 +21523,19 @@
     "reminders",
     "notifications"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_ui_test.js"
+   ],
    "view": "calendar",
    "verify": "API-испытание",
+   "checks": [
+    "AC-M12-26 операция календаря в M15"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_ui_test.js"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -21152,7 +21616,7 @@
    "expect": "Открытие календаря.",
    "src_line": 22844,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "calendar.create",
     "calendar.delete",
@@ -21166,11 +21630,19 @@
     "reminders",
     "notifications"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_ui_test.js"
+   ],
    "view": "calendar",
    "verify": "API-испытание",
+   "checks": [
+    "TP-M12-01 календарь открыт"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_ui_test.js"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -21185,7 +21657,7 @@
    "expect": "Просмотр дня.",
    "src_line": 22845,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "calendar.create",
     "calendar.delete",
@@ -21199,11 +21671,19 @@
     "reminders",
     "notifications"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_ui_test.js"
+   ],
    "view": "calendar",
    "verify": "API-испытание",
+   "checks": [
+    "TP-M12-02 просмотр дня"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_ui_test.js"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -21251,7 +21731,7 @@
    "expect": "Просмотр месяца.",
    "src_line": 22847,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "calendar.create",
     "calendar.delete",
@@ -21265,11 +21745,19 @@
     "reminders",
     "notifications"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_ui_test.js"
+   ],
    "view": "calendar",
    "verify": "API-испытание",
+   "checks": [
+    "TP-M12-04 режим месяца"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_ui_test.js"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -21416,7 +21904,7 @@
    "expect": "Фильтрация по категории.",
    "src_line": 22853,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "calendar.create",
     "calendar.delete",
@@ -21430,11 +21918,19 @@
     "reminders",
     "notifications"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_ui_test.js"
+   ],
    "view": "calendar",
    "verify": "API-испытание",
+   "checks": [
+    "TP-M12-09 фильтр категории"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_ui_test.js"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -21697,7 +22193,7 @@
    "expect": "Отображение задач M02.",
    "src_line": 22861,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "calendar.create",
     "calendar.delete",
@@ -21711,11 +22207,19 @@
     "reminders",
     "notifications"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_ui_test.js"
+   ],
    "view": "calendar",
    "verify": "E2E (интерфейс) + API-испытание",
+   "checks": [
+    "TP-M12-17 сроки задач M02"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_ui_test.js"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -21763,7 +22267,7 @@
    "expect": "Отображение контрольных точек.",
    "src_line": 22863,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "calendar.create",
     "calendar.delete",
@@ -21777,11 +22281,19 @@
     "reminders",
     "notifications"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_ui_test.js"
+   ],
    "view": "calendar",
    "verify": "E2E (интерфейс) + API-испытание",
+   "checks": [
+    "TP-M12-19 контрольная точка"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_ui_test.js"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -21796,7 +22308,7 @@
    "expect": "Отображение совещаний M16.",
    "src_line": 22864,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "calendar.create",
     "calendar.delete",
@@ -21810,11 +22322,19 @@
     "reminders",
     "notifications"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_ui_test.js"
+   ],
    "view": "calendar",
    "verify": "E2E (интерфейс) + API-испытание",
+   "checks": [
+    "TP-M12-20 совещание M16"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_ui_test.js"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -21928,7 +22448,7 @@
    "expect": "Переход к исходному объекту.",
    "src_line": 22868,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "calendar.create",
     "calendar.delete",
@@ -21942,11 +22462,19 @@
     "reminders",
     "notifications"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_ui_test.js"
+   ],
    "view": "calendar",
    "verify": "API-испытание",
+   "checks": [
+    "TP-M12-24 переход к исходному событию"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_ui_test.js"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -24476,7 +25004,7 @@
    "expect": "Дублирование логина блокируется",
    "src_line": 11751,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "admin.user.create",
     "admin.user.role",
@@ -24490,11 +25018,19 @@
     "sessions",
     "settings"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_core_test.py"
+   ],
    "view": "admin",
    "verify": "API-испытание",
+   "checks": [
+    "AC-M14-02 дубль логина отклонён"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_core_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -24552,7 +25088,7 @@
    "expect": "Доступ прекращается, история сохраняется",
    "src_line": 11757,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "admin.user.create",
     "admin.user.role",
@@ -24566,11 +25102,20 @@
     "sessions",
     "settings"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_core_test.py"
+   ],
    "view": "admin",
    "verify": "API-испытание",
+   "checks": [
+    "AC-M14-04 блокировка прекращает доступ",
+    "AC-M14-04 история пользователя сохранена"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_core_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -24912,7 +25457,7 @@
    "expect": "Запрещённые комбинации операций блокируются",
    "src_line": 11784,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "admin.user.create",
     "admin.user.role",
@@ -24926,11 +25471,19 @@
     "sessions",
     "settings"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_core_test.py"
+   ],
    "view": "admin",
    "verify": "API-испытание",
+   "checks": [
+    "AC-M14-13 наблюдателю системная настройка запрещена"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_core_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -25053,7 +25606,7 @@
    "expect": "Настройки сохраняются",
    "src_line": 11796,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "admin.user.create",
     "admin.user.role",
@@ -25067,11 +25620,19 @@
     "sessions",
     "settings"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_core_test.py"
+   ],
    "view": "admin",
    "verify": "API-испытание",
+   "checks": [
+    "AC-M14-17 настройки сохранены"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_core_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -25913,7 +26474,7 @@
    "expect": "Указывается модуль-источник",
    "src_line": 12491,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "admin.logs",
     "client.log"
@@ -25921,11 +26482,19 @@
    "tables": [
     "events"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_core_test.py"
+   ],
    "view": "journal",
    "verify": "API-испытание",
+   "checks": [
+    "AC-M15-08 модуль-источник аудита указан"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_core_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -25967,7 +26536,7 @@
    "expect": "Работает поиск по основным полям",
    "src_line": 12497,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "admin.logs",
     "client.log"
@@ -25975,11 +26544,19 @@
    "tables": [
     "events"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_ui_test.js"
+   ],
    "view": "journal",
    "verify": "API-испытание",
+   "checks": [
+    "AC-M15-10 поиск по журналу"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_ui_test.js"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -25994,7 +26571,7 @@
    "expect": "Работают комбинированные фильтры",
    "src_line": 12500,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "admin.logs",
     "client.log"
@@ -26002,11 +26579,19 @@
    "tables": [
     "events"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_ui_test.js"
+   ],
    "view": "journal",
    "verify": "API-испытание",
+   "checks": [
+    "AC-M15-11 комбинированные фильтры журнала"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_ui_test.js"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -26334,7 +26919,7 @@
    "expect": "Пароли и токены не попадают в логи",
    "src_line": 12533,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "admin.logs",
     "client.log"
@@ -26342,11 +26927,19 @@
    "tables": [
     "events"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_core_test.py"
+   ],
    "view": "journal",
    "verify": "API-испытание",
+   "checks": [
+    "AC-M15-22 секрет не попал в журнал"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_core_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -26388,7 +26981,7 @@
    "expect": "Журналы входят в резервную копию",
    "src_line": 12539,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "admin.logs",
     "client.log"
@@ -26396,11 +26989,19 @@
    "tables": [
     "events"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_core_test.py"
+   ],
    "view": "journal",
    "verify": "API-испытание",
+   "checks": [
+    "AC-M15-24 журнал входит в резервную копию"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_core_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -26415,7 +27016,7 @@
    "expect": "Журналы восстанавливаются",
    "src_line": 12542,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "admin.logs",
     "client.log"
@@ -26423,11 +27024,19 @@
    "tables": [
     "events"
    ],
-   "tests": [],
+   "tests": [
+    "acceptance_core_test.py"
+   ],
    "view": "journal",
    "verify": "API-испытание",
+   "checks": [
+    "AC-M15-25 журнал восстановлен из копии"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "acceptance_core_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -30858,33 +31467,33 @@
   },
   "M01": {
    "total": 25,
-   "done": 19,
+   "done": 24,
    "partial": 0,
-   "open": 6,
+   "open": 1,
    "defect": 0,
    "absent": 0
   },
   "M02": {
    "total": 62,
-   "done": 18,
+   "done": 33,
    "partial": 0,
-   "open": 44,
+   "open": 29,
    "defect": 0,
    "absent": 0
   },
   "M03": {
    "total": 60,
-   "done": 12,
+   "done": 23,
    "partial": 0,
-   "open": 48,
+   "open": 37,
    "defect": 0,
    "absent": 0
   },
   "M04": {
    "total": 60,
-   "done": 15,
+   "done": 24,
    "partial": 0,
-   "open": 45,
+   "open": 36,
    "defect": 0,
    "absent": 0
   },
@@ -30898,9 +31507,9 @@
   },
   "M06": {
    "total": 59,
-   "done": 9,
+   "done": 14,
    "partial": 0,
-   "open": 50,
+   "open": 45,
    "defect": 0,
    "absent": 0
   },
@@ -30914,25 +31523,25 @@
   },
   "M08": {
    "total": 54,
-   "done": 14,
+   "done": 16,
    "partial": 0,
-   "open": 40,
+   "open": 38,
    "defect": 0,
    "absent": 0
   },
   "M09": {
    "total": 66,
-   "done": 18,
+   "done": 22,
    "partial": 0,
-   "open": 48,
+   "open": 44,
    "defect": 0,
    "absent": 0
   },
   "M10": {
    "total": 63,
-   "done": 8,
+   "done": 13,
    "partial": 0,
-   "open": 55,
+   "open": 50,
    "defect": 0,
    "absent": 0
   },
@@ -30946,9 +31555,9 @@
   },
   "M12": {
    "total": 65,
-   "done": 5,
+   "done": 15,
    "partial": 0,
-   "open": 60,
+   "open": 50,
    "defect": 0,
    "absent": 0
   },
@@ -30962,17 +31571,17 @@
   },
   "M14": {
    "total": 34,
-   "done": 20,
+   "done": 24,
    "partial": 1,
-   "open": 13,
+   "open": 9,
    "defect": 0,
    "absent": 0
   },
   "M15": {
    "total": 29,
-   "done": 13,
+   "done": 19,
    "partial": 0,
-   "open": 16,
+   "open": 10,
    "defect": 0,
    "absent": 0
   },
@@ -31011,7 +31620,7 @@
  },
  "totals": {
   "requirements": 992,
-  "confirmed": 250,
+  "confirmed": 326,
   "acceptance_done": 1,
   "defects": 16,
   "defects_open": 0,
