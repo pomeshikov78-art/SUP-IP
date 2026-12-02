@@ -164,6 +164,9 @@ def main():
     tmp = tempfile.mkdtemp(prefix="supip-setup-test-")
     bad = "host=127.0.0.1 port=%d dbname=nodb user=nouser password=nopass connect_timeout=2" % free_port()
     env = dict(os.environ); env.pop("SUPIP_DSN", None)
+    # Здесь проверяются коды ошибок PostgreSQL, а не production-политика HTTPS.
+    # Demo-профиль изолирует этот сценарий; production-валидация проверяется security_test.py.
+    env["SUPIP_PROFILE"] = "demo"
     r = subprocess.run([sys.executable, SERVER, "--backup-now", "--dsn", bad, "--log-dir", tmp],
                        capture_output=True, text=True, timeout=90, env=env)
     out = (r.stdout or "") + (r.stderr or "")
@@ -471,6 +474,9 @@ def main():
         check("CI: аудит M15 входит в конвейер", "tests/audit_test.py" in w)
         check("CI: конкурентность входит в конвейер", "tests/concurrency_test.py" in w)
         check("CI: кэш снимка входит в конвейер", "tests/cache_test.py" in w)
+        check("CI: расширения M00–M13 входят в конвейер", "tests/extensions_test.py" in w)
+        check("CI: автономный worker M07/M13 входит в конвейер", "tests/extensions_worker_test.py" in w)
+        check("CI: браузерные проверки расширений входят в конвейер", "node tests/extensions_ui_test.js" in w)
         pj = os.path.join(ROOT, "package.json")
         check("E2E: package.json с puppeteer существует", os.path.isfile(pj))
         if os.path.isfile(pj):

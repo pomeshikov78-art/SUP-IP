@@ -463,7 +463,7 @@ def main():
     print("== Нормализация записей прежних версий ==")
     c, backup = adm.req("GET", "/api/backup", raw=True)
     backup = json.loads(backup)
-    check("копия содержит 17 таблиц", len(backup["tables"]) == 17, len(backup["tables"]))
+    check("копия содержит 18 таблиц, включая domain_records", len(backup["tables"]) == 18 and "domain_records" in backup["tables"], len(backup["tables"]))
     old = json.loads(json.dumps(backup))
     for mrow in old["tables"]["meetings"]:
         for dd in mrow.get("decisions") or []:

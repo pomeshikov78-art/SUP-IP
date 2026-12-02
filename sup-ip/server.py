@@ -39,8 +39,16 @@ try:
 except ImportError:
     docgen = None
 
+try:
+    import modules_ext                 # расширение M00–M13, использует общее RPC/ACL-ядро
+except ImportError:                   # importlib-запуски тестов не добавляют каталог server.py в sys.path
+    import importlib.util as _importlib_util
+    _ext_spec = _importlib_util.spec_from_file_location("supip_modules_ext", os.path.join(os.path.dirname(os.path.abspath(__file__)), "modules_ext.py"))
+    modules_ext = _importlib_util.module_from_spec(_ext_spec)
+    _ext_spec.loader.exec_module(modules_ext)
+
 APP_NAME = "СУП-ИП"
-VERSION = "1.26.0"
+VERSION = "1.27.0"
 BASE_DIR = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 STATIC_DIR = os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))), "static")
 MAX_USERS_ONLINE = 10
@@ -65,7 +73,7 @@ ALL = list(OPS); VIEW = ["view"]
 BASE_PERMS = {
     "admin": {m: ALL for m in MODULES},
     "head": {"dash": ["view", "edit"], "portfolio": ALL, "tasks": ALL, "kanban": ["view", "edit"],
-             "gantt": ["view", "edit", "export"], "calendar": ["view", "create", "edit"],
+             "gantt": ["view", "edit", "export"], "calendar": ["view", "create", "edit", "export"],
              "resources": ["view", "edit", "export"], "time": ["view", "create", "edit", "approve", "export"],
              "control": ["view", "create", "edit", "export"], "risks": ALL,
              "docs": ["view", "create", "edit", "approve", "export"], "calcs": ["view", "create", "edit", "approve", "export"],
@@ -74,7 +82,7 @@ BASE_PERMS = {
              "admin": [], "journal": ["view", "export"]},
     "pm": {"dash": ["view", "edit"], "portfolio": ["view", "create", "edit", "export"],
            "tasks": ["view", "create", "edit", "approve", "export"], "kanban": ["view", "edit"],
-           "gantt": ["view", "edit", "export"], "calendar": ["view", "create", "edit"],
+           "gantt": ["view", "edit", "export"], "calendar": ["view", "create", "edit", "export"],
            "resources": ["view", "export"], "time": ["view", "create", "edit", "approve", "export"],
            "control": ["view", "create", "edit"], "risks": ["view", "create", "edit", "export"],
            "docs": ["view", "create", "edit", "approve", "export"], "calcs": ["view", "create", "edit", "approve", "export"],
@@ -498,7 +506,9 @@ CREATE TABLE IF NOT EXISTS time_entries(
 CREATE INDEX IF NOT EXISTS ix_time_user_date ON time_entries(user_id, date);
 CREATE TABLE IF NOT EXISTS cal_events(
   id TEXT PRIMARY KEY, title TEXT NOT NULL, date TEXT NOT NULL, mtime TEXT NOT NULL DEFAULT '',
-  type TEXT NOT NULL DEFAULT 'Событие', participants JSONB NOT NULL DEFAULT '[]', note TEXT NOT NULL DEFAULT '', revision BIGINT NOT NULL DEFAULT 1);
+  type TEXT NOT NULL DEFAULT 'Событие', participants JSONB NOT NULL DEFAULT '[]', note TEXT NOT NULL DEFAULT '',
+  duration_min INT NOT NULL DEFAULT 60, project_id TEXT REFERENCES projects(id) ON DELETE SET NULL,
+  revision BIGINT NOT NULL DEFAULT 1);
 CREATE TABLE IF NOT EXISTS reports(
   id TEXT PRIMARY KEY, code TEXT UNIQUE NOT NULL, type TEXT NOT NULL, title TEXT NOT NULL,
   params JSONB NOT NULL DEFAULT '{}', ts BIGINT NOT NULL, by_user TEXT, status TEXT NOT NULL, html TEXT NOT NULL, revision BIGINT NOT NULL DEFAULT 1);
@@ -520,7 +530,7 @@ CREATE TABLE IF NOT EXISTS reminders(
   offset_min INT NOT NULL, fire_at BIGINT NOT NULL, sent_at BIGINT, key TEXT NOT NULL UNIQUE,
   created_by TEXT, created_at BIGINT NOT NULL);
 CREATE INDEX IF NOT EXISTS ix_reminders_fire ON reminders(fire_at) WHERE sent_at IS NULL;
-"""
+""" + modules_ext.SCHEMA_SQL
 # kind -> (table, [(jsKey, column, type)])  type: t=text i=int f=real j=jsonb b=bool
 ENT = {
  "project": ("projects", [("id","id","t"),("code","code","t"),("name","name","t"),("cat","cat","t"),("status","status","t"),
@@ -556,7 +566,8 @@ ENT = {
    ("org","org","t"),("note","note","t"),("blocks","blocks","j"),("history","history","j"),
    ("author","author","t"),("createdAt","created_at","i"),("updatedAt","updated_at","i"),("updatedBy","updated_by","t"),("revision","revision","i")]),
  "calEvent": ("cal_events", [("id","id","t"),("title","title","t"),("date","date","t"),("time","mtime","t"),
-   ("type","type","t"),("participants","participants","j"),("note","note","t"),("revision","revision","i")]),
+   ("type","type","t"),("participants","participants","j"),("note","note","t"),
+   ("durationMin","duration_min","i"),("projectId","project_id","t"),("revision","revision","i")]),
  "report": ("reports", [("id","id","t"),("code","code","t"),("type","type","t"),("title","title","t"),("params","params","j"),
    ("ts","ts","i"),("by","by_user","t"),("status","status","t"),("html","html","t"),("revision","revision","i")]),
 }
@@ -642,6 +653,7 @@ class DB:
         for js, col, ty in fields:
             v = o.get(js)
             if ty == "t" and v is None and js in ("seriesId", "archivedFrom"): v = ""   # записи прежних версий
+            if kind == "calEvent" and js == "durationMin" and v is None: v = 60
             if js == "revision" and v is None: v = 1
             if ty == "b": v = bool(v)
             if ty == "j": v = psycopg2.extras.Json(v if v is not None else ([] if js in ("team","deps","comments","measures","history","events","attendees","agenda","decisions","participants","runs",
@@ -986,6 +998,7 @@ class DB:
         s["reminders"] = [dict(r) for r in cur.fetchall()]
         cur.execute("SELECT id,meeting_id,decision_id,task_id,ts,by_user FROM meeting_tasks ORDER BY ts")
         s["meetingTasks"] = [dict(r) for r in cur.fetchall() if r["meeting_id"] in visible["meeting"] and r["task_id"] in visible["task"]]
+        s.update(modules_ext.state(self, cur, user, policy, role_perms))
         return s
 
 # ---------------- Демо-данные (эталонный набор) ----------------
@@ -1347,6 +1360,8 @@ def object_visible(db, cur, user, kind, obj, policy=None):
         m = db.get_ent(cur, "meeting", obj["meetingId"])
         return bool(m) and meeting_visible(db, cur, user, m, a)
     if kind == "time":
+        if not obj.get("projectId"):
+            return obj.get("userId") == user["id"] or user["role"] in ("admin", "head")
         return obj.get("userId") == user["id"] or ("approve" in db.settings(cur)["perms"].get(user["role"], {}).get("time", []) and project_visible(db, cur, user, obj.get("projectId"), a))
     if kind == "task":
         if not project_visible(db, cur, user, obj.get("projectId"), a): return False
@@ -5874,7 +5889,7 @@ def h_admin_reset(db, cur, u, p):
     db.invalidate_state_cache()
     cur.execute("SELECT token, user_id, created FROM sessions")
     keep_sessions = cur.fetchall()
-    for tbl in ("notifications","reminders","meeting_tasks","doc_versions","docs","calcs","time_entries","tasks","risks","meetings","projects","cal_events","reports","events","settings","templates","users"):
+    for tbl in ("notifications","reminders","domain_records","meeting_tasks","doc_versions","docs","calcs","time_entries","tasks","risks","meetings","projects","cal_events","reports","events","settings","templates","users"):
         cur.execute("DELETE FROM " + tbl)
     cur.execute("DELETE FROM sessions WHERE user_id NOT IN (SELECT id FROM users)")
     conn = cur.connection
@@ -9058,6 +9073,15 @@ NOTIF_TYPES = {
     "time.result":        ("Трудозатраты рассмотрены", "time"),
     "doc.approval":       ("Документ на согласовании", "docs"),
     "doc.approved":       ("Документ утверждён", "docs"),
+    "doc.rework":         ("Документ возвращён на доработку", "docs"),
+    "control.assigned":   ("Назначено отклонение или мероприятие", "control"),
+    "control.status":     ("Изменён статус отклонения или мероприятия", "control"),
+    "control.overdue":    ("Отклонение просрочено", "control"),
+    "control.escalation": ("Эскалация критического отклонения", "control"),
+    "event.moved":        ("Перенос события календаря", "calendar"),
+    "report.approval":    ("Отчёт ожидает согласования", "reports"),
+    "report.ready":       ("Периодический отчёт сформирован", "reports"),
+    "report.error":       ("Ошибка периодического отчёта", "reports"),
     "calc.verify":        ("Расчёт ожидает проверки", "calcs"),
     "risk.review":        ("Наступил срок пересмотра риска", "risks"),
 }
@@ -9268,6 +9292,12 @@ def notification_cycle_cur(db, cur):
     delivered += directive_control_cycle(db, cur)["delivered"]
     # 3а. Регулярные совещания: ближайшие даты серии — отдельными карточками (ТЗ §2.5)
     meeting_series_cycle(db, cur)
+    # 3б. M07: эскалация отклонений; M13: периодические серверные отчёты
+    delivered += modules_ext.control_cycle(db, cur)
+    _ext_reports = modules_ext.report_schedule_cycle(db, cur)
+    if _ext_reports:
+        delivered += _ext_reports
+        db._ext_full_refresh = True
     # 4. Пересмотр рисков
     cur.execute("SELECT id,code,title,owner FROM risks WHERE status<>'Закрыт' AND review<=%s AND owner IS NOT NULL", (today_s,))
     for r in cur.fetchall():
@@ -9303,7 +9333,8 @@ def notification_cycle(db):
                 delivered = notification_cycle_cur(db, cur)
                 # Этап 4: цикл меняет только коллекции уведомлений/напоминаний и safe-поля
                 # поручений; журнал дельты сохраняем, иначе каждый цикл сбрасывал бы дельту в full.
-                db._pending_safe = True
+                db._pending_safe = not bool(getattr(db, "_ext_full_refresh", False))
+                db._ext_full_refresh = False
                 if delivered: db.bump(cur)
                 db._invalidate_rows()
                 conn.commit()
@@ -9341,6 +9372,9 @@ def notification_worker(db, period=30):
         trim_memory()
         time.sleep(period)
 
+# ---------------- Функциональное расширение M00–M13 ----------------
+_EXT_RPC = modules_ext.install(globals())
+
 # ---------------- Диспетчер RPC ----------------
 # Этап 3 (BUG-009): чтения не берут глобальную блокировку записи и не увеличивают ревизию.
 # Список явный: обработчик считается чтением, только если он не меняет данные и не пишет аудит.
@@ -9350,7 +9384,7 @@ READ_ACTIONS = {
     "admin.logs", "template.list", "template.get", "template.preview", "meeting.protocol.draft.get",
     "meeting.protocol.preview", "meeting.materials.list", "meeting.run.state", "meeting.decisions.list",
     "meeting.decisions.get", "meeting.decisions.check", "notif.list", "reminder.list", "audit.catalog",
-}
+} | set(_EXT_RPC["read"])
 # Этап 4: операции, после которых можно ответить дельтой без полного снимка.
 # Они меняют содержимое уже видимой сущности или служебные коллекции, но не область доступа,
 # состав команды, исполнителя, привязки совещаний и не структуру дерева задач.
@@ -9812,7 +9846,7 @@ def read_file_bytes(db, cur, user, doc_id, v, fmt=None):
 
 # ---------------- Резервное копирование (M14) ----------------
 BACKUP_TABLES = ["users","projects","meetings","risks","tasks","docs","doc_versions","calcs","time_entries","cal_events","reports","events","settings",
-                 "notifications","reminders","meeting_tasks","templates"]
+                 "notifications","reminders","meeting_tasks","templates","domain_records"]
 # копии прежних версий (13 таблиц) восстанавливаются: новые таблицы считаются пустыми
 BACKUP_REQUIRED = ["users","projects","meetings","risks","tasks","docs","doc_versions","calcs","time_entries","cal_events","reports","events","settings"]
 
@@ -10000,7 +10034,7 @@ def _insert_backup_rows(cur, tables):
             else: rest.append(row)
         if len(rest) == len(pending): raise RpcError("Циклическая иерархия задач в копии", "Восстановление")
         pending = rest; guard_n += 1
-    for t in ["meeting_tasks","docs","doc_versions","calcs","time_entries","cal_events","reports","events","settings","reminders","notifications","templates"]:
+    for t in ["meeting_tasks","docs","doc_versions","calcs","time_entries","cal_events","reports","events","settings","reminders","notifications","templates","domain_records"]:
         for row in tables[t]: ins(t, row)
 
 def _finish_restore(db, cur, conn, user, token, tables, ts, legacy):
@@ -10627,7 +10661,7 @@ def main():
 
 # ================= Установка и настройка через EXE (ТЗ §7) =================
 CONFIG_PATH = os.path.join(BASE_DIR, "supip.ini")
-SCHEMA_VERSION = 13   # 2 — уведомления (v1.4.0), 3 — маршрут протокола (v1.5.0), 4 — поручения (v1.6.0), 5 — планирование совещаний (v1.10.0), 6 — участники совещания (v1.13.0), 7 — шаблоны протокола (v1.14.0), 8 — ход проведения (v1.15.0), 9 — права участия M16 (v1.17.0)
+SCHEMA_VERSION = 14   # 14 — углубление M00–M13: доменные записи, рабочие календари и длительность событий
 MIGRATIONS = {   # {версия: [SQL, ...]} — применяется по порядку при старте/обновлении
     2: [  # v1.4.0: центр уведомлений и напоминаний
         """CREATE TABLE IF NOT EXISTS notifications(
@@ -10715,6 +10749,7 @@ MIGRATIONS = {   # {версия: [SQL, ...]} — применяется по п
     13: [  # v1.26.0: расширяемая ролевая модель M14 (BUG-014) — пользовательские роли
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS custom_role TEXT",
     ],
+    14: modules_ext.MIGRATION_SQL,
 }
 
 def migrate(db):
@@ -11090,6 +11125,11 @@ def selftest():
         good = size > 100_000 and "<html" in body.lower()
         print("  Веб-клиент static/index.html: %s (%.0f КБ)" % ("OK" if good else "ПОВРЕЖДЁН", size / 1024))
         ok = ok and good
+        ext_path = os.path.join(STATIC_DIR, "modules_ext.js")
+        ext_body = open(ext_path, encoding="utf-8").read()
+        ext_good = "App.extMetricModal" in ext_body and "/modules_ext.js" in open(idx, encoding="utf-8").read()
+        print("  Расширение static/modules_ext.js: %s (%.0f КБ)" % ("OK" if ext_good else "ПОВРЕЖДЁН", len(ext_body.encode("utf-8")) / 1024))
+        ok = ok and ext_good
     except Exception as e:
         print("  Веб-клиент: ОШИБКА %s" % e); ok = False
     print("  psycopg2: OK (%s)" % psycopg2.__version__)
@@ -11326,6 +11366,9 @@ def service_command(action, cfg=None):
         servicemanager.StartServiceCtrlDispatcher()
         return 0
     print("Неизвестное действие службы: %s" % action); return 1
+
+# Поздние файловые/backup helpers ядра также доступны расширению после полной загрузки модуля.
+modules_ext.C.__dict__.update(globals())
 
 if __name__ == "__main__":
     main()

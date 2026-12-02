@@ -534,8 +534,8 @@ const ALL = [...OPS];
 const VIEW = ['view'];
 const BASE_PERMS = {
   admin: Object.fromEntries(MODULES.map(m=>[m.key, ALL])),
-  head: {dash:['view','edit'],portfolio:['view','create','edit','approve','export','delete'],tasks:['view','create','edit','approve','export','delete'],kanban:['view','edit'],gantt:['view','edit','export'],calendar:['view','create','edit'],resources:['view','edit','export'],time:['view','create','edit','approve','export'],control:['view','create','edit','export'],risks:['view','create','edit','approve','export','delete'],docs:['view','create','edit','approve','export'],calcs:['view','create','edit','approve','export'],analytics:['view','export'],reports:['view','create','approve','export'],meetings:['view','create','edit','approve','export'],builder:['view','edit'],admin:[],journal:['view','export']},
-  pm: {dash:['view','edit'],portfolio:['view','create','edit','export'],tasks:['view','create','edit','approve','export'],kanban:['view','edit'],gantt:['view','edit','export'],calendar:['view','create','edit'],resources:['view','export'],time:['view','create','edit','approve','export'],control:['view','create','edit'],risks:['view','create','edit','export'],docs:['view','create','edit','approve','export'],calcs:['view','create','edit','approve','export'],analytics:['view','export'],reports:['view','create','export'],meetings:['view','create','edit','export'],builder:['view','edit'],admin:[],journal:['view']},
+  head: {dash:['view','edit'],portfolio:['view','create','edit','approve','export','delete'],tasks:['view','create','edit','approve','export','delete'],kanban:['view','edit'],gantt:['view','edit','export'],calendar:['view','create','edit','export'],resources:['view','edit','export'],time:['view','create','edit','approve','export'],control:['view','create','edit','export'],risks:['view','create','edit','approve','export','delete'],docs:['view','create','edit','approve','export'],calcs:['view','create','edit','approve','export'],analytics:['view','export'],reports:['view','create','approve','export'],meetings:['view','create','edit','approve','export'],builder:['view','edit'],admin:[],journal:['view','export']},
+  pm: {dash:['view','edit'],portfolio:['view','create','edit','export'],tasks:['view','create','edit','approve','export'],kanban:['view','edit'],gantt:['view','edit','export'],calendar:['view','create','edit','export'],resources:['view','export'],time:['view','create','edit','approve','export'],control:['view','create','edit'],risks:['view','create','edit','export'],docs:['view','create','edit','approve','export'],calcs:['view','create','edit','approve','export'],analytics:['view','export'],reports:['view','create','export'],meetings:['view','create','edit','export'],builder:['view','edit'],admin:[],journal:['view']},
   exec: {dash:['view','edit'],portfolio:VIEW,tasks:['view','edit'],kanban:['view','edit'],gantt:VIEW,calendar:['view','create'],resources:VIEW,time:['view','create','edit'],control:VIEW,risks:['view','create'],docs:['view','create'],calcs:['view','create'],analytics:VIEW,reports:VIEW,meetings:VIEW,builder:['view','edit'],admin:[],journal:[]},
   observer: {dash:VIEW,portfolio:VIEW,tasks:VIEW,kanban:VIEW,gantt:VIEW,calendar:VIEW,resources:[],time:[],control:VIEW,risks:VIEW,docs:VIEW,calcs:[],analytics:VIEW,reports:VIEW,meetings:VIEW,builder:[],admin:[],journal:[]}
 };
@@ -1780,19 +1780,24 @@ Views.kanban=function(){
  let rows=DB.tasks.filter(t=>t.status!=='Отменена');
  if(f.proj)rows=rows.filter(t=>t.projectId===f.proj);
  if(f.assignee)rows=rows.filter(t=>t.assignee===f.assignee);
+ if(f.priority)rows=rows.filter(t=>t.priority===f.priority);
+ if(f.overdue)rows=rows.filter(taskOverdue);
  const wip=DB.settings.wip;
  return '<div class="page-head"><div><h2>Канбан</h2><div class="desc">Поточное представление тех же задач M02. Перетаскивание проверяется ядром: допустимость перехода, права роли, обязательные поля и WIP-лимит «В работе» ('+wip+').</div></div>'+
  '<div class="acts">'+(can('tasks','create')?'<button class="btn pri" onclick="App.taskModal()">'+ic('plus')+' Новая задача</button>':'')+'</div></div>'+
  '<div class="filters">'+
   sel('kb-proj',[['','Все проекты'],...DB.projects.map(p=>[p.id,p.code+' · '+p.name.slice(0,34)])],f.proj,'onchange="App.kb.proj=this.value;renderView()"')+
   sel('kb-as',[['','Все исполнители'],...DB.users.map(u=>[u.id,u.name])],f.assignee,'onchange="App.kb.assignee=this.value;renderView()"')+
+  sel('kb-pr',[['','Любой приоритет'],...Object.keys(PRIO).map(p=>[p,p])],f.priority||'','onchange="App.kb.priority=this.value;renderView()"')+
+  '<label class="checkline"><input type="checkbox" '+(f.overdue?'checked':'')+' onchange="App.kb.overdue=this.checked;renderView()"> просроченные</label>'+
   '<span class="spacer"></span><span class="small mut">'+ic('info')+' клик по карточке — полное окно задачи</span>'+
  '</div>'+
  '<div class="kb">'+KB_COLS.map(col=>{
   const ts=rows.filter(t=>col.sts.includes(t.status));
-  const full=col.wip&&ts.length>=wip;
+  const limit=col.customWip||wip;
+  const full=col.wip&&limit>0&&ts.length>=limit;
   return '<div class="kb-col'+(full?' wip-full':'')+'" data-col="'+col.key+'" ondragover="App.kbOver(event,\''+col.key+'\')" ondragleave="App.kbLeave(event)" ondrop="App.kbDrop(event,\''+col.key+'\')">'+
-   '<div class="kb-head"><span class="kc" style="background:'+col.color+'"></span>'+col.name+'<span class="wip" title="'+(col.wip?'WIP-лимит из M14':'Без ограничения')+'">'+ts.length+(col.wip?' / '+wip:'')+'</span></div>'+
+   '<div class="kb-head"><span class="kc" style="background:'+col.color+'"></span>'+col.name+'<span class="wip" title="'+(col.wip?'WIP-лимит из M14':'Без ограничения')+'">'+ts.length+(col.wip?' / '+limit:'')+'</span></div>'+
    '<div class="kb-body">'+ts.map(t=>{
     const p=P(t.projectId)||{};
     return '<div class="kb-card" draggable="true" style="border-left-color:'+(TST[t.status]||{}).c+'" ondragstart="App.kbDrag(event,\''+t.id+'\')" ondragend="App.kbEnd(event)" onclick="openTask(\''+t.id+'\')">'+
@@ -2191,10 +2196,11 @@ Views.time=function(){
   (can('time','create')&&entries.some(e=>e.userId===u.id&&e.status==='Черновик')?'<span class="r"><button class="btn sm pri" onclick="App.timeSendWeek()">'+ic('send')+' Отправить мои черновики</button></span>':'')+
  '</div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Дата</th>'+(showAll?'<th>Сотрудник</th>':'')+'<th>Проект / задача</th><th>Вид деятельности</th><th class="num">Часы</th><th>Статус</th><th>Действия</th></tr></thead><tbody>'+
  (entries.length?entries.sort((a,b)=>a.date>b.date?-1:1).map(e=>{
-  const t=T_(e.taskId)||{code:'—',title:'(задача удалена)'};
+  const t=T_(e.taskId)||{code:'—',title:e.taskId?'(задача удалена)':'Непроектная активность'};
+  const taskLink=e.taskId?'<span class="link" onclick="openTask(\''+e.taskId+'\')">'+esc(t.title)+'</span>':'<span>'+esc(t.title)+'</span>';
   const canEdit=e.userId===u.id&&e.status==='Черновик'&&can('time','edit',e);
   const canApprove=e.status==='Отправлена'&&can('time','approve')&&(u.role!=='pm'||(P(e.projectId)||{}).pm===u.id);
-  return '<tr class="nohover"><td class="nowrap">'+fmtD(e.date)+'</td>'+(showAll?'<td><div class="flex">'+avatar(U(e.userId),'sm')+'<span class="small">'+esc(U(e.userId).name)+'</span></div></td>':'')+'<td><span class="link" onclick="openTask(\''+e.taskId+'\')">'+esc(t.title)+'</span><div class="sub">'+esc((P(e.projectId)||{}).code||'')+' · '+t.code+(e.comment?' · '+esc(e.comment):'')+'</div></td><td class="small">'+esc(e.act)+'</td><td class="num b">'+e.hours+'</td><td>'+stBadge(e.status)+'</td><td class="nowrap">'+
+  return '<tr class="nohover"><td class="nowrap">'+fmtD(e.date)+'</td>'+(showAll?'<td><div class="flex">'+avatar(U(e.userId),'sm')+'<span class="small">'+esc(U(e.userId).name)+'</span></div></td>':'')+'<td>'+taskLink+'<div class="sub">'+esc((P(e.projectId)||{}).code||(e.taskId?'':'Без проекта'))+(e.taskId?' · '+t.code:'')+(e.comment?' · '+esc(e.comment):'')+'</div></td><td class="small">'+esc(e.act)+'</td><td class="num b">'+e.hours+'</td><td>'+stBadge(e.status)+'</td><td class="nowrap">'+
    (canEdit?'<button class="btn sm" onclick="App.timeModal(\''+e.id+'\')">'+ic('edit')+'</button> <button class="btn sm ok" onclick="App.timeStatus(\''+e.id+'\',\'Отправлена\')" title="Отправить на утверждение">'+ic('send')+'</button> <button class="btn sm danger" onclick="App.timeDelete(\''+e.id+'\')">'+ic('trash')+'</button>':'')+
    (canApprove?'<button class="btn sm ok" onclick="App.timeStatus(\''+e.id+'\',\'Утверждена\')">'+ic('check')+' Утвердить</button> <button class="btn sm danger" onclick="App.timeStatus(\''+e.id+'\',\'Отклонена\')">'+ic('x')+'</button>':'')+
   '</td></tr>';
@@ -6307,5 +6313,6 @@ async function pollState(){
 })();
 
 </script>
+<script src="/modules_ext.js"></script>
 </body>
 </html>

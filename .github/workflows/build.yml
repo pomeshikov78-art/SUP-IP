@@ -78,6 +78,12 @@ jobs:
       - name: Испытания API
         working-directory: sup-ip
         run: python tests/api_test.py --base http://127.0.0.1:8000
+      - name: Испытания функциональных расширений M00–M13
+        working-directory: sup-ip
+        run: python tests/extensions_test.py --base http://127.0.0.1:8000
+      - name: Автономный планировщик отклонений и отчётов M07/M13
+        working-directory: sup-ip
+        run: python tests/extensions_worker_test.py --base http://127.0.0.1:8000
       - name: Испытания выгрузки DOCX/XLSX/PDF
         working-directory: sup-ip
         run: python tests/export_test.py --base http://127.0.0.1:8000
@@ -169,6 +175,7 @@ jobs:
         run: |
           npm ci
           node tests/e2e.js
+          node tests/extensions_ui_test.js
       - name: Формирование эксплуатационных руководств (DOCX/DOC)
         run: python tools/make_docs.py
       - name: Испытания установки, запуска и журналов (со сборкой сценария NSIS)

@@ -262,7 +262,7 @@ def main():
           any(e["details"].get("event") == "calendar.reminder.created" for e in evs if isinstance(e.get("details"), dict)))
     c, backup = adm.req("GET", "/api/backup", raw=True)
     backup = json.loads(backup)
-    check("копия содержит 17 таблиц", len(backup["tables"]) == 17, len(backup["tables"]))
+    check("копия содержит 18 таблиц, включая domain_records", len(backup["tables"]) == 18 and "domain_records" in backup["tables"], len(backup["tables"]))
     check("уведомления и напоминания в копии", "notifications" in backup["tables"] and "reminders" in backup["tables"])
     old = dict(backup); old["tables"] = {k: v for k, v in backup["tables"].items() if k not in ("notifications", "reminders")}
     for _k in ("manifest", "config", "files"): old.pop(_k, None)  # копия прежнего формата — без manifest
