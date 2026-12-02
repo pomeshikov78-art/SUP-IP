@@ -40,7 +40,7 @@ except ImportError:
     docgen = None
 
 APP_NAME = "СУП-ИП"
-VERSION = "1.23.0"
+VERSION = "1.24.0"
 BASE_DIR = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 STATIC_DIR = os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))), "static")
 MAX_USERS_ONLINE = 10
@@ -553,7 +553,11 @@ class DB:
         self.pool = psycopg2.pool.ThreadedConnectionPool(1, 24, dsn)   # этап 3: запас на параллельные чтения
         self.wlock = threading.Lock()
         self._state_lock = threading.Lock()
-        self._state_cache = collections.OrderedDict()   # (user_id, rev) -> bytes
+        self._state_cache = collections.OrderedDict()
+        # Этап 4: кольцевой журнал изменений по ревизиям для дельта-синхронизации.
+        self._change_log = collections.OrderedDict()
+        self._pending_changes = {}
+        self._pending_safe = False   # (user_id, rev) -> bytes
         self._rows_cache = None                         # (rev, {kind: rows})
         self._frag_cache = None                         # (rev, {kind: {id: bytes JSON}})
         self._rows_event = None                         # single-flight: загрузка строк одним потоком
@@ -577,6 +581,16 @@ class DB:
     def invalidate_state_cache(self):
         """Полный сброс кэша снимков (восстановление БД, пересоздание демо-набора).
         Безопасно и при откате транзакции — теряется только кэш, не корректность."""
+        with self._state_lock:
+            self._state_cache.clear()
+            self._rows_cache = None
+            self._frag_cache = None
+            # Сырой SQL/восстановление не описаны поэлементно: клиент должен получить полный снимок.
+            self._change_log.clear()
+            self._pending_changes = {}
+            self._pending_safe = False
+    def _invalidate_rows(self):
+        """Сброс кэша строк/снимков после точечной записи сущности. Журнал дельты сохраняется."""
         with self._state_lock:
             self._state_cache.clear()
             self._rows_cache = None
@@ -659,21 +673,118 @@ class DB:
         cur.execute(f"SELECT revision FROM {table} WHERE id=%s", (o["id"],))
         r = cur.fetchone()
         if r: o["revision"] = r["revision"] if isinstance(r, dict) else r[0]
-        self.invalidate_state_cache()
+        self._invalidate_rows()
+        self._pending_changes[(kind, o["id"])] = False
     def del_ent(self, cur, kind, id_):
         table, _ = ENT[kind]
         cur.execute(f"DELETE FROM {table} WHERE id=%s", (id_,))
-        self.invalidate_state_cache()
+        self._invalidate_rows()
+        self._pending_changes[(kind, id_)] = True
     def settings(self, cur):
         cur.execute("SELECT data FROM settings WHERE id=1")
         r = cur.fetchone()
         return r["data"] if r else None
     def save_settings(self, cur, s):
         cur.execute("INSERT INTO settings(id,data) VALUES(1,%s) ON CONFLICT (id) DO UPDATE SET data=EXCLUDED.data", (psycopg2.extras.Json(s),))
-        self.invalidate_state_cache()
+        self._invalidate_rows()
     def bump(self, cur):
         cur.execute("UPDATE meta SET v=(v::bigint+1)::text WHERE k='rev' RETURNING v")
-        return int(cur.fetchone()["v"])
+        v = int(cur.fetchone()["v"])
+        with self._state_lock:
+            self._change_log[v] = {"entities": self._pending_changes, "safe": self._pending_safe}
+            while len(self._change_log) > 128: self._change_log.popitem(last=False)
+            self._pending_changes = {}
+            self._pending_safe = False
+        return v
+
+    def begin_write(self, action):
+        """Под wlock перед обработчиком записи: фиксирует класс операции для дельты."""
+        with self._state_lock:
+            self._pending_changes = {}
+            self._pending_safe = action in DELTA_SAFE_ACTIONS
+
+    def delta_since(self, cur, user, known):
+        """Дельта с ревизии known для пользователя. None => нужен полный снимок.
+        Безопасно только если все ревизии в диапазоне описаны и не меняли видимость/структуру."""
+        rev = self.rev(cur)
+        if known == rev: return {"same": True, "rev": rev}
+        if known is None or known <= 0 or known > rev: return None
+        with self._state_lock:
+            if not self._change_log: return None
+            first = next(iter(self._change_log))
+            if known < first - 1: return None
+            entries = [self._change_log[r] for r in range(known + 1, rev + 1) if r in self._change_log]
+            if len(entries) != rev - known: return None
+            if any(not e["safe"] for e in entries): return None
+            changed = {}
+            for e in entries: changed.update(e["entities"])
+        perms = self.settings(cur)["perms"]
+        role_perms = perms.get(user["role"], {})
+        policy = access_policy(self, cur, user)
+        changed_out, removed_out = {}, {}
+        for (kind, id_), deleted in changed.items():
+            key = STATE_KEYS[kind]
+            if deleted:
+                removed_out.setdefault(key, []).append(id_)
+                continue
+            obj = self.get_ent(cur, kind, id_)
+            if obj is None:
+                removed_out.setdefault(key, []).append(id_)
+                continue
+            mod = {"project":"portfolio", "task":"tasks", "risk":"risks", "doc":"docs", "calc":"calcs",
+                   "time":"time", "meeting":"meetings", "calEvent":"calendar", "report":"reports", "template":"meetings"}[kind]
+            if "view" not in role_perms.get(mod, []): continue
+            if not object_visible(self, cur, user, kind, obj, policy):
+                removed_out.setdefault(key, []).append(id_)
+                continue
+            if kind == "template": obj = tpl_pub(obj)
+            changed_out.setdefault(key, []).append(obj)
+        cols = self._delta_collections(cur, user, policy, role_perms)
+        return {"same": False, "rev": rev, "changed": changed_out, "removed": removed_out, "collections": cols}
+
+    def _delta_collections(self, cur, user, policy, role_perms):
+        """Малые коллекции полного снимка; сущности и meetingTasks в дельту не входят
+        (безопасные операции не меняют связи совещание→задача)."""
+        me_id = user["id"]
+        s = {"v": 4, "me": me_id,
+             "server": {"name": APP_NAME, "version": VERSION, "db": "PostgreSQL", "profile": RUN_PROFILE}}
+        full_directory = user["role"] in ("admin", "head") or "edit" in role_perms.get("resources", [])
+        users = []
+        for x in self.users_public(cur):
+            public = {k:x[k] for k in ("id","name","role","position","department","color")}
+            if full_directory or x["id"] == me_id:
+                public.update(login=x["login"], capacity=x["capacity"], blocked=x["blocked"], absences=x["absences"], accessProjects=x.get("accessProjects", []))
+            users.append(public)
+        s["users"] = users
+        s["access"] = {"scope": policy["scope"], "projects": sorted(policy["projects"]) if policy["projects"] is not None else None}
+        cur.execute("SELECT id,ts,cat,level,user_id,module,action,obj,obj_id,details FROM events ORDER BY ts DESC, id DESC LIMIT 800")
+        events = []
+        for r in cur.fetchall():
+            if "view" not in role_perms.get(r["module"], []): continue
+            if user["role"] not in ("admin", "head") and r["user_id"] != me_id: continue
+            e = {"id":r["id"],"ts":r["ts"],"cat":r["cat"],"level":r["level"],"user":r["user_id"],"module":r["module"],
+                 "action":r["action"],"obj":r["obj"],"objId":r["obj_id"],"details":r["details"]}
+            if user["role"] not in ("admin", "head"): e["details"] = {k:v for k,v in (e["details"] or {}).items() if k not in ("ip","login","password","token")}
+            events.append(e)
+        s["events"] = events
+        full_settings = self.settings(cur)
+        if user["role"] == "admin": s["settings"] = full_settings
+        else:
+            s["settings"] = {k:full_settings[k] for k in ("wip","sessionMin","loadWarn","loadOver","dicts","dirControl") if k in full_settings}
+            s["settings"]["perms"] = {user["role"]: role_perms}
+            _wp = full_settings.get("widgets", {})
+            s["settings"]["widgets"] = {me_id: _wp[me_id]} if me_id in _wp else {}
+            s["settings"]["notifPrefs"] = {me_id: full_settings.get("notifPrefs", {}).get(me_id, {})}
+        s["meetperms"] = meet_perms_of(self, cur)
+        s["meetmy"] = meet_my(self, cur, user)
+        items, unread = notif_list(self, cur, me_id, 100)
+        s["notifications"], s["notifUnread"] = items, unread
+        if user["role"] in ("admin", "head"):
+            cur.execute("SELECT id,owner_type,owner_id,user_id,offset_min,fire_at,sent_at FROM reminders ORDER BY fire_at")
+        else:
+            cur.execute("SELECT id,owner_type,owner_id,user_id,offset_min,fire_at,sent_at FROM reminders WHERE user_id=%s ORDER BY fire_at", (me_id,))
+        s["reminders"] = [dict(r) for r in cur.fetchall()]
+        return s
     def rev(self, cur):
         cur.execute("SELECT v FROM meta WHERE k='rev'"); return int(cur.fetchone()["v"])
     def audit(self, cur, cat, level, user_id, module, action, obj="", obj_id="", details=None):
@@ -8969,8 +9080,11 @@ def notification_cycle(db):
         try:
             with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
                 delivered = notification_cycle_cur(db, cur)
+                # Этап 4: цикл меняет только коллекции уведомлений/напоминаний и safe-поля
+                # поручений; журнал дельты сохраняем, иначе каждый цикл сбрасывал бы дельту в full.
+                db._pending_safe = True
                 if delivered: db.bump(cur)
-                db.invalidate_state_cache()
+                db._invalidate_rows()
                 conn.commit()
         except Exception as e:
             conn.rollback()
@@ -9015,6 +9129,18 @@ READ_ACTIONS = {
     "admin.logs", "template.list", "template.get", "template.preview", "meeting.protocol.draft.get",
     "meeting.protocol.preview", "meeting.materials.list", "meeting.run.state", "meeting.decisions.list",
     "meeting.decisions.get", "meeting.decisions.check", "notif.list", "reminder.list", "audit.catalog",
+}
+# Этап 4: операции, после которых можно ответить дельтой без полного снимка.
+# Они меняют содержимое уже видимой сущности или служебные коллекции, но не область доступа,
+# состав команды, исполнителя, привязки совещаний и не структуру дерева задач.
+DELTA_SAFE_ACTIONS = {
+    "task.comment", "task.progress", "task.status",
+    "directive.comment", "directive.worklog", "directive.plan", "directive.result",
+    "directive.take", "directive.submit", "directive.review", "directive.close",
+    "directive.cancel", "directive.pause", "directive.resume", "directive.obstacle",
+    "directive.reschedule.request", "directive.reschedule.decide", "directive.extend",
+    "directive.escalate", "directive.report", "resource.update", "builder.set", "builder.preset",
+    "notif.prefs", "admin.sys", "client.log",
 }
 # Префикс операции → сущность для оптимистичной блокировки (expectedRevision).
 REV_KIND = {"project": "project", "task": "task", "risk": "risk", "time": "time", "meeting": "meeting",
@@ -9068,6 +9194,8 @@ def check_revision(db, cur, action, payload):
                        % (cur_rev, exp), "409 · Конфликт версий", 409, "CONFLICT")
 
 def dispatch(db, user, action, payload):
+    delta_req = isinstance(payload, dict) and payload.pop("_delta", False)
+    client_rev = payload.pop("_rev", None) if isinstance(payload, dict) else None
     payload = validate_rpc_payload(action, payload)
     h = HANDLERS.get(action)
     if not h:
@@ -9114,13 +9242,21 @@ def dispatch(db, user, action, payload):
     try:
         with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
             try:
+                rev_before = db.rev(cur)
                 with db.wlock:
                     check_revision(db, cur, action, payload)
+                    db.begin_write(action)
                     result, m = h(db, cur, user, payload or {})
                     db.bump(cur)
                     conn.commit()
                 LOG.info("RPC %s · %s · OK · %.0f мс", action, user.get("login"), (time.time() - t0) * 1000)
-                return {"ok": True, "result": result, "msg": m, "state": db.state_json(cur, user)}
+                if delta_req:
+                    try: known = int(client_rev) if client_rev is not None else rev_before
+                    except (TypeError, ValueError): known = rev_before
+                    delta = db.delta_since(cur, user, known)
+                    if delta is not None and not delta.get("same"):
+                        return {"ok": True, "result": result, "msg": m, "rev": delta["rev"], "delta": delta}
+                return {"ok": True, "result": result, "msg": m, "rev": db.rev(cur), "state": db.state_json(cur, user)}
             except PermError as e:
                 LOG.warning("RPC %s · %s · ОТКАЗ ПРАВ (%s/%s)", action, user.get("login"), e.mod, e.op)
                 with db.wlock:
@@ -9789,6 +9925,7 @@ class App(http.server.BaseHTTPRequestHandler):
         else:
             body = json.dumps(obj, ensure_ascii=False, default=str).encode("utf-8")
         extra = {}
+        if isinstance(obj, dict) and isinstance(obj.get("rev"), int): extra["X-SUP-IP-Rev"] = str(obj["rev"])
         if cookie:
             extra["Set-Cookie"] = "%s=%s; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400%s" % (COOKIE, cookie, "; Secure" if TLS_ON else "")
         if clear_cookie:
@@ -10026,10 +10163,14 @@ class App(http.server.BaseHTTPRequestHandler):
                     rev = db.rev(cur)
                     if rev == known:
                         conn.commit(); return self.send_json({"ok": True, "same": True, "rev": rev})
+                    if self.headers.get("X-SUP-IP-Sync") == "delta" and known > 0:
+                        delta = db.delta_since(cur, u, known)
+                        if delta is not None and not delta.get("same"):
+                            conn.commit(); return self.send_json({"ok": True, "same": False, "rev": rev, "delta": delta})
                     state = db.state_json(cur, u)
                 conn.commit()
             finally: db.put(conn)
-            return self.send_json({"ok": True, "same": False, "state": state})
+            return self.send_json({"ok": True, "same": False, "rev": rev, "state": state})
         m = re.match(r"^/api/files/([A-Za-z0-9_\-]+)/(\d+)$", path)
         if m:
             u = self.need_user()

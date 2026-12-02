@@ -759,13 +759,28 @@ function deny(mod, op, obj){
 function objLabel(mod){ return {portfolio:'Проект',tasks:'Задача',risks:'Риск',docs:'Документ',calcs:'Расчёт',time:'Трудозатраты',meetings:'Совещание',reports:'Отчёт',calendar:'Событие'}[mod]||'Объект'; }
 function guard(mod, op, obj){ if(can(mod,op,obj)) return true; deny(mod,op,obj); return false; }
 /* единая точка мутаций: RPC → серверная проверка прав → операция → аудит → новое состояние → UI */
+function applyDelta(d){
+ if(!DB||!d) return;
+ for(const key in (d.changed||{})){
+  const arr = DB[key] || (DB[key]=[]);
+  for(const o of d.changed[key]){ const i=arr.findIndex(x=>x.id===o.id); if(i>=0) arr[i]=o; else arr.push(o); }
+ }
+ for(const key in (d.removed||{})){
+  const ids=new Set(d.removed[key]); DB[key]=(DB[key]||[]).filter(x=>!ids.has(x.id));
+ }
+ Object.assign(DB, d.collections||{});
+ DB.rev=d.rev;
+ if(DB.me) App.user=DB.users.find(u=>u.id===DB.me)||App.user;
+}
 async function rpc(action, payload){
  let r, j;
+ const p=Object.assign({}, payload||{}, {_delta:true, _rev:(DB&&DB.rev)||0});
  try{
-  r = await fetch('/api/rpc', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action, payload:payload||{}})});
+  r = await fetch('/api/rpc', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action, payload:p})});
   j = await r.json();
  }catch(e){ clog('error','Сервер недоступен при '+action+': '+e.message); toast('err','Сервер недоступен','Проверьте подключение к серверу СУП-ИП: '+e.message); return false; }
- if(j.state){ DB=j.state; if(DB.me) App.user=DB.users.find(u=>u.id===DB.me)||App.user; }
+ if(j.delta){ applyDelta(j.delta); }
+ else if(j.state){ DB=j.state; if(DB.me) App.user=DB.users.find(u=>u.id===DB.me)||App.user; }
  App.lastRpcError=null;
  if(!j.ok){
   const e=j.error||{};
@@ -6260,10 +6275,15 @@ function stopPolling(){ if(POLL){ clearInterval(POLL); POLL=null; } }
 async function pollState(){
  if(!App.user||!DB) return;
  try{
-  const r=await fetch('/api/state?rev='+DB.rev);
+  const r=await fetch('/api/state?rev='+DB.rev, {headers:{'X-SUP-IP-Sync':'delta'}});
   if(r.status===401){ stopPolling(); App.user=null; renderLogin(); toast('info','Сессия завершена','Неактивность или выход на другом устройстве. Войдите заново.'); return; }
   const j=await r.json();
-  if(j.ok && !j.same && j.state){
+  if(j.ok && !j.same && j.delta){
+   applyDelta(j.delta);
+   const modalOpen=$('#modal-root') && $('#modal-root').innerHTML;
+   if(!modalOpen){ renderView(); }
+   updateNotifBadge(); dbSave();
+  } else if(j.ok && !j.same && j.state){
    DB=j.state; App.user=DB.users.find(u=>u.id===DB.me)||App.user;
    const modalOpen=$('#modal-root') && $('#modal-root').innerHTML;
    if(!modalOpen){ renderView(); } /* не перерисовываем под открытой формой */

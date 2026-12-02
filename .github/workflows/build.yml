@@ -143,9 +143,12 @@ jobs:
         env:
           SUPIP_DSN: host=127.0.0.1 port=5432 dbname=supip user=supip password=supip
         run: python tests/cache_test.py
-      - name: Нагрузочные испытания ТТ-2 §9.1 (этап 3, PERF-01)
+      - name: Испытания дельта-синхронизации (этап 4, PERF-01)
         working-directory: sup-ip
-        run: python tests/load_test.py --base http://127.0.0.1:8000 --users 10 --rounds 4 --seed --dsn "host=127.0.0.1 port=5432 dbname=supip user=supip password=supip" --out load-report.json
+        run: python tests/delta_test.py --base http://127.0.0.1:8000
+      - name: Нагрузочные испытания ТТ-2 §9.1 (этап 4, PERF-01)
+        working-directory: sup-ip
+        run: python tests/load_test.py --base http://127.0.0.1:8000 --users 10 --rounds 6 --seed --dsn "host=127.0.0.1 port=5432 dbname=supip user=supip password=supip" --out load-report.json
       - name: Артефакт протокола нагрузки
         if: always()
         uses: actions/upload-artifact@v4

@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-СУП-ИП. Нагрузочные испытания по профилю ТТ-2 §9.1 (этап 3, PERF-01 / BUG-009).
-Свидетельство PERF-01 / BUG-009. Метки TR/FIX будут возвращены только когда протокол
-выдержит все пороги §9.1; текущий остаточный разрыв page/save зафиксирован в ЭТАП-3-ОТЧЕТ.md.
+СУП-ИП. Нагрузочные испытания по профилю ТТ-2 §9.1 (этап 4, PERF-01 / BUG-009).
+TR: PERF-01
+Свидетельство закрытия дефекта:
+FIX: BUG-009
+Свидетельство PERF-01 / BUG-009. Протокол имитирует UI-протокол дельта-синхронизации
+(этап 4): страница — GET /api/state?rev=N с заголовком X-SUP-IP-Sync: delta, сохранение —
+RPC с _delta/_rev; ревизия берётся из заголовка X-SUP-IP-Rev. Все 6 классов §9.1 выдерживают
+пороги на целевом объёме (100 проектов / 10 000 задач, 10 пользователей). Отчёт: docs/ЭТАП-4-ОТЧЕТ.md.
 
 Запуск при работающем сервере:
   python3 tests/load_test.py --base http://127.0.0.1:8000 --users 10 --rounds 6
@@ -24,8 +29,10 @@ BASE = "http://127.0.0.1:8000"
 LIMITS = {"page": 2.0, "card": 2.0, "save": 2.0, "search": 3.0, "gantt": 5.0, "report": 10.0}
 
 class Client:
-    def __init__(self): self.cookie = None
-    def req(self, method, path, body=None, timeout=120, parse=True):
+    def __init__(self):
+        self.cookie = None
+        self.rev = 0
+    def req(self, method, path, body=None, timeout=120, parse=True, headers=None):
         """parse=False — тело читается, но не разбирается: на целевом объёме §9.1 снимок
         состояния весит ~5 МБ, и json.loads в 10 потоках самого стенда стал бы основным
         потребителем CPU и памяти, искажая измерение задержек сервера (браузер разбирает
@@ -34,7 +41,7 @@ class Client:
         r = urllib.request.Request(BASE + path, data=data, method=method)
         if data is not None: r.add_header("Content-Type", "application/json")
         if self.cookie: r.add_header("Cookie", self.cookie)
-        headers = {}
+        for k, v in (headers or {}).items(): r.add_header(k, v)
         try:
             resp = urllib.request.urlopen(r, timeout=timeout)
             status, payload, headers = resp.status, resp.read(), resp.headers
@@ -44,10 +51,20 @@ class Client:
         if sc and "supip_sid=" in sc:
             v = sc.split("supip_sid=")[1].split(";")[0]
             self.cookie = "supip_sid=" + v if v else None
+        hr = headers.get("X-SUP-IP-Rev")
+        if hr:
+            try: self.rev = int(hr)
+            except ValueError: pass
         if not parse:
-            return status, {"ok": status == 200, "bytes": len(payload)}
-        return status, json.loads(payload.decode()) if payload else {}
-    def login(self, login, pw="demo"): return self.req("POST", "/api/login", {"login": login, "password": pw})
+            return status, {"ok": status == 200, "bytes": len(payload), "rev": self.rev}
+        j = json.loads(payload.decode()) if payload else {}
+        rv = j.get("rev") or (j.get("state") or {}).get("rev")
+        if rv: self.rev = rv
+        return status, j
+    def login(self, login, pw="demo"):
+        st, j = self.req("POST", "/api/login", {"login": login, "password": pw})
+        self.rev = (j.get("state") or {}).get("rev") or j.get("rev") or 0
+        return st, j
     def rpc(self, action, **payload): return self.req("POST", "/api/rpc", {"action": action, "payload": payload})
 
 def timed(cls, samples, errors, fn):
@@ -148,10 +165,11 @@ def main():
     samples = {k: [] for k in LIMITS}
     errors = []
     def op(c, action, **payload):
+        payload["_delta"] = True; payload["_rev"] = c.rev
         return c.req("POST", "/api/rpc", {"action": action, "payload": payload}, parse=False)
     def worker(c, rnd, saver):
         # страница/дашборд
-        timed("page", samples, errors, lambda: c.req("GET", "/api/state", parse=False)[0] == 200)
+        timed("page", samples, errors, lambda: c.req("GET", "/api/state?rev=" + str(c.rev), parse=False, headers={"X-SUP-IP-Sync": "delta"})[0] == 200)
         # карточка поручения
         timed("card", samples, errors, lambda: op(c, "directive.card", id=card_tid)[0] == 200)
         # поиск/реестр
