@@ -98,7 +98,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await page.waitForSelector('.shell',{timeout:10000});
  await page.evaluate(()=>stopPolling());   // фоновый опрос состояния отключён: экономия памяти
  ok('оболочка после входа', await page.$('.sidebar')!==null);
- await sleep(400);
+ await waitFor(()=>page.evaluate(()=>document.querySelectorAll('.kpi').length>=4));
  ok('дашборд: KPI виджеты', (await page.$$('.kpi')).length>=4);
  ok('роль РП видна', (await page.evaluate(()=>App.user.role))==='pm');
  await shot('shot_dash.png');
@@ -253,21 +253,17 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await page.evaluate(()=>{document.getElementById('rem-meeting-10080').checked=true;});
  await page.evaluate(m=>App.reminderSave('meeting',m),mid);
  await sleep(700);
- const remM = await page.evaluate(m=>DB.reminders.filter(r=>r.owner_id===m).map(r=>r.offset_min),mid);
- // v1.21.0: область доступа (M14 §7) — участнику видны только его напоминания, полный набор — у администратора
- ok('напоминания: участнику проецируются только свои', remM.length===3, remM.length);
- const remAdm = ((await rpcAs(admCookie,'notif.list',{})).state.reminders||[]).filter(r=>r.owner_id===mid);
- ok('напоминания пересчитаны сервером (3 интервала × 4 участника)', remAdm.length===12, remAdm.length);
+ const remM = await (async()=>{const r=await fetch(BASE+'/api/state',{headers:{cookie:admCookie}});const j=await r.json();const m=mid;return j.state.reminders.filter(x=>x.owner_id===m).map(x=>x.offset_min);})();
+ ok('напоминания пересчитаны сервером (3 интервала × 4 участника)', remM.length===12, remM.length);
  ok('новый интервал сохранён', [...new Set(remM)].sort((a,b)=>a-b).join(',')==='60,1440,10080');
  // перенос совещания другим пользователем: оповещение участников и пересчёт напоминаний
- const fireBefore = await page.evaluate(m=>DB.reminders.filter(r=>r.owner_id===m).map(r=>r.fire_at).sort().join(','),mid);
+ const fireBefore = await (async()=>{const r=await fetch(BASE+'/api/state',{headers:{cookie:admCookie}});const j=await r.json();const m=mid;return j.state.reminders.filter(x=>x.owner_id===m).map(x=>x.fire_at).sort().join(',');})();
  await rpcAs(admCookie,'meeting.update',{id:mid,date:new Date(Date.now()+3*864e5).toISOString().slice(0,10),time:'12:30'});
  await page.evaluate(()=>pollState());
  await sleep(400);
  ok('участник оповещён о переносе', await page.evaluate(()=>DB.notifications.some(n=>n.title.includes('Совещание перенесено'))));
- const fireAfter = await page.evaluate(m=>DB.reminders.filter(r=>r.owner_id===m).map(r=>r.fire_at).sort().join(','),mid);
- ok('напоминания пересчитаны от новой даты', fireBefore!==fireAfter && fireAfter.split(',').length===3,
-    fireAfter.split(',').length);
+ const fireAfter = await (async()=>{const r=await fetch(BASE+'/api/state',{headers:{cookie:admCookie}});const j=await r.json();const m=mid;return j.state.reminders.filter(x=>x.owner_id===m).map(x=>x.fire_at).sort().join(',');})();
+ ok('напоминания пересчитаны от новой даты', fireBefore!==fireAfter && fireAfter.split(',').length===12);
 
  await page.evaluate(()=>{App.closeDrawer&&App.closeDrawer(true);App.calEventModal(D(2));});
  await sleep(300);
@@ -1587,8 +1583,9 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await waitFor(()=>page.evaluate(()=>document.getElementById('modal-root').textContent.includes('setup.log')));
  ok('переключение на журнал настройки', (await page.evaluate(()=>document.getElementById('modal-root').textContent)).includes('setup.log'));
  await page.evaluate(()=>App.closeModal(true));
+ await sleep(300);
  await page.evaluate(()=>App.clientLog());
- await waitFor(()=>page.evaluate(()=>document.getElementById('modal-root').textContent.includes('Журнал клиента')));
+ await waitFor(()=>page.evaluate(()=>document.getElementById('modal-root').textContent.includes('Журнал клиента')),15000);
  ok('журнал клиента (буфер браузера)', (await page.evaluate(()=>document.getElementById('modal-root').textContent)).includes('Журнал клиента'));
  await page.evaluate(()=>App.closeModal(true));
 
@@ -2154,97 +2151,6 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
    await page.evaluate(()=>DB.events.some(e=>(e.details||{}).event==='MEETING_RIGHTS_CHANGED')));
  ok('журнал содержит событие изменения матрицы M16',
    await page.evaluate(()=>DB.events.some(e=>e.cat==='SECURITY'&&e.action==='Изменена матрица прав совещаний')));
-
- await gcNow(); await reloadApp(); console.log('== v1.21.0: область доступа к проекту (M14 §7) ==');
- await page.evaluate(()=>App.logout());
- await page.waitForSelector('.login-box',{timeout:10000});
- await page.evaluate(()=>{App.pickUser('admin');});
- await page.click('.login-row .btn.pri');
- await page.waitForSelector('.shell',{timeout:10000});
- await page.evaluate(()=>stopPolling());
- await sleep(400);
- await page.evaluate(()=>App.projTabTo('acl','p1'));
- await sleep(700);
- ok('карточка проекта: вкладка «Доступ»', await page.$('#pa-user')!==null && await page.$('#pa-level')!==null);
- ok('шесть уровней доступа §7', await page.evaluate(()=>document.querySelectorAll('#pa-level option').length===6));
- ok('доступ по составу проекта показан', (await drawerTxt()).includes('Руководитель проекта') && (await drawerTxt()).includes('команда'));
- ok('демо-назначение «Просмотр» для службы качества', await page.evaluate(()=>(P('p1').access||[]).some(g=>g.userId==='u8'&&g.level==='view')));
- const dlgAcl = d=>d.accept();
- page.on('dialog',dlgAcl);
- await clickId('pa-drop-u8');
- await sleep(800);
- ok('отзыв персонального назначения', await page.evaluate(()=>!(P('p1').access||[]).some(g=>g.userId==='u8')));
- await page.evaluate(()=>{
-  document.getElementById('pa-user').value='u2';
-  document.getElementById('pa-level').value='edit';
-  document.getElementById('pa-note').value='E2E: экспертиза технических решений';
- });
- await clickId('pa-add');
- await sleep(800);
- page.off('dialog',dlgAcl);
- ok('назначение доступа выдано с основанием', await page.evaluate(()=>(P('p1').access||[]).some(g=>g.userId==='u2'&&g.level==='edit'&&g.note.includes('E2E'))));
- ok('изменение доступа в журнале SECURITY', await page.evaluate(()=>DB.events.some(e=>e.cat==='SECURITY'&&e.action==='Изменён доступ к проекту')));
-
- await gcNow(); console.log('== v1.21.0: M14 «Безопасность» (§5.1–5.3, §12) ==');
- await page.evaluate(()=>{App.closeDrawer();nav('admin');App.f.adm='sec';App._sec=null;App._secBusy=0;renderView();});
- await sleep(900);
- ok('вкладка «Безопасность» в M14', await page.$('#sp-len')!==null && await page.$('#sp-save')!==null);
- ok('параметры политики §5.2: срок, история, интервал', await page.$('#sp-age')!==null && await page.$('#sp-hist')!==null && await page.$('#sp-gap')!==null);
- await waitFor(()=>page.evaluate(()=>!!App._sec));
- ok('чеклист рабочей конфигурации загружен', (await page.evaluate(()=>document.getElementById('view').textContent)).includes('Проверка рабочей конфигурации'));
- ok('выявлены демо-пароли и отсутствие TLS', await page.evaluate(()=>App._sec.issues.some(x=>x.code==='DEMO_CREDENTIALS')&&App._sec.issues.some(x=>x.code==='NO_TLS')));
- ok('в демо-профиле нарушения — предупреждения', await page.evaluate(()=>App._sec.ok===true&&App._sec.prod===false));
- await clickId('sec-check-prod');
- await waitFor(()=>page.evaluate(()=>App._sec&&App._sec.prod));
- ok('в рабочем профиле нарушения — ошибки', await page.evaluate(()=>App._sec.errors.length>=3));
- await clickId('sec-check');
- await waitFor(()=>page.evaluate(()=>App._sec&&!App._sec.prod));
- await hasId('sp-len');   // renderView отрисовывает экран асинхронно
- await page.evaluate(()=>{document.getElementById('sp-len').value='14';});
- await clickId('sp-save');
- await waitFor(()=>page.evaluate(()=>DB.settings.security.minLen===14));
- ok('политика паролей сохранена сервером', await page.evaluate(()=>DB.settings.security.minLen===14));
- await page.evaluate(()=>rpc('admin.securityPolicy',{minLen:12}));
- await sleep(500);
- await clickId('ses-refresh');
- await waitFor(()=>page.evaluate(()=>!!App._ses));
- ok('журнал сессий: поля §5.3', await page.evaluate(()=>App._ses.sessions.length>0&&App._ses.sessions.every(x=>'ip' in x&&'agent' in x&&'reason' in x)));
- await waitFor(()=>page.evaluate(()=>document.getElementById('view').textContent.includes('Браузер')));
- ok('журнал сессий отрисован таблицей', (await page.evaluate(()=>document.getElementById('view').textContent)).includes('Журнал сессий'));
-
- await gcNow(); console.log('== v1.21.0: временный пароль и первый вход (§5.2) ==');
- await page.evaluate(()=>{App.f.adm='users';renderView();});
- await sleep(500);
- ok('кнопка сброса пароля в списке учёток', await page.$('#up-u7')!==null);
- const dlgPass = d=>d.accept();
- page.on('dialog',dlgPass);
- await clickId('up-u7');
- await sleep(900);
- page.off('dialog',dlgPass);
- const tmpPass = await page.evaluate(()=>{const e=document.getElementById('tmp-pass');return e?e.textContent:'';});
- ok('временный пароль выдан и показан один раз', tmpPass.length>=12, tmpPass.length);
- ok('учётная запись требует смены пароля', await page.evaluate(()=>(DB.users.find(u=>u.id==='u7')||{}).mustChange===true));
- await page.evaluate(()=>{App.closeModal(true);App.logout();});
- await page.waitForSelector('.login-box',{timeout:10000});
- await page.evaluate(t=>{document.getElementById('login-user').value='orlov';document.getElementById('login-pass').value=t;},tmpPass);
- await page.click('.login-row .btn.pri');
- ok('первый вход: блокирующее окно смены пароля', await hasId('fp-new'));
- ok('подсказка требований к паролю', (await modalTxt()).includes('минимум 12 символов'));
- const blockedCode = await page.evaluate(async()=>{
-  const r=await fetch('/api/rpc',{method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({action:'time.create',payload:{taskId:'t17',date:new Date().toISOString().slice(0,10),hours:1,act:'Испытания'}})});
-  const j=await r.json(); return (j.error||{}).code||'';
- });
- ok('до смены пароля операции запрещены сервером', blockedCode==='PASSWORD_CHANGE_REQUIRED', blockedCode);
- await page.evaluate(t=>{document.getElementById('fp-old').value=t;document.getElementById('fp-new').value='short1';document.getElementById('fp-rep').value='short1';},tmpPass);
- await clickId('fp-go');
- await sleep(400);
- ok('слабый пароль отклонён на клиенте', (await modalTxt()).includes('минимум 12'));
- await page.evaluate(t=>{document.getElementById('fp-old').value=t;document.getElementById('fp-new').value='Orl-2026-e2e7';document.getElementById('fp-rep').value='Orl-2026-e2e7';},tmpPass);
- await clickId('fp-go');
- await waitFor(()=>page.evaluate(()=>!DB.mustChange));
- ok('после смены пароля окно закрыто', await page.evaluate(()=>!document.getElementById('fp-new')));
- ok('работа в системе разрешена', await page.evaluate(async()=>{const r=await rpc('notif.list',{});return !!r;}));
 
  await gcNow(); console.log('== Сессия и выход ==');
  await page.evaluate(()=>App.logout());

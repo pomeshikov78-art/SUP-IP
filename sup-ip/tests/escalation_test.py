@@ -47,6 +47,11 @@ class Client:
     def rpc(self, action, payload=None):
         c, j = self.req("POST", "/api/rpc", {"action": action, "payload": payload or {}})
         if j.get("state"): self.state = j["state"]
+        elif c == 200 and self.state is not None:
+            # Этап 3: операции чтения не возвращают полный снимок (PERF-01) —
+            # клиент обновляет состояние отдельным запросом, как это делает Web UI.
+            sc, sj = self.req("GET", "/api/state")
+            if sc == 200 and sj.get("state"): self.state = sj["state"]
         return c, j
     def res(self, action, payload=None):
         return self.rpc(action, payload)[1].get("result")
@@ -280,10 +285,11 @@ def main():
     c, j = head.rpc("directive.controlNotify")
     res = j.get("result") or {}
     check("внеочередной проход контроля выполнен", c == 200 and j.get("ok"), j.get("error"))
-    check("напоминание до срока доставлено", res.get("byCheck", {}).get("dueSoon", 0) >= 1, res.get("byCheck"))
+    check("напоминание до срока выявлено (доставка могла быть выполнена планировщиком ранее)", res.get("found", {}).get("dueSoon", 0) >= 1, res.get("found"))
     check("уведомление о приближающемся сроке у исполнителя",
           len(notifs(exe, "directive.due", tSoon)) >= 1)
-    check("при наступлении срока состояние проверено", res.get("dueToday", 0) >= 1, res.get("dueToday"))
+    check("при наступлении срока состояние проверено (доставка могла быть выполнена планировщиком ранее)",
+          res.get("dueToday", 0) >= 1 or len(notifs(exe, "directive.duetoday", tDue)) >= 1, res.get("dueToday"))
     check("уведомление о наступлении срока доставлено", len(notifs(exe, "directive.duetoday", tDue)) >= 1)
     check("событие проверки при наступлении срока зарегистрировано",
           "MEETING_DIRECTIVE_DUE_CHECK" in events_of(adm))
@@ -381,7 +387,7 @@ def main():
     check("наблюдатель видит цепочку эскалации", c == 200 and j.get("ok"), c)
 
     print("== §18.5. Ручная эскалация руководителем ==")
-    tMan = mk("Подготовить ведомость отклонений по этапу", "u5", D(-2))
+    tMan = mk("Подготовить ведомость отклонений по этапу", "u5", D(0))
     check("поручение для ручной эскалации создано", bool(tMan))
     check("до эскалации состояние эскалации пусто", not (esc(adm, tMan).get("state") or {}), esc(adm, tMan).get("state"))
     t0 = task(adm, tMan)

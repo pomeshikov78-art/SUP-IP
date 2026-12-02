@@ -457,6 +457,29 @@ def main():
             if made:
                 os.remove(exe)
 
+    print("== M2. Конвейер: E2E и нагрузка обязательны (этап 3, BUG-015) ==")
+    # FIX: BUG-015
+    wfp = os.path.join(os.path.dirname(ROOT), ".github", "workflows", "build.yml")
+    if os.path.isfile(wfp):
+        w = io.open(wfp, encoding="utf-8").read()
+        check("CI: браузерные E2E входят в конвейер", "node tests/e2e.js" in w)
+        check("CI: E2E используют фиксированные зависимости (npm ci)", "npm ci" in w)
+        check("CI: нагрузочные испытания входят в конвейер", "tests/load_test.py" in w)
+        check("CI: нагрузка с целевым набором (--seed)", "--seed" in w)
+        check("CI: протокол нагрузки публикуется артефактом", "load-report" in w)
+        check("CI: валидация API входит в конвейер", "tests/validation_test.py" in w)
+        check("CI: аудит M15 входит в конвейер", "tests/audit_test.py" in w)
+        check("CI: конкурентность входит в конвейер", "tests/concurrency_test.py" in w)
+        check("CI: кэш снимка входит в конвейер", "tests/cache_test.py" in w)
+        pj = os.path.join(ROOT, "package.json")
+        check("E2E: package.json с puppeteer существует", os.path.isfile(pj))
+        if os.path.isfile(pj):
+            pkg = json.load(io.open(pj, encoding="utf-8"))
+            check("E2E: puppeteer зафиксирован в devDependencies", "puppeteer" in (pkg.get("devDependencies") or {}))
+            check("E2E: версия puppeteer точная (без ^/~)",
+                  not str((pkg.get("devDependencies") or {}).get("puppeteer", "")).startswith(("^", "~")))
+        check("E2E: package-lock.json существует", os.path.isfile(os.path.join(ROOT, "package-lock.json")))
+
     print("== N. Публикация Release: имена активов и идемпотентность ==")
     wf = os.path.join(os.path.dirname(ROOT), ".github", "workflows", "build.yml")
     if not os.path.isfile(wf):

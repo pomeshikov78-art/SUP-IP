@@ -10,7 +10,8 @@
 БД:      параметры подключения — аргументы --pg-* или переменные SUPIP_PG* / стандартные PG*.
 """
 import argparse, base64, calendar, configparser, datetime, hashlib, hmac, json, logging, logging.handlers, math, os, platform, re, secrets, shutil, ssl, subprocess, sys, threading, time, traceback, urllib.parse, urllib.request
-import http.server, socketserver
+import http.server, socketserver, ipaddress, tempfile, zipfile
+import collections
 from http.cookies import SimpleCookie
 
 try:
@@ -39,12 +40,13 @@ except ImportError:
     docgen = None
 
 APP_NAME = "СУП-ИП"
-VERSION = "1.21.0"
+VERSION = "1.23.0"
 BASE_DIR = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 STATIC_DIR = os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))), "static")
 MAX_USERS_ONLINE = 10
 MAX_BODY = 32 * 1024 * 1024
 MAX_FILE = 25 * 1024 * 1024
+MAX_RESTORE = 100 * 1024 * 1024 * 1024  # потоковый лимит комплекта восстановления (ТТ-2: 100 ГБ хранилища)
 DAY = 86400
 
 # ---------------- Справочники и константы ядра ----------------
@@ -129,13 +131,14 @@ BASE_MEETPERMS = {
 MEET_ROLE_MAP = {"admin": "admin", "head": "head", "pm": "chairman", "exec": "participant", "observer": "viewer"}
 
 def meet_perms_of(db, cur):
-    """Настройки прав M16 с backward-compatible миграцией из отсутствующих/общей матрицы."""
+    """Настройки прав M16 с backward-compatible миграцией из отсутствующих/общей матрицы.
+    Чистая функция чтения: при отсутствии настроек возвращает базовую матрицу без записи
+    (этап 3: снимок состояния выполняется в read-only транзакции). Сохранение — только
+    через admin.meetperm/admin.meetperm.set, где матрица меняется явно."""
     s = db.settings(cur) or {}
     mp = s.get("meetperms")
     if not mp:
         mp = json.loads(json.dumps(BASE_MEETPERMS))
-        s["meetperms"] = mp
-        db.save_settings(cur, s)
     return mp
 
 def meet_role_of(user, m=None):
@@ -147,11 +150,9 @@ def meet_role_of(user, m=None):
     return MEET_ROLE_MAP.get(user["role"], user["role"])
 
 def mcan(db, cur, user, right, m=None):
+    if m is not None and not meeting_visible(db, cur, user, m): return False
     """Проверка специализированного права M16: настройка роли + наложения участника + контекст объекта.
     Должностная роль пользователя маппится на роль участия (MEET_ROLE_MAP), затем берётся из матрицы 12×8."""
-    if m is not None and user["role"] != "admin":
-        # область доступа: совещание видно только участникам и в рамках доступных проектов (M14 §7)
-        if not meeting_visible(m, user, scope_ctx(db, cur, user)["projects"]): return False
     roleid = meet_role_of(user, m)                            # участие в M16: 8 ролей (ТТ-2 §2.14)
     mp = meet_perms_of(db, cur)
     granted = right in (mp.get(roleid) or [])
@@ -178,8 +179,8 @@ def mcan(db, cur, user, right, m=None):
             # поручения совещания имеет доступ к контролю исполнения его поручений
             granted = any(u["id"] in [t.get("assignee"), dir_of(t).get("checker"), dir_of(t).get("controller")]
                         + (dir_of(t).get("coassignees") or [])
-                        for t in db.all_ent(cur, "task") if t.get("type") == "directive"
-                        and dir_of(t).get("meetingId") == m.get("id"))
+                        for t in db.directives(cur)
+                        if dir_of(t).get("meetingId") == m.get("id"))
     return True
 
 def mguard(db, cur, user, right, m=None):
@@ -365,6 +366,16 @@ def now_ms(): return int(time.time() * 1000)
 def uid(p): return p + "_" + secrets.token_hex(5)
 
 # ---------------- Пароли ----------------
+def password_policy(password):
+    if not isinstance(password, str) or len(password) < (4 if RUN_PROFILE == "demo" else 12):
+        raise RpcError("Пароль: минимум 12 символов" if RUN_PROFILE != "demo" else "Демо-пароль: минимум 4 символа")
+    if RUN_PROFILE != "demo":
+        if password.lower() in {"demo", "supip", "password", "qwerty", "admin12345678"} or len(set(password)) < 6:
+            raise RpcError("Запрещён известный или однообразный пароль")
+        if not (re.search(r"[A-Za-zА-Яа-я]", password) and re.search(r"\d", password)):
+            raise RpcError("Пароль должен содержать буквы и цифры")
+    return True
+
 def pass_hash(pw, salt=None):
     salt = salt or secrets.token_hex(16)
     h = hashlib.pbkdf2_hmac("sha256", pw.encode("utf-8"), bytes.fromhex(salt), 150000).hex()
@@ -380,22 +391,17 @@ CREATE TABLE IF NOT EXISTS users(
   position TEXT NOT NULL DEFAULT '', capacity INT NOT NULL DEFAULT 8, color TEXT NOT NULL DEFAULT '#2563eb',
   blocked BOOLEAN NOT NULL DEFAULT FALSE, pass_salt TEXT NOT NULL, pass_hash TEXT NOT NULL,
   failed INT NOT NULL DEFAULT 0, lock_until BIGINT NOT NULL DEFAULT 0, absences JSONB NOT NULL DEFAULT '[]',
-  must_change BOOLEAN NOT NULL DEFAULT FALSE,
-  pass_changed BIGINT NOT NULL DEFAULT 0, pass_history JSONB NOT NULL DEFAULT '[]',
-  department TEXT NOT NULL DEFAULT '');
+  department TEXT NOT NULL DEFAULT '', access_scope TEXT NOT NULL DEFAULT 'assigned', access_projects JSONB NOT NULL DEFAULT '[]');
 CREATE TABLE IF NOT EXISTS sessions(
   token TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  created BIGINT NOT NULL, last_seen BIGINT NOT NULL,
-  ip TEXT NOT NULL DEFAULT '', agent TEXT NOT NULL DEFAULT '',
-  status TEXT NOT NULL DEFAULT 'active', closed_at BIGINT NOT NULL DEFAULT 0,
-  close_reason TEXT NOT NULL DEFAULT '');
+  created BIGINT NOT NULL, last_seen BIGINT NOT NULL);
 CREATE TABLE IF NOT EXISTS projects(
   id TEXT PRIMARY KEY, code TEXT UNIQUE NOT NULL, name TEXT NOT NULL, cat TEXT NOT NULL,
   status TEXT NOT NULL, pm TEXT REFERENCES users(id) ON DELETE SET NULL,
   start TEXT NOT NULL, "end" TEXT NOT NULL, budget_hours INT NOT NULL DEFAULT 0,
   team JSONB NOT NULL DEFAULT '[]', descr TEXT NOT NULL DEFAULT '',
   baseline JSONB NOT NULL DEFAULT '{}', baseline_at BIGINT, created_at BIGINT NOT NULL,
-  access JSONB NOT NULL DEFAULT '[]');
+  archived_at BIGINT, archived_from TEXT NOT NULL DEFAULT '', revision BIGINT NOT NULL DEFAULT 1);
 CREATE TABLE IF NOT EXISTS meetings(
   id TEXT PRIMARY KEY, code TEXT UNIQUE NOT NULL, title TEXT NOT NULL, type TEXT NOT NULL,
   date TEXT NOT NULL, mtime TEXT NOT NULL DEFAULT '', chair TEXT REFERENCES users(id) ON DELETE SET NULL,
@@ -407,7 +413,7 @@ CREATE TABLE IF NOT EXISTS meetings(
   participants JSONB NOT NULL DEFAULT '[]', actual_composition JSONB NOT NULL DEFAULT '{}',
   requisites JSONB NOT NULL DEFAULT '{}', protocol_draft JSONB NOT NULL DEFAULT '{}',
   run JSONB NOT NULL DEFAULT '{}',
-  meet_roles JSONB NOT NULL DEFAULT '{}', meet_rights JSONB NOT NULL DEFAULT '{}');
+  meet_roles JSONB NOT NULL DEFAULT '{}', meet_rights JSONB NOT NULL DEFAULT '{}', revision BIGINT NOT NULL DEFAULT 1);
 CREATE INDEX IF NOT EXISTS ix_meetings_series ON meetings(series_id) WHERE series_id <> '';
 CREATE INDEX IF NOT EXISTS ix_meetings_date ON meetings(date);
 CREATE TABLE IF NOT EXISTS templates(
@@ -416,14 +422,14 @@ CREATE TABLE IF NOT EXISTS templates(
   status TEXT NOT NULL DEFAULT 'Действует', is_default BOOLEAN NOT NULL DEFAULT FALSE,
   org TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '',
   blocks JSONB NOT NULL DEFAULT '[]', history JSONB NOT NULL DEFAULT '[]',
-  author TEXT, created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL, updated_by TEXT);
+  author TEXT, created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL, updated_by TEXT, revision BIGINT NOT NULL DEFAULT 1);
 CREATE INDEX IF NOT EXISTS ix_templates_status ON templates(status);
 CREATE TABLE IF NOT EXISTS risks(
   id TEXT PRIMARY KEY, code TEXT UNIQUE NOT NULL, title TEXT NOT NULL, cat TEXT NOT NULL,
   project_id TEXT REFERENCES projects(id) ON DELETE CASCADE, p INT NOT NULL, i INT NOT NULL,
   strategy TEXT NOT NULL, owner TEXT REFERENCES users(id) ON DELETE SET NULL, status TEXT NOT NULL,
   review TEXT NOT NULL, residual JSONB, descr TEXT NOT NULL DEFAULT '',
-  measures JSONB NOT NULL DEFAULT '[]', history JSONB NOT NULL DEFAULT '[]', risk_events JSONB NOT NULL DEFAULT '[]');
+  measures JSONB NOT NULL DEFAULT '[]', history JSONB NOT NULL DEFAULT '[]', risk_events JSONB NOT NULL DEFAULT '[]', revision BIGINT NOT NULL DEFAULT 1);
 CREATE TABLE IF NOT EXISTS tasks(
   id TEXT PRIMARY KEY, code TEXT UNIQUE NOT NULL, project_id TEXT REFERENCES projects(id) ON DELETE CASCADE,
   parent TEXT REFERENCES tasks(id) ON DELETE SET NULL, title TEXT NOT NULL, type TEXT NOT NULL DEFAULT 'task',
@@ -432,7 +438,7 @@ CREATE TABLE IF NOT EXISTS tasks(
   result TEXT NOT NULL DEFAULT '', block_reason TEXT NOT NULL DEFAULT '',
   deps JSONB NOT NULL DEFAULT '[]', comments JSONB NOT NULL DEFAULT '[]', descr TEXT NOT NULL DEFAULT '',
   created_at BIGINT NOT NULL, created_by TEXT, meeting_id TEXT REFERENCES meetings(id) ON DELETE SET NULL,
-  risk_id TEXT REFERENCES risks(id) ON DELETE SET NULL, directive JSONB NOT NULL DEFAULT '{}');
+  risk_id TEXT REFERENCES risks(id) ON DELETE SET NULL, directive JSONB NOT NULL DEFAULT '{}', revision BIGINT NOT NULL DEFAULT 1);
 CREATE TABLE IF NOT EXISTS meeting_tasks(
   id TEXT PRIMARY KEY, meeting_id TEXT NOT NULL REFERENCES meetings(id) ON DELETE CASCADE,
   decision_id TEXT NOT NULL, task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
@@ -441,32 +447,33 @@ CREATE INDEX IF NOT EXISTS ix_meeting_tasks_m ON meeting_tasks(meeting_id);
 CREATE INDEX IF NOT EXISTS ix_meeting_tasks_t ON meeting_tasks(task_id);
 CREATE INDEX IF NOT EXISTS ix_tasks_proj ON tasks(project_id);
 CREATE INDEX IF NOT EXISTS ix_tasks_assignee ON tasks(assignee);
+CREATE INDEX IF NOT EXISTS ix_tasks_directive ON tasks(code) WHERE type='directive';
 CREATE TABLE IF NOT EXISTS docs(
   id TEXT PRIMARY KEY, code TEXT UNIQUE NOT NULL, title TEXT NOT NULL, type TEXT NOT NULL,
   project_id TEXT REFERENCES projects(id) ON DELETE CASCADE, task_id TEXT REFERENCES tasks(id) ON DELETE SET NULL,
-  risk_id TEXT REFERENCES risks(id) ON DELETE SET NULL, status TEXT NOT NULL,
-  author TEXT REFERENCES users(id) ON DELETE SET NULL);
+  risk_id TEXT REFERENCES risks(id) ON DELETE SET NULL, meeting_id TEXT,
+  status TEXT NOT NULL, author TEXT REFERENCES users(id) ON DELETE SET NULL, revision BIGINT NOT NULL DEFAULT 1);
 CREATE TABLE IF NOT EXISTS doc_versions(
   doc_id TEXT NOT NULL REFERENCES docs(id) ON DELETE CASCADE, v INT NOT NULL, ts BIGINT NOT NULL,
   by_user TEXT, size BIGINT NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '',
-  file_name TEXT NOT NULL, stored BOOLEAN NOT NULL DEFAULT FALSE, PRIMARY KEY(doc_id, v));
+  file_name TEXT NOT NULL, stored BOOLEAN NOT NULL DEFAULT FALSE, sha256 TEXT NOT NULL DEFAULT '', PRIMARY KEY(doc_id, v));
 CREATE TABLE IF NOT EXISTS calcs(
   id TEXT PRIMARY KEY, code TEXT UNIQUE NOT NULL, title TEXT NOT NULL, model TEXT NOT NULL, ver TEXT NOT NULL,
   project_id TEXT REFERENCES projects(id) ON DELETE CASCADE, task_id TEXT REFERENCES tasks(id) ON DELETE SET NULL,
   by_user TEXT, ts BIGINT NOT NULL, status TEXT NOT NULL, verified_by TEXT, verified_at BIGINT,
-  inputs JSONB NOT NULL, outputs JSONB NOT NULL, runs JSONB NOT NULL DEFAULT '[]');
+  inputs JSONB NOT NULL, outputs JSONB NOT NULL, runs JSONB NOT NULL DEFAULT '[]', revision BIGINT NOT NULL DEFAULT 1);
 CREATE TABLE IF NOT EXISTS time_entries(
   id TEXT PRIMARY KEY, user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
   task_id TEXT REFERENCES tasks(id) ON DELETE SET NULL, project_id TEXT REFERENCES projects(id) ON DELETE SET NULL,
   date TEXT NOT NULL, hours REAL NOT NULL, act TEXT NOT NULL, comment TEXT NOT NULL DEFAULT '',
-  status TEXT NOT NULL, approved_by TEXT);
+  status TEXT NOT NULL, approved_by TEXT, revision BIGINT NOT NULL DEFAULT 1);
 CREATE INDEX IF NOT EXISTS ix_time_user_date ON time_entries(user_id, date);
 CREATE TABLE IF NOT EXISTS cal_events(
   id TEXT PRIMARY KEY, title TEXT NOT NULL, date TEXT NOT NULL, mtime TEXT NOT NULL DEFAULT '',
-  type TEXT NOT NULL DEFAULT 'Событие', participants JSONB NOT NULL DEFAULT '[]', note TEXT NOT NULL DEFAULT '');
+  type TEXT NOT NULL DEFAULT 'Событие', participants JSONB NOT NULL DEFAULT '[]', note TEXT NOT NULL DEFAULT '', revision BIGINT NOT NULL DEFAULT 1);
 CREATE TABLE IF NOT EXISTS reports(
   id TEXT PRIMARY KEY, code TEXT UNIQUE NOT NULL, type TEXT NOT NULL, title TEXT NOT NULL,
-  params JSONB NOT NULL DEFAULT '{}', ts BIGINT NOT NULL, by_user TEXT, status TEXT NOT NULL, html TEXT NOT NULL);
+  params JSONB NOT NULL DEFAULT '{}', ts BIGINT NOT NULL, by_user TEXT, status TEXT NOT NULL, html TEXT NOT NULL, revision BIGINT NOT NULL DEFAULT 1);
 CREATE TABLE IF NOT EXISTS events(
   id TEXT PRIMARY KEY, ts BIGINT NOT NULL, cat TEXT NOT NULL, level TEXT NOT NULL,
   user_id TEXT NOT NULL, module TEXT NOT NULL, action TEXT NOT NULL,
@@ -491,23 +498,23 @@ ENT = {
  "project": ("projects", [("id","id","t"),("code","code","t"),("name","name","t"),("cat","cat","t"),("status","status","t"),
    ("pm","pm","t"),("start","start","t"),("end",'"end"',"t"),("budgetHours","budget_hours","i"),("team","team","j"),
    ("desc","descr","t"),("baseline","baseline","j"),("baselineAt","baseline_at","i"),("createdAt","created_at","i"),
-   ("access","access","j")]),
+   ("archivedAt","archived_at","i"),("archivedFrom","archived_from","t"),("revision","revision","i")]),
  "task": ("tasks", [("id","id","t"),("code","code","t"),("projectId","project_id","t"),("parent","parent","t"),
    ("title","title","t"),("type","type","t"),("status","status","t"),("priority","priority","t"),("assignee","assignee","t"),
    ("start","start","t"),("end",'"end"',"t"),("planHours","plan_hours","i"),("progress","progress","i"),
    ("result","result","t"),("blockReason","block_reason","t"),("deps","deps","j"),("comments","comments","j"),
    ("desc","descr","t"),("createdAt","created_at","i"),("createdBy","created_by","t"),("meetingId","meeting_id","t"),("riskId","risk_id","t"),
-   ("directive","directive","j")]),
+   ("directive","directive","j"),("revision","revision","i")]),
  "risk": ("risks", [("id","id","t"),("code","code","t"),("title","title","t"),("cat","cat","t"),("projectId","project_id","t"),
    ("p","p","i"),("i","i","i"),("strategy","strategy","t"),("owner","owner","t"),("status","status","t"),("review","review","t"),
-   ("residual","residual","j"),("desc","descr","t"),("measures","measures","j"),("history","history","j"),("events","risk_events","j")]),
+   ("residual","residual","j"),("desc","descr","t"),("measures","measures","j"),("history","history","j"),("events","risk_events","j"),("revision","revision","i")]),
  "doc": ("docs", [("id","id","t"),("code","code","t"),("title","title","t"),("type","type","t"),("projectId","project_id","t"),
-   ("taskId","task_id","t"),("riskId","risk_id","t"),("status","status","t"),("author","author","t")]),
+   ("taskId","task_id","t"),("riskId","risk_id","t"),("meetingId","meeting_id","t"),("status","status","t"),("author","author","t"),("revision","revision","i")]),
  "calc": ("calcs", [("id","id","t"),("code","code","t"),("title","title","t"),("model","model","t"),("ver","ver","t"),
    ("projectId","project_id","t"),("taskId","task_id","t"),("by","by_user","t"),("ts","ts","i"),("status","status","t"),
-   ("verifiedBy","verified_by","t"),("verifiedAt","verified_at","i"),("inputs","inputs","j"),("outputs","outputs","j"),("runs","runs","j")]),
+   ("verifiedBy","verified_by","t"),("verifiedAt","verified_at","i"),("inputs","inputs","j"),("outputs","outputs","j"),("runs","runs","j"),("revision","revision","i")]),
  "time": ("time_entries", [("id","id","t"),("userId","user_id","t"),("taskId","task_id","t"),("projectId","project_id","t"),
-   ("date","date","t"),("hours","hours","f"),("act","act","t"),("comment","comment","t"),("status","status","t"),("approvedBy","approved_by","t")]),
+   ("date","date","t"),("hours","hours","f"),("act","act","t"),("comment","comment","t"),("status","status","t"),("approvedBy","approved_by","t"),("revision","revision","i")]),
  "meeting": ("meetings", [("id","id","t"),("code","code","t"),("title","title","t"),("type","type","t"),("date","date","t"),
    ("time","mtime","t"),("chair","chair","t"),("secretary","secretary","t"),("attendees","attendees","j"),
    ("status","status","t"),("agenda","agenda","j"),("decisions","decisions","j"),("protocol","protocol","j"),
@@ -515,24 +522,43 @@ ENT = {
    ("planLog","plan_log","j"),("seriesId","series_id","t"),
    ("participants","participants","j"),("actual","actual_composition","j"),
    ("requisites","requisites","j"),("draft","protocol_draft","j"),("run","run","j"),
-   ("meetRoles","meet_roles","j"),("meetRights","meet_rights","j")]),
+   ("meetRoles","meet_roles","j"),("meetRights","meet_rights","j"),("revision","revision","i")]),
  "template": ("templates", [("id","id","t"),("code","code","t"),("name","name","t"),("kind","kind","t"),
    ("meetTypes","meet_types","j"),("version","version","i"),("status","status","t"),("isDefault","is_default","b"),
    ("org","org","t"),("note","note","t"),("blocks","blocks","j"),("history","history","j"),
-   ("author","author","t"),("createdAt","created_at","i"),("updatedAt","updated_at","i"),("updatedBy","updated_by","t")]),
+   ("author","author","t"),("createdAt","created_at","i"),("updatedAt","updated_at","i"),("updatedBy","updated_by","t"),("revision","revision","i")]),
  "calEvent": ("cal_events", [("id","id","t"),("title","title","t"),("date","date","t"),("time","mtime","t"),
-   ("type","type","t"),("participants","participants","j"),("note","note","t")]),
+   ("type","type","t"),("participants","participants","j"),("note","note","t"),("revision","revision","i")]),
  "report": ("reports", [("id","id","t"),("code","code","t"),("type","type","t"),("title","title","t"),("params","params","j"),
-   ("ts","ts","i"),("by","by_user","t"),("status","status","t"),("html","html","t")]),
+   ("ts","ts","i"),("by","by_user","t"),("status","status","t"),("html","html","t"),("revision","revision","i")]),
 }
 STATE_KEYS = {"project":"projects","task":"tasks","risk":"risks","doc":"docs","calc":"calcs","time":"time",
               "meeting":"meetings","calEvent":"calEvents","report":"reports","template":"templates"}
 
+# Этап 3 (PERF-01/BUG-009): снимок состояния на целевом объёме (100 проектов / 10 000 задач,
+# ТТ-2 §9.1) — это ~5 МБ JSON. Строить и сериализовать его заново на каждый RPC при 10
+# одновременных пользователях означало сотни мегабайт пиковой памяти и срыв процесса.
+# Поэтому: сырые строки кэшируются на ревизию и разделяются между пользователями,
+# готовый JSON — на пару (пользователь, ревизия), число одновременных сборок ограничено.
+STATE_CACHE_MAX = 4      # записей готового JSON в LRU (≈4 × 5 МБ на целевом объёме §9.1)
+STATE_BUILD_PARALLEL = 2 # одновременных сборок снимка — по числу ядер (ограничение пиковой памяти)
+
+class RawJSON:
+    """Уже сериализованный фрагмент JSON: send_json вставляет его без повторного dumps."""
+    __slots__ = ("data",)
+    def __init__(self, data): self.data = data
+
 class DB:
     def __init__(self, dsn):
-        self.pool = psycopg2.pool.ThreadedConnectionPool(1, 12, dsn)
+        self.pool = psycopg2.pool.ThreadedConnectionPool(1, 24, dsn)   # этап 3: запас на параллельные чтения
         self.wlock = threading.Lock()
-        self._tl = threading.local()      # кэш области доступа в пределах запроса
+        self._state_lock = threading.Lock()
+        self._state_cache = collections.OrderedDict()   # (user_id, rev) -> bytes
+        self._rows_cache = None                         # (rev, {kind: rows})
+        self._frag_cache = None                         # (rev, {kind: {id: bytes JSON}})
+        self._rows_event = None                         # single-flight: загрузка строк одним потоком
+        self._rows_loading_rev = None
+        self._build_sem = threading.BoundedSemaphore(STATE_BUILD_PARALLEL)
         conn = self.get()
         try:
             with conn.cursor() as cur:
@@ -548,6 +574,18 @@ class DB:
                 cur.execute("INSERT INTO meta(k,v) VALUES('schema',%s) ON CONFLICT DO NOTHING", (str(SCHEMA_VERSION),))
             conn.commit()
         finally: self.put(conn)
+    def invalidate_state_cache(self):
+        """Полный сброс кэша снимков (восстановление БД, пересоздание демо-набора).
+        Безопасно и при откате транзакции — теряется только кэш, не корректность."""
+        with self._state_lock:
+            self._state_cache.clear()
+            self._rows_cache = None
+            self._frag_cache = None
+    def _invalidate_json(self):
+        """Сброс только готовых снимков: состав строк не изменился (например, запись аудита),
+        но содержимое снимка изменилось. Строки справочников остаются в кэше."""
+        with self._state_lock:
+            self._state_cache.clear()
     def get(self): return self.pool.getconn()
     def put(self, c): self.pool.putconn(c)
     def row2obj(self, kind, row):
@@ -561,10 +599,11 @@ class DB:
         vals = {}
         for js, col, ty in fields:
             v = o.get(js)
-            if ty == "t" and v is None and js in ("seriesId",): v = ""   # записи прежних версий
+            if ty == "t" and v is None and js in ("seriesId", "archivedFrom"): v = ""   # записи прежних версий
+            if js == "revision" and v is None: v = 1
             if ty == "b": v = bool(v)
             if ty == "j": v = psycopg2.extras.Json(v if v is not None else ([] if js in ("team","deps","comments","measures","history","events","attendees","agenda","decisions","participants","runs",
-                                                    "materials","projects","planLog","blocks","meetTypes","access") else {}))
+                                                    "materials","projects","planLog","blocks","meetTypes") else {}))
             vals[col.strip('"')] = v
         return vals
     def get_ent(self, cur, kind, id_):
@@ -574,40 +613,64 @@ class DB:
         if not r: return None
         o = self.row2obj(kind, r)
         if kind == "doc":
-            cur.execute("SELECT v,ts,by_user,size,note,file_name,stored FROM doc_versions WHERE doc_id=%s ORDER BY v", (id_,))
-            o["versions"] = [{"v":x["v"],"ts":x["ts"],"by":x["by_user"],"size":x["size"],"note":x["note"],"name":x["file_name"],"stored":x["stored"]} for x in cur.fetchall()]
+            cur.execute("SELECT v,ts,by_user,size,note,file_name,stored,sha256 FROM doc_versions WHERE doc_id=%s ORDER BY v", (id_,))
+            o["versions"] = [{"v":x["v"],"ts":x["ts"],"by":x["by_user"],"size":x["size"],"note":x["note"],"name":x["file_name"],"stored":x["stored"],"sha256":x["sha256"]} for x in cur.fetchall()]
         return o
     def all_ent(self, cur, kind, order="code"):
-        table, _ = ENT[kind]
-        oc = order if order in [c.strip('"') for _,c,_ in ENT[kind][1]] else "id"
-        cur.execute(f'SELECT * FROM {table} ORDER BY {oc}')
-        rows = [self.row2obj(kind, r) for r in cur.fetchall()]
+        """Все сущности вида. Обычный курсор и только нужные столбцы: на 10 000 задач это
+        втрое дешевле RealDictCursor + SELECT * (замер этапа 3: 0.306 с → 0.096 с)."""
+        table, fields = ENT[kind]
+        oc = order if order in [c.strip('"') for _,c,_ in fields] else "id"
+        names = [js for js, _, _ in fields]
+        with cur.connection.cursor() as pc:
+            pc.execute('SELECT %s FROM %s ORDER BY %s' % (", ".join(c for _, c, _ in fields), table, oc))
+            rows = [dict(zip(names, r)) for r in pc.fetchall()]
         if kind == "doc":
-            cur.execute("SELECT doc_id,v,ts,by_user,size,note,file_name,stored FROM doc_versions ORDER BY doc_id,v")
+            cur.execute("SELECT doc_id,v,ts,by_user,size,note,file_name,stored,sha256 FROM doc_versions ORDER BY doc_id,v")
             vs = {}
             for x in cur.fetchall():
-                vs.setdefault(x["doc_id"], []).append({"v":x["v"],"ts":x["ts"],"by":x["by_user"],"size":x["size"],"note":x["note"],"name":x["file_name"],"stored":x["stored"]})
+                vs.setdefault(x["doc_id"], []).append({"v":x["v"],"ts":x["ts"],"by":x["by_user"],"size":x["size"],"note":x["note"],"name":x["file_name"],"stored":x["stored"],"sha256":x["sha256"]})
             for o in rows: o["versions"] = vs.get(o["id"], [])
         return rows
-    def save_ent(self, cur, kind, o):
+    def directives(self, cur, order="code"):
+        """Только поручения (type='directive'). На целевом объёме §9.1 (10 000 задач)
+        реестры и отчёты M13/M15 выбирали все строки ради единиц поручений — отбор
+        перенесён в SQL, где он поддержан частичным индексом ix_tasks_directive."""
+        table, fields = ENT["task"]
+        oc = order if order in [c.strip('"') for _, c, _ in fields] else "id"
+        names = [js for js, _, _ in fields]
+        with cur.connection.cursor() as pc:
+            pc.execute("SELECT %s FROM %s WHERE type='directive' ORDER BY %s"
+                       % (", ".join(c for _, c, _ in fields), table, oc))
+            return [dict(zip(names, r)) for r in pc.fetchall()]
+    def save_ent(self, cur, kind, o, bump_rev=True):
+        """Запись сущности. При обновлении ревизия растёт (оптимистичная блокировка, этап 3);
+        bump_rev=False — техническая нормализация старых записей без изменения смысла данных."""
         table, fields = ENT[kind]
         vals = self.obj2row(kind, o)
         cols = [c for _,c,_ in fields]
         names = [c.strip('"') for c in cols]
         quoted = ", ".join(cols)
         ph = ", ".join(["%s"]*len(cols))
-        upd = ", ".join(f"{c}=EXCLUDED.{c}" for c in cols if c != "id")
+        upd = ", ".join(f"{c}=EXCLUDED.{c}" for c in cols if c not in ("id", "revision"))
+        if bump_rev: upd += f", revision={table}.revision+1"
         cur.execute(f"INSERT INTO {table}({quoted}) VALUES({ph}) ON CONFLICT (id) DO UPDATE SET {upd}",
                     [vals[n] for n in names])
+        cur.execute(f"SELECT revision FROM {table} WHERE id=%s", (o["id"],))
+        r = cur.fetchone()
+        if r: o["revision"] = r["revision"] if isinstance(r, dict) else r[0]
+        self.invalidate_state_cache()
     def del_ent(self, cur, kind, id_):
         table, _ = ENT[kind]
         cur.execute(f"DELETE FROM {table} WHERE id=%s", (id_,))
+        self.invalidate_state_cache()
     def settings(self, cur):
         cur.execute("SELECT data FROM settings WHERE id=1")
         r = cur.fetchone()
         return r["data"] if r else None
     def save_settings(self, cur, s):
         cur.execute("INSERT INTO settings(id,data) VALUES(1,%s) ON CONFLICT (id) DO UPDATE SET data=EXCLUDED.data", (psycopg2.extras.Json(s),))
+        self.invalidate_state_cache()
     def bump(self, cur):
         cur.execute("UPDATE meta SET v=(v::bigint+1)::text WHERE k='rev' RETURNING v")
         return int(cur.fetchone()["v"])
@@ -615,113 +678,163 @@ class DB:
         cur.execute("SELECT v FROM meta WHERE k='rev'"); return int(cur.fetchone()["v"])
     def audit(self, cur, cat, level, user_id, module, action, obj="", obj_id="", details=None):
         cur.execute("INSERT INTO events(id,ts,cat,level,user_id,module,action,obj,obj_id,details) VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
-                    (uid("e"), now_ms(), cat, level, user_id or "system", module, action, obj, obj_id or "", psycopg2.extras.Json(details or {})))
-    def deny(self, cur, user_id, module, action, obj="", obj_id="", details=None):
-        """Отказ безопасности (ТТ-2 M14 §12, §15): запись журнала сохраняется и при откате операции.
-
-        Обычная запись audit() откатывается вместе с транзакцией отклонённой операции, поэтому
-        отказ дополнительно запоминается в контексте запроса и записывается диспетчером после
-        отката — иначе попытки доступа к чужим объектам не попадали бы в журнал."""
-        rec = (user_id, module, action, obj, obj_id, details or {})
-        pend = getattr(self._tl, "denials", None)
-        if pend is None: pend = self._tl.denials = []
-        pend.append(rec)
-        self.audit(cur, "SECURITY", "warning", user_id, module, action, obj, obj_id, details)
-    def flush_denials(self, cur):
-        """Запись отложенных отказов после отката транзакции. Возвращает число записей."""
-        pend = getattr(self._tl, "denials", None) or []
-        self._tl.denials = []
-        for user_id, module, action, obj, obj_id, details in pend:
-            self.audit(cur, "SECURITY", "warning", user_id, module, action, obj, obj_id, details)
-        return len(pend)
+                    (uid("e"), now_ms(), cat, level, user_id or "system", module, action, obj, obj_id or "", psycopg2.extras.Json(mask_secrets(details or {}))))
+        self._invalidate_json()
+    def _state_rows(self, cur, rev):
+        """Сырые строки справочников на ревизию — одни на всех пользователей.
+        ACL применяется позже фильтром, поэтому совместное использование строк безопасно:
+        снимок их не мутирует (tpl_pub/users_public/events строят новые словари)."""
+        # Single-flight: строки на ревизию читает ОДИН поток, остальные ждут его результат.
+        # Без этого 10 одновременных запросов читали бы по 10 000 строк каждый — пик памяти
+        # в десятки раз больше объёма самих данных (на целевом объёме §9.1 процесс срывался).
+        while True:
+            owner = False
+            with self._state_lock:
+                c = self._rows_cache
+                if c is not None and c[0] == rev:
+                    return c[1]
+                if self._rows_event is not None and self._rows_loading_rev == rev:
+                    ev = self._rows_event
+                else:
+                    ev = threading.Event()
+                    self._rows_event = ev
+                    self._rows_loading_rev = rev
+                    owner = True
+            if not owner:
+                ev.wait(timeout=60)
+                continue
+            try:
+                rows = {kind: self.all_ent(cur, kind, order="code" if kind not in ("time", "report", "calEvent") else "id")
+                        for kind in STATE_KEYS}
+                with self._state_lock:
+                    self._rows_cache = (rev, rows)
+                return rows
+            finally:
+                with self._state_lock:
+                    self._rows_event = None
+                    self._rows_loading_rev = None
+                ev.set()
+    def _frag_list(self, kind, rev, rows):
+        """JSON массива сущностей из построчных фрагментов, общих для всех пользователей
+        на ревизии. Сериализация 10 000 задач выполняется один раз, а не заново для каждого
+        из 10 одновременных клиентов: под GIL это и было основной задержкой ответа."""
+        with self._state_lock:
+            c = self._frag_cache
+            if c is None or c[0] != rev:
+                c = (rev, {})
+                self._frag_cache = c
+            frags = c[1].get(kind)
+            if frags is None:
+                frags = c[1][kind] = {}
+        for o in rows:
+            i = o["id"]
+            if i not in frags:
+                frags[i] = json.dumps(o, ensure_ascii=False, default=str, separators=(",", ":")).encode("utf-8")
+        return b"[" + b",".join(frags[o["id"]] for o in rows) + b"]"
+    def _encode_state(self, st, rev):
+        """Сборка JSON снимка: крупные реестры — из кэша фрагментов, остальное обычным dumps."""
+        lists = {v: k for k, v in STATE_KEYS.items()}
+        parts = []
+        for k, v in st.items():
+            kb = json.dumps(k, ensure_ascii=False).encode("utf-8")
+            if k in lists and isinstance(v, list):
+                body = self._frag_list(lists[k], rev, v)
+            else:
+                body = json.dumps(v, ensure_ascii=False, default=str, separators=(",", ":")).encode("utf-8")
+            parts.append(kb + b":" + body)
+        return b"{" + b",".join(parts) + b"}"
+    def state_json(self, cur, user):
+        """Снимок состояния как готовые байты JSON с LRU-кэшем на (пользователь, ревизия).
+        Повторные чтения при той же ревизии не пересобирают и не сериализуют 5 МБ заново."""
+        rev = self.rev(cur)
+        key = (user["id"], rev)
+        with self._state_lock:
+            hit = self._state_cache.get(key)
+            if hit is not None:
+                self._state_cache.move_to_end(key)
+                return RawJSON(hit)
+        with self._build_sem:
+            with self._state_lock:
+                hit = self._state_cache.get(key)
+                if hit is not None:
+                    self._state_cache.move_to_end(key)
+                    return RawJSON(hit)
+            st = self.state(cur, user["id"], user, rev=rev)
+            raw = self._encode_state(st, rev)
+            with self._state_lock:
+                self._state_cache[key] = raw
+                while len(self._state_cache) > STATE_CACHE_MAX:
+                    self._state_cache.popitem(last=False)
+            return RawJSON(raw)
     def users_public(self, cur):
-        cur.execute("SELECT id,login,name,role,position,department,capacity,color,blocked,absences FROM users ORDER BY id")
-        return [dict(r) for r in cur.fetchall()]
-    def state(self, cur, me_id, user=None):
-        s = {"v": 3, "rev": self.rev(cur), "me": me_id, "server": {"name": APP_NAME, "version": VERSION, "db": "PostgreSQL"}}
-        s["users"] = self.users_public(cur)
-        if user and user.get("role") == "admin":
-            # признак обязательной смены пароля виден только администратору (M14 §5.2)
-            cur.execute("SELECT id, must_change, pass_changed FROM users")
-            mc = {r["id"]: r for r in cur.fetchall()}
-            for x in s["users"]:
-                r = mc.get(x["id"]) or {}
-                x["mustChange"] = bool(r.get("must_change"))
-                x["passChanged"] = r.get("pass_changed") or 0
+        cur.execute("SELECT id,login,name,role,position,department,capacity,color,blocked,absences,access_scope, access_projects FROM users ORDER BY id")
+        return [dict(r, accessScope=r["access_scope"], accessProjects=r["access_projects"]) for r in cur.fetchall()]
+    def state(self, cur, me_id, user=None, rev=None):
         if user is None:
-            cur.execute("SELECT id,login,name,role,position,department,blocked,must_change FROM users WHERE id=%s", (me_id,))
-            user = dict(cur.fetchone() or {"id": me_id, "role": "observer"})
-        raw = {}
+            cur.execute("SELECT * FROM users WHERE id=%s", (me_id,))
+            row = cur.fetchone()
+            if not row: raise RpcError("Пользователь не найден", "Доступ", 401, "NO_SESSION")
+            user = dict(row)
+        if rev is None: rev = self.rev(cur)
+        s = {"v": 4, "rev": rev, "me": me_id,
+             "server": {"name": APP_NAME, "version": VERSION, "db": "PostgreSQL", "profile": RUN_PROFILE}}
+        policy = access_policy(self, cur, user)
+        perms = self.settings(cur)["perms"]
+        role_perms = perms.get(user["role"], {})
+        visible = {}
+        allrows = self._state_rows(cur, rev)
         for kind, key in STATE_KEYS.items():
-            raw[kind] = self.all_ent(cur, kind, order="code" if kind not in ("time","report","calEvent") else "id")
-            s[key] = raw[kind]
-        # --- Проекция по области доступа (ТТ-2 M14 §6.1, §7): только разрешённые объекты ---
-        sc = scope_ctx(self, cur, user, raw)
-        s["scope"] = {"role": user["role"], "projects": sc["projects"] if sc["projects"] is not None else "all",
-                      "dept": sorted(sc["dept"])}
-        if user["role"] != "admin":
-            pj = sc["projects"]
-            s["projects"] = [x for x in s["projects"] if x["id"] in pj]
-            s["tasks"] = [x for x in s["tasks"] if x.get("projectId") in pj or x["id"] in sc["tasks"]]
-            s["risks"] = [x for x in s["risks"] if not x.get("projectId") or x["projectId"] in pj]
-            s["docs"] = [x for x in s["docs"] if not x.get("projectId") or x["projectId"] in pj]
-            s["calcs"] = [x for x in s["calcs"] if not x.get("projectId") or x["projectId"] in pj]
-            s["meetings"] = [x for x in s["meetings"] if x["id"] in sc["meetings"]]
-            s["calEvents"] = [x for x in s["calEvents"] if not x.get("projectId") or x["projectId"] in pj
-                              or me_id in (x.get("participants") or [])]
-            s["reports"] = [x for x in s["reports"] if not x.get("projectId") or x["projectId"] in pj
-                            or x.get("by") == me_id]
-            # трудозатраты: свои записи всегда, чужие — только в области доступа и при праве просмотра
-            wide = user["role"] in ("head", "pm")
-            s["time"] = [x for x in s["time"] if x.get("userId") == me_id
-                         or (wide and x.get("projectId") in pj)]
-        # шаблоны в состоянии — только каталог (блоки и история запрашиваются через template.get)
+            mod = {"project":"portfolio", "task":"tasks", "risk":"risks", "doc":"docs", "calc":"calcs",
+                   "time":"time", "meeting":"meetings", "calEvent":"calendar", "report":"reports", "template":"meetings"}[kind]
+            rows = allrows[kind] if "view" in role_perms.get(mod, []) else []
+            rows = [o for o in rows if object_visible(self, cur, user, kind, o, policy)]
+            visible[kind] = {o["id"] for o in rows}
+            s[key] = rows
         s["templates"] = [tpl_pub(t) for t in s["templates"]]
+        # Каталог сотрудников: персональные сведения и логины не раскрываются всему портфелю.
+        full_directory = user["role"] in ("admin", "head") or "edit" in perms.get(user["role"], {}).get("resources", [])
+        users = []
+        for x in self.users_public(cur):
+            public = {k:x[k] for k in ("id","name","role","position","department","color")}
+            if full_directory or x["id"] == me_id:
+                public.update(login=x["login"], capacity=x["capacity"], blocked=x["blocked"], absences=x["absences"], accessProjects=x.get("accessProjects", []))
+            users.append(public)
+        s["users"] = users
+        s["access"] = {"scope": policy["scope"], "projects": sorted(policy["projects"]) if policy["projects"] is not None else None}
         cur.execute("SELECT id,ts,cat,level,user_id,module,action,obj,obj_id,details FROM events ORDER BY ts DESC, id DESC LIMIT 800")
-        events = [{"id":r["id"],"ts":r["ts"],"cat":r["cat"],"level":r["level"],"user":r["user_id"],"module":r["module"],
-                   "action":r["action"],"obj":r["obj"],"objId":r["obj_id"],"details":r["details"]} for r in cur.fetchall()]
-        if user["role"] not in ("admin", "head"):
-            vis = {x["id"] for k in ("projects","tasks","risks","docs","calcs","meetings","reports") for x in s.get(k, [])}
-            events = [e for e in events if e["user"] == me_id or e["objId"] in vis]
+        events = []
+        for r in cur.fetchall():
+            if "view" not in role_perms.get(r["module"], []): continue
+            if user["role"] not in ("admin", "head") and r["user_id"] != me_id: continue
+            e = {"id":r["id"],"ts":r["ts"],"cat":r["cat"],"level":r["level"],"user":r["user_id"],"module":r["module"],
+                 "action":r["action"],"obj":r["obj"],"objId":r["obj_id"],"details":r["details"]}
+            if user["role"] not in ("admin", "head"): e["details"] = {k:v for k,v in (e["details"] or {}).items() if k not in ("ip","login","password","token")}
+            events.append(e)
         s["events"] = events
-        s["settings"] = self.settings_public(cur, user)
-        # ТТ-2 §2.14: матрица прав M16 (12×8) + персональные права текущего пользователя
-        try:
-            s["meetperms"] = meet_perms_of(self, cur)
-            if user is not None:
-                s["meetmy"] = meet_my(self, cur, user)
-        except Exception:
-            pass
-        items, unread = notif_list(self, cur, me_id, 100)
-        s["notifications"] = items
-        s["notifUnread"] = unread
-        rem_sql = "SELECT id,owner_type,owner_id,user_id,offset_min,fire_at,sent_at FROM reminders %s ORDER BY fire_at"
-        if user["role"] in ("admin", "head"):
-            cur.execute(rem_sql % "")
+        full_settings = self.settings(cur)
+        if user["role"] == "admin": s["settings"] = full_settings
         else:
-            cur.execute(rem_sql % "WHERE user_id=%s", (me_id,))
+            s["settings"] = {k:full_settings[k] for k in ("wip","sessionMin","loadWarn","loadOver","dicts","dirControl") if k in full_settings}
+            s["settings"]["perms"] = {user["role"]: role_perms}
+            # Отсутствие ключа = профиль роли по умолчанию; пустой список = явный выбор пользователя.
+            # Не подменяем отсутствие пустым списком: клиент иначе показывает пустой дашборд.
+            _wp = full_settings.get("widgets", {})
+            s["settings"]["widgets"] = {me_id: _wp[me_id]} if me_id in _wp else {}
+            s["settings"]["notifPrefs"] = {me_id: full_settings.get("notifPrefs", {}).get(me_id, {})}
+        # Матрица прав M16 — конфигурация ролей (не персональные данные): нужна клиенту
+        # каждой роли для UX-зеркала mcan(); авторитетная проверка всё равно на сервере.
+        s["meetperms"] = meet_perms_of(self, cur)
+        s["meetmy"] = meet_my(self, cur, user)
+        items, unread = notif_list(self, cur, me_id, 100)
+        s["notifications"], s["notifUnread"] = items, unread
+        if user["role"] in ("admin", "head"):
+            cur.execute("SELECT id,owner_type,owner_id,user_id,offset_min,fire_at,sent_at FROM reminders ORDER BY fire_at")
+        else:
+            cur.execute("SELECT id,owner_type,owner_id,user_id,offset_min,fire_at,sent_at FROM reminders WHERE user_id=%s ORDER BY fire_at", (me_id,))
         s["reminders"] = [dict(r) for r in cur.fetchall()]
         cur.execute("SELECT id,meeting_id,decision_id,task_id,ts,by_user FROM meeting_tasks ORDER BY ts")
-        mt = [dict(r) for r in cur.fetchall()]
-        if user["role"] != "admin":
-            tids = {x["id"] for x in s["tasks"]}
-            mt = [x for x in mt if x["meeting_id"] in sc["meetings"] and x["task_id"] in tids]
-        s["meetingTasks"] = mt
-        s["mustChange"] = bool(user.get("must_change"))
+        s["meetingTasks"] = [dict(r) for r in cur.fetchall() if r["meeting_id"] in visible["meeting"] and r["task_id"] in visible["task"]]
         return s
-
-    def settings_public(self, cur, user):
-        """Настройки в состоянии: рабочие параметры всем, административные — только администратору."""
-        st = self.settings(cur) or {}
-        if user.get("role") == "admin": return st
-        pol = sec_policy(self, cur)
-        out = {k: st.get(k) for k in ("wip", "sessionMin", "loadWarn", "loadOver", "dicts")}
-        out["widgets"] = {user["id"]: (st.get("widgets") or {}).get(user["id"], [])} if (st.get("widgets") or {}).get(user["id"]) else {}
-        out["perms"] = {user["role"]: (st.get("perms") or {}).get(user["role"], {})}
-        out["security"] = {k: pol[k] for k in ("minLen", "complex", "maxFailed", "maxAgeDays",
-                                               "history", "minIntervalMin")}
-        out["accessLevels"] = ACCESS_NAMES
-        return out
 
 # ---------------- Демо-данные (эталонный набор) ----------------
 def seed(db):
@@ -744,10 +857,8 @@ def seed(db):
             for id_,login,name,role,pos,cap,color,dept in users:
                 salt,h = pass_hash("demo")
                 abs_ = [{"from":D(6),"to":D(10),"reason":"Отпуск"}] if id_=="u7" else []
-                cur.execute("INSERT INTO users(id,login,name,role,position,department,capacity,color,pass_salt,pass_hash,"
-                            "absences,pass_changed,pass_history) VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
-                            (id_,login,name,role,pos,dept,cap,color,salt,h,psycopg2.extras.Json(abs_),now,
-                             psycopg2.extras.Json([{"salt":salt,"hash":h,"ts":now}])))
+                cur.execute("INSERT INTO users(id,login,name,role,position,department,capacity,color,pass_salt,pass_hash,absences) VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                            (id_,login,name,role,pos,dept,cap,color,salt,h,psycopg2.extras.Json(abs_)))
             projects = [
                 dict(id="p1",code="П-2026-01",name="Модернизация радиорелейной линии РРЛ-240",cat="Модернизация",status="Выполняется",pm="u3",start=D(-45),end=D(40),budgetHours=1200,team=["u3","u5","u6","u7"],desc="Модернизация действующей радиорелейной линии: замена приёмопередатчиков, пересчёт бюджета радиолинии, пусконаладка и приёмочные испытания.",baseline={},baselineAt=None,createdAt=now-45*DAY*1000),
                 dict(id="p2",code="П-2026-02",name="Система мониторинга технологических параметров СМТП-3",cat="Разработка",status="Выполняется",pm="u4",start=D(-60),end=D(25),budgetHours=1600,team=["u4","u5","u6"],desc="Разработка аппаратно-программного комплекса сбора и визуализации технологических параметров производства.",baseline={},baselineAt=None,createdAt=now-60*DAY*1000),
@@ -756,15 +867,12 @@ def seed(db):
                 dict(id="p5",code="П-2026-05",name="Мобильный узел связи МУС-5",cat="Разработка",status="Инициатива",pm="u3",start=D(14),end=D(150),budgetHours=2400,team=["u3"],desc="Инициативная проработка мобильного узла связи на базе унифицированных модулей.",baseline={},baselineAt=None,createdAt=now-4*DAY*1000),
                 dict(id="p6",code="П-2025-07",name="Модернизация АРМ диспетчера",cat="Модернизация",status="Завершён",pm="u4",start=D(-160),end=D(-20),budgetHours=800,team=["u4","u5"],desc="Проект завершён: АРМ модернизированы, документация передана, акт подписан.",baseline={},baselineAt=None,createdAt=now-160*DAY*1000),
             ]
+            cur.execute("UPDATE users SET access_projects=%s WHERE id=%s", (psycopg2.extras.Json([p["id"] for p in projects]), "u8"))
             projects[0]["baseline"]={"t3":{"start":D(-27),"end":D(-2)},"t4":{"start":D(-1),"end":D(8)},"t5":{"start":D(9),"end":D(22)},"t6":{"start":D(24),"end":D(24)}}
             projects[0]["baselineAt"]=now-12*DAY*1000
             projects[2]["baseline"]={"t16":{"start":D(-50),"end":D(-12)},"t17":{"start":D(-45),"end":D(-6)},"t18":{"start":D(-4),"end":D(5)},"t19":{"start":D(-10),"end":D(-10)}}
             projects[2]["baselineAt"]=now-20*DAY*1000
-            for p in projects:
-                # наблюдатель (специалист по качеству) получает явное назначение «Просмотр» —
-                # область доступа настраивается администратором, а не выводится из роли (ТТ-2 M14 §7)
-                p["access"] = [{"userId":"u8","level":"view","by":"u1","ts":now,"note":"Контроль качества: просмотр"}]
-                db.save_ent(cur,"project",p)
+            for p in projects: db.save_ent(cur,"project",p)
             tn=[0]
             def T(**kw):
                 tn[0]+=1
@@ -893,13 +1001,7 @@ def seed(db):
             db.save_ent(cur,"time",dict(id="te%d"%ti,userId="u3",taskId="t27",projectId="p1",date=D(-7),hours=2,act="Совещания",comment="Еженедельное планирование",status="Утверждена",approvedBy="u2"))
             db.save_ent(cur,"calEvent",dict(id="ce1",title="Согласование ТЗ АКИ-12 с заказчиком",date=D(4),time="15:00",type="Событие",participants=["u4","u2"],note="В переговорной №2"))
             db.save_ent(cur,"calEvent",dict(id="ce2",title="Инвентаризация измерительной лаборатории",date=D(12),time="09:00",type="Событие",participants=["u7","u1"],note=""))
-            org_units_demo=[{"id":"Инженерное подразделение","name":"Инженерное подразделение","parent":None},
-                            {"id":"Группа управления проектами","name":"Группа управления проектами","parent":"Инженерное подразделение"},
-                            {"id":"Конструкторская группа","name":"Конструкторская группа","parent":"Инженерное подразделение"},
-                            {"id":"Расчётная группа","name":"Расчётная группа","parent":"Инженерное подразделение"},
-                            {"id":"Группа испытаний","name":"Группа испытаний","parent":"Инженерное подразделение"},
-                            {"id":"Служба качества","name":"Служба качества","parent":"Инженерное подразделение"}]
-            settings={"wip":8,"sessionMin":30,"loadWarn":85,"loadOver":100,"org":{"units":org_units_demo},
+            settings={"wip":8,"sessionMin":30,"loadWarn":85,"loadOver":100,
                       "dirControl":json.loads(json.dumps(DIR_CONTROL_DEF)),
                       "dicts":json.loads(json.dumps(DEFAULT_DICTS)),"perms":json.loads(json.dumps(BASE_PERMS)),
                       "widgets":{},"seq":{"proj":6,"task":28,"risk":8,"doc":9,"calc":20,"report":20,"meet":43}}
@@ -956,287 +1058,190 @@ class PermError(RpcError):
                          title="403 · Недостаточно прав", status=403, code="FORBIDDEN")
         self.mod=mod; self.op=op
 
+
+# ---------------- Единая валидация входов RPC (этап 3, BUG-009) ----------------
+# Числовые строки из HTML-форм принимаются, но bool/NaN/Infinity/дроби для целых полей — нет.
+# Диапазоны проверяются явно; молчаливый clamp заменён отказом 400 VALIDATION там, где
+# пользователь ввёл недопустимое значение (кроме исторически clamp-полей ресурсов/системы).
+_MISSING = object()
+
+def api_int(p, key, default=None, lo=None, hi=None, label=None):
+    v = p.get(key, _MISSING)
+    if v is _MISSING or v is None:
+        if v is None: raise RpcError("Поле «%s»: значение не может быть пустым" % (label or key))
+        if default is None: raise RpcError("Не заполнено поле «%s»" % (label or key))
+        return default
+    if isinstance(v, bool): raise RpcError("Поле «%s»: ожидается целое число" % (label or key))
+    if isinstance(v, float):
+        if not math.isfinite(v) or not v.is_integer(): raise RpcError("Поле «%s»: ожидается целое число" % (label or key))
+        v = int(v)
+    elif isinstance(v, int): pass
+    elif isinstance(v, str):
+        t = v.strip()
+        if not re.fullmatch(r"[+-]?\d+", t): raise RpcError("Поле «%s»: ожидается целое число" % (label or key))
+        v = int(t)
+    else: raise RpcError("Поле «%s»: ожидается целое число" % (label or key))
+    if lo is not None and v < lo: raise RpcError("Поле «%s»: значение не меньше %s" % (label or key, lo))
+    if hi is not None and v > hi: raise RpcError("Поле «%s»: значение не больше %s" % (label or key, hi))
+    return v
+
+def api_num(p, key, default=None, lo=None, hi=None, label=None):
+    v = p.get(key, _MISSING)
+    if v is _MISSING or v is None:
+        if v is None: raise RpcError("Поле «%s»: значение не может быть пустым" % (label or key))
+        if default is None: raise RpcError("Не заполнено поле «%s»" % (label or key))
+        return default
+    if isinstance(v, bool): raise RpcError("Поле «%s»: ожидается число" % (label or key))
+    if isinstance(v, (int, float)): v = float(v)
+    elif isinstance(v, str):
+        try: v = float(v.strip().replace(",", "."))
+        except ValueError: raise RpcError("Поле «%s»: ожидается число" % (label or key))
+    else: raise RpcError("Поле «%s»: ожидается число" % (label or key))
+    if not math.isfinite(v): raise RpcError("Поле «%s»: число должно быть конечным" % (label or key))
+    if lo is not None and v < lo: raise RpcError("Поле «%s»: значение не меньше %s" % (label or key, lo))
+    if hi is not None and v > hi: raise RpcError("Поле «%s»: значение не больше %s" % (label or key, hi))
+    return v
+
+def api_str(p, key, default="", maxlen=4000, label=None, required=False):
+    v = p.get(key, default)
+    if v is None: v = ""
+    if not isinstance(v, str): raise RpcError("Поле «%s»: ожидается строка" % (label or key))
+    if required and not v.strip(): raise RpcError("Не заполнено поле «%s»" % (label or key))
+    if len(v) > maxlen: raise RpcError("Поле «%s»: не длиннее %d символов" % (label or key, maxlen))
+    return v
+
+def api_list(p, key, default=None, maxlen=1000, label=None):
+    v = p.get(key, default if default is not None else [])
+    if v is None: v = []
+    if not isinstance(v, list): raise RpcError("Поле «%s»: ожидается список" % (label or key))
+    if len(v) > maxlen: raise RpcError("Поле «%s»: не более %d элементов" % (label or key, maxlen))
+    return v
+
+def validate_rpc_payload(action, payload):
+    """Общая проверка формы запроса до обработчика: тип, глубина, конечность чисел."""
+    if not isinstance(action, str) or not re.fullmatch(r"[a-zA-Z0-9_.-]{1,80}", action):
+        raise RpcError("Некорректное имя операции", "Запрос", 400, "BAD_ACTION")
+    if payload is None: return {}
+    if not isinstance(payload, dict): raise RpcError("Параметры операции должны быть объектом", "Запрос", 400, "BAD_PAYLOAD")
+    def walk(v, depth):
+        if depth > 24: raise RpcError("Слишком глубокая структура параметров", "Запрос", 400, "PAYLOAD_TOO_DEEP")
+        if isinstance(v, float) and not math.isfinite(v): raise RpcError("Параметры содержат неконечное число", "Запрос", 400, "BAD_NUMBER")
+        if isinstance(v, dict):
+            if len(v) > 500: raise RpcError("Слишком много параметров", "Запрос", 400, "PAYLOAD_TOO_WIDE")
+            for k, x in v.items():
+                if not isinstance(k, str) or len(k) > 200: raise RpcError("Некорректный ключ параметра", "Запрос", 400, "BAD_KEY")
+                walk(x, depth + 1)
+        elif isinstance(v, list):
+            if len(v) > 5000: raise RpcError("Слишком длинный список параметров", "Запрос", 400, "PAYLOAD_TOO_LONG")
+            for x in v: walk(x, depth + 1)
+        elif isinstance(v, str) and len(v) > 2_000_000:
+            raise RpcError("Строковый параметр слишком длинный", "Запрос", 400, "PAYLOAD_TOO_LONG")
+    walk(payload, 0)
+    return payload
+
+def access_policy(db, cur, user):
+    """Единая область доступа. Явные назначения хранятся в учётной записи, не в UI.
+    admin/head — система; pm — свои проекты; exec/observer — команда/явное назначение.
+    Новая учётная запись без назначения не получает доступ ко всему портфелю."""
+    if user["role"] in ("admin", "head"): return {"scope": "system", "projects": None}
+    cur.execute("SELECT access_projects FROM users WHERE id=%s", (user["id"],))
+    r = cur.fetchone()
+    explicit = set(r["access_projects"] or []) if r else set()
+    cur.execute("SELECT id, pm, team FROM projects")
+    rows = cur.fetchall()
+    managed = {r["id"] for r in rows if r["pm"] == user["id"]}
+    member = {r["id"] for r in rows if user["id"] in (r["team"] or [])}
+    projects = explicit | managed | (member if user["role"] in ("exec", "observer") else set())
+    return {"scope": "projects", "projects": projects, "managed": managed}
+
+def validate_access_projects(db, cur, ids):
+    if not isinstance(ids, list) or any(not isinstance(x, str) for x in ids): raise RpcError("Область доступа: список идентификаторов проектов")
+    ids = list(dict.fromkeys(ids))
+    if ids:
+        cur.execute("SELECT id FROM projects WHERE id=ANY(%s)", (ids,))
+        if {r["id"] for r in cur.fetchall()} != set(ids): raise RpcError("В области доступа указан несуществующий проект")
+    return ids
+
+def project_visible(db, cur, user, pid, policy=None):
+    if not pid: return False
+    a = policy or access_policy(db, cur, user)
+    return a["projects"] is None or pid in a["projects"]
+
+def task_participant(task, user_id):
+    dr = task.get("directive") or {}
+    return user_id in [task.get("assignee"), task.get("createdBy"), dr.get("checker"), dr.get("controller")] + (dr.get("coassignees") or [])
+
+def meeting_visible(db, cur, user, meeting, policy=None):
+    a = policy or access_policy(db, cur, user)
+    if a["projects"] is None: return True
+    uid_ = user["id"]
+    if uid_ in [meeting.get("chair"), meeting.get("secretary")] + (meeting.get("attendees") or []): return True
+    if uid_ in (meeting.get("meetRoles") or {}): return True
+    projects = meeting.get("projects") or []
+    if not projects:
+        # Совещание без привязки к проекту видно участникам и пользователям с назначенной областью доступа;
+        # новая учётная запись без назначений его не получает.
+        return a["projects"] is None or bool(a["projects"])
+    return any(project_visible(db, cur, user, pid, a) for pid in projects)
+
+def object_visible(db, cur, user, kind, obj, policy=None):
+    a = policy or access_policy(db, cur, user)
+    if kind == "project": return project_visible(db, cur, user, obj["id"], a)
+    if kind == "meeting": return meeting_visible(db, cur, user, obj, a)
+    if kind == "template": return "view" in (db.settings(cur).get("perms", {}).get(user["role"], {}).get("meetings", []))
+    if kind == "calEvent": return a["projects"] is None or user["id"] in (obj.get("participants") or [])
+    if kind == "report": return a["projects"] is None or obj.get("by") == user["id"]
+    if kind == "doc" and obj.get("meetingId"):
+        m = db.get_ent(cur, "meeting", obj["meetingId"])
+        return bool(m) and meeting_visible(db, cur, user, m, a)
+    if kind == "time":
+        return obj.get("userId") == user["id"] or ("approve" in db.settings(cur)["perms"].get(user["role"], {}).get("time", []) and project_visible(db, cur, user, obj.get("projectId"), a))
+    if kind == "task":
+        if not project_visible(db, cur, user, obj.get("projectId"), a): return False
+        return user["role"] != "exec" or task_participant(obj, user["id"])
+    return project_visible(db, cur, user, obj.get("projectId"), a)
+
 def can(db, cur, user, mod, op, obj=None):
     perms = db.settings(cur)["perms"]
-    lst = perms.get(user["role"], {}).get(mod, [])
-    if op not in lst: return False
+    if op not in perms.get(user["role"], {}).get(mod, []): return False
     role = user["role"]
-    if role == "pm" and obj:
-        if obj.get("pm") and obj["pm"] != user["id"] and op in ("edit","approve","delete"): return False
-        pid = obj.get("projectId")
-        if pid and op in ("edit","approve","delete") and mod in ("portfolio","gantt","calcs","docs","risks","tasks","time"):
-            pr = db.get_ent(cur,"project",pid)
-            if pr and pr["pm"] != user["id"]: return False
-    if role == "exec" and obj:
-        if mod == "tasks" and op == "edit" and obj.get("assignee") != user["id"]: return False
-        if mod == "time" and op == "edit" and obj.get("userId") != user["id"]: return False
+    # Архивный проект доступен для просмотра/выгрузки и архивных операций, но не для рабочих изменений.
+    if op not in ("view", "export", "delete") and obj:
+        pid = obj.get("id") if mod == "portfolio" and "pm" in obj else obj.get("projectId")
+        if pid:
+            pr = db.get_ent(cur, "project", pid)
+            if pr and pr.get("status") == "Архивный": return False
+    if role in ("admin", "head"): return True
+    if obj:
+                # Для проверок целевого проекта используется projectId, для карточки проекта — id.
+        if mod == "portfolio" and "pm" in obj and "team" in obj:
+            if not project_visible(db, cur, user, obj["id"]): return False
+            if role == "pm" and op != "view" and obj.get("pm") != user["id"]: return False
+        elif mod == "meetings" and "chair" in obj:
+            if not meeting_visible(db, cur, user, obj): return False
+        elif mod == "calendar" and "participants" in obj:
+            if not object_visible(db, cur, user, "calEvent", obj): return False
+            if op != "view" and user["id"] not in obj.get("participants", []): return False
+        elif mod == "reports" and "html" in obj:
+            if not object_visible(db, cur, user, "report", obj): return False
+            if op == "approve" and role != "pm": return False
+        elif mod in ("tasks", "risks", "docs", "calcs", "time") and ("projectId" in obj or "meetingId" in obj):
+            kind = {"tasks":"task", "risks":"risk", "docs":"doc", "calcs":"calc", "time":"time"}[mod]
+            if not object_visible(db, cur, user, kind, obj): return False
+            if role == "pm" and op != "view":
+                pr = db.get_ent(cur, "project", obj["projectId"])
+                if not pr or pr["pm"] != user["id"]: return False
+            if role == "exec":
+                if mod == "tasks" and not task_participant(obj, user["id"]): return False
+                if mod == "time" and obj.get("userId") != user["id"]: return False
+        if mod == "time" and obj.get("userId") and op in ("create", "edit", "approve"):
+            if obj["userId"] != user["id"] and (op in ("create", "edit") or role == "exec"): return False
+            if op == "approve" and obj["userId"] == user["id"]: return False
     return True
 
 def guard(db, cur, user, mod, op, obj=None):
     if not can(db, cur, user, mod, op, obj):
         raise PermError(mod, op, user["role"])
-    # Область доступа проверяется на сервере для каждого объекта (ТТ-2 M14 §6.1, §7)
-    if obj and user["role"] != "admin" and not in_scope(db, cur, user, obj):
-        pid = obj.get("projectId") or obj.get("id")
-        db.deny(cur, user["id"], mod, "Отказано: объект вне области доступа",
-                "Операция", str(pid or ""), {"role": user["role"], "op": op, "project": pid})
-        raise ScopeError(mod, pid)
-
-# ---------------- Политика паролей и рабочая конфигурация (ТТ-2 M14 §5.2, §7) — v1.21.0 ----------------
-SECURITY_DEF = {"minLen": 12, "complex": True, "maxFailed": 3, "lockSec": 60,
-                "maxSessions": 3, "tempLen": 14,
-                # ТТ-2 M14 §5.2: срок действия, история паролей и минимальный интервал между сменами
-                "maxAgeDays": 0, "history": 5, "minIntervalMin": 0}
-WEAK_PASSWORDS = {"demo", "admin", "supip", "password", "password1", "password123", "qwerty",
-                  "qwerty123456", "12345678", "123456789", "1234567890", "123456789012",
-                  "1234567890123", "111111111111", "000000000000", "administrator",
-                  "changeme12345", "supip12345678", "demo12345678"}
-WEAK_STEMS = {"password", "qwerty", "admin", "administrator", "demo", "supip", "changeme", "welcome", "letmein"}
-WEAK_DSN_PASSWORDS = {"supip", "postgres", "password", "admin", "demo", "123456", ""}
-
-def sec_policy(db, cur):
-    st = db.settings(cur) or {}
-    pol = dict(SECURITY_DEF)
-    pol.update({k: v for k, v in (st.get("security") or {}).items() if k in SECURITY_DEF})
-    pol["minLen"] = max(8, int(pol["minLen"]))
-    return pol
-
-def check_password(pw, pol, login=None):
-    """Политика паролей ТТ-2 M14 §5.2: длина, сложность, запрет известных значений."""
-    if not isinstance(pw, str) or len(pw) < pol["minLen"]:
-        raise RpcError("Пароль: минимум %d символов (политика безопасности, ТТ-2 M14 §5.2)" % pol["minLen"],
-                       "Политика паролей", 400, "WEAK_PASSWORD")
-    if pol["complex"] and not (re.search(r"[A-Za-zА-Яа-яЁё]", pw) and re.search(r"\d", pw)):
-        raise RpcError("Пароль должен содержать и буквы, и цифры (политика безопасности)",
-                       "Политика паролей", 400, "WEAK_PASSWORD")
-    stem = re.sub(r"[^a-zа-яё]", "", pw.strip().lower())
-    if pw.strip().lower() in WEAK_PASSWORDS or stem in WEAK_STEMS:
-        raise RpcError("Пароль входит в перечень запрещённых (типовые и демонстрационные значения)",
-                       "Политика паролей", 400, "WEAK_PASSWORD")
-    if login and str(login).strip().lower() and str(login).strip().lower() in pw.strip().lower():
-        raise RpcError("Пароль не должен совпадать с логином или содержать его",
-                       "Политика паролей", 400, "WEAK_PASSWORD")
-    return True
-
-def password_history(cur, user_id, new_pw, pol):
-    """ТТ-2 M14 §5.2: история использованных паролей и минимальный интервал между сменами."""
-    cur.execute("SELECT pass_history, pass_changed, must_change FROM users WHERE id=%s", (user_id,))
-    r = cur.fetchone() or {}
-    hist = r.get("pass_history") or []
-    n = int(pol.get("history") or 0)
-    if n > 0:
-        for rec in hist[-n:]:
-            if pass_verify(new_pw, rec.get("salt", ""), rec.get("hash", "")):
-                raise RpcError("Пароль уже использовался: история последних %d паролей (ТТ-2 M14 §5.2)" % n,
-                               "Политика паролей", 400, "WEAK_PASSWORD")
-    gap = int(pol.get("minIntervalMin") or 0)
-    changed = int(r.get("pass_changed") or 0)
-    if gap > 0 and changed and not r.get("must_change") and now_ms() - changed < gap * 60_000:
-        left = max(1, (gap * 60_000 - (now_ms() - changed)) // 60_000 + 1)
-        raise RpcError("Минимальный интервал между сменами пароля %d мин: повторите через %d мин "
-                       "(ТТ-2 M14 §5.2)" % (gap, left), "Политика паролей", 400, "PASSWORD_TOO_SOON")
-    return hist
-
-def set_password(cur, user_id, pw, pol, must_change=False):
-    """Запись пароля: только хеш с индивидуальной солью (§5.2), отметка времени и история."""
-    hist = password_history(cur, user_id, pw, pol)
-    salt, h = pass_hash(pw)
-    ts = now_ms()
-    hist = (hist + [{"salt": salt, "hash": h, "ts": ts}])[-max(1, int(pol.get("history") or 0)):]
-    cur.execute("UPDATE users SET pass_salt=%s, pass_hash=%s, must_change=%s, pass_changed=%s, "
-                "pass_history=%s, failed=0, lock_until=0 WHERE id=%s",
-                (salt, h, bool(must_change), ts, psycopg2.extras.Json(hist), user_id))
-    return salt, h
-
-def password_expired(row, pol):
-    """Срок действия пароля (§5.2): 0 — не установлен политикой организации."""
-    days = int(pol.get("maxAgeDays") or 0)
-    changed = int(row.get("pass_changed") or 0)
-    return bool(days > 0 and changed and now_ms() - changed > days * DAY * 1000)
-
-def gen_password(n=14):
-    """Стойкий временный пароль: буквы верхнего/нижнего регистра, цифры, знак."""
-    alpha = "abcdefghijkmnopqrstuvwxyz"
-    upper = "ABCDEFGHJKLMNPQRSTUVWXYZ"
-    digits = "23456789"
-    marks = "!@#$%&*?"
-    pool = alpha + upper + digits
-    while True:
-        pw = (secrets.choice(upper) + secrets.choice(digits) + secrets.choice(marks)
-              + "".join(secrets.choice(pool) for _ in range(max(8, n) - 3)))
-        if re.search(r"[a-z]", pw) and re.search(r"[A-Z]", pw) and re.search(r"\d", pw):
-            return pw
-
-def security_check(cfg, db=None, profile=None):
-    """Конфигурационный аудит рабочей эксплуатации (ТТ-2 §7, M14 §5, §12).
-
-    Возвращает список нарушений: level=error — запуск в профиле prod запрещён,
-    level=warn — предупреждение для демонстрационного/отладочного профиля.
-    """
-    prof = (profile or cfg.get("profile") or "demo").lower()
-    prod = prof == "prod"
-    issues = []
-
-    def add(code, title, detail, hard=True):
-        issues.append({"code": code, "title": title, "detail": detail,
-                       "level": "error" if (hard and prod) else "warn"})
-
-    dsn = cfg.get("dsn") or ""
-    m = re.search(r"password=(\S*)", dsn)
-    if m and m.group(1).strip("'\"").lower() in WEAK_DSN_PASSWORDS:
-        add("DSN_WEAK", "Типовой пароль подключения к PostgreSQL",
-            "В строке подключения указан известный пароль. Задайте индивидуальный пароль роли СУБД.")
-    if not (cfg.get("cert") and cfg.get("key")):
-        add("NO_TLS", "HTTPS не включён",
-            "Рабочая эксплуатация в ЛВС требует TLS: укажите cert и key (мастер установки создаёт самоподписанный сертификат).")
-    if str(cfg.get("seed", "0")) in ("1", "true", "yes"):
-        add("SEED", "Включено заполнение демонстрационными данными",
-            "В рабочей конфигурации seed должен быть отключён.")
-    if cfg.get("host") in ("0.0.0.0", "::", ""):
-        add("BIND_ANY", "Прослушивание всех интерфейсов",
-            "Ограничьте адрес прослушивания адресом ЛВС сервера, если сервер имеет выход во внешние сети.", hard=False)
-    if db is not None:
-        conn = db.get()
-        try:
-            with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
-                cur.execute("SELECT id,login,name,pass_salt,pass_hash,blocked FROM users WHERE NOT blocked")
-                rows = cur.fetchall()
-                demo = [r["login"] for r in rows if pass_verify("demo", r["pass_salt"], r["pass_hash"])]
-                if demo:
-                    add("DEMO_CREDENTIALS", "Учётные записи с демонстрационным паролем",
-                        "Пароль «demo» у: %s. Смените пароли или отключите учётные записи." % ", ".join(demo))
-                pol = sec_policy(db, cur)
-                if pol["minLen"] < 12:
-                    add("PASS_LEN", "Минимальная длина пароля меньше рекомендованной",
-                        "ТТ-2 M14 §5.2 рекомендует 12 символов; текущее значение %d." % pol["minLen"], hard=False)
-                if not pol["complex"]:
-                    add("PASS_COMPLEX", "Проверка сложности пароля отключена",
-                        "Включите требование букв и цифр.", hard=False)
-                cur.execute("SELECT COUNT(*) AS n FROM users WHERE role='admin' AND NOT blocked")
-                if cur.fetchone()["n"] == 0:
-                    add("NO_ADMIN", "Нет действующей учётной записи администратора",
-                        "Создайте администратора мастером установки.")
-        finally:
-            db.put(conn)
-    return {"profile": prof, "prod": prod, "issues": issues,
-            "errors": [x for x in issues if x["level"] == "error"],
-            "ok": not any(x["level"] == "error" for x in issues)}
-
-# ---------------- Область доступа (ТТ-2 M14 §6.1, §7) — v1.21.0 ----------------
-# Роль задаёт операции, область доступа — перечень объектов. Проекция выполняется на сервере
-# до формирования ответа API; сокрытие кнопок в интерфейсе защитой не считается.
-ACCESS_LEVELS = ["view", "participate", "edit", "manage", "approve", "sign"]
-ACCESS_NAMES = {"view": "Просмотр", "participate": "Участие", "edit": "Редактирование",
-                "manage": "Руководство проектом", "approve": "Согласование", "sign": "Утверждение"}
-ORG_ROOT = "Инженерное подразделение"
-
-class ScopeError(RpcError):
-    """Объект вне области доступа пользователя (ТТ-2 M14 §7)."""
-    def __init__(self, mod, obj_id):
-        super().__init__("Объект «%s» вне области доступа пользователя. Доступ к проектам и объектам "
-                         "назначается администратором или руководителем проекта (ТТ-2 M14 §6.1, §7)." % obj_id,
-                         title="403 · Вне области доступа", status=403, code="FORBIDDEN")
-        self.mod = mod; self.op = "scope"
-
-def org_units(db, cur):
-    """Организационная структура (ТТ-2 M14 §8): подразделения и вышестоящее звено.
-
-    Структура задаётся настройкой settings.org.units. Если она не задана, звенья выводятся
-    из справочника сотрудников: подразделение с собственным руководителем считается
-    самостоятельным звеном, подразделения без руководителя подчиняются единственному
-    такому звену. Прочие подразделения остаются самостоятельными до явной настройки."""
-    s = db.settings(cur) or {}
-    units = [dict(x) for x in ((s.get("org") or {}).get("units") or [])]
-    cur.execute("SELECT department, BOOL_OR(role='head') AS has_head FROM users "
-                "WHERE department IS NOT NULL AND department<>'' GROUP BY department ORDER BY department")
-    rows = cur.fetchall()
-    if units:
-        # подразделения, появившиеся после настройки структуры, — самостоятельные звенья
-        known = {x["id"] for x in units}
-        units += [{"id": r["department"], "name": r["department"], "parent": None}
-                  for r in rows if r["department"] not in known]
-        return units
-    roots = [r["department"] for r in rows if r["has_head"]]
-    parent = roots[0] if len(roots) == 1 else None
-    return [{"id": r["department"], "name": r["department"],
-             "parent": None if r["has_head"] else parent} for r in rows]
-
-def dept_subtree(db, cur, name):
-    """Подразделение и все подчинённые ему звенья."""
-    if not name: return set()
-    kids = {}
-    for x in org_units(db, cur): kids.setdefault(x.get("parent"), []).append(x["id"])
-    out, stack = set(), [name]
-    while stack:
-        n = stack.pop()
-        if n in out: continue
-        out.add(n); stack.extend(kids.get(n, []))
-    return out
-
-def project_access(pr, user, dept_of, subtree):
-    """Уровень доступа пользователя к проекту либо None (ТТ-2 §7: проектные области)."""
-    if user["role"] == "admin": return "manage"
-    for g in (pr.get("access") or []):
-        if g.get("userId") == user["id"] and g.get("level") in ACCESS_LEVELS: return g["level"]
-    if pr.get("pm") == user["id"]: return "manage"
-    team = pr.get("team") or []
-    if user["id"] in team: return "participate"
-    if user["role"] == "head" and subtree:
-        if dept_of.get(pr.get("pm")) in subtree: return "view"
-        if any(dept_of.get(t) in subtree for t in team): return "view"
-    return None
-
-def meeting_visible(m, user, projects):
-    if user["role"] == "admin": return True
-    if any(x in projects for x in (m.get("projects") or [])): return True
-    if user["id"] in (m.get("chair"), m.get("secretary"), m.get("createdBy")): return True
-    if any(x.get("userId") == user["id"] for x in (m.get("participants") or [])): return True
-    if user["id"] in (m.get("attendees") or []): return True
-    if not (m.get("projects") or []) and user["role"] == "head": return True
-    return False
-
-def access_scope(db, cur, user, raw=None):
-    """Область доступа: проекты с уровнями, персональные задачи, совещания, подразделения."""
-    raw = raw or {}
-    users = raw.get("users") or db.users_public(cur)
-    ud = {x["id"]: x for x in users}
-    dept_of = {k: (v.get("department") or "") for k, v in ud.items()}
-    subtree = dept_subtree(db, cur, dept_of.get(user["id"], "")) if user["role"] == "head" else set()
-    plist = raw.get("project") if "project" in raw else db.all_ent(cur, "project")
-    tlist = raw.get("task") if "task" in raw else db.all_ent(cur, "task")
-    mlist = raw.get("meeting") if "meeting" in raw else db.all_ent(cur, "meeting")
-    projects, mine = {}, set()
-    for pr in plist:
-        lv = project_access(pr, user, dept_of, subtree)
-        if lv: projects[pr["id"]] = lv
-    for t in tlist:
-        dr = dir_of(t) if t.get("type") == "directive" else {}
-        if user["id"] in [t.get("assignee"), dr.get("checker"), dr.get("controller")] + (dr.get("coassignees") or []):
-            mine.add(t["id"])
-            if t.get("projectId"): projects.setdefault(t["projectId"], "participate")
-    meetings = {m["id"] for m in mlist if meeting_visible(m, user, projects)}
-    return {"uid": user["id"], "role": user["role"], "projects": projects, "tasks": mine,
-            "meetings": meetings, "dept": subtree}
-
-def scope_ctx(db, cur, user, raw=None):
-    """Кэш области доступа в пределах запроса (инвалидируется изменением rev)."""
-    if user["role"] == "admin":
-        return {"uid": user["id"], "role": "admin", "projects": None, "tasks": None, "meetings": None, "dept": set()}
-    sc = getattr(db._tl, "scope", None)
-    rev = db.rev(cur)
-    if sc and sc["uid"] == user["id"] and sc.get("rev") == rev and raw is None: return sc
-    sc = access_scope(db, cur, user, raw); sc["rev"] = rev
-    db._tl.scope = sc
-    return sc
-
-def in_scope(db, cur, user, obj):
-    """Проверка области доступа для объекта с проектной принадлежностью."""
-    if not obj or user["role"] == "admin": return True
-    pid = obj.get("projectId")
-    if not pid and ("budgetHours" in obj or "baseline" in obj): pid = obj.get("id")
-    if not pid: return True
-    return pid in scope_ctx(db, cur, user)["projects"]
-
 
 # ---------------- RPC: вспомогательные ----------------
 HANDLERS = {}
@@ -1303,10 +1308,12 @@ def h_proj_create(db, cur, u, p):
     n = next_seq(db, cur, "proj")
     team_in = p.get("team") or []
     if isinstance(team_in, str): team_in = [team_in]
-    team = [p["pm"]] + [x for x in team_in if x and x != p["pm"]]
+    team = list(dict.fromkeys([p["pm"]] + [x for x in team_in if x and x != p["pm"]]))
+    cur.execute("SELECT id FROM users WHERE id=ANY(%s) AND NOT blocked", (team,))
+    if {r["id"] for r in cur.fetchall()} != set(team): raise RpcError("Руководитель и команда должны быть действующими пользователями")
     proj = dict(id=uid("p"), code="П-%d-%02d" % (today().year, n), name=p["name"].strip()[:300], cat=p["cat"],
                 status="Инициатива", pm=p["pm"], start=p["start"], end=p["end"],
-                budgetHours=max(1, int(p["budgetHours"])), team=team,
+                budgetHours=api_int(p,"budgetHours",lo=1,hi=10_000_000,label="Бюджет часов"), team=team,
                 desc=p.get("desc", "")[:4000], baseline={}, baselineAt=None, createdAt=now_ms())
     db.save_ent(cur, "project", proj)
     stages = PROJ_TEMPLATES.get(p.get("template", "none"), [])
@@ -1329,7 +1336,13 @@ def h_proj_update(db, cur, u, p):
     before = {k: pr[k] for k in ("name", "start", "end", "status")}
     for k in ("name", "cat", "pm", "start", "end", "desc"):
         if k in p: pr[k] = p[k]
-    if "budgetHours" in p: pr["budgetHours"] = max(1, int(p["budgetHours"]))
+    if "pm" in p:
+        cur.execute("SELECT 1 FROM users WHERE id=%s AND NOT blocked", (pr["pm"],))
+        if not cur.fetchone(): raise RpcError("Руководитель проекта не найден или заблокирован")
+        if u["role"] == "pm" and pr["pm"] != u["id"]: raise PermError("portfolio", "edit", u["role"])
+        pr["team"] = list(dict.fromkeys([pr["pm"]] + (pr.get("team") or [])))
+    guard(db, cur, u, "portfolio", "edit", pr)
+    if "budgetHours" in p: pr["budgetHours"] = api_int(p,"budgetHours",lo=1,hi=10_000_000,label="Бюджет часов")
     check_date(pr["start"]); check_date(pr["end"])
     if pr["end"] <= pr["start"]: raise RpcError("Дата окончания должна быть позже даты начала")
     db.save_ent(cur, "project", pr)
@@ -1361,203 +1374,69 @@ def h_proj_baseline(db, cur, u, p):
     db.audit(cur, "BUSINESS", "info", u["id"], "gantt", "Сохранён базовый план", "Проект", pr["id"], {"code": pr["code"], "tasks": len(pr["baseline"])})
     return pr, msg("Базовый план сохранён", "Снимок сроков зафиксирован; сравнение доступно на ганте и в M07")
 
-@reg("project.access")
-def h_proj_access(db, cur, u, p):
-    """Область доступа к проекту (ТТ-2 M14 §4.3, §7): просмотр/участие/редактирование/руководство/согласование/утверждение."""
-    pr = get_req(db, cur, "project", p["id"])
-    guard(db, cur, u, "portfolio", "edit", pr)
-    if u["role"] != "admin" and pr.get("pm") != u["id"]:
-        raise PermError("portfolio", "edit", u["role"])
-    if p.get("grants") is None:
-        return {"grants": pr.get("access") or [], "levels": ACCESS_NAMES,
-                "team": pr.get("team") or [], "pm": pr.get("pm")}, None
-    grants = p["grants"]
-    if not isinstance(grants, list): raise RpcError("Список назначений должен быть массивом")
-    if len(grants) > 50: raise RpcError("Не более 50 персональных назначений на проект")
-    out, seen = [], set()
-    for g in grants:
-        if not isinstance(g, dict): raise RpcError("Некорректная запись назначения")
-        uid_ = (g.get("userId") or "").strip()
-        lvl = (g.get("level") or "").strip()
-        if uid_ not in seen and lvl == "none":
-            seen.add(uid_); continue                      # отзыв назначения
-        if lvl not in ACCESS_LEVELS: raise RpcError("Неизвестный уровень доступа: %s. Допустимые: %s"
-                                                    % (lvl, ", ".join(ACCESS_LEVELS)))
-        cur.execute("SELECT id,name,blocked FROM users WHERE id=%s", (uid_,))
-        row = cur.fetchone()
-        if not row or row["blocked"]: raise RpcError("Пользователь не найден или заблокирован: %s" % uid_)
-        if uid_ in seen: raise RpcError("Повторное назначение пользователю: %s" % row["name"])
-        seen.add(uid_)
-        out.append({"userId": uid_, "level": lvl, "by": u["id"], "ts": now_ms(),
-                    "note": (g.get("note") or "")[:200]})
-    before = pr.get("access") or []
-    pr["access"] = out
-    db.save_ent(cur, "project", pr)
-    db.audit(cur, "SECURITY", "warning", u["id"], "portfolio", "Изменён доступ к проекту", "Проект", pr["id"],
-             {"code": pr["code"], "before": [{"u": x.get("userId"), "l": x.get("level")} for x in before],
-              "after": [{"u": x["userId"], "l": x["level"]} for x in out]})
-    return {"grants": out, "levels": ACCESS_NAMES}, msg("Доступ к проекту обновлён",
-                                                        "%s · назначений: %d" % (pr["code"], len(out)))
-
-@reg("admin.security")
-def h_admin_security(db, cur, u, p):
-    """Конфигурационный аудит безопасности (ТТ-2 §7, M14 §5): политика паролей, TLS, демо-учётные записи."""
-    guard(db, cur, u, "admin", "view")
-    pol = sec_policy(db, cur)
-    cfg = dict(CONFIG_RUNTIME or {})
-    if p.get("profile"): cfg["profile"] = p["profile"]
-    rep = security_check(cfg, None, cfg.get("profile"))
-    cur.execute("SELECT id,login,name,pass_salt,pass_hash,blocked,must_change,pass_changed FROM users WHERE NOT blocked")
-    rows = cur.fetchall()
-    demo = [r["login"] for r in rows if pass_verify("demo", r["pass_salt"], r["pass_hash"])]
-    if demo:
-        rep["issues"].append({"code": "DEMO_CREDENTIALS", "title": "Учётные записи с демонстрационным паролем",
-                              "detail": "Пароль «demo» у: %s" % ", ".join(demo),
-                              "level": "error" if rep["prod"] else "warn"})
-    if pol["minLen"] < 12:
-        rep["issues"].append({"code": "PASS_LEN", "title": "Минимальная длина пароля меньше рекомендованной",
-                              "detail": "ТТ-2 M14 §5.2 рекомендует 12 символов; текущее значение %d" % pol["minLen"],
-                              "level": "warn"})
-    rep["errors"] = [x for x in rep["issues"] if x["level"] == "error"]
-    rep["ok"] = not rep["errors"]
-    rep["policy"] = pol
-    rep["mustChange"] = [r["login"] for r in rows if r["must_change"]]
-    cur.execute("SELECT COUNT(*) AS n FROM sessions WHERE status='active'")
-    rep["sessions"] = cur.fetchone()["n"]
-    rep["expired"] = [r["login"] for r in rows if password_expired(r, pol)]
-    return rep, None
-
-@reg("admin.sessions")
-def h_admin_sessions(db, cur, u, p):
-    """Журнал сессий (ТТ-2 M14 §5.3): ID, пользователь, вход, активность, IP, браузер, статус, причина."""
-    guard(db, cur, u, "admin", "view")
-    limit = max(1, min(500, int(p.get("limit") or 100)))
-    where, args = "", []
-    if p.get("status") in ("active", "closed"):
-        where = "WHERE s.status=%s"; args = [p["status"]]
-    cur.execute("SELECT s.token, s.user_id, s.created, s.last_seen, s.ip, s.agent, s.status, s.closed_at, "
-                "s.close_reason, u.login, u.name FROM sessions s LEFT JOIN users u ON u.id=s.user_id " +
-                where + " ORDER BY s.status, s.last_seen DESC LIMIT %s", args + [limit])
-    out = []
-    for r in cur.fetchall():
-        out.append({"id": r["token"][:8], "userId": r["user_id"], "login": r["login"] or "—",
-                    "name": r["name"] or "—", "created": r["created"], "lastSeen": r["last_seen"],
-                    "ip": r["ip"], "agent": r["agent"], "status": r["status"],
-                    "closedAt": r["closed_at"], "reason": r["close_reason"],
-                    "mine": r["token"] == (getattr(db._tl, "token", "") or "")})
-    return {"sessions": out, "reasons": SESSION_REASONS,
-            "maxSessions": sec_policy(db, cur)["maxSessions"],
-            "idleMin": (db.settings(cur) or {}).get("sessionMin", 60)}, None
-
-@reg("admin.session.close")
-def h_admin_session_close(db, cur, u, p):
-    """Принудительное завершение сессии администратором (ТТ-2 M14 §5.1, §5.3)."""
-    guard(db, cur, u, "admin", "edit")
-    req(p, "id")
-    sid = str(p["id"])[:48]
-    cur.execute("SELECT token, user_id FROM sessions WHERE status='active' AND token LIKE %s", (sid + "%",))
-    r = cur.fetchone()
-    if not r: raise RpcError("Активная сессия не найдена", "Объект не найден", 404, "NOT_FOUND")
-    session_close(cur, "token=%s", (r["token"],), "admin")
-    db.audit(cur, "SECURITY", "warning", u["id"], "admin", "Сессия завершена администратором",
-             "Сессия", r["user_id"], {"session": sid[:8], "target": r["user_id"]})
-    return True, msg("Сессия завершена", "Пользователь должен войти заново")
-
-@reg("admin.securityPolicy")
-def h_admin_sec_policy(db, cur, u, p):
-    guard(db, cur, u, "admin", "edit")
-    st = db.settings(cur) or {}
-    pol = dict(SECURITY_DEF); pol.update(st.get("security") or {})
-    for k in ("minLen", "maxFailed", "lockSec", "maxSessions", "tempLen", "maxAgeDays", "history", "minIntervalMin"):
-        if k in p:
-            v = int(p[k])
-            lim = {"minLen": (8, 128), "maxFailed": (1, 10), "lockSec": (10, 3600),
-                   "maxSessions": (1, 10), "tempLen": (12, 64), "maxAgeDays": (0, 365),
-                   "history": (0, 24), "minIntervalMin": (0, 1440)}[k]
-            if not (lim[0] <= v <= lim[1]): raise RpcError("%s: допустимо %d…%d" % (k, lim[0], lim[1]))
-            pol[k] = v
-    if "complex" in p: pol["complex"] = bool(p["complex"])
-    st["security"] = pol
-    db.save_settings(cur, st)
-    db.audit(cur, "SECURITY", "warning", u["id"], "admin", "Изменена политика безопасности", "Настройки", "security", pol)
-    return pol, msg("Политика безопасности сохранена")
-
 @reg("project.delete")
 def h_proj_delete(db, cur, u, p):
+    """Архивирование проекта (BUG-011): зависимые объекты, файлы и история сохраняются."""
     pr = get_req(db, cur, "project", p["id"]); guard(db, cur, u, "portfolio", "delete", pr)
-    db.del_ent(cur, "project", pr["id"])
-    db.audit(cur, "AUDIT", "warning", u["id"], "portfolio", "Проект удалён", "Проект", pr["id"], {"code": pr["code"], "name": pr["name"]})
-    return True, msg("Проект удалён", pr["code"] + " · связанные задачи, риски, документы и расчёты удалены каскадно")
+    if pr.get("status") == "Архивный": raise RpcError("Проект уже в архиве")
+    before = pr["status"]
+    pr["status"] = "Архивный"; pr["archivedAt"] = now_ms(); pr["archivedFrom"] = before
+    db.save_ent(cur, "project", pr)
+    db.audit(cur, "AUDIT", "warning", u["id"], "portfolio", "Проект архивирован", "Проект", pr["id"],
+             {"code": pr["code"], "name": pr["name"], "from": before, "event": "PROJECT_ARCHIVED"})
+    return pr, msg("Проект архивирован", pr["code"] + " · задачи, риски, документы, расчёты и история сохранены; возврат из архива доступен администратору")
+
+@reg("project.unarchive")
+def h_proj_unarchive(db, cur, u, p):
+    pr = get_req(db, cur, "project", p["id"]); guard(db, cur, u, "portfolio", "delete", pr)
+    if pr.get("status") != "Архивный": raise RpcError("Проект не в архиве")
+    to = pr.get("archivedFrom") or "Отменён"
+    if to not in P_TRANS: to = "Отменён"
+    before = pr["status"]
+    pr["status"] = to; pr["archivedAt"] = None; pr["archivedFrom"] = ""
+    db.save_ent(cur, "project", pr)
+    db.audit(cur, "AUDIT", "info", u["id"], "portfolio", "Проект возвращён из архива", "Проект", pr["id"],
+             {"code": pr["code"], "from": before, "to": to, "event": "PROJECT_UNARCHIVED"})
+    return pr, msg("Проект возвращён из архива", pr["code"] + " · статус «%s»" % to)
 
 # ---------------- M02: задачи ----------------
-def task_data_validate(db, cur, p, existing=None):
+def task_data_validate(db, cur, p, existing=None, user=None):
     req(p, "title", "projectId", "start", "end", "assignee", "priority")
     check_date(p["start"]); check_date(p["end"])
-    get_req(db, cur, "project", p["projectId"])
+    pr = get_req(db, cur, "project", p["projectId"])
     typ = p.get("type", "task")
     end = p["start"] if typ == "milestone" else p["end"]
     if end < p["start"]: raise RpcError("Окончание не может быть раньше начала")
+    if user:
+        guard(db, cur, user, "tasks", "edit" if existing else "create", {"projectId": pr["id"]})
+        if existing and user["role"] == "exec":
+            protected = ("projectId","assignee","parent","deps","planHours","start","end","type","priority")
+            if any(k in p and p[k] != existing.get(k) for k in protected):
+                raise PermError("tasks", "edit", user["role"])
+    cur.execute("SELECT id FROM users WHERE id=%s AND NOT blocked", (p["assignee"],))
+    if not cur.fetchone(): raise RpcError("Исполнитель не найден или заблокирован")
+    parent = p.get("parent")
+    if parent:
+        pt = get_req(db, cur, "task", parent)
+        if pt["projectId"] != pr["id"]: raise RpcError("Родительская задача должна принадлежать тому же проекту")
+        if existing and parent == existing["id"]: raise RpcError("Задача не может быть своим родителем")
+        if user: guard(db, cur, user, "tasks", "view", pt)
     deps = p.get("deps", [])
+    if not isinstance(deps, list): raise RpcError("Зависимости должны быть списком")
     for d in deps:
         dt = get_req(db, cur, "task", d["id"])
         if dt["projectId"] != p["projectId"]: raise RpcError("Зависимость должна ссылаться на задачу того же проекта")
         if existing and d["id"] == existing["id"]: raise RpcError("Задача не может зависеть от самой себя")
-    par = p.get("parent")
-    if par:
-        pt = get_req(db, cur, "task", par)
-        if pt["projectId"] != p["projectId"]: raise RpcError("Родительская задача должна принадлежать тому же проекту")
-        if existing and par == existing["id"]: raise RpcError("Задача не может быть родителем самой себя")
-        if existing:                      # запрет циклической иерархии (ТТ-2 M02 §1.5)
-            seen, cur_par = {existing["id"]}, pt.get("parent")
-            while cur_par:
-                if cur_par in seen: raise RpcError("Циклическая иерархия задач запрещена")
-                seen.add(cur_par)
-                up = db.get_ent(cur, "task", cur_par)
-                cur_par = up.get("parent") if up else None
+        if user: guard(db, cur, user, "tasks", "view", dt)
     return dict(title=p["title"].strip()[:300], projectId=p["projectId"], type=typ, assignee=p["assignee"],
                 priority=p["priority"], start=p["start"], end=end,
-                planHours=0 if typ == "milestone" else max(0, int(p.get("planHours", 0))),
+                planHours=0 if typ == "milestone" else api_int(p,"planHours",default=0,lo=0,hi=1_000_000,label="Плановые часы"),
                 desc=p.get("desc", "")[:4000], deps=deps, parent=p.get("parent"))
-
-# Защищённые (управленческие) поля задачи: исполнитель не меняет постановку задачи
-TASK_MANAGED_FIELDS = ("projectId", "assignee", "parent", "deps", "planHours", "start", "end", "priority")
-
-def task_target_guard(db, cur, u, old, data):
-    """Права на исходный и каждый целевой объект при изменении связей (ТТ-2 M02 §1.9, M14 §6.3)."""
-    if u["role"] == "admin": return
-    changed = [k for k in TASK_MANAGED_FIELDS if data.get(k) != old.get(k)]
-    if u["role"] == "exec" and changed:
-        db.deny(cur, u["id"], "tasks", "Отказано: изменение управленческих полей задачи",
-                 "Задача", old["id"], {"fields": changed, "role": u["role"]})
-        raise RpcError("Исполнитель не изменяет постановку задачи (%s). Обратитесь к руководителю проекта."
-                       % ", ".join(changed), title="403 · Недостаточно прав", status=403, code="FORBIDDEN")
-    if data["projectId"] != old.get("projectId"):
-        guard(db, cur, u, "tasks", "create", {"projectId": data["projectId"]})   # право на целевой проект
-        if not can(db, cur, u, "tasks", "edit", old):
-            raise PermError("tasks", "edit", u["role"])
-    if data.get("assignee") != old.get("assignee"):
-        guard(db, cur, u, "tasks", "create", {"projectId": data["projectId"]})   # право назначения в проекте
-    if data.get("parent") != old.get("parent") or data.get("deps") != old.get("deps"):
-        guard(db, cur, u, "tasks", "create", {"projectId": data["projectId"]})
-    # исполнитель должен иметь доступ к проекту задачи (ТТ-2 M02 §1.4)
-    a = data.get("assignee")
-    if a:
-        cur.execute("SELECT id,name,role,department,blocked FROM users WHERE id=%s", (a,))
-        row = cur.fetchone()
-        if not row or row["blocked"]: raise RpcError("Исполнитель не найден или заблокирован: %s" % a)
-        pr = get_req(db, cur, "project", data["projectId"])
-        if row["role"] not in ("admin", "head") and a != pr.get("pm") and a not in (pr.get("team") or []) \
-           and not any(g.get("userId") == a and g.get("level") in ("participate", "edit", "manage")
-                       for g in (pr.get("access") or [])):
-            raise RpcError("Исполнитель «%s» не входит в состав проекта %s. Добавьте сотрудника в команду "
-                           "или предоставьте доступ к проекту (ТТ-2 M14 §7)." % (row["name"], pr["code"]),
-                           "Назначение вне проекта", 400, "ASSIGNEE_OUT_OF_PROJECT")
 
 @reg("task.create")
 def h_task_create(db, cur, u, p):
-    data = task_data_validate(db, cur, p)
+    data = task_data_validate(db, cur, p, user=u)
     guard(db, cur, u, "tasks", "create", {"projectId": p["projectId"]})
-    task_target_guard(db, cur, u, {}, data)
     st = p.get("initialStatus", "Черновик")
     if st not in ("Черновик", "Новая", "Запланирована", "Готова к выполнению"): st = "Черновик"
     tn = next_seq(db, cur, "task")
@@ -1574,9 +1453,8 @@ def h_task_create(db, cur, u, p):
 @reg("task.update")
 def h_task_update(db, cur, u, p):
     t = get_req(db, cur, "task", p["id"]); guard(db, cur, u, "tasks", "edit", t)
-    data = task_data_validate(db, cur, p, t)
-    task_target_guard(db, cur, u, t, data)      # BUG-002: права на целевые связи
-    before = {k: t[k] for k in ("title", "start", "end", "assignee", "priority", "projectId")}
+    data = task_data_validate(db, cur, p, t, user=u)
+    before = {k: t[k] for k in ("title", "start", "end", "assignee", "priority")}
     t.update(data)
     db.save_ent(cur, "task", t)
     if t.get("assignee") and t["assignee"] != before.get("assignee") and t["assignee"] != u["id"]:
@@ -1611,7 +1489,7 @@ def h_task_status(db, cur, u, p):
 @reg("task.progress")
 def h_task_progress(db, cur, u, p):
     t = get_req(db, cur, "task", p["id"]); guard(db, cur, u, "tasks", "edit", t)
-    t["progress"] = max(0, min(100, int(p["value"])))
+    t["progress"] = api_int(p,"value",lo=0,hi=100,label="Процент выполнения")
     if t.get("type") == "directive":
         dr = dir_of(t); dr["stateAt"] = now_ms(); t["directive"] = dr
     db.save_ent(cur, "task", t)
@@ -1700,9 +1578,9 @@ def gantt_affected(db, cur, t, delta):
 
 @reg("gantt.impact")
 def h_gantt_impact(db, cur, u, p):
-    t = get_req(db, cur, "task", p["id"]); guard(db, cur, u, "gantt", "view")
+    t = get_req(db, cur, "task", p["id"]); guard(db, cur, u, "gantt", "view", t)
     if not t.get("end"): raise RpcError("У поручения не установлен срок исполнения — задайте его в карточке (ТЗ §2.11.1)", "Гант")
-    delta = int(p["delta"])
+    delta = api_int(p,"delta",lo=-365,hi=365,label="Сдвиг, дней")
     if abs(delta) > 365: raise RpcError("Сдвиг слишком велик")
     aff = gantt_affected(db, cur, t, delta)
     return {"affected": aff, "newStart": dISO(parseD(t["start"]) + datetime.timedelta(days=delta)),
@@ -1713,7 +1591,7 @@ def h_gantt_shift(db, cur, u, p):
     t = get_req(db, cur, "task", p["id"])
     pr = get_req(db, cur, "project", t["projectId"]); guard(db, cur, u, "gantt", "edit", pr)
     if not t.get("end"): raise RpcError("У поручения не установлен срок исполнения — задайте его в карточке (ТЗ §2.11.1)", "Гант")
-    delta = int(p["delta"])
+    delta = api_int(p,"delta",lo=-365,hi=365,label="Сдвиг, дней")
     if abs(delta) > 365: raise RpcError("Сдвиг слишком велик")
     before = {"start": t["start"], "end": t["end"]}
     shifted = []
@@ -1746,31 +1624,17 @@ def h_gantt_shift(db, cur, u, p):
     return t, msg("Сроки сдвинуты на %+d дн" % delta, ("Каскад: " + ", ".join(shifted)) if len(shifted) > 1 else "Базовый план сохранён без изменений")
 
 # ---------------- M06: трудозатраты ----------------
-def time_target_guard(db, cur, u, t, p):
-    """Трудозатраты: принадлежность задачи исполнителю и права на целевой объект (ТТ-2 M06, M14 §6.3)."""
-    if p.get("userId") and p["userId"] != u["id"] and u["role"] != "admin":
-        db.deny(cur, u["id"], "time", "Отказано: списание часов на другого пользователя",
-                 "Задача", t["id"], {"target": p["userId"], "role": u["role"]})
-        raise RpcError("Нельзя списывать трудозатраты за другого пользователя",
-                       title="403 · Недостаточно прав", status=403, code="FORBIDDEN")
-    if u["role"] in ("admin", "head", "pm"): return
-    dr = dir_of(t) if t.get("type") == "directive" else {}
-    if u["id"] not in [t.get("assignee")] + (dr.get("coassignees") or []):
-        db.deny(cur, u["id"], "time", "Отказано: часы на чужую задачу",
-                 "Задача", t["id"], {"assignee": t.get("assignee"), "role": u["role"]})
-        raise RpcError("Часы списываются только на задачу, где вы исполнитель или соисполнитель (ТТ-2 M06)",
-                       title="403 · Недостаточно прав", status=403, code="FORBIDDEN")
-
 @reg("time.create")
 def h_time_create(db, cur, u, p):
     req(p, "date", "hours", "taskId", "act")
     check_date(p["date"])
-    hours = float(p["hours"])
+    hours = api_num(p,"hours",lo=0.001,hi=12,label="Часы")
     if not (0 < hours <= 12): raise RpcError("Часы: от 0,5 до 12 в одной записи")
     if p["date"] > dISO(today()): raise RpcError("Нельзя списывать часы на будущую дату")
     t = get_req(db, cur, "task", p["taskId"])
-    guard(db, cur, u, "time", "create", {"projectId": t["projectId"]})
-    time_target_guard(db, cur, u, t, p)
+    guard(db, cur, u, "time", "create", {"projectId": t["projectId"], "userId": u["id"]})
+    if not task_participant(t, u["id"]) and u["role"] not in ("admin","head"):
+        raise PermError("time", "create", u["role"])
     e = dict(id=uid("te"), userId=u["id"], taskId=t["id"], projectId=t["projectId"], date=p["date"], hours=hours,
              act=p["act"], comment=p.get("comment", "")[:500], status="Черновик", approvedBy=None)
     db.save_ent(cur, "time", e)
@@ -1780,21 +1644,19 @@ def h_time_create(db, cur, u, p):
 @reg("time.update")
 def h_time_update(db, cur, u, p):
     e = get_req(db, cur, "time", p["id"]); guard(db, cur, u, "time", "edit", e)
-    if e["userId"] != u["id"] and u["role"] not in ("admin", "head"):
-        db.deny(cur, u["id"], "time", "Отказано: изменение чужих трудозатрат",
-                 "Трудозатраты", e["id"], {"owner": e["userId"], "role": u["role"]})
-        raise PermError("time", "edit", u["role"])
     if e["status"] != "Черновик": raise RpcError("Изменять можно только записи в статусе «Черновик»")
-    hours = float(p.get("hours", e["hours"]))
+    hours = api_num(p,"hours",default=e["hours"],lo=0.001,hi=12,label="Часы")
     if not (0 < hours <= 12): raise RpcError("Часы: от 0,5 до 12")
     if p.get("date"):
         check_date(p["date"])
         if p["date"] > dISO(today()): raise RpcError("Нельзя списывать часы на будущую дату")
         e["date"] = p["date"]
-    if p.get("taskId") and p["taskId"] != e["taskId"]:
+    if e["userId"] != u["id"]: raise PermError("time", "edit", u["role"])
+    if "projectId" in p and p["projectId"] != e["projectId"]: raise RpcError("Проект трудозатрат определяется задачей и не изменяется отдельно")
+    if p.get("taskId"):
         t = get_req(db, cur, "task", p["taskId"])
-        guard(db, cur, u, "time", "create", {"projectId": t["projectId"]})   # право на целевой проект
-        time_target_guard(db, cur, u, t, p)
+        guard(db, cur, u, "time", "create", {"projectId": t["projectId"], "userId": u["id"]})
+        if not task_participant(t, u["id"]) and u["role"] not in ("admin","head"): raise PermError("time", "edit", u["role"])
         e["taskId"] = t["id"]; e["projectId"] = t["projectId"]
     e["hours"] = hours
     if p.get("act"): e["act"] = p["act"]
@@ -1809,6 +1671,7 @@ def h_time_status(db, cur, u, p):
     if to in ("Утверждена", "Отклонена"):
         if e["status"] != "Отправлена": raise RpcError("Утверждать можно записи в статусе «Отправлена»")
         guard(db, cur, u, "time", "approve", e)
+        if e["userId"] == u["id"]: raise RpcError("Нельзя утверждать собственные трудозатраты", "Разделение обязанностей", 403, "SELF_APPROVAL")
         e["approvedBy"] = u["id"] if to == "Утверждена" else None
     elif to == "Отправлена":
         if e["status"] != "Черновик": raise RpcError("Отправить можно только черновик")
@@ -1854,7 +1717,7 @@ def h_time_delete(db, cur, u, p):
 def h_risk_create(db, cur, u, p):
     guard(db, cur, u, "risks", "create", {"projectId": p.get("projectId")})
     req(p, "title", "projectId", "cat", "strategy", "owner", "review", "status")
-    pv, iv = int(p["p"]), int(p["i"])
+    pv, iv = api_int(p,"p",lo=1,hi=5,label="P"), api_int(p,"i",lo=1,hi=5,label="I")
     if not (1 <= pv <= 5 and 1 <= iv <= 5): raise RpcError("P и I: значения 1–5")
     check_date(p["review"])
     n = next_seq(db, cur, "risk")
@@ -1869,13 +1732,15 @@ def h_risk_create(db, cur, u, p):
 @reg("risk.update")
 def h_risk_update(db, cur, u, p):
     r = get_req(db, cur, "risk", p["id"]); guard(db, cur, u, "risks", "edit", r)
-    pv, iv = int(p.get("p", r["p"])), int(p.get("i", r["i"]))
+    pv, iv = api_int(p,"p",default=r["p"],lo=1,hi=5,label="P"), api_int(p,"i",default=r["i"],lo=1,hi=5,label="I")
     if not (1 <= pv <= 5 and 1 <= iv <= 5): raise RpcError("P и I: значения 1–5")
     changed = (pv != r["p"] or iv != r["i"])
     before = {"p": r["p"], "i": r["i"]}
     if changed: r["history"].append({"ts": now_ms(), "p": pv, "i": iv, "by": u["id"]})
     for k in ("title", "cat", "projectId", "strategy", "owner", "status", "review", "desc"):
         if k in p: r[k] = p[k]
+    guard(db, cur, u, "risks", "edit", r)
+    check_date(r["review"])
     r["p"], r["i"] = pv, iv
     db.save_ent(cur, "risk", r)
     db.audit(cur, "AUDIT", "warning" if changed else "info", u["id"], "risks",
@@ -1924,7 +1789,7 @@ def h_risk_realize(db, cur, u, p):
 @reg("risk.residual")
 def h_risk_residual(db, cur, u, p):
     r = get_req(db, cur, "risk", p["id"]); guard(db, cur, u, "risks", "edit", r)
-    pv, iv = int(p["p"]), int(p["i"])
+    pv, iv = api_int(p,"p",lo=1,hi=5,label="P"), api_int(p,"i",lo=1,hi=5,label="I")
     if not (1 <= pv <= 5 and 1 <= iv <= 5): raise RpcError("P и I: значения 1–5")
     r["residual"] = {"p": pv, "i": iv}
     db.save_ent(cur, "risk", r)
@@ -1944,11 +1809,19 @@ def h_doc_create(db, cur, u, p):
     guard(db, cur, u, "docs", "create", {"projectId": p.get("projectId")})
     req(p, "title", "type", "projectId", "fileName")
     n = next_seq(db, cur, "doc")
+    if p.get("taskId"):
+        t = get_req(db, cur, "task", p["taskId"])
+        if t["projectId"] != p["projectId"]: raise RpcError("Задача документа принадлежит другому проекту")
+        guard(db, cur, u, "tasks", "view", t)
+    if p.get("riskId"):
+        r = get_req(db, cur, "risk", p["riskId"])
+        if r["projectId"] != p["projectId"]: raise RpcError("Риск документа принадлежит другому проекту")
+        guard(db, cur, u, "risks", "view", r)
     d = dict(id=uid("d"), code="Д-%03d" % n, title=p["title"].strip()[:300], type=p["type"], projectId=p["projectId"],
              taskId=p.get("taskId") or None, riskId=p.get("riskId") or None, status="Черновик", author=u["id"])
     db.save_ent(cur, "doc", d)
     cur.execute("INSERT INTO doc_versions(doc_id,v,ts,by_user,size,note,file_name,stored) VALUES(%s,1,%s,%s,%s,%s,%s,FALSE)",
-                (d["id"], now_ms(), u["id"], int(p.get("fileSize", 0)), p.get("note", "Первая редакция")[:500], p["fileName"][:200]))
+                (d["id"], now_ms(), u["id"], api_int(p,"fileSize",default=0,lo=0,hi=10**12,label="Размер файла"), p.get("note", "Первая редакция")[:500], p["fileName"][:200]))
     db.audit(cur, "BUSINESS", "info", u["id"], "docs", "Документ загружен", "Документ", d["id"], {"title": d["title"], "file": p["fileName"]})
     return d, msg("Документ добавлен в хранилище", d["code"] + " · v1")
 
@@ -1958,7 +1831,7 @@ def h_doc_version(db, cur, u, p):
     req(p, "fileName")
     v = len(d["versions"]) + 1
     cur.execute("INSERT INTO doc_versions(doc_id,v,ts,by_user,size,note,file_name,stored) VALUES(%s,%s,%s,%s,%s,%s,%s,FALSE)",
-                (d["id"], v, now_ms(), u["id"], int(p.get("fileSize", 0)), p.get("note", "Обновлённая редакция")[:500], p["fileName"][:200]))
+                (d["id"], v, now_ms(), u["id"], api_int(p,"fileSize",default=0,lo=0,hi=10**12,label="Размер файла"), p.get("note", "Обновлённая редакция")[:500], p["fileName"][:200]))
     d["status"] = "Черновик"
     db.save_ent(cur, "doc", d)
     d = db.get_ent(cur, "doc", d["id"])
@@ -1995,9 +1868,7 @@ def calc_validate(model_key, inputs):
     if not m: raise RpcError("Неизвестная расчётная модель")
     vals = {}
     for k, name, lo, hi in m["inputs"]:
-        try: v = float(inputs[k])
-        except Exception: raise RpcError("Параметр «%s»: ожидается число" % name)
-        if not (lo <= v <= hi): raise RpcError("Параметр «%s»: допустимый диапазон %s … %s" % (name, lo, hi))
+        v = api_num(inputs, k, lo=lo, hi=hi, label=name)
         vals[k] = v
     return m, vals
 
@@ -2052,7 +1923,7 @@ def h_meeting_create(db, cur, u, p):
     req(p, "title", "type", "date", "time", "chair", "secretary")
     check_date(p["date"]); p["time"] = check_time(p["time"])
     rule = rec_validate(p.get("recurrence") or {}, p["date"])
-    projects = _meet_projects_validate(db, cur, p.get("projects") or [])
+    projects = _meet_projects_validate(db, cur, p.get("projects") or [], u)
     series_id = uid("ms") if rule["freq"] != "none" else ""
     rec = dict(rule, seriesId=series_id, seriesN=1, master=bool(series_id), skipped=[])
     n = next_seq(db, cur, "meet")
@@ -2313,7 +2184,7 @@ def agenda_find(m, p):
         if not a: raise RpcError("Вопрос повестки не найден: %s" % p["itemId"], "Повестка", 404, "NOT_FOUND")
         return items, a
     if p.get("n") is not None:
-        try: n = int(p["n"])
+        try: n = api_int(p,"n",lo=1,label="Номер вопроса")
         except (TypeError, ValueError): raise RpcError("Порядковый номер вопроса — целое число")
         a = next((x for x in items if x["n"] == n), None)
         if not a: raise RpcError("Пункт повестки не найден: %s" % n, "Повестка", 404, "NOT_FOUND")
@@ -2347,8 +2218,7 @@ def _agenda_fields(db, cur, m, p, a):
     if "reporter" in p: a["reporter"] = _agenda_user(db, cur, p["reporter"], "Докладчик")
     if "prep" in p: a["prep"] = _agenda_user(db, cur, p["prep"], "Ответственный за подготовку")
     if "durationMin" in p:
-        try: dur = int(p["durationMin"] or 0)
-        except (TypeError, ValueError): raise RpcError("Планируемая продолжительность — целое число минут")
+        dur = api_int(p,"durationMin",default=0,lo=0,hi=AGENDA_DUR_MAX,label="Продолжительность, мин")
         if not (0 <= dur <= AGENDA_DUR_MAX):
             raise RpcError("Планируемая продолжительность: 0…%d минут" % AGENDA_DUR_MAX)
         a["durationMin"] = dur
@@ -2464,7 +2334,7 @@ def h_meeting_agenda_move(db, cur, u, p):
     order_was = [x["n"] for x in items]
     i = items.index(a)
     if p.get("to") is not None:
-        try: to = int(p["to"]) - 1
+        try: to = api_int(p,"to",lo=1,label="Новая позиция") - 1
         except (TypeError, ValueError): raise RpcError("Новая позиция вопроса — целое число")
         if not (0 <= to < len(items)): raise RpcError("Новая позиция вопроса: 1…%d" % len(items))
     elif p.get("dir") in ("up", "down"):
@@ -2552,6 +2422,7 @@ def h_meeting_agenda_mat_add(db, cur, u, p):
     note = (p.get("note") or "").strip()[:300]
     if p.get("docId"):
         d = get_req(db, cur, "doc", p["docId"])
+        guard(db, cur, u, "docs", "view", d)
         if any(x.get("docId") == d["id"] for x in mats):
             raise RpcError("Этот документ уже прикреплён к вопросу")
         ver = max([v["v"] for v in (d.get("versions") or [])], default=1)
@@ -2690,7 +2561,7 @@ def h_meeting_agenda_list(db, cur, u, p):
     """Повестка с итогами: плановое время, состав статусов, нерассмотренные вопросы."""
     m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "view", m)
     items = agenda_norm(m)
-    db.save_ent(cur, "meeting", m)
+    db.save_ent(cur, "meeting", m, bump_rev=False)
     counts = {s: sum(1 for a in items if a["status"] == s) for s in AGENDA_ST}
     return {"meetingId": m["id"], "code": m["code"], "items": items, "totalMin": agenda_total_min(m),
             "counts": counts, "open": [a["n"] for a in items if a["status"] in AGENDA_OPEN],
@@ -2825,7 +2696,7 @@ def h_meeting_parts_list(db, cur, u, p):
     """Состав участников с приглашениями, подтверждением и фактическим участием (MTG-05 8.1)."""
     m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "view", m)
     items = part_norm(m, u["id"])
-    db.save_ent(cur, "meeting", m)
+    db.save_ent(cur, "meeting", m, bump_rev=False)
     users = {x["id"]: x for x in db.users_public(cur)}
     rows = [dict(a, name=(users.get(a["userId"]) or {}).get("name", ""),
                  position=(users.get(a["userId"]) or {}).get("position", ""),
@@ -3089,6 +2960,12 @@ def h_user_profile(db, cur, u, p):
     if not r: raise RpcError("Сотрудник не найден", "Справочник", 404, "NOT_FOUND")
     was = dict(r)
     vals = {}
+    if "accessProjects" in p:
+        projects = validate_access_projects(db, cur, p["accessProjects"])
+        cur.execute("UPDATE users SET access_projects=%s WHERE id=%s", (psycopg2.extras.Json(projects), p["id"]))
+        cur.execute("DELETE FROM sessions WHERE user_id=%s", (p["id"],))
+        db.audit(cur, "SECURITY", "warning", u["id"], "admin", "Изменена область доступа", "Пользователь", p["id"], {"projects": projects})
+        if not any(k in p for k in ("name","position","department")): return True, msg("Область доступа сохранена", "Сессии пользователя пересоздаются при входе")
     for k, lim in (("name", 100), ("position", 100), ("department", 100)):
         if k in p:
             v = str(p[k] or "").strip()[:lim]
@@ -3163,7 +3040,7 @@ def _directive_from_decision(db, cur, u, m, d, p=None):
     tn = next_seq(db, cur, "task")
     t = dict(id=uid("t"), code="З-%03d" % tn, projectId=pid, parent=None, title=title, type="directive",
              status="Готова к выполнению", priority=priority, assignee=assignee, start=dISO(posted), end=due,
-             planHours=max(0, int(p.get("planHours", 8) or 0)), progress=0, deps=[], comments=[], result="",
+             planHours=api_int(p,"planHours",default=8,lo=0,hi=1_000_000,label="Плановые часы"), progress=0, deps=[], comments=[], result="",
              blockReason="", createdAt=now_ms(), createdBy=u["id"], meetingId=m["id"], riskId=None, desc=desc,
              directive=dict(source=src, criteria=criteria, coassignees=co, postedAt=now_ms(), postedBy=u["id"],
                             postedDate=dISO(posted), dueHistory=[], acceptance=None, docs=[], factDate=None,
@@ -3449,11 +3326,12 @@ def meeting_series_cycle(db, cur):
                  {"count": made, "horizon": MEET_SERIES_HORIZON, "event": "MEETING_SERIES_AUTO"})
     return {"created": made}
 
-def _meet_projects_validate(db, cur, ids):
+def _meet_projects_validate(db, cur, ids, user=None):
     out = []
     for pid in list(dict.fromkeys(ids or [])):
         if not pid: continue
-        get_req(db, cur, "project", pid)
+        pr = get_req(db, cur, "project", pid)
+        if user: guard(db, cur, user, "portfolio", "view", pr)
         out.append(pid)
     if len(out) > MEET_PROJECTS_MAX:
         raise RpcError("Связанных проектов — не более %d" % MEET_PROJECTS_MAX)
@@ -3547,7 +3425,7 @@ def h_meeting_material_remove(db, cur, u, p):
 def h_meeting_projects_set(db, cur, u, p):
     """Регистрация связанных проектов совещания (§2.5)."""
     m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "editCard", m); meet_active(m)
-    ids = _meet_projects_validate(db, cur, p.get("projects") or [])
+    ids = _meet_projects_validate(db, cur, p.get("projects") or [], u)
     was = set(mprojects_of(m))
     m["projects"] = ids
     _meet_log(m, u["id"], "projects", note="Связанные проекты: %d" % len(ids))
@@ -3866,7 +3744,7 @@ def h_directive_list(db, cur, u, p):
     """Реестр поручений MTG-13 (§16.2–16.3): представления-фильтры и отбор по совещанию, проекту,
     ответственному, проверяющему, сроку, дате постановки и состоянию."""
     guard(db, cur, u, "meetings", "view")
-    rows = [directive_row(db, cur, t) for t in db.all_ent(cur, "task", order="code") if t.get("type") == "directive"]
+    rows = [directive_row(db, cur, t) for t in db.directives(cur) if object_visible(db, cur, u, "task", t) and (not t.get("meetingId") or meeting_visible(db, cur, u, db.get_ent(cur, "meeting", t["meetingId"]) or {}))]
     f = p or {}
     view = f.get("view") or "all"
     if view not in dict(DIR_VIEWS): raise RpcError("Неизвестное представление реестра: %s" % view, "Реестр поручений")
@@ -3975,7 +3853,7 @@ def h_directive_update(db, cur, u, p):
             if fd > dISO(today()): raise RpcError("Дата фактического исполнения не может быть в будущем", "Поручение")
         dr["factDate"] = fd
     if "progress" in p:
-        v = int(p["progress"])
+        v = api_int(p,"progress",lo=0,hi=100,label="Процент выполнения")
         if not 0 <= v <= 100: raise RpcError("Процент выполнения: 0…100", "Поручение")
         if v != t["progress"]: touched = True
         t["progress"] = v
@@ -4281,7 +4159,7 @@ def h_directive_worklog(db, cur, u, p):
     if not text: raise RpcError("Сообщение о ходе работ не может быть пустым", "Поручение")
     prog = None
     if p.get("progress") is not None:
-        prog = int(p["progress"])
+        prog = api_int(p,"progress",lo=0,hi=100,label="Процент выполнения")
         if not 0 <= prog <= 100: raise RpcError("Процент выполнения: 0…100", "Поручение")
         t["progress"] = prog
     if t["status"] in ("Новая", "Запланирована", "Готова к выполнению"): apply_task_status(t, "В работе")
@@ -4709,8 +4587,7 @@ def directive_control_cycle(db, cur):
     by_level = {k: 0 for k, _ in DIR_ESC_LEVELS}
     delivered = escalated = due_today = tasks = 0
     users = db.users_public(cur)
-    for t in db.all_ent(cur, "task", order="code"):
-        if t.get("type") != "directive": continue
+    for t in db.directives(cur):
         tasks += 1
         due_today += _due_today_check(db, cur, t, cfg, active, today_s)
         iss = directive_issues(db, cur, t, cfg, active)
@@ -4748,8 +4625,10 @@ def h_directive_control(db, cur, u, p):
     view = f.get("view") or ("mine" if scope is not None else "issues")
     if view not in dict(DIR_CTL_VIEWS): raise RpcError("Неизвестное представление контроля: %s" % view, "Контроль поручений")
     rows, ind_all = [], {k: 0 for k, _ in DIR_INDICATORS}
-    for t in db.all_ent(cur, "task", order="code"):
-        if t.get("type") != "directive": continue
+    for t in db.directives(cur):
+        if not object_visible(db, cur, u, "task", t): continue
+        m = db.get_ent(cur, "meeting", t.get("meetingId")) if t.get("meetingId") else None
+        if m and not meeting_visible(db, cur, u, m): continue
         if scope is not None and t["id"] not in scope: continue
         r = directive_control_row(db, cur, t, cfg, active, users)
         if r["indicator"]: ind_all[r["indicator"]] += 1
@@ -4888,8 +4767,7 @@ def dir_my_ids(db, cur, u):
     """§18.1 «мои поручения»: поручения, где пользователь исполнитель, соисполнитель,
     проверяющий или контролирующее лицо."""
     out = set()
-    for t in db.all_ent(cur, "task"):
-        if t.get("type") != "directive": continue
+    for t in db.directives(cur):
         dr = dir_of(t)
         if u["id"] in [t.get("assignee"), dr.get("checker"), dr.get("controller")] + (dr.get("coassignees") or []):
             out.add(t["id"])
@@ -5145,7 +5023,8 @@ def directive_report_data(db, cur, u, kind, params=None):
         if f.get("from") and f.get("to"):
             check_date(f["from"], "дата начала периода"); check_date(f["to"], "дата окончания периода")
             if f["from"] > f["to"]: raise RpcError("Начало периода позже его окончания", "Отчётность")
-    tasks = [t for t in db.all_ent(cur, "task", order="code") if t.get("type") == "directive"]
+    tasks = [t for t in db.directives(cur) if object_visible(db, cur, u, "task", t)]
+    tasks = [t for t in tasks if not t.get("meetingId") or meeting_visible(db, cur, u, db.get_ent(cur, "meeting", t["meetingId"]) or {})]
     rows = [directive_row(db, cur, t) for t in tasks]
     tmap = {t["id"]: t for t in tasks}
     name = DIR_REPORT_NAMES[kind]
@@ -5376,6 +5255,7 @@ def h_report_save(db, cur, u, p):
 @reg("report.approve")
 def h_report_approve(db, cur, u, p):
     r = get_req(db, cur, "report", p["id"]); guard(db, cur, u, "reports", "approve", r)
+    if u["role"] not in ("admin", "head"): raise PermError("reports", "approve", u["role"])
     r["status"] = "Утверждён"
     db.save_ent(cur, "report", r)
     db.audit(cur, "AUDIT", "info", u["id"], "reports", "Отчёт утверждён", "Отчёт", r["id"], {"code": r["code"]})
@@ -5409,7 +5289,7 @@ def h_resource_update(db, cur, u, p):
     cur.execute("SELECT * FROM users WHERE id=%s", (p["userId"],))
     row = cur.fetchone()
     if not row: raise RpcError("Пользователь не найден")
-    cap = max(1, min(12, int(p.get("capacity", row["capacity"]))))
+    cap = api_int(p,"capacity",default=row["capacity"],lo=1,hi=12,label="Доступность, ч/день")
     absences = row["absences"]
     if p.get("clearAbsences"): absences = []
     elif p.get("absence"):
@@ -5432,29 +5312,26 @@ def h_user_create(db, cur, u, p):
     cur.execute("SELECT 1 FROM users WHERE login=%s", (p["login"].strip().lower(),))
     if cur.fetchone(): raise RpcError("Логин уже занят")
     colors = ["#2563eb", "#16a34a", "#ea580c", "#7c3aed", "#0891b2", "#c026d3", "#ca8a04"]
-    pol = sec_policy(db, cur)
-    temp = p.get("password") or gen_password(pol["tempLen"])
-    check_password(temp, pol, p["login"])
-    salt, h = pass_hash(temp)
+    password = p.get("password") or ("demo" if RUN_PROFILE == "demo" else "")
+    password_policy(password)
+    salt, h = pass_hash(password)
+    access_projects = validate_access_projects(db, cur, p.get("accessProjects") or [])
     id_ = uid("u")
-    ts = now_ms()
-    cur.execute("INSERT INTO users(id,login,name,role,position,department,capacity,color,pass_salt,pass_hash,"
-                "must_change,pass_changed,pass_history) VALUES(%s,%s,%s,%s,%s,%s,8,%s,%s,%s,TRUE,%s,%s)",
+    cur.execute("INSERT INTO users(id,login,name,role,position,department,capacity,color,pass_salt,pass_hash,access_projects) VALUES(%s,%s,%s,%s,%s,%s,8,%s,%s,%s,%s)",
                 (id_, p["login"].strip().lower(), p["name"].strip()[:100], p["role"], p.get("position", "Инженер")[:100],
                  (p.get("department") or "Инженерное подразделение")[:100],
-                 colors[secrets.randbelow(len(colors))], salt, h, ts,
-                 psycopg2.extras.Json([{"salt": salt, "hash": h, "ts": ts}])))
+                 colors[secrets.randbelow(len(colors))], salt, h, psycopg2.extras.Json(access_projects)))
     db.audit(cur, "SECURITY", "info", u["id"], "admin", "Создана учётная запись", "Пользователь", id_, {"login": p["login"], "role": p["role"]})
-    return {"id": id_, "temporary": temp if not p.get("password") else None, "mustChange": True}, msg(
-        "Пользователь создан", ("Временный пароль: %s · передайте защищённым способом; смена при первом входе обязательна" % temp)
-        if not p.get("password") else "Смена пароля при первом входе обязательна")
+    return True, msg("Пользователь создан", "Назначьте область доступа; пароль не выводится в журнал")
 
 @reg("admin.user.role")
 def h_user_role(db, cur, u, p):
     guard(db, cur, u, "admin", "edit")
     if p["id"] == u["id"]: raise RpcError("Нельзя менять роль собственной учётной записи")
     if p["role"] not in ROLES: raise RpcError("Неизвестная роль")
-    cur.execute("UPDATE users SET role=%s WHERE id=%s", (p["role"], p["id"]))
+    cur.execute("UPDATE users SET role=%s WHERE id=%s RETURNING id", (p["role"], p["id"]))
+    if not cur.fetchone(): raise RpcError("Пользователь не найден", "Пользователь", 404, "NOT_FOUND")
+    cur.execute("DELETE FROM sessions WHERE user_id=%s", (p["id"],))
     db.audit(cur, "SECURITY", "warning", u["id"], "admin", "Изменена роль пользователя", "Пользователь", p["id"], {"role": p["role"]})
     return True, msg("Роль изменена: " + ROLES[p["role"]])
 
@@ -5465,7 +5342,7 @@ def h_user_block(db, cur, u, p):
     cur.execute("UPDATE users SET blocked=NOT blocked WHERE id=%s RETURNING blocked, name", (p["id"],))
     r = cur.fetchone()
     if not r: raise RpcError("Пользователь не найден")
-    if r["blocked"]: session_close(cur, "user_id=%s", (p["id"],), "block")
+    if r["blocked"]: cur.execute("DELETE FROM sessions WHERE user_id=%s", (p["id"],))
     db.audit(cur, "SECURITY", "warning", u["id"], "admin",
              "Учётная запись заблокирована" if r["blocked"] else "Учётная запись разблокирована", "Пользователь", p["id"], {"user": r["name"]})
     return True, msg(r["name"] + ": " + ("заблокирована" if r["blocked"] else "разблокирована"))
@@ -5473,32 +5350,28 @@ def h_user_block(db, cur, u, p):
 @reg("admin.user.password")
 def h_user_password(db, cur, u, p):
     guard(db, cur, u, "admin", "edit")
-    req(p, "id")
-    cur.execute("SELECT login FROM users WHERE id=%s", (p["id"],))
-    row = cur.fetchone()
-    if not row: raise RpcError("Пользователь не найден", "Объект не найден", 404, "NOT_FOUND")
-    pol = sec_policy(db, cur)
-    pw = p.get("password") or gen_password(pol["tempLen"])
-    check_password(pw, pol, row["login"])
-    set_password(cur, p["id"], pw, pol, must_change=True)
-    session_close(cur, "user_id=%s", (p["id"],), "password")   # отзыв сессий при смене пароля (§5.3)
+    req(p, "id", "password")
+    password_policy(p["password"])
+    salt, h = pass_hash(p["password"])
+    cur.execute("UPDATE users SET pass_salt=%s, pass_hash=%s, failed=0, lock_until=0 WHERE id=%s RETURNING id", (salt, h, p["id"]))
+    if not cur.fetchone(): raise RpcError("Пользователь не найден", "Пользователь", 404, "NOT_FOUND")
+    cur.execute("DELETE FROM sessions WHERE user_id=%s", (p["id"],))
     db.audit(cur, "SECURITY", "warning", u["id"], "admin", "Сброшен пароль пользователя", "Пользователь", p["id"], {})
-    return {"temporary": pw if not p.get("password") else None, "mustChange": True}, msg(
-        "Пароль сброшен", ("Временный пароль: %s · передайте пользователю защищённым способом; смена при первом входе обязательна" % pw)
-        if not p.get("password") else "Сессии пользователя завершены; смена пароля при входе обязательна")
+    return True, msg("Пароль сброшен")
 
 @reg("auth.password")
 def h_auth_password(db, cur, u, p):
     req(p, "old", "new")
-    check_password(p["new"], sec_policy(db, cur), u["login"])
+    password_policy(p["new"])
+    if p["old"] == p["new"]: raise RpcError("Новый пароль должен отличаться от текущего")
     cur.execute("SELECT pass_salt, pass_hash FROM users WHERE id=%s", (u["id"],))
     r = cur.fetchone()
     if not pass_verify(p["old"], r["pass_salt"], r["pass_hash"]): raise RpcError("Текущий пароль указан неверно")
-    if p["old"] == p["new"]: raise RpcError("Новый пароль должен отличаться от текущего")
-    set_password(cur, u["id"], p["new"], sec_policy(db, cur), must_change=False)
-    session_close(cur, "user_id=%s AND token<>%s", (u["id"], getattr(db._tl, "token", "") or ""), "password")
+    salt, h = pass_hash(p["new"])
+    cur.execute("UPDATE users SET pass_salt=%s, pass_hash=%s WHERE id=%s", (salt, h, u["id"]))
+    cur.execute("DELETE FROM sessions WHERE user_id=%s", (u["id"],))
     db.audit(cur, "SECURITY", "info", u["id"], "admin", "Пользователь сменил пароль", "Пользователь", u["id"], {})
-    return True, msg("Пароль изменён")
+    return True, msg("Пароль изменён", "Все сессии завершены; войдите с новым паролем")
 
 @reg("admin.perm")
 def h_admin_perm(db, cur, u, p):
@@ -5574,7 +5447,9 @@ def h_dict_remove(db, cur, u, p):
     guard(db, cur, u, "admin", "edit")
     s = db.settings(cur)
     if p["dict"] not in s["dicts"]: raise RpcError("Неизвестный справочник")
-    v = s["dicts"][p["dict"]].pop(int(p["index"]))
+    idx = api_int(p,"index",lo=0,label="Индекс")
+    if idx >= len(s["dicts"][p["dict"]]): raise RpcError("Индекс вне справочника")
+    v = s["dicts"][p["dict"]].pop(idx)
     db.save_settings(cur, s)
     db.audit(cur, "AUDIT", "warning", u["id"], "admin", "Элемент справочника удалён", "Справочник", p["dict"], {"value": v})
     return True, msg("Элемент удалён", "Существующие записи сохраняют прежнее значение")
@@ -5583,10 +5458,10 @@ def h_dict_remove(db, cur, u, p):
 def h_admin_sys(db, cur, u, p):
     guard(db, cur, u, "admin", "edit")
     s = db.settings(cur)
-    s["wip"] = max(1, min(20, int(p.get("wip", s["wip"]))))
-    s["sessionMin"] = max(5, min(480, int(p.get("sessionMin", s["sessionMin"]))))
-    s["loadWarn"] = max(50, min(100, int(p.get("loadWarn", s["loadWarn"]))))
-    s["loadOver"] = max(80, min(200, int(p.get("loadOver", s["loadOver"]))))
+    s["wip"] = api_int(p,"wip",default=s["wip"],lo=1,hi=20,label="WIP-лимит")
+    s["sessionMin"] = api_int(p,"sessionMin",default=s["sessionMin"],lo=5,hi=480,label="Тайм-аут сессии, мин")
+    s["loadWarn"] = api_int(p,"loadWarn",default=s["loadWarn"],lo=50,hi=100,label="Порог предупреждения, %")
+    s["loadOver"] = api_int(p,"loadOver",default=s["loadOver"],lo=80,hi=200,label="Порог перегрузки, %")
     db.save_settings(cur, s)
     db.audit(cur, "AUDIT", "info", u["id"], "admin", "Системные параметры изменены", "Система", "", {"wip": s["wip"], "sessionMin": s["sessionMin"]})
     return True, msg("Параметры сохранены", "WIP-лимит и пороги загрузки применяются немедленно")
@@ -5600,6 +5475,50 @@ def h_admin_logs(db, cur, u, p):
     lines = log_tail(name, p.get("lines", 300)) if any(f["name"] == name for f in files) else []
     return {"files": files, "name": name, "lines": lines, "dir": LOG_DIR,
             "level": LOG_STATE["level"], "exists": any(f["name"] == name for f in files)}, None
+
+# ---------------- M15: каталог событий (этап 3, LOG-01) ----------------
+# Каталог категорий и типовых событий по модулям: используется журналом M15 для фильтров
+# и расшифровки, а также испытаниями полноты аудита (audit_test.py).
+EVENT_CATALOG = {
+    "AUDIT": {"name": "Изменения данных", "desc": "Создание, изменение и удаление записей; before/after в деталях",
+              "modules": ["portfolio", "tasks", "risks", "docs", "calcs", "time", "meetings", "calendar", "resources", "admin", "builder"]},
+    "BUSINESS": {"name": "Бизнес-операции", "desc": "Workflow статусов, совещания, поручения, экспорт, отчёты",
+                 "modules": ["portfolio", "tasks", "meetings", "docs", "reports", "time", "risks", "calcs"]},
+    "TECH": {"name": "Системные события", "desc": "Запуск, миграции, диагностика, ошибки сервера и интерфейса",
+             "modules": ["admin", "dash", "meetings"]},
+    "SECURITY": {"name": "Безопасность и доступ", "desc": "Вход, отказы прав, смена паролей и ролей, блокировки",
+                 "modules": ["admin", "dash", "portfolio", "tasks", "meetings", "docs", "reports"]},
+    "INTEGRATION": {"name": "Обмен и интеграция", "desc": "Экспорт документов, расчёты, клиентские события обмена",
+                    "modules": ["docs", "reports", "calcs", "dash", "portfolio", "tasks", "meetings"]},
+}
+EVENT_KINDS = [
+    ("AUDIT", "portfolio", "Создан проект / Проект изменён / Проект удалён"),
+    ("AUDIT", "tasks", "Задача изменена / Статус задачи изменён / Прогресс задачи изменён"),
+    ("AUDIT", "risks", "Оценка риска изменена / Мероприятие риска / Риск реализован"),
+    ("AUDIT", "time", "Трудозатраты изменены / Статус трудозатрат"),
+    ("AUDIT", "meetings", "Совещание изменено / Решение изменено / Карточка поручения изменена"),
+    ("BUSINESS", "meetings", "Создано совещание / Зафиксировано решение / Создано поручение / Протокол утверждён"),
+    ("BUSINESS", "docs", "Документ загружен / Загружена новая версия / Статус документа"),
+    ("BUSINESS", "reports", "Сформирован отчёт / Выгружен документ"),
+    ("SECURITY", "admin", "Вход в систему / Отказано в операции / Сброшен пароль / Изменена роль"),
+    ("TECH", "admin", "Миграции БД применены / Диагностика / Демо-данные восстановлены"),
+    ("INTEGRATION", "calcs", "Расчёт выполнен / Расчёт проверен"),
+]
+
+@reg("audit.catalog")
+def h_audit_catalog(db, cur, u, p):
+    """Каталог событий M15: категории, уровни, модули и типовые события с фактическими счётчиками."""
+    guard(db, cur, u, "journal", "view")
+    cur.execute("SELECT cat, module, COUNT(*) AS n FROM events GROUP BY cat, module")
+    counts = {}
+    for r in cur.fetchall():
+        counts.setdefault(r["cat"], {})[r["module"]] = r["n"]
+    cur.execute("SELECT COUNT(*) AS n FROM events")
+    total = cur.fetchone()["n"]
+    return {"categories": EVENT_CATALOG, "levels": ["info", "warning", "error"],
+            "modules": MODULES, "kinds": [{"cat": c, "module": m, "actions": a} for c, m, a in EVENT_KINDS],
+            "counts": counts, "total": total,
+            "retention": "Журнал в БД — последние 800 событий в состоянии клиента; файловые журналы — ротация 10 МБ × 5"}, None
 
 @reg("admin.diag")
 def h_admin_diag(db, cur, u, p):
@@ -5618,8 +5537,10 @@ def h_admin_diag(db, cur, u, p):
 
 @reg("admin.reset")
 def h_admin_reset(db, cur, u, p):
+    if RUN_PROFILE != "demo": raise RpcError("Сброс к демо-набору запрещён в рабочем профиле", "Безопасность", 403, "DEMO_ONLY")
     guard(db, cur, u, "admin", "delete")
-    cur.execute("SELECT token, user_id, created, ip, agent FROM sessions WHERE status='active'")
+    db.invalidate_state_cache()
+    cur.execute("SELECT token, user_id, created FROM sessions")
     keep_sessions = cur.fetchall()
     for tbl in ("notifications","reminders","meeting_tasks","doc_versions","docs","calcs","time_entries","tasks","risks","meetings","projects","cal_events","reports","events","settings","templates","users"):
         cur.execute("DELETE FROM " + tbl)
@@ -5631,8 +5552,8 @@ def h_admin_reset(db, cur, u, p):
     for s in keep_sessions:
         cur.execute("SELECT 1 FROM users WHERE id=%s AND NOT blocked", (s["user_id"],))
         if cur.fetchone():
-            cur.execute("INSERT INTO sessions(token,user_id,created,last_seen,ip,agent) VALUES(%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING",
-                        (s["token"], s["user_id"], s["created"], now_ms(), s["ip"], s["agent"]))
+            cur.execute("INSERT INTO sessions(token,user_id,created,last_seen) VALUES(%s,%s,%s,%s) ON CONFLICT DO NOTHING",
+                        (s["token"], s["user_id"], s["created"], now_ms()))
     cur.execute("SELECT 1 FROM users WHERE id=%s", (u["id"],))
     if not cur.fetchone(): raise RpcError("Демо-данные восстановлены; войдите заново", "Сессия сброшена", 401, "RESEED")
     db.audit(cur, "TECH", "warning", u["id"], "admin", "Демо-данные восстановлены из эталонного набора", "БД", "", {})
@@ -5722,6 +5643,9 @@ def _export_meta(db, cur, u, extra=None):
          ("Дата формирования", datetime.datetime.now().strftime("%d.%m.%Y %H:%M"))]
     return m + list(extra or [])
 
+def scoped_ent(db, cur, user, kind, order="code"):
+    return [o for o in db.all_ent(cur, kind, order) if object_visible(db, cur, user, kind, o)]
+
 def build_export(db, cur, u, kind, id_="", params=None):
     """Строит документ в единой модели docgen.Document. Право export проверяется здесь же."""
     params = params or {}
@@ -5732,7 +5656,7 @@ def build_export(db, cur, u, kind, id_="", params=None):
     D = docgen.Document
 
     if kind == "portfolio":
-        projects = db.all_ent(cur, "project")
+        projects = scoped_ent(db, cur, u, "project")
         d = D("Портфель проектов инженерного подразделения", subtitle="Реестр проектов с показателями хода выполнения",
               meta=_export_meta(db, cur, u, [("Проектов", len(projects))]))
         d.toc = True
@@ -5765,10 +5689,10 @@ def build_export(db, cur, u, kind, id_="", params=None):
         p = db.get_ent(cur, "project", id_)
         if not p: raise RpcError("Проект не найден", "Экспорт", 404, "NOT_FOUND")
         guard(db, cur, u, "portfolio", "export", p)
-        tasks = [t for t in db.all_ent(cur, "task") if t["projectId"] == id_]
-        risks = [r for r in db.all_ent(cur, "risk") if r["projectId"] == id_]
-        docs_ = [x for x in db.all_ent(cur, "doc") if x["projectId"] == id_]
-        calcs = [c for c in db.all_ent(cur, "calc") if c["projectId"] == id_]
+        tasks = [t for t in scoped_ent(db, cur, u, "task") if t["projectId"] == id_]
+        risks = [r for r in scoped_ent(db, cur, u, "risk") if r["projectId"] == id_]
+        docs_ = [x for x in scoped_ent(db, cur, u, "doc") if x["projectId"] == id_]
+        calcs = [c for c in scoped_ent(db, cur, u, "calc") if c["projectId"] == id_]
         d = D("Паспорт проекта %s" % p["code"], subtitle=p["name"],
               meta=_export_meta(db, cur, u, [("Код проекта", p["code"]), ("Категория", p["cat"]), ("Статус", p["status"])]))
         d.toc = True
@@ -5809,7 +5733,7 @@ def build_export(db, cur, u, kind, id_="", params=None):
         return d, "passport_%s" % p["code"]
 
     if kind == "tasks":
-        tasks = db.all_ent(cur, "task")
+        tasks = scoped_ent(db, cur, u, "task")
         if params.get("projectId"): tasks = [t for t in tasks if t["projectId"] == params["projectId"]]
         if params.get("status"): tasks = [t for t in tasks if t["status"] == params["status"]]
         if params.get("assignee"): tasks = [t for t in tasks if t["assignee"] == params["assignee"]]
@@ -5839,12 +5763,12 @@ def build_export(db, cur, u, kind, id_="", params=None):
 
     if kind == "gantt":
         pid = params.get("projectId") or id_
-        projects = db.all_ent(cur, "project")
+        projects = scoped_ent(db, cur, u, "project")
         if pid: projects = [p for p in projects if p["id"] == pid]
         d = D("Календарный график работ", subtitle="Диаграмма Ганта · план и факт",
               meta=_export_meta(db, cur, u, [("Проектов", len(projects))]))
         for p in projects:
-            tasks = sorted([t for t in db.all_ent(cur, "task") if t["projectId"] == p["id"]], key=lambda t: t["start"])
+            tasks = sorted([t for t in scoped_ent(db, cur, u, "task") if t["projectId"] == p["id"]], key=lambda t: t["start"])
             if not tasks: continue
             d.h1("%s · %s" % (p["code"], p["name"]))
             d.kv([("Сроки проекта", "%s — %s" % (_fd(p["start"]), _fd(p["end"]))),
@@ -5863,17 +5787,20 @@ def build_export(db, cur, u, kind, id_="", params=None):
         return d, "kalendarnyy_grafik"
 
     if kind == "resources":
+        # Персональные absence-данные доступны только своим обладателям и управляющим ресурсами.
         users = [x for x in db.users_public(cur) if x["role"] in ("exec", "pm", "head")]
+        if u["role"] not in ("admin", "head"):
+            users = [x for x in users if x["id"] == u["id"] or any(x["id"] in (p.get("team") or []) for p in scoped_ent(db, cur, u, "project"))]
+        visible_tasks = scoped_ent(db, cur, u, "task")
+        visible_time = scoped_ent(db, cur, u, "time", "id")
         d = D("Загрузка ресурсов подразделения", subtitle="Плановая загрузка и фактические трудозатраты",
               meta=_export_meta(db, cur, u, [("Сотрудников", len(users))]))
         rows = []
         for x in users:
-            cur.execute("SELECT COALESCE(SUM(plan_hours),0) AS p FROM tasks WHERE assignee=%s AND status NOT IN ('Завершена','Отменена')", (x["id"],))
-            plan = int(cur.fetchone()["p"])
-            cur.execute("SELECT COALESCE(SUM(hours),0) AS h FROM time_entries WHERE user_id=%s", (x["id"],))
-            fact = round(float(cur.fetchone()["h"]), 1)
-            cur.execute("SELECT COUNT(*) AS n FROM tasks WHERE assignee=%s AND status NOT IN ('Завершена','Отменена')", (x["id"],))
-            n = cur.fetchone()["n"]
+            active = [t for t in visible_tasks if t["assignee"] == x["id"] and t["status"] not in ("Завершена","Отменена")]
+            plan = sum(t["planHours"] for t in active)
+            fact = round(sum(e["hours"] for e in visible_time if e["userId"] == x["id"]), 1)
+            n = len(active)
             rows.append([x["name"], x["position"], ROLES.get(x["role"], x["role"]), x["capacity"], n, plan, fact])
         d.h1("1. Ресурсный лист")
         d.table(["Сотрудник", "Должность", "Роль", "Норма, ч/дн", "Активных задач", "План, чел·ч", "Факт, чел·ч"], rows,
@@ -5883,7 +5810,7 @@ def build_export(db, cur, u, kind, id_="", params=None):
         return d, "zagruzka_resursov"
 
     if kind == "time":
-        entries = db.all_ent(cur, "time", order="id")
+        entries = scoped_ent(db, cur, u, "time", "id")
         if params.get("from"): entries = [e for e in entries if e["date"] >= params["from"]]
         if params.get("to"): entries = [e for e in entries if e["date"] <= params["to"]]
         if params.get("userId"): entries = [e for e in entries if e["userId"] == params["userId"]]
@@ -5912,7 +5839,7 @@ def build_export(db, cur, u, kind, id_="", params=None):
         return d, "tabel_trudozatrat"
 
     if kind == "risks":
-        risks = db.all_ent(cur, "risk")
+        risks = scoped_ent(db, cur, u, "risk")
         if params.get("projectId"): risks = [r for r in risks if r["projectId"] == params["projectId"]]
         d = D("Реестр рисков", subtitle="Инженерные и организационные риски подразделения",
               meta=_export_meta(db, cur, u, [("Рисков", len(risks))]))
@@ -5946,6 +5873,8 @@ def build_export(db, cur, u, kind, id_="", params=None):
 
     if kind == "calc":
         c = db.get_ent(cur, "calc", id_)
+        if not c: raise RpcError("Расчёт не найден", "Экспорт", 404, "NOT_FOUND")
+        guard(db, cur, u, "calcs", "export", c)
         if not c: raise RpcError("Расчёт не найден", "Экспорт", 404, "NOT_FOUND")
         model = CALC_MODELS.get(c["model"], {})
         labels = {k: n for k, n, lo, hi in model.get("inputs", [])}
@@ -5988,7 +5917,7 @@ def build_export(db, cur, u, kind, id_="", params=None):
     if kind == "meeting":
         m = db.get_ent(cur, "meeting", id_)
         if not m: raise RpcError("Совещание не найдено", "Экспорт", 404, "NOT_FOUND")
-        guard(db, cur, u, "meetings", "export", m)
+        guard(db, cur, u, "meetings", "export", m); mguard(db, cur, u, "reports", m)
         d = meeting_protocol_doc(db, cur, u, m)
         return d, "protokol_%s" % m["code"]
 
@@ -6092,6 +6021,7 @@ def build_export(db, cur, u, kind, id_="", params=None):
     if kind == "report":
         r = db.get_ent(cur, "report", id_)
         if not r: raise RpcError("Отчёт не найден", "Экспорт", 404, "NOT_FOUND")
+        guard(db, cur, u, "reports", "export", r)
         d = D(r["title"], subtitle="Отчёт %s · снимок данных от %s" %
               (r["code"], datetime.datetime.fromtimestamp(r["ts"] / 1000).strftime("%d.%m.%Y %H:%M")),
               meta=_export_meta(db, cur, u, [("Вид отчёта", r["type"]), ("Код отчёта", r["code"]),
@@ -6499,10 +6429,12 @@ def _protocol_register(db, cur, u, m, fmts, note):
     r = cur.fetchone()
     if r:
         doc = db.get_ent(cur, "doc", r["id"])
+        if not doc.get("meetingId"):
+            doc["meetingId"] = m["id"]; db.save_ent(cur, "doc", doc)
     else:
         n = next_seq(db, cur, "doc")
         doc = dict(id=uid("d"), code="ДОК-%03d" % n, title="Протокол совещания %s" % m["code"], type="Протокол",
-                   projectId=None, taskId=None, riskId=None, status="Проект", author=u["id"], versions=[])
+                   projectId=None, taskId=None, riskId=None, meetingId=m["id"], status="Проект", author=u["id"], versions=[])
         db.save_ent(cur, "doc", doc)
     v = max([x["v"] for x in (doc.get("versions") or [])] or [0]) + 1
     for fmt in fmts:
@@ -6883,6 +6815,7 @@ def _tpl_seed_cur(db, cur):
         added += 1
     if added:
         db.bump(cur)
+        db.invalidate_state_cache()
         LOG.info("Библиотека шаблонов протокола: создано базовых шаблонов — %d", added)
     return added
 
@@ -7455,6 +7388,7 @@ def h_protocol_attach(db, cur, u, p):
     att = {"id": uid("pa"), "addedAt": now_ms(), "addedBy": u["id"], "note": str(p.get("note") or "")[:500]}
     if p.get("docId"):
         doc = get_req(db, cur, "doc", p["docId"])
+        guard(db, cur, u, "docs", "view", doc)
         vs = doc.get("versions") or []
         v = p.get("docV") or (max(x["v"] for x in vs) if vs else 1)
         if vs and not any(x["v"] == v for x in vs):
@@ -7792,9 +7726,9 @@ def store_material_file(db, user, mid, mat_id, v, name, body):
                 if int(v) != x.get("v", 1): raise RpcError("Версия материала не найдена: %s" % v, "Материалы", 404, "NOT_FOUND")
                 if len(body) > MAX_FILE: raise RpcError("Файл больше 25 МБ", "Файл", 413, "FILE_TOO_BIG")
                 if not body: raise RpcError("Пустой файл не загружается")
-                with open(file_path(x["id"], x["v"]), "wb") as f: f.write(body)
+                sha = hashlib.sha256(body).hexdigest()
                 x["fileName"] = (name or x["fileName"] or "material.bin")[:200]
-                x["size"] = len(body); x["stored"] = True; x["status"] = "Актуален"
+                x["size"] = len(body); x["stored"] = True; x["status"] = "Актуален"; x["sha256"] = sha
                 if not x.get("name"): x["name"] = x["fileName"]
                 _mat_hist(x, user["id"], "upload", note="Файл %s (%d Б)" % (x["fileName"], len(body)))
                 db.save_ent(cur, "meeting", m)
@@ -7802,9 +7736,8 @@ def store_material_file(db, user, mid, mat_id, v, name, body):
                          "Совещание", m["id"], {"code": m["code"], "materialId": x["id"], "name": x["fileName"],
                                                 "size": len(body), "v": x["v"],
                                                 "event": "MEETING_MATERIAL_FILE_UPLOADED"})
-                state = db.state(cur, user["id"], user)
-                conn.commit()
-                return state
+                atomic_publish_file(file_path(x["id"], x["v"]), body, conn.commit)
+                return db.state_json(cur, user)
         except Exception:
             conn.rollback(); raise
         finally:
@@ -7819,9 +7752,14 @@ def read_material_file(db, cur, user, mid, mat_id, v):
     if x["kind"] != "file": raise RpcError("У материала нет загруженного файла")
     if int(v) != x.get("v", 1): raise RpcError("Версия материала не найдена: %s" % v, "Материалы", 404, "NOT_FOUND")
     pth = file_path(x["id"], x["v"])
-    if not x.get("stored") or not os.path.isfile(pth):
+    if not x.get("stored"):
         raise RpcError("Файл материала не загружен на сервер", "Материалы", 404, "NOT_FOUND")
+    if not os.path.isfile(pth):
+        raise RpcError("Файл материала отсутствует в хранилище", "Материалы", 404, "FILE_MISSING")
     with open(pth, "rb") as f: data = f.read()
+    sha = x.get("sha256") or ""
+    if sha and hashlib.sha256(data).hexdigest() != sha:
+        raise RpcError("Файл материала повреждён: контрольная сумма не совпадает", "Материалы", 409, "FILE_CORRUPT")
     return data, x.get("fileName") or "material.bin"
 
 
@@ -8423,7 +8361,7 @@ def _dec_fields(db, cur, u, m, d, p):
             a = next((x for x in items if x.get("id") == p["itemId"]), None)
             if not a: raise RpcError("Вопрос повестки не найден: %s" % p["itemId"], "Повестка", 404, "NOT_FOUND")
         elif p.get("agendaN") is not None:
-            a = next((x for x in items if x.get("n") == int(p["agendaN"])), None)
+            a = next((x for x in items if x.get("n") == api_int(p,"agendaN",lo=1,label="Номер вопроса")), None)
             if not a: raise RpcError("Пункт повестки не найден: %s" % p["agendaN"])
         vals["agendaN"] = a["n"] if a else None
         vals["itemId"] = (a.get("id") or "") if a else ""
@@ -8477,6 +8415,7 @@ def h_meeting_decisions_list(db, cur, u, p):
             raise RpcError("Неизвестный %s: %s. Допустимые: %s" % (label, f[k], ", ".join(vals)))
     rows = []
     for m in db.all_ent(cur, "meeting", order="code"):
+        if not meeting_visible(db, cur, u, m): continue
         for d in dec_norm(m):
             rows.append(dec_row(db, cur, m, d))
     total_all = len(rows)
@@ -8604,7 +8543,8 @@ def h_meeting_decisions_link(db, cur, u, p):
     field, limit, label = DEC_LINK_KINDS[kind]
     tid = p.get("targetId") or p.get("target")
     if not tid: raise RpcError("Не указан объект связи (targetId)")
-    get_req(db, cur, kind, tid)
+    target = get_req(db, cur, kind, tid)
+    guard(db, cur, u, {"project":"portfolio", "task":"tasks", "risk":"risks"}[kind], "view", target)
     if tid in d[field]: raise RpcError("Этот %s уже связан с решением" % label)
     if len(d[field]) >= limit: raise RpcError("Связанных объектов вида «%s» — не более %d" % (label, limit))
     d[field].append(tid)
@@ -8835,7 +8775,7 @@ def reminders_set(db, cur, owner_type, obj, user_ids, offsets, by_user):
     """Замена набора напоминаний события (ТЗ M12 §8.2: несколько напоминаний на событие)."""
     base = event_dt(obj.get("date"), obj.get("time"))
     if base is None: raise RpcError("У события не задана дата")
-    offs = sorted({int(o) for o in offsets if int(o) in [x[0] for x in REMINDER_OFFSETS] or 0 <= int(o) <= 60 * 24 * 60})
+    offs = sorted({api_int({"o": o},"o",lo=0,hi=60*24*60,label="Смещение напоминания, мин") for o in api_list({"offsets": offsets},"offsets",maxlen=100,label="Напоминания")})
     cur.execute("DELETE FROM reminders WHERE owner_type=%s AND owner_id=%s", (owner_type, obj["id"]))
     made = 0
     for uid_ in dict.fromkeys([x for x in user_ids if x]):
@@ -8866,7 +8806,7 @@ def notif_list(db, cur, user_id, limit=100, unread_only=False):
 
 @reg("notif.list")
 def h_notif_list(db, cur, u, p):
-    items, unread = notif_list(db, cur, u["id"], p.get("limit", 100), bool(p.get("unread")))
+    items, unread = notif_list(db, cur, u["id"], api_int(p,"limit",default=100,lo=1,hi=1000,label="Лимит"), bool(p.get("unread")))
     return {"items": items, "unread": unread, "prefs": notif_prefs(db, cur, u["id"]),
             "types": [{"key": k, "name": v[0], "module": v[1]} for k, v in NOTIF_TYPES.items()]}, None
 
@@ -8913,7 +8853,9 @@ def h_reminder_set(db, cur, u, p):
 def h_reminder_list(db, cur, u, p):
     ot = p.get("ownerType", "meeting")
     if ot not in ("meeting", "calEvent"): raise RpcError("Неизвестный тип события")
-    get_req(db, cur, "meeting" if ot == "meeting" else "calEvent", p.get("ownerId"))
+    obj = get_req(db, cur, "meeting" if ot == "meeting" else "calEvent", p.get("ownerId"))
+    guard(db, cur, u, "meetings" if ot == "meeting" else "calendar", "view", obj)
+    if ot == "meeting": mguard(db, cur, u, "view", obj)
     return reminders_of(db, cur, ot, p["ownerId"]), None
 
 @reg("reminder.remove")
@@ -9028,6 +8970,7 @@ def notification_cycle(db):
             with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
                 delivered = notification_cycle_cur(db, cur)
                 if delivered: db.bump(cur)
+                db.invalidate_state_cache()
                 conn.commit()
         except Exception as e:
             conn.rollback()
@@ -9043,72 +8986,174 @@ def notification_cycle(db):
     if delivered: LOG.info("Планировщик уведомлений: доставлено %d", delivered)
     return delivered
 
+def trim_memory():
+    """Возврат свободных страниц ОС (glibc). Сборка снимков на целевом объёме §9.1
+    выделяет мегабайтные буферы; без возврата арены allocator'а удерживают пик RSS
+    и в стеснённом по памяти контуре процесс становится целью OOM-killer."""
+    try:
+        import ctypes
+        libc = ctypes.CDLL("libc.so.6")
+        if hasattr(libc, "malloc_trim"): libc.malloc_trim(0)
+    except Exception:
+        pass
+
 def notification_worker(db, period=30):
     """Фоновый планировщик уведомлений (автономно, без внешних служб)."""
     LOG.info("Планировщик уведомлений запущен (интервал %d с)", period)
     while True:
         try: notification_cycle(db)
         except Exception as e: LOG.error("Планировщик: необработанная ошибка: %s", e)
+        trim_memory()
         time.sleep(period)
 
 # ---------------- Диспетчер RPC ----------------
-def dispatch(db, user, action, payload, token=None):
+# Этап 3 (BUG-009): чтения не берут глобальную блокировку записи и не увеличивают ревизию.
+# Список явный: обработчик считается чтением, только если он не меняет данные и не пишет аудит.
+READ_ACTIONS = {
+    "gantt.impact", "meeting.rights.get", "meeting.series.list", "directive.list", "directive.card",
+    "directive.control", "directive.escalation.get", "directive.reportKinds", "admin.meetperm.get",
+    "admin.logs", "template.list", "template.get", "template.preview", "meeting.protocol.draft.get",
+    "meeting.protocol.preview", "meeting.materials.list", "meeting.run.state", "meeting.decisions.list",
+    "meeting.decisions.get", "meeting.decisions.check", "notif.list", "reminder.list", "audit.catalog",
+}
+# Префикс операции → сущность для оптимистичной блокировки (expectedRevision).
+REV_KIND = {"project": "project", "task": "task", "risk": "risk", "time": "time", "meeting": "meeting",
+            "doc": "doc", "calc": "calc", "template": "template", "calendar": "calEvent", "report": "report",
+            "directive": "task", "kanban": "task", "gantt": "task"}
+
+SECRET_KEY_RE = re.compile(r"(password|passwd|pass_hash|pass_salt|token|secret|dsn|cookie|authorization)", re.I)
+def mask_secrets(v):
+    """Маскирование секретов в полезной нагрузке аудита (ТТ-2 §15: журналы без секретов)."""
+    if isinstance(v, dict):
+        return {k: ("***" if SECRET_KEY_RE.search(str(k)) else mask_secrets(x)) for k, x in v.items()}
+    if isinstance(v, list): return [mask_secrets(x) for x in v]
+    if isinstance(v, str): return re.sub(r"(password=)\S+", r"\1***", v)
+    return v
+
+def _state_snapshot(db, user):
+    conn = db.get()
+    try:
+        with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+            st = db.state_json(cur, user)
+        conn.commit()
+        return st
+    finally:
+        db.put(conn)
+
+def _audit_short(db, cat, level, user_id, module, action, obj="", obj_id="", details=None):
+    """Короткая запись аудита отдельным соединением (отказы/ошибки на пути чтения)."""
+    with db.wlock:
+        conn = db.get()
+        try:
+            with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+                db.audit(cur, cat, level, user_id, module, action, obj, obj_id, details)
+                conn.commit()
+        finally:
+            db.put(conn)
+
+def check_revision(db, cur, action, payload):
+    """Оптимистичная блокировка: если клиент прислал expectedRevision и запись уже изменена
+    другим пользователем — отказ 409 CONFLICT до применения изменений (этап 3)."""
+    exp = payload.get("expectedRevision")
+    if exp is None: return
+    kind = REV_KIND.get(action.split(".")[0])
+    id_ = payload.get("id")
+    if not kind or not id_: return
+    exp = api_int(payload, "expectedRevision", lo=1, label="Ожидаемая ревизия")
+    obj = db.get_ent(cur, kind, id_)
+    if obj is None: return
+    cur_rev = obj.get("revision") or 1
+    if cur_rev != exp:
+        raise RpcError("Запись уже изменена другим пользователем (ревизия %d вместо %d). Данные обновлены — повторите действие."
+                       % (cur_rev, exp), "409 · Конфликт версий", 409, "CONFLICT")
+
+def dispatch(db, user, action, payload):
+    payload = validate_rpc_payload(action, payload)
     h = HANDLERS.get(action)
     if not h:
         LOG.warning("RPC %s: неизвестная операция (пользователь %s)", action, user.get("login"))
         raise RpcError("Неизвестная операция: %s" % action, "Неизвестная операция", 404, "UNKNOWN_ACTION")
     t0 = time.time()
-    with db.wlock:
+    if action in READ_ACTIONS:
         conn = db.get()
         try:
             with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+                cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
                 try:
-                    db._tl.token = token
-                    db._tl.denials = []
-                    # ТТ-2 M14 §5.2: смена пароля при первом входе обязательна
-                    if user.get("must_change") and action not in ("auth.password", "client.log", "notif.list",
-                                                                  "auth.logout"):
-                        raise RpcError("Требуется смена пароля: администратор выдал временный пароль. "
-                                       "Задайте собственный пароль по политике безопасности (ТТ-2 M14 §5.2).",
-                                       title="403 · Требуется смена пароля", status=403, code="PASSWORD_CHANGE_REQUIRED")
-                    result, m = h(db, cur, user, payload or {})
-                    db._tl.denials = []
-                    db.bump(cur)
+                    result, m = h(db, cur, user, payload)
                     conn.commit()
-                    state = db.state(cur, user["id"], user)
-                    LOG.info("RPC %s · %s · OK · %.0f мс", action, user.get("login"), (time.time() - t0) * 1000)
-                    return {"ok": True, "result": result, "msg": m, "state": state}
+                    LOG.info("RPC %s · %s · OK (чтение) · %.0f мс", action, user.get("login"), (time.time() - t0) * 1000)
+                    # Чтение не меняет данные: полный снимок (~5 МБ на целевом объёме §9.1)
+                    # не передаётся — клиент обновляет состояние поллингом /api/state?rev.
+                    return {"ok": True, "result": result, "msg": m}
                 except PermError as e:
                     conn.rollback()
                     LOG.warning("RPC %s · %s · ОТКАЗ ПРАВ (%s/%s)", action, user.get("login"), e.mod, e.op)
-                    db.audit(cur, "SECURITY", "warning", user["id"], e.mod, "Отказано в операции (недостаточно прав)",
-                             "Операция", action, {"op": e.op, "role": user["role"], "action": action})
-                    conn.commit()
-                    state = db.state(cur, user["id"], user)
-                    return {"ok": False, "error": {"code": e.code, "title": e.title, "message": str(e)}, "state": state, "status": 403}
+                    _audit_short(db, "SECURITY", "warning", user["id"], e.mod, "Отказано в операции (недостаточно прав)",
+                                 "Операция", action, {"op": e.op, "role": user["role"], "action": action})
+                    return {"ok": False, "error": {"code": e.code, "title": e.title, "message": str(e)},
+                            "state": _state_snapshot(db, user), "status": 403}
                 except RpcError as e:
                     conn.rollback()
                     LOG.warning("RPC %s · %s · ошибка %s: %s", action, user.get("login"), e.code, e)
-                    if db.flush_denials(cur): conn.commit()   # отказы безопасности фиксируются и при откате
-                    state = db.state(cur, user["id"], user)
-                    return {"ok": False, "error": {"code": e.code, "title": e.title, "message": str(e)}, "state": state, "status": e.status}
+                    return {"ok": False, "error": {"code": e.code, "title": e.title, "message": str(e)},
+                            "state": _state_snapshot(db, user), "status": e.status}
                 except Exception as e:
                     conn.rollback()
                     LOG.error("RPC %s · %s · ВНУТРЕННЯЯ ОШИБКА: %s\n%s", action, user.get("login"), e, traceback.format_exc())
-                    db.flush_denials(cur)
-                    db.audit(cur, "TECH", "error", user["id"], "dash", "Ошибка операции %s: %s" % (action, e), "Операция", action, {})
-                    conn.commit()
-                    state = db.state(cur, user["id"], user)
-                    return {"ok": False, "error": {"code": "INTERNAL", "title": "Внутренняя ошибка", "message": str(e)}, "state": state, "status": 500}
+                    _audit_short(db, "TECH", "error", user["id"], "dash", "Ошибка операции %s: %s" % (action, e), "Операция", action, {})
+                    return {"ok": False, "error": {"code": "INTERNAL", "title": "Внутренняя ошибка",
+                            "message": "Внутренняя ошибка сервера. Обратитесь к администратору."},
+                            "state": _state_snapshot(db, user), "status": 500}
         finally:
             db.put(conn)
+    # Запись: под глобальной блокировкой выполняется только сама мутация и фиксация транзакции.
+    # Сборка снимка состояния (на целевом объёме §9.1 — ~5 МБ) вынесена из-под блокировки:
+    # иначе сериализация ответа выстраивала всех пишущих пользователей в одну очередь.
+    conn = db.get()
+    try:
+        with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+            try:
+                with db.wlock:
+                    check_revision(db, cur, action, payload)
+                    result, m = h(db, cur, user, payload or {})
+                    db.bump(cur)
+                    conn.commit()
+                LOG.info("RPC %s · %s · OK · %.0f мс", action, user.get("login"), (time.time() - t0) * 1000)
+                return {"ok": True, "result": result, "msg": m, "state": db.state_json(cur, user)}
+            except PermError as e:
+                LOG.warning("RPC %s · %s · ОТКАЗ ПРАВ (%s/%s)", action, user.get("login"), e.mod, e.op)
+                with db.wlock:
+                    conn.rollback()
+                    db.audit(cur, "SECURITY", "warning", user["id"], e.mod, "Отказано в операции (недостаточно прав)",
+                             "Операция", action, {"op": e.op, "role": user["role"], "action": action})
+                    conn.commit()
+                return {"ok": False, "error": {"code": e.code, "title": e.title, "message": str(e)},
+                        "state": db.state_json(cur, user), "status": 403}
+            except RpcError as e:
+                LOG.warning("RPC %s · %s · ошибка %s: %s", action, user.get("login"), e.code, e)
+                with db.wlock:
+                    conn.rollback()
+                return {"ok": False, "error": {"code": e.code, "title": e.title, "message": str(e)},
+                        "state": db.state_json(cur, user), "status": e.status}
+            except Exception as e:
+                LOG.error("RPC %s · %s · ВНУТРЕННЯЯ ОШИБКА: %s\n%s", action, user.get("login"), e, traceback.format_exc())
+                with db.wlock:
+                    conn.rollback()
+                    db.audit(cur, "TECH", "error", user["id"], "dash", "Ошибка операции %s: %s" % (action, e), "Операция", action, {})
+                    conn.commit()
+                return {"ok": False, "error": {"code": "INTERNAL", "title": "Внутренняя ошибка",
+                        "message": "Внутренняя ошибка сервера. Обратитесь к администратору."},
+                        "state": db.state_json(cur, user), "status": 500}
+    finally:
+        db.put(conn)
 
 # ---------------- Сессии и аутентификация ----------------
 DATA_DIR = os.path.join(BASE_DIR, "data")
 FILES_DIR = os.path.join(DATA_DIR, "files")
 COOKIE = "supip_sid"
 TLS_ON = False
-CONFIG_RUNTIME = {}   # действующая конфигурация сервера (для аудита безопасности)
+RUN_PROFILE = "production"
 
 # ---------------- Файловые журналы (ТЗ §15: контроль, разбор ошибок и противоречий) ----------------
 # Журнал не зависит от БД: он пишется и тогда, когда PostgreSQL недоступен, — поэтому причины
@@ -9230,51 +9275,20 @@ def session_user(db, token):
     conn = db.get()
     try:
         with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
-            cur.execute("SELECT s.user_id, s.last_seen, u.* FROM sessions s JOIN users u ON u.id=s.user_id "
-                        "WHERE s.token=%s AND s.status='active'", (token,))
+            cur.execute("SELECT s.user_id, s.last_seen, u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=%s", (token,))
             r = cur.fetchone()
             if not r: conn.commit(); return None
             idle_min = (db.settings(cur) or {}).get("sessionMin", 60)
             if now_ms() - r["last_seen"] > idle_min * 60_000 or r["blocked"]:
-                session_close(cur, "token=%s", (token,), "block" if r["blocked"] else "idle"); conn.commit(); return None
+                cur.execute("DELETE FROM sessions WHERE token=%s", (token,)); conn.commit(); return None
             cur.execute("UPDATE sessions SET last_seen=%s WHERE token=%s", (now_ms(), token)); conn.commit()
-            # must_change и department обязательны: блокировка до смены пароля (§5.2) и область доступа (§7)
-            return {k: r[k] for k in ("id","login","name","role","position","department","capacity","color",
-                                      "blocked","absences","must_change")}
+            return {k: r[k] for k in ("id","login","name","role","position","capacity","color","blocked","absences")}
     finally:
         db.put(conn)
 
-SESSION_REASONS = {"logout": "Выход пользователя", "idle": "Неактивность (тайм-аут сессии)",
-                   "limit": "Превышен лимит одновременных сессий", "password": "Смена пароля",
-                   "block": "Блокировка учётной записи", "admin": "Завершена администратором",
-                   "reset": "Восстановление демо-набора", "restore": "Восстановление из копии"}
-
-def session_close(cur, where, params=(), reason="logout"):
-    """Завершение сессий с фиксацией времени и причины (ТТ-2 M14 §5.3).
-
-    Записи не удаляются: журнал сессий хранит ID, пользователя, время входа, последнюю
-    активность, IP, тип браузера, статус, время и причину завершения."""
-    cur.execute("UPDATE sessions SET status='closed', closed_at=%s, close_reason=%s "
-                "WHERE status='active' AND (" + where + ")",
-                (now_ms(), SESSION_REASONS.get(reason, reason)) + tuple(params))
-    return cur.rowcount
-
-def session_trim(cur, keep=500):
-    """Ограничение журнала завершённых сессий (автономная эксплуатация без роста БД)."""
-    cur.execute("DELETE FROM sessions WHERE status='closed' AND token NOT IN "
-                "(SELECT token FROM sessions WHERE status='closed' ORDER BY closed_at DESC LIMIT %s)", (keep,))
-
-def browser_of(agent):
-    """Тип браузера по заголовку User-Agent (ТТ-2 M14 §5.3), без внешних служб."""
-    a = agent or ""
-    for key, name in (("Edg/", "Edge"), ("OPR/", "Opera"), ("YaBrowser/", "Яндекс.Браузер"),
-                      ("Chrome/", "Chrome"), ("Firefox/", "Firefox"), ("Safari/", "Safari")):
-        if key in a:
-            ver = a.split(key, 1)[1].split(" ")[0].split(".")[0]
-            return "%s %s" % (name, ver)
-    return (a[:60] or "не определён")
-
-def do_login(db, login, password, ip, agent=""):
+def do_login(db, login, password, ip):
+    if login is not None and not isinstance(login, str): raise RpcError("Логин должен быть строкой", "Запрос", 400, "BAD_LOGIN")
+    if password is not None and not isinstance(password, str): raise RpcError("Пароль должен быть строкой", "Запрос", 400, "BAD_PASSWORD")
     login = (login or "").strip().lower(); password = password or ""
     with db.wlock:
         conn = db.get()
@@ -9293,48 +9307,31 @@ def do_login(db, login, password, ip, agent=""):
                 if u["lock_until"] > now_ms():
                     secs = math.ceil((u["lock_until"] - now_ms()) / 1000)
                     conn.commit(); raise RpcError("Слишком много неудачных попыток. Повторите через %d с." % secs, "Временная блокировка", 429, "LOCKED")
-                pol = sec_policy(db, cur)
                 if not pass_verify(password, u["pass_salt"], u["pass_hash"]):
                     failed = u["failed"] + 1; lock = 0
-                    if failed >= pol["maxFailed"]: lock = now_ms() + pol["lockSec"] * 1000; failed = 0
+                    if failed >= 3: lock = now_ms() + 60_000; failed = 0
                     cur.execute("UPDATE users SET failed=%s, lock_until=%s WHERE id=%s", (failed, lock, u["id"]))
                     db.audit(cur, "SECURITY", "warning", u["id"], "admin",
-                             "Неуспешный вход: неверный пароль" + (" · блокировка %d с" % pol["lockSec"] if lock else ""),
-                             "Сессия", u["id"], {"ip": ip, "attempt": failed or pol["maxFailed"]})
+                             "Неуспешный вход: неверный пароль" + (" · блокировка 60 с" if lock else ""), "Сессия", u["id"], {"ip": ip, "attempt": failed or 3})
                     conn.commit()
-                    LOG.warning("ВХОД отклонён: неверный пароль '%s' с %s%s", login, ip,
-                                " · блокировка %d с" % pol["lockSec"] if lock else "")
-                    raise RpcError("Неверный логин или пароль" +
-                                   (" · вход заблокирован на %d с" % pol["lockSec"] if lock
-                                    else " · осталось попыток: %d" % (pol["maxFailed"] - failed)),
+                    LOG.warning("ВХОД отклонён: неверный пароль '%s' с %s%s", login, ip, " · блокировка 60 с" if lock else "")
+                    raise RpcError("Неверный логин или пароль" + (" · вход заблокирован на 60 с" if lock else " · осталось попыток: %d" % (3 - failed)),
                                    "Вход отклонён", 401, "BAD_CREDENTIALS")
-                # срок действия пароля (§5.2): по истечении смена обязательна при входе
-                if password_expired(u, pol) and not u["must_change"]:
-                    cur.execute("UPDATE users SET must_change=TRUE WHERE id=%s", (u["id"],))
-                    u["must_change"] = True
-                    db.audit(cur, "SECURITY", "warning", u["id"], "admin", "Истёк срок действия пароля",
-                             "Пользователь", u["id"], {"maxAgeDays": pol["maxAgeDays"]})
                 s = db.settings(cur) or {}
                 idle = s.get("sessionMin", 60) * 60_000
-                session_close(cur, "last_seen < %s", (now_ms() - idle,), "idle")
-                session_trim(cur)
-                cur.execute("SELECT DISTINCT user_id FROM sessions WHERE status='active'")
+                cur.execute("DELETE FROM sessions WHERE last_seen < %s", (now_ms() - idle,))
+                cur.execute("SELECT DISTINCT user_id FROM sessions")
                 active = {r["user_id"] for r in cur.fetchall()}
                 if u["id"] not in active and len(active) >= MAX_USERS_ONLINE:
                     conn.commit(); raise RpcError("Достигнут лимит %d одновременных пользователей (ТЗ §2). Попробуйте позже." % MAX_USERS_ONLINE,
                                                   "Лимит сессий", 429, "SESSION_LIMIT")
                 token = secrets.token_hex(24)
-                cur.execute("SELECT token FROM sessions WHERE user_id=%s AND status='active' ORDER BY last_seen DESC", (u["id"],))
-                old_tok = [r["token"] for r in cur.fetchall()]
-                for t in old_tok[max(0, pol["maxSessions"] - 1):]:
-                    session_close(cur, "token=%s", (t,), "limit")
-                cur.execute("INSERT INTO sessions(token,user_id,created,last_seen,ip,agent) VALUES(%s,%s,%s,%s,%s,%s)",
-                            (token, u["id"], now_ms(), now_ms(), ip or "", browser_of(agent)))
+                cur.execute("INSERT INTO sessions(token,user_id,created,last_seen) VALUES(%s,%s,%s,%s)", (token, u["id"], now_ms(), now_ms()))
                 cur.execute("UPDATE users SET failed=0, lock_until=0 WHERE id=%s", (u["id"],))
                 db.audit(cur, "SECURITY", "info", u["id"], "admin", "Вход в систему", "Сессия", u["id"], {"ip": ip, "role": u["role"]})
                 LOG.info("ВХОД: %s (%s) с %s", u["login"], u["role"], ip)
                 db.bump(cur); conn.commit()
-                state = db.state(cur, u["id"], u)
+                state = db.state_json(cur, u)
                 return token, state
         finally:
             db.put(conn)
@@ -9345,7 +9342,7 @@ def do_logout(db, token, user):
         conn = db.get()
         try:
             with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
-                session_close(cur, "token=%s", (token,), "logout")
+                cur.execute("DELETE FROM sessions WHERE token=%s", (token,))
                 if user: db.audit(cur, "SECURITY", "info", user["id"], "admin", "Выход из системы", "Сессия", user["id"], {})
                 db.bump(cur); conn.commit()
         finally:
@@ -9355,6 +9352,52 @@ def do_logout(db, token, user):
 def file_path(doc_id, v):
     safe = re.sub(r"[^A-Za-z0-9_\-]", "", doc_id)
     return os.path.join(FILES_DIR, "%s_v%d.bin" % (safe, int(v)))
+
+def _fsync_dir(path):
+    try:
+        fd = os.open(path, os.O_RDONLY)
+        try: os.fsync(fd)
+        finally: os.close(fd)
+    except OSError:
+        pass
+
+def atomic_publish_file(path, body, commit):
+    """Атомарная публикация файла версии (BUG-007).
+
+    Полный файл пишется во временный объект и fsync; только затем os.replace публикует его.
+    Метаданные БД фиксируются тем же commit. При сбое commit или публикации прежний файл
+    восстанавливается, новый не остаётся опубликованным. Прерывание записи не повреждает
+    уже опубликованную версию.
+    """
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp-" + secrets.token_hex(6)
+    old = path + ".old-" + secrets.token_hex(6)
+    had_old = os.path.isfile(path)
+    published = False
+    try:
+        with open(tmp, "wb") as f:
+            f.write(body); f.flush(); os.fsync(f.fileno())
+        if had_old:
+            os.replace(path, old)
+        os.replace(tmp, path)
+        _fsync_dir(os.path.dirname(path))
+        published = True
+        commit()
+        if had_old and os.path.isfile(old): os.remove(old)
+        _fsync_dir(os.path.dirname(path))
+    except Exception:
+        try:
+            if published:
+                if had_old and os.path.isfile(old): os.replace(old, path)
+                elif os.path.isfile(path): os.remove(path)
+                _fsync_dir(os.path.dirname(path))
+        finally:
+            if os.path.isfile(tmp): os.remove(tmp)
+        raise
+    finally:
+        if os.path.isfile(tmp):
+            try: os.remove(tmp)
+            except OSError: pass
 
 def store_file(db, user, doc_id, v, name, body):
     with db.wlock:
@@ -9366,13 +9409,16 @@ def store_file(db, user, doc_id, v, name, body):
                 guard(db, cur, user, "docs", "edit", d)
                 if not any(x["v"] == v for x in d["versions"]): raise RpcError("Версия документа не найдена", "Файл", 404, "NOT_FOUND")
                 if len(body) > MAX_FILE: raise RpcError("Файл больше 25 МБ", "Файл", 413, "FILE_TOO_BIG")
-                with open(file_path(doc_id, v), "wb") as f: f.write(body)
-                cur.execute("UPDATE doc_versions SET stored=TRUE, size=%s, file_name=%s WHERE doc_id=%s AND v=%s",
-                            (len(body), (name or "file.bin")[:200], doc_id, v))
+                if not body: raise RpcError("Пустой файл не загружается")
+                sha = hashlib.sha256(body).hexdigest()
+                db.invalidate_state_cache()
+                cur.execute("UPDATE doc_versions SET stored=TRUE, size=%s, file_name=%s, sha256=%s WHERE doc_id=%s AND v=%s",
+                            (len(body), (name or "file.bin")[:200], sha, doc_id, v))
                 db.audit(cur, "BUSINESS", "info", user["id"], "docs", "Загружен файл версии документа", "Документ", doc_id,
-                         {"code": d["code"], "v": v, "name": name, "size": len(body)})
-                db.bump(cur); conn.commit()
-                return db.state(cur, user["id"], user)
+                         {"code": d["code"], "v": v, "name": name, "size": len(body), "sha256": sha})
+                db.bump(cur)
+                atomic_publish_file(file_path(doc_id, v), body, conn.commit)
+                return db.state_json(cur, user)
         except Exception:
             conn.rollback(); raise
         finally:
@@ -9385,13 +9431,19 @@ def read_file_bytes(db, cur, user, doc_id, v, fmt=None):
     ver = next((x for x in d["versions"] if x["v"] == v), None)
     if not ver: raise RpcError("Версия не найдена", "Файл", 404, "NOT_FOUND")
     p = file_path(doc_id, v)
-    if fmt and fmt in ("docx", "pdf", "xlsx", "html"):
-        alt = p + "." + fmt
-        if ver["stored"] and os.path.isfile(alt):
-            with open(alt, "rb") as f:
-                return f.read(), re.sub(r"\.[A-Za-z0-9]+$", "", ver["name"]) + "." + fmt, False
-    if ver["stored"] and os.path.isfile(p):
-        with open(p, "rb") as f: return f.read(), ver["name"], False
+    if ver["stored"]:
+        if not os.path.isfile(p):
+            raise RpcError("Файл версии отсутствует в хранилище", "Файл", 404, "FILE_MISSING")
+        with open(p, "rb") as f: data = f.read()
+        sha = ver.get("sha256") or ""
+        if sha and hashlib.sha256(data).hexdigest() != sha:
+            raise RpcError("Файл версии повреждён: контрольная сумма не совпадает", "Файл", 409, "FILE_CORRUPT")
+        if fmt and fmt in ("docx", "pdf", "xlsx", "html"):
+            alt = p + "." + fmt
+            if os.path.isfile(alt):
+                with open(alt, "rb") as f:
+                    return f.read(), re.sub(r"\.[A-Za-z0-9]+$", "", ver["name"]) + "." + fmt, False
+        return data, ver["name"], False
     demo = ("%s · демонстрационный файл\n\nДокумент: %s — %s\nВерсия: %d от %s\nСтатус: %s\n\n"
             "Это эталонный демо-файл из начального набора данных.\nРеальные файлы загружаются через карточку документа (M09) "
             "и хранятся на сервере в каталоге data/files.\n" % (APP_NAME, d["code"], d["title"], v,
@@ -9404,80 +9456,296 @@ BACKUP_TABLES = ["users","projects","meetings","risks","tasks","docs","doc_versi
 # копии прежних версий (13 таблиц) восстанавливаются: новые таблицы считаются пустыми
 BACKUP_REQUIRED = ["users","projects","meetings","risks","tasks","docs","doc_versions","calcs","time_entries","cal_events","reports","events","settings"]
 
+def _backup_config():
+    """Конфигурация для комплекта без секретов (BUG-005): DSN маскируется, ключи TLS не копируются."""
+    cfg = load_config()
+    return {"host": cfg.get("host", ""), "port": cfg.get("port", ""), "profile": cfg.get("profile", "production"),
+            "seed": cfg.get("seed", "0"), "dsn": log_mask(cfg.get("dsn", "")),
+            "log_level": cfg.get("log_level", "INFO"), "log_max_mb": cfg.get("log_max_mb", "10"),
+            "log_keep": cfg.get("log_keep", "5")}
+
+def _sha_bytes(b): return hashlib.sha256(b).hexdigest()
+
+def _sha_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""): h.update(chunk)
+    return h.hexdigest()
+
+def _backup_files():
+    """Все опубликованные файлы хранилища (документы, материалы, производные форматы)."""
+    out = []
+    if not os.path.isdir(FILES_DIR): return out
+    for root, _dirs, names in os.walk(FILES_DIR):
+        for n in sorted(names):
+            full = os.path.join(root, n)
+            if not os.path.isfile(full) or ".tmp-" in n or ".old-" in n: continue
+            rel = os.path.relpath(full, FILES_DIR).replace(os.sep, "/")
+            out.append({"name": rel, "size": os.path.getsize(full), "sha256": _sha_file(full), "path": full})
+    return sorted(out, key=lambda x: x["name"])
+
+def _backup_tables(cur):
+    tables = {}
+    for t in BACKUP_TABLES:
+        cur.execute("SELECT * FROM " + t)
+        tables[t] = [dict(r) for r in cur.fetchall()]
+    return tables
+
 def make_backup(db, user):
+    """JSON-комплект (совместимость API/тестов): БД + файлы + конфигурация + manifest SHA-256."""
     with db.wlock:
         conn = db.get()
         try:
             with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
                 guard(db, cur, user, "admin", "export")
-                data = {"app": APP_NAME, "version": VERSION, "ts": now_ms(), "rev": db.rev(cur), "tables": {}}
-                for t in BACKUP_TABLES:
-                    cur.execute("SELECT * FROM " + t)
-                    data["tables"][t] = [dict(r) for r in cur.fetchall()]
-                LOG.info("Резервная копия создана пользователем %s (%d таблиц)", user.get("login"), len(BACKUP_TABLES))
-                db.audit(cur, "TECH", "info", user["id"], "admin", "Создана резервная копия БД (JSON)", "БД", "",
-                         {"rows": {t: len(data["tables"][t]) for t in BACKUP_TABLES}})
+                tables = _backup_tables(cur)
+                cfg = _backup_config()
+                files = _backup_files()
+                tables_raw = json.dumps(tables, ensure_ascii=False, sort_keys=True, default=str).encode("utf-8")
+                cfg_raw = json.dumps(cfg, ensure_ascii=False, sort_keys=True).encode("utf-8")
+                manifest = {"format": "supip-backup", "version": 1, "app": APP_NAME, "appVersion": VERSION,
+                            "schema": SCHEMA_VERSION, "tables": _sha_bytes(tables_raw), "config": _sha_bytes(cfg_raw),
+                            "files": {f["name"]: {"size": f["size"], "sha256": f["sha256"]} for f in files}}
+                data = {"app": APP_NAME, "version": VERSION, "ts": now_ms(), "rev": db.rev(cur),
+                        "schema": SCHEMA_VERSION, "tables": tables, "config": cfg,
+                        "files": [{"name": f["name"], "size": f["size"], "sha256": f["sha256"],
+                                   "data": base64.b64encode(open(f["path"], "rb").read()).decode("ascii")} for f in files],
+                        "manifest": manifest}
+                LOG.info("Резервная копия создана пользователем %s (%d таблиц, %d файлов)", user.get("login"), len(BACKUP_TABLES), len(files))
+                db.audit(cur, "TECH", "info", user["id"], "admin", "Создана резервная копия комплекта (JSON)", "БД", "",
+                         {"rows": {t: len(tables[t]) for t in BACKUP_TABLES}, "files": len(files)})
                 db.bump(cur); conn.commit()
                 return data
         finally:
             db.put(conn)
 
-def restore_backup(db, user, data, token=None):
-    if not isinstance(data, dict) or "tables" not in data: raise RpcError("Некорректный файл резервной копии", "Восстановление")
-    tables = data["tables"]
-    if any(t not in tables or not isinstance(tables[t], list) for t in BACKUP_REQUIRED):
-        raise RpcError("В копии отсутствуют обязательные таблицы", "Восстановление")
-    for t in BACKUP_TABLES:
-        tables.setdefault(t, [])
+def make_backup_zip(db, user, path):
+    """Потоковый ZIP-комплект для CLI/UI/больших хранилищ: tables.json, config.json, manifest.json, files/."""
     with db.wlock:
         conn = db.get()
         try:
             with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
-                guard(db, cur, user, "admin", "delete")
-                for t in ["sessions"] + BACKUP_TABLES[::-1]:
-                    cur.execute("DELETE FROM " + t)
-                def ins(t, row):
-                    row = {k: (psycopg2.extras.Json(v) if isinstance(v, (dict, list)) else v) for k, v in row.items()}
-                    cols = ", ".join('"%s"' % k for k in row)
-                    ph = ", ".join(["%s"] * len(row))
-                    cur.execute("INSERT INTO %s(%s) VALUES(%s)" % (t, cols, ph), list(row.values()))
-                for t in ["users","projects","meetings","risks"]:
-                    for row in tables[t]: ins(t, row)
-                pending = list(tables["tasks"]); guard_n = 0
-                while pending and guard_n < 1000:
-                    rest = []
-                    ids_done = {r["id"] for r in tables["tasks"]} - {r["id"] for r in pending}
-                    for row in pending:
-                        par = row.get("parent")
-                        if not par or par in ids_done: ins("tasks", row)
-                        else: rest.append(row)
-                    if len(rest) == len(pending): raise RpcError("Циклическая иерархия задач в копии", "Восстановление")
-                    pending = rest; guard_n += 1
-                for t in ["meeting_tasks","docs","doc_versions","calcs","time_entries","cal_events","reports","events","settings","reminders","notifications","templates"]:
-                    for row in tables[t]: ins(t, row)
-                cur.execute("UPDATE meta SET v=(v::bigint+1)::text WHERE k='rev'")
-                LOG.warning("БД ВОССТАНОВЛЕНА из копии пользователем %s (копия от %s)", user.get("login"), data.get("ts"))
-                db.audit(cur, "SECURITY", "warning", user["id"], "admin", "БД восстановлена из резервной копии", "БД", "",
-                         {"backupTs": data.get("ts"), "rows": {t: len(tables[t]) for t in BACKUP_TABLES}})
-                conn.commit()
-                if _tpl_seed_cur(db, cur): conn.commit()   # копия прежней версии — базовые шаблоны §2.8.1
-                cur.execute("SELECT 1 FROM users WHERE id=%s AND NOT blocked", (user["id"],))
-                alive = cur.fetchone() is not None
-                if alive and token:
-                    cur.execute("INSERT INTO sessions(token,user_id,created,last_seen) VALUES(%s,%s,%s,%s) ON CONFLICT DO NOTHING",
-                                (token, user["id"], now_ms(), now_ms()))
-                    conn.commit()
-                return {"relogin": not alive}
-        except RpcError as e:
-            conn.rollback()
-            LOG.warning("Восстановление БД отклонено: %s", e)
-            raise
-        except Exception as e:
-            conn.rollback()
-            LOG.error("Восстановление БД не выполнено: %s\n%s", e, traceback.format_exc())
-            raise
+                guard(db, cur, user, "admin", "export")
+                tables = _backup_tables(cur)
+                cfg = _backup_config()
+                files = _backup_files()
+                tables_raw = json.dumps(tables, ensure_ascii=False, sort_keys=True, default=str).encode("utf-8")
+                cfg_raw = json.dumps(cfg, ensure_ascii=False, sort_keys=True).encode("utf-8")
+                manifest = {"format": "supip-backup-zip", "version": 1, "app": APP_NAME, "appVersion": VERSION,
+                            "schema": SCHEMA_VERSION, "ts": now_ms(), "rev": db.rev(cur),
+                            "tables": _sha_bytes(tables_raw), "config": _sha_bytes(cfg_raw),
+                            "files": {f["name"]: {"size": f["size"], "sha256": f["sha256"]} for f in files}}
+                os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+                tmp = path + ".tmp-" + secrets.token_hex(6)
+                with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
+                    z.writestr("tables.json", tables_raw)
+                    z.writestr("config.json", cfg_raw)
+                    z.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, sort_keys=True).encode("utf-8"))
+                    for f in files:
+                        z.write(f["path"], "files/" + f["name"])
+                os.replace(tmp, path)
+                db.audit(cur, "TECH", "info", user["id"], "admin", "Создана резервная копия комплекта (ZIP)", "БД", "",
+                         {"rows": {t: len(tables[t]) for t in BACKUP_TABLES}, "files": len(files), "path": os.path.basename(path)})
+                db.bump(cur); conn.commit()
+                return manifest
         finally:
             db.put(conn)
+
+def _validate_restore_tables(tables):
+    if not isinstance(tables, dict): raise RpcError("Некорректный файл резервной копии", "Восстановление")
+    if any(t not in tables or not isinstance(tables[t], list) for t in BACKUP_REQUIRED):
+        raise RpcError("В копии отсутствуют обязательные таблицы", "Восстановление")
+    for t in BACKUP_TABLES: tables.setdefault(t, [])
+    return tables
+
+def _verify_json_bundle(data):
+    """Проверка manifest/SHA-256 до любых изменений БД и файлов."""
+    tables = _validate_restore_tables(data.get("tables"))
+    man = data.get("manifest")
+    if not man:
+        # Копии прежних версий (только таблицы) принимаются для совместимости, но комплект неполный.
+        return tables, None, [], True
+    if man.get("format") != "supip-backup": raise RpcError("Неизвестный формат комплекта", "Восстановление")
+    tables_raw = json.dumps(tables, ensure_ascii=False, sort_keys=True, default=str).encode("utf-8")
+    if _sha_bytes(tables_raw) != man.get("tables"): raise RpcError("Контрольная сумма таблиц не совпадает", "Восстановление", 409, "BACKUP_CORRUPT")
+    cfg = data.get("config") or {}
+    cfg_raw = json.dumps(cfg, ensure_ascii=False, sort_keys=True).encode("utf-8")
+    if _sha_bytes(cfg_raw) != man.get("config"): raise RpcError("Контрольная сумма конфигурации не совпадает", "Восстановление", 409, "BACKUP_CORRUPT")
+    files = data.get("files") or []
+    seen = set()
+    for f in files:
+        name = f.get("name") or ""
+        if not name or name.startswith("/") or ".." in name.split("/") or name in seen:
+            raise RpcError("Недопустимое имя файла в комплекте", "Восстановление")
+        seen.add(name)
+        raw = base64.b64decode(f.get("data") or "", validate=True)
+        meta = (man.get("files") or {}).get(name)
+        if not meta or len(raw) != meta.get("size") or _sha_bytes(raw) != meta.get("sha256"):
+            raise RpcError("Файл комплекта повреждён: %s" % name, "Восстановление", 409, "BACKUP_CORRUPT")
+        f["_raw"] = raw
+    if set(seen) != set((man.get("files") or {}).keys()):
+        raise RpcError("Состав файлов комплекта не совпадает с manifest", "Восстановление", 409, "BACKUP_CORRUPT")
+    return tables, cfg, files, False
+
+def _stage_files(files, target):
+    os.makedirs(target, exist_ok=True)
+    for f in files:
+        dest = os.path.join(target, f["name"])
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        raw = f.get("_raw")
+        if raw is None:
+            with open(f["path"], "rb") as src, open(dest, "wb") as out:
+                shutil.copyfileobj(src, out)
+        else:
+            with open(dest, "wb") as out: out.write(raw)
+        if _sha_file(dest) != f["sha256"]:
+            raise RpcError("Файл восстановлен с ошибкой: %s" % f["name"], "Восстановление", 500, "RESTORE_FILE")
+
+def _swap_files_dir(staged):
+    """Публикация каталога файлов с возможностью отката при сбое commit БД."""
+    old = FILES_DIR + ".old-" + secrets.token_hex(6)
+    had = os.path.isdir(FILES_DIR)
+    if had: os.replace(FILES_DIR, old)
+    try:
+        os.replace(staged, FILES_DIR)
+        _fsync_dir(DATA_DIR)
+    except Exception:
+        if had and os.path.isdir(old): os.replace(old, FILES_DIR)
+        raise
+    return old if had else None
+
+def _rollback_files_dir(old):
+    if old and os.path.isdir(old):
+        if os.path.isdir(FILES_DIR): shutil.rmtree(FILES_DIR, ignore_errors=True)
+        os.replace(old, FILES_DIR)
+        _fsync_dir(DATA_DIR)
+
+def _insert_backup_rows(cur, tables):
+    def ins(t, row):
+        row = {k: (psycopg2.extras.Json(v) if isinstance(v, (dict, list)) else v) for k, v in row.items()}
+        cols = ", ".join('"%s"' % k for k in row)
+        ph = ", ".join(["%s"] * len(row))
+        cur.execute("INSERT INTO %s(%s) VALUES(%s)" % (t, cols, ph), list(row.values()))
+    for t in ["sessions"] + BACKUP_TABLES[::-1]:
+        cur.execute("DELETE FROM " + t)
+    for t in ["users","projects","meetings","risks"]:
+        for row in tables[t]: ins(t, row)
+    pending = list(tables["tasks"]); guard_n = 0
+    while pending and guard_n < 1000:
+        rest = []
+        ids_done = {r["id"] for r in tables["tasks"]} - {r["id"] for r in pending}
+        for row in pending:
+            par = row.get("parent")
+            if not par or par in ids_done: ins("tasks", row)
+            else: rest.append(row)
+        if len(rest) == len(pending): raise RpcError("Циклическая иерархия задач в копии", "Восстановление")
+        pending = rest; guard_n += 1
+    for t in ["meeting_tasks","docs","doc_versions","calcs","time_entries","cal_events","reports","events","settings","reminders","notifications","templates"]:
+        for row in tables[t]: ins(t, row)
+
+def _finish_restore(db, cur, conn, user, token, tables, ts, legacy):
+    cur.execute("UPDATE meta SET v=(v::bigint+1)::text WHERE k='rev'")
+    db.invalidate_state_cache()
+    LOG.warning("БД ВОССТАНОВЛЕНА из копии пользователем %s (копия от %s)", user.get("login"), ts)
+    db.audit(cur, "SECURITY", "warning", user["id"], "admin", "БД восстановлена из резервной копии", "БД", "",
+             {"backupTs": ts, "legacy": legacy, "rows": {t: len(tables[t]) for t in BACKUP_TABLES}})
+    if _tpl_seed_cur(db, cur): pass  # базовые шаблоны для копий прежних версий — в той же транзакции
+    cur.execute("SELECT 1 FROM users WHERE id=%s AND NOT blocked", (user["id"],))
+    alive = cur.fetchone() is not None
+    if alive and token:
+        cur.execute("INSERT INTO sessions(token,user_id,created,last_seen) VALUES(%s,%s,%s,%s) ON CONFLICT DO NOTHING",
+                    (token, user["id"], now_ms(), now_ms()))
+    return alive
+
+def restore_backup(db, user, data, token=None):
+    """Восстановление JSON-комплекта: проверка manifest до изменений, единая транзакция БД, откат файлов."""
+    if not isinstance(data, dict) or "tables" not in data: raise RpcError("Некорректный файл резервной копии", "Восстановление")
+    tables, cfg, files, legacy = _verify_json_bundle(data)
+    with db.wlock:
+        conn = db.get()
+        staged = None; old = None
+        try:
+            with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+                guard(db, cur, user, "admin", "delete")
+                if files:
+                    staged = tempfile.mkdtemp(prefix="restore-", dir=DATA_DIR)
+                    _stage_files(files, staged)
+                    old = _swap_files_dir(staged); staged = None
+                db.invalidate_state_cache()
+                _insert_backup_rows(cur, tables)
+                alive = _finish_restore(db, cur, conn, user, token, tables, data.get("ts"), legacy)
+                conn.commit()
+                if old: shutil.rmtree(old, ignore_errors=True)
+                return {"relogin": not alive, "legacy": legacy, "config": cfg}
+        except Exception:
+            conn.rollback()
+            _rollback_files_dir(old)
+            LOG.error("Восстановление БД не выполнено: %s", traceback.format_exc())
+            raise
+        finally:
+            if staged: shutil.rmtree(staged, ignore_errors=True)
+            db.put(conn)
+
+def restore_backup_zip(db, user, path, token=None):
+    """Восстановление ZIP-комплекта с потоковой проверкой SHA-256 и атомарной публикацией файлов."""
+    try:
+        z = zipfile.ZipFile(path, "r")
+    except Exception:
+        raise RpcError("Некорректный ZIP-комплект", "Восстановление", 400, "BACKUP_BAD")
+    with z:
+        names = set(z.namelist())
+        if not {"tables.json", "config.json", "manifest.json"} <= names:
+            raise RpcError("В ZIP-комплекте нет tables/config/manifest", "Восстановление")
+        man = json.loads(z.read("manifest.json").decode("utf-8"))
+        if man.get("format") != "supip-backup-zip": raise RpcError("Неизвестный формат ZIP-комплекта", "Восстановление")
+        tables_raw = z.read("tables.json")
+        if _sha_bytes(tables_raw) != man.get("tables"): raise RpcError("Контрольная сумма таблиц не совпадает", "Восстановление", 409, "BACKUP_CORRUPT")
+        cfg_raw = z.read("config.json")
+        if _sha_bytes(cfg_raw) != man.get("config"): raise RpcError("Контрольная сумма конфигурации не совпадает", "Восстановление", 409, "BACKUP_CORRUPT")
+        tables = _validate_restore_tables(json.loads(tables_raw.decode("utf-8")))
+        cfg = json.loads(cfg_raw.decode("utf-8"))
+        fmeta = man.get("files") or {}
+        files = []
+        for name, meta in fmeta.items():
+            zn = "files/" + name
+            if name.startswith("/") or ".." in name.split("/") or zn not in names:
+                raise RpcError("Недопустимый состав файлов комплекта", "Восстановление")
+            info = z.getinfo(zn)
+            if info.file_size != meta.get("size"): raise RpcError("Размер файла комплекта не совпадает: %s" % name, "Восстановление", 409, "BACKUP_CORRUPT")
+            files.append({"name": name, "size": meta["size"], "sha256": meta["sha256"], "path": None, "_zip": zn})
+        extra = {n for n in names if n.startswith("files/") and not n.endswith("/")} - {"files/" + n for n in fmeta}
+        if extra: raise RpcError("В комплекте есть файлы вне manifest", "Восстановление", 409, "BACKUP_CORRUPT")
+        with db.wlock:
+            conn = db.get()
+            staged = None; old = None
+            try:
+                with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+                    guard(db, cur, user, "admin", "delete")
+                    staged = tempfile.mkdtemp(prefix="restore-", dir=DATA_DIR)
+                    for f in files:
+                        dest = os.path.join(staged, f["name"])
+                        os.makedirs(os.path.dirname(dest), exist_ok=True)
+                        h = hashlib.sha256()
+                        with z.open(f["_zip"]) as src, open(dest, "wb") as out:
+                            for chunk in iter(lambda: src.read(1024 * 1024), b""):
+                                h.update(chunk); out.write(chunk)
+                        if h.hexdigest() != f["sha256"]:
+                            raise RpcError("Файл комплекта повреждён: %s" % f["name"], "Восстановление", 409, "BACKUP_CORRUPT")
+                    old = _swap_files_dir(staged); staged = None
+                    db.invalidate_state_cache()
+                    _insert_backup_rows(cur, tables)
+                    alive = _finish_restore(db, cur, conn, user, token, tables, man.get("ts"), False)
+                    conn.commit()
+                    if old: shutil.rmtree(old, ignore_errors=True)
+                    return {"relogin": not alive, "legacy": False, "config": cfg}
+            except Exception:
+                conn.rollback()
+                _rollback_files_dir(old)
+                LOG.error("Восстановление ZIP не выполнено: %s", traceback.format_exc())
+                raise
+            finally:
+                if staged: shutil.rmtree(staged, ignore_errors=True)
+                db.put(conn)
 
 # ---------------- HTTP-слой ----------------
 MIME = {".html":"text/html; charset=utf-8", ".js":"text/javascript; charset=utf-8", ".css":"text/css; charset=utf-8",
@@ -9512,7 +9780,14 @@ class App(http.server.BaseHTTPRequestHandler):
         self.end_headers()
 
     def send_json(self, obj, status=200, cookie=None, clear_cookie=False):
-        body = json.dumps(obj, ensure_ascii=False, default=str).encode("utf-8")
+        raw = obj.get("state") if isinstance(obj, dict) else None
+        if isinstance(raw, RawJSON):
+            # Снимок уже сериализован и разделён между запросами — не дампим его повторно.
+            head = {k: v for k, v in obj.items() if k != "state"}
+            prefix = json.dumps(head, ensure_ascii=False, default=str)
+            body = ((prefix[:-1] + ',"state":') if head else '{"state":').encode("utf-8") + raw.data + b"}"
+        else:
+            body = json.dumps(obj, ensure_ascii=False, default=str).encode("utf-8")
         extra = {}
         if cookie:
             extra["Set-Cookie"] = "%s=%s; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400%s" % (COOKIE, cookie, "; Secure" if TLS_ON else "")
@@ -9529,13 +9804,15 @@ class App(http.server.BaseHTTPRequestHandler):
             return None
 
     def body(self):
-        n = int(self.headers.get("Content-Length") or 0)
+        try: n = int(self.headers.get("Content-Length") or 0)
+        except ValueError: raise RpcError("Некорректный Content-Length", "Запрос", 400, "BAD_LENGTH")
+        if n < 0: raise RpcError("Некорректный Content-Length", "Запрос", 400, "BAD_LENGTH")
         if n > MAX_BODY: raise RpcError("Тело запроса слишком велико", "Запрос", 413, "BODY_TOO_BIG")
         return self.rfile.read(n) if n else b""
 
     def body_json(self):
         raw = self.body()
-        try: return json.loads(raw.decode("utf-8")) if raw else {}
+        try: return json.loads(raw.decode("utf-8"), parse_constant=lambda c: (_ for _ in ()).throw(ValueError(c))) if raw else {}
         except Exception: raise RpcError("Некорректный JSON", "Запрос", 400, "BAD_JSON")
 
     def need_user(self):
@@ -9556,14 +9833,24 @@ class App(http.server.BaseHTTPRequestHandler):
             LOG.error("GET %s · ВНУТРЕННЯЯ ОШИБКА: %s\n%s", self.path, e, traceback.format_exc())
             self.send_json({"ok": False, "error": {"code": "INTERNAL", "title": "Ошибка сервера", "message": str(e)}}, 500)
 
+    def check_post_origin(self):
+        origin = self.headers.get("Origin")
+        expected = ("https://" if TLS_ON else "http://") + self.headers.get("Host", "")
+        if origin and origin != expected:
+            raise RpcError("Межсайтовый запрос отклонён", "Безопасность", 403, "CSRF_ORIGIN")
+        referer = self.headers.get("Referer")
+        if not origin and referer and not referer.startswith(expected + "/"):
+            raise RpcError("Межсайтовый запрос отклонён", "Безопасность", 403, "CSRF_ORIGIN")
+
     def do_POST(self):
         try:
+            self.check_post_origin()
             path = urllib.parse.urlparse(self.path).path
             db = self.db
             if path == "/api/login":
+                if (self.headers.get("Content-Type") or "").split(";")[0].lower() != "application/json": raise RpcError("Требуется application/json", "Запрос", 415, "JSON_REQUIRED")
                 p = self.body_json()
-                token, state = do_login(db, p.get("login"), p.get("password"), self.client_address[0],
-                                        self.headers.get("User-Agent", ""))
+                token, state = do_login(db, p.get("login"), p.get("password"), self.client_address[0])
                 return self.send_json({"ok": True, "state": state}, cookie=token)
             if path == "/api/logout":
                 u = session_user(db, self.token())
@@ -9571,11 +9858,13 @@ class App(http.server.BaseHTTPRequestHandler):
                 return self.send_json({"ok": True}, clear_cookie=True)
             u = self.need_user()
             if path == "/api/rpc":
+                if (self.headers.get("Content-Type") or "").split(";")[0].lower() != "application/json": raise RpcError("Требуется application/json", "Запрос", 415, "JSON_REQUIRED")
                 p = self.body_json()
-                res = dispatch(db, u, p.get("action", ""), p.get("payload") or {}, self.token())
+                res = dispatch(db, u, p.get("action", ""), p.get("payload") or {})
                 status = 200 if res.get("ok") else res.pop("status", 400)
                 return self.send_json(res, status)
             if path == "/api/export":
+                if (self.headers.get("Content-Type") or "").split(";")[0].lower() != "application/json": raise RpcError("Требуется application/json", "Запрос", 415, "JSON_REQUIRED")
                 return self.export_response(db, u, self.body_json())
             m = re.match(r"^/api/files/([A-Za-z0-9_\-]+)/(\d+)$", path)
             if m:
@@ -9595,9 +9884,31 @@ class App(http.server.BaseHTTPRequestHandler):
                 return self.send_json({"ok": True, "state": state,
                                        "msg": msg("Файл материала загружен", "Хранилище data/files · версия зафиксирована")})
             if path == "/api/restore":
-                res = restore_backup(db, u, self.body_json(), self.token())
-                return self.send_json({"ok": True, "relogin": res["relogin"],
-                                       "msg": msg("База восстановлена из копии", "Все клиенты получат обновлённое состояние")},
+                ctype = (self.headers.get("Content-Type") or "").split(";")[0].lower()
+                if ctype not in ("application/json", "application/zip", "application/octet-stream"):
+                    raise RpcError("Требуется application/json или application/zip", "Запрос", 415, "RESTORE_TYPE")
+                n = int(self.headers.get("Content-Length") or 0)
+                if n <= 0: raise RpcError("Пустой комплект восстановления", "Восстановление")
+                if n > MAX_RESTORE: raise RpcError("Комплект восстановления слишком велик", "Восстановление", 413, "BODY_TOO_BIG")
+                # Комплект (БД+файлы) может превышать MAX_BODY обычных RPC — принимаем потоково до MAX_RESTORE.
+                tmp = tempfile.NamedTemporaryFile(prefix="restore-upload-", suffix=".bin", dir=DATA_DIR, delete=False)
+                try:
+                    left = n
+                    while left:
+                        chunk = self.rfile.read(min(1024 * 1024, left))
+                        if not chunk: raise RpcError("Комплект восстановления передан не полностью", "Восстановление", 400, "BACKUP_TRUNCATED")
+                        tmp.write(chunk); left -= len(chunk)
+                    tmp.flush(); os.fsync(tmp.fileno()); tmp.close()
+                    if ctype == "application/json":
+                        with open(tmp.name, "r", encoding="utf-8") as f: data = json.load(f)
+                        res = restore_backup(db, u, data, self.token())
+                    else:
+                        res = restore_backup_zip(db, u, tmp.name, self.token())
+                finally:
+                    try: os.remove(tmp.name)
+                    except OSError: pass
+                return self.send_json({"ok": True, "relogin": res["relogin"], "legacy": res.get("legacy", False),
+                                       "msg": msg("Комплект восстановлен", "БД, файлы и конфигурация проверены; клиенты получат обновлённое состояние")},
                                       clear_cookie=res["relogin"])
             raise RpcError("Неизвестный маршрут", "API", 404, "NOT_FOUND")
         except RpcError as e:
@@ -9687,7 +9998,7 @@ class App(http.server.BaseHTTPRequestHandler):
             conn = db.get()
             try:
                 with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
-                    cur.execute("SELECT COUNT(DISTINCT user_id) AS n FROM sessions WHERE status='active' AND last_seen > %s", (now_ms() - 60*60_000,))
+                    cur.execute("SELECT COUNT(DISTINCT user_id) AS n FROM sessions WHERE last_seen > %s", (now_ms() - 60*60_000,))
                     online = cur.fetchone()["n"]; rev = db.rev(cur)
                 conn.commit()
             finally: db.put(conn)
@@ -9695,26 +10006,27 @@ class App(http.server.BaseHTTPRequestHandler):
                                    "online": online, "tls": TLS_ON, "time": now_ms()})
         if path == "/api/bootstrap":
             u = session_user(db, self.token())
-            base = {"ok": True, "server": {"name": APP_NAME, "version": VERSION, "db": "PostgreSQL", "tls": TLS_ON}}
+            base = {"ok": True, "server": {"name": APP_NAME, "version": VERSION, "db": "PostgreSQL", "tls": TLS_ON, "profile": RUN_PROFILE}}
             if not u: return self.send_json(dict(base, authed=False))
             conn = db.get()
             try:
                 with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
-                    state = db.state(cur, u["id"], u)
+                    state = db.state_json(cur, u)
                 conn.commit()
             finally: db.put(conn)
             return self.send_json(dict(base, authed=True, state=state))
         if path == "/api/state":
             u = self.need_user()
             q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
-            known = int((q.get("rev") or ["0"])[0])
+            try: known = int((q.get("rev") or ["0"])[0])
+            except ValueError: raise RpcError("Некорректный параметр rev", "Запрос", 400, "BAD_REV")
             conn = db.get()
             try:
                 with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
                     rev = db.rev(cur)
                     if rev == known:
                         conn.commit(); return self.send_json({"ok": True, "same": True, "rev": rev})
-                    state = db.state(cur, u["id"], u)
+                    state = db.state_json(cur, u)
                 conn.commit()
             finally: db.put(conn)
             return self.send_json({"ok": True, "same": False, "state": state})
@@ -9753,9 +10065,28 @@ class App(http.server.BaseHTTPRequestHandler):
             return self.wfile.write(data)
         if path == "/api/backup":
             u = self.need_user()
+            q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            fmt = (q.get("format") or ["json"])[0].lower()
+            stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+            if fmt == "zip":
+                fname = "supip-backup-%s.zip" % stamp
+                tmp = tempfile.NamedTemporaryFile(prefix="backup-", suffix=".zip", dir=DATA_DIR, delete=False)
+                tmp.close()
+                try:
+                    make_backup_zip(db, u, tmp.name)
+                    size = os.path.getsize(tmp.name)
+                    self._headers(200, "application/zip", size,
+                                  {"Content-Disposition": 'attachment; filename="%s"' % fname})
+                    with open(tmp.name, "rb") as f:
+                        shutil.copyfileobj(f, self.wfile)
+                finally:
+                    try: os.remove(tmp.name)
+                    except OSError: pass
+                return
+            if fmt != "json": raise RpcError("Формат копии: json или zip", "Резервирование", 400, "BAD_FORMAT")
             data = make_backup(db, u)
             body = json.dumps(data, ensure_ascii=False, default=str).encode("utf-8")
-            fname = "supip-backup-%s.json" % datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+            fname = "supip-backup-%s.json" % stamp
             self._headers(200, "application/json; charset=utf-8", len(body),
                           {"Content-Disposition": 'attachment; filename="%s"' % fname})
             return self.wfile.write(body)
@@ -9765,7 +10096,7 @@ class App(http.server.BaseHTTPRequestHandler):
         if path in ("/", ""): path = "/index.html"
         rel = os.path.normpath(urllib.parse.unquote(path)).lstrip("/\\")
         full = os.path.abspath(os.path.join(STATIC_DIR, rel))
-        if not full.startswith(os.path.abspath(STATIC_DIR)) or not os.path.isfile(full):
+        if os.path.commonpath([full, os.path.abspath(STATIC_DIR)]) != os.path.abspath(STATIC_DIR) or not os.path.isfile(full):
             body = "404 · Не найдено".encode("utf-8")
             return self._headers(404, "text/plain; charset=utf-8", len(body)) or self.wfile.write(body)
         ctype = MIME.get(os.path.splitext(full)[1].lower(), "application/octet-stream")
@@ -9780,14 +10111,13 @@ class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
 def main():
     global TLS_ON, CONFIG_PATH
     ap = argparse.ArgumentParser(description="СУП-ИП — сервер управления проектами (PostgreSQL)")
+    ap.add_argument("--profile", choices=("production", "demo"), help="рабочий профиль (HTTPS, без демо) или изолированный демо-стенд")
     ap.add_argument("--host", help="адрес прослушивания (по умолчанию 0.0.0.0 — вся ЛВС)")
     ap.add_argument("--port", type=int, help="порт (по умолчанию из supip.ini или 8000)")
     ap.add_argument("--dsn", help="строка подключения PostgreSQL")
     ap.add_argument("--cert", help="PEM-сертификат для HTTPS")
     ap.add_argument("--key", help="PEM-ключ для HTTPS")
     ap.add_argument("--config", help="путь к supip.ini (по умолчанию рядом с EXE/скриптом)")
-    ap.add_argument("--profile", choices=("dev", "demo", "prod"), help="профиль эксплуатации: dev|demo|prod (prod запрещает небезопасные настройки)")
-    ap.add_argument("--security-check", action="store_true", help="аудит рабочей конфигурации и выход (код 5 при нарушениях)")
     ap.add_argument("--no-seed", action="store_true", help="не заполнять демо-данные при пустой БД")
     ap.add_argument("--install", action="store_true", help="мастер установки и настройки (ТЗ §7.3)")
     ap.add_argument("--install-auto", metavar="INI", help="автоматическая установка по параметрам из INI (для установщика)")
@@ -9814,6 +10144,8 @@ def main():
     if args.service:
         sys.exit(service_command(args.service))
     cfg = load_config()
+    if args.profile: cfg["profile"] = args.profile
+    if os.environ.get("SUPIP_PROFILE"): cfg["profile"] = os.environ["SUPIP_PROFILE"]
     if not args.log_level and (cfg.get("log_level") or cfg.get("log_dir")):
         log_init(cfg.get("log_level"), args.log_dir or cfg.get("log_dir"),
                  float(cfg.get("log_max_mb") or 10), int(cfg.get("log_keep") or 5))
@@ -9822,6 +10154,8 @@ def main():
     dsn = args.dsn or os.environ.get("SUPIP_DSN", cfg["dsn"])
     cert = args.cert or cfg["cert"] or None
     key = args.key or cfg["key"] or None
+    global RUN_PROFILE
+    RUN_PROFILE = validate_runtime(cfg, host, cert, key)
     os.makedirs(FILES_DIR, exist_ok=True)
     LOG.info("Подключение к PostgreSQL: %s", log_mask(dsn))
     try:
@@ -9839,26 +10173,6 @@ def main():
         sys.exit(2)
     applied = migrate(db)
     LOG.info("Схема БД: версия %s%s", SCHEMA_VERSION, "; применены миграции %s" % applied if applied else "")
-    profile = (args.profile or cfg.get("profile") or "demo").lower()
-    cfg["profile"] = profile
-    CONFIG_RUNTIME.update({"host": host, "port": port, "dsn": dsn, "cert": cert or "", "key": key or "",
-                           "seed": cfg.get("seed", "1"), "profile": profile})
-    sec = security_check(cfg, db, profile)
-    for it in sec["issues"]:
-        (LOG.error if it["level"] == "error" else LOG.warning)("Безопасность [%s]: %s — %s", it["code"], it["title"], it["detail"])
-    if args.security_check:
-        print("Профиль эксплуатации: %s" % profile)
-        if not sec["issues"]: print("Нарушений рабочей конфигурации не выявлено.")
-        for it in sec["issues"]:
-            print("  [%s] %s: %s — %s" % (it["level"].upper(), it["code"], it["title"], it["detail"]))
-        sys.exit(5 if sec["errors"] else 0)
-    if sec["errors"]:
-        LOG.critical("Запуск в профиле prod отклонён: %d нарушений рабочей конфигурации", len(sec["errors"]))
-        print("Запуск в рабочем профиле (prod) отклонён — нарушения безопасности конфигурации:")
-        for it in sec["errors"]:
-            print("  • %s: %s\n    %s" % (it["code"], it["title"], it["detail"]))
-        print("Устраните нарушения мастером установки (SUP-IP.exe --install) или запустите с --profile demo для демонстрации.")
-        sys.exit(5)
     if args.health:
         ok = True
         conn = db.get()
@@ -9899,17 +10213,17 @@ def main():
         conn = db.get()
         try:
             with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
-                data = {"app": APP_NAME, "version": VERSION, "ts": now_ms(), "rev": db.rev(cur), "tables": {}}
-                for t in BACKUP_TABLES:
-                    cur.execute("SELECT * FROM " + t); data["tables"][t] = [dict(r) for r in cur.fetchall()]
-                db.audit(cur, "TECH", "info", "system", "admin", "Резервная копия создана (CLI --backup-now)", "БД", "", {})
-                conn.commit()
+                cur.execute("SELECT * FROM users WHERE role='admin' AND NOT blocked ORDER BY id LIMIT 1")
+                admin = cur.fetchone()
+            conn.commit()
         finally:
             db.put(conn)
+        if not admin:
+            print("Резервная копия не создана: нет действующего администратора."); sys.exit(3)
         os.makedirs(os.path.join(DATA_DIR, "backups"), exist_ok=True)
-        p = os.path.join(DATA_DIR, "backups", "supip-backup-%s.json" % datetime.datetime.now().strftime("%Y%m%d-%H%M%S"))
-        with open(p, "w", encoding="utf-8") as f: json.dump(data, f, ensure_ascii=False, default=str)
-        print("Резервная копия: %s" % p)
+        p = os.path.join(DATA_DIR, "backups", "supip-backup-%s.zip" % datetime.datetime.now().strftime("%Y%m%d-%H%M%S"))
+        make_backup_zip(db, dict(admin), p)
+        print("Резервный комплект (БД + файлы + конфигурация + SHA-256): %s" % p)
         sys.exit(0)
     if args.migrate:
         print("Миграции применены; схема актуальна."); sys.exit(0)
@@ -9948,7 +10262,7 @@ def main():
 
 # ================= Установка и настройка через EXE (ТЗ §7) =================
 CONFIG_PATH = os.path.join(BASE_DIR, "supip.ini")
-SCHEMA_VERSION = 10   # 2 — уведомления (v1.4.0), 3 — маршрут протокола (v1.5.0), 4 — поручения (v1.6.0), 5 — планирование совещаний (v1.10.0), 6 — участники совещания (v1.13.0), 7 — шаблоны протокола (v1.14.0), 8 — ход проведения (v1.15.0), 9 — права участия M16 (v1.17.0), 10 — область доступа и политика паролей (v1.21.0)
+SCHEMA_VERSION = 12   # 2 — уведомления (v1.4.0), 3 — маршрут протокола (v1.5.0), 4 — поручения (v1.6.0), 5 — планирование совещаний (v1.10.0), 6 — участники совещания (v1.13.0), 7 — шаблоны протокола (v1.14.0), 8 — ход проведения (v1.15.0), 9 — права участия M16 (v1.17.0)
 MIGRATIONS = {   # {версия: [SQL, ...]} — применяется по порядку при старте/обновлении
     2: [  # v1.4.0: центр уведомлений и напоминаний
         """CREATE TABLE IF NOT EXISTS notifications(
@@ -10010,16 +10324,28 @@ MIGRATIONS = {   # {версия: [SQL, ...]} — применяется по п
         "ALTER TABLE meetings ADD COLUMN IF NOT EXISTS meet_roles JSONB NOT NULL DEFAULT '{}'",
         "ALTER TABLE meetings ADD COLUMN IF NOT EXISTS meet_rights JSONB NOT NULL DEFAULT '{}'",
     ],
-    10: [  # v1.21.0: область доступа к проектам и требование смены пароля при первом входе
-        "ALTER TABLE projects ADD COLUMN IF NOT EXISTS access JSONB NOT NULL DEFAULT '[]'",
-        "ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change BOOLEAN NOT NULL DEFAULT FALSE",
-        "ALTER TABLE users ADD COLUMN IF NOT EXISTS pass_changed BIGINT NOT NULL DEFAULT 0",
-        "ALTER TABLE users ADD COLUMN IF NOT EXISTS pass_history JSONB NOT NULL DEFAULT '[]'",
-        "ALTER TABLE sessions ADD COLUMN IF NOT EXISTS ip TEXT NOT NULL DEFAULT ''",
-        "ALTER TABLE sessions ADD COLUMN IF NOT EXISTS agent TEXT NOT NULL DEFAULT ''",
-        "ALTER TABLE sessions ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'active'",
-        "ALTER TABLE sessions ADD COLUMN IF NOT EXISTS closed_at BIGINT NOT NULL DEFAULT 0",
-        "ALTER TABLE sessions ADD COLUMN IF NOT EXISTS close_reason TEXT NOT NULL DEFAULT ''",
+    10: [
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS access_scope TEXT NOT NULL DEFAULT 'assigned'",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS access_projects JSONB NOT NULL DEFAULT '[]'",
+    ],
+    11: [  # v1.22.0: архив проектов и контрольные суммы файлов (BUG-005/006/007/011)
+        "ALTER TABLE projects ADD COLUMN IF NOT EXISTS archived_at BIGINT",
+        "ALTER TABLE projects ADD COLUMN IF NOT EXISTS archived_from TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE doc_versions ADD COLUMN IF NOT EXISTS sha256 TEXT NOT NULL DEFAULT ''",
+    ],
+    12: [  # v1.23.0: ревизии записей для оптимистичной блокировки (этап 3, конкурентное редактирование)
+        "ALTER TABLE projects ADD COLUMN IF NOT EXISTS revision BIGINT NOT NULL DEFAULT 1",
+        "ALTER TABLE tasks ADD COLUMN IF NOT EXISTS revision BIGINT NOT NULL DEFAULT 1",
+        "ALTER TABLE risks ADD COLUMN IF NOT EXISTS revision BIGINT NOT NULL DEFAULT 1",
+        "ALTER TABLE meetings ADD COLUMN IF NOT EXISTS revision BIGINT NOT NULL DEFAULT 1",
+        "ALTER TABLE time_entries ADD COLUMN IF NOT EXISTS revision BIGINT NOT NULL DEFAULT 1",
+        "ALTER TABLE docs ADD COLUMN IF NOT EXISTS revision BIGINT NOT NULL DEFAULT 1",
+        "ALTER TABLE calcs ADD COLUMN IF NOT EXISTS revision BIGINT NOT NULL DEFAULT 1",
+        "ALTER TABLE templates ADD COLUMN IF NOT EXISTS revision BIGINT NOT NULL DEFAULT 1",
+        "ALTER TABLE cal_events ADD COLUMN IF NOT EXISTS revision BIGINT NOT NULL DEFAULT 1",
+        "ALTER TABLE reports ADD COLUMN IF NOT EXISTS revision BIGINT NOT NULL DEFAULT 1",
+        # Отбор поручений в SQL (PERF-01): реестры/отчёты M13/M15 не сканируют все задачи.
+        "CREATE INDEX IF NOT EXISTS ix_tasks_directive ON tasks(code) WHERE type='directive'",
     ],
 }
 
@@ -10047,7 +10373,7 @@ def load_config(path=None):
     """Конфигурация supip.ini (рядом с EXE/скриптом). CLI и env имеют приоритет."""
     cfg = {"host": "0.0.0.0", "port": "8000",
            "dsn": "host=127.0.0.1 port=5432 dbname=supip user=supip password=supip",
-           "cert": "", "key": "", "seed": "1", "profile": "demo",
+           "cert": "", "key": "", "seed": "0", "profile": "production",
            "log_level": "INFO", "log_dir": "", "log_max_mb": "10", "log_keep": "5"}
     p = path or CONFIG_PATH
     if os.path.isfile(p):
@@ -10061,6 +10387,19 @@ def load_config(path=None):
                 opt = k[4:]
                 if cp.has_option("logs", opt): cfg[k] = cp.get("logs", opt)
     return cfg
+
+def validate_runtime(cfg, host, cert, key):
+    profile = cfg.get("profile", "production")
+    if profile not in ("production", "demo"): raise RpcError("Профиль сервера: production или demo", "Конфигурация", 500, "BAD_PROFILE")
+    if profile == "production":
+        if not cert or not key: raise RpcError("Рабочий профиль требует --cert и --key (HTTPS)", "Конфигурация", 500, "HTTPS_REQUIRED")
+        if not os.path.isfile(cert) or not os.path.isfile(key): raise RpcError("Сертификат или ключ HTTPS не найден", "Конфигурация", 500, "TLS_FILES")
+        if cfg.get("seed") == "1": raise RpcError("Демо-данные запрещены в рабочем профиле", "Конфигурация", 500, "DEMO_SEED")
+        dsn = cfg.get("dsn", "")
+        if re.search(r"password=['\"]?(supip|demo|password)['\"]?(\s|$)", dsn): raise RpcError("Стандартный пароль PostgreSQL запрещён в рабочем профиле", "Конфигурация", 500, "DEFAULT_SECRET")
+    elif host not in ("127.0.0.1", "::1", "localhost"):
+        LOG.warning("Демо-профиль опубликован на %s: использовать только в изолированном испытательном контуре", host)
+    return profile
 
 def save_config(cfg, path=None):
     cp = configparser.ConfigParser()
@@ -10132,6 +10471,28 @@ def install_report_write(lines):
         f.write("\n".join(lines) + "\n")
     return p
 
+def ensure_initial_admin(db, password):
+    password_policy(password)
+    conn = db.get()
+    try:
+        with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+            cur.execute("SELECT id FROM users WHERE login='admin'")
+            r = cur.fetchone()
+            salt, h = pass_hash(password)
+            if r:
+                cur.execute("UPDATE users SET pass_salt=%s, pass_hash=%s, role='admin', blocked=FALSE WHERE id=%s", (salt,h,r["id"]))
+                id_=r["id"]
+            else:
+                id_=uid("u")
+                cur.execute("INSERT INTO users(id,login,name,role,position,department,pass_salt,pass_hash) VALUES(%s,'admin','Администратор','admin','Администратор','',%s,%s)", (id_,salt,h))
+            cur.execute("DELETE FROM sessions WHERE user_id=%s", (id_,))
+            db.audit(cur,"SECURITY","info","system","admin","Первичная настройка администратора","Пользователь",id_,{})
+            conn.commit()
+            return id_
+    except Exception:
+        conn.rollback(); raise
+    finally: db.put(conn)
+
 def run_install(auto_path=None):
     """Мастер установки/настройки (ТЗ §7.3). Интерактивный или автоматический (--install-auto ini).
        Каждая строка отчёта сразу пишется в data/logs/setup.log — журнал сохраняется и при сбое."""
@@ -10172,11 +10533,13 @@ def run_install(auto_path=None):
     pg_super_pass = ask("pg_super_pass", "Пароль суперпользователя PostgreSQL", "", secret=True)
     app_db = ask("app_db", "Имя БД приложения", "supip")
     app_user = ask("app_user", "Роль приложения", "supip")
-    app_pass = ask("app_pass", "Пароль роли приложения", "supip")
+    app_pass = ask("app_pass", "Пароль роли приложения", secrets.token_urlsafe(18))
     port = ask("port", "Порт веб-сервера", "8443" if sys.platform == "win32" else "8000")
     bind = ask("host", "Адрес прослушивания (0.0.0.0 — вся ЛВС)", "0.0.0.0")
-    https = ask("https", "HTTPS (1 — да, 0 — нет)", "1").lower() in ("1", "да", "yes", "true")
-    admin_pass = ask("admin_pass", "Пароль администратора приложения (логин admin)", "demo")
+    https = True  # рабочий профиль не допускает HTTP
+    admin_pass = ask("admin_pass", "Пароль администратора приложения (логин admin)", "")
+    try: password_policy(admin_pass)
+    except RpcError as e: print("ОШИБКА: %s" % e); return 2
     # 3. Роль и БД
     dsn_super = "host=%s port=%s dbname=postgres user=%s password=%s" % (pg_host, pg_port, pg_super, pg_super_pass)
     try:
@@ -10192,24 +10555,13 @@ def run_install(auto_path=None):
     db = DB(dsn)
     applied = migrate(db)
     report.append("Схема БД создана/проверена (версия %d)%s" % (SCHEMA_VERSION, "; миграции: %s" % applied if applied else ""))
-    seeded = seed(db)
-    report.append("Демо-данные: %s" % ("создан эталонный набор" if seeded else "уже присутствуют"))
+    seeded = False  # production: пустая БД, демо-набор не создаётся
+    report.append("Демо-данные: отключены (рабочий профиль)")
     tpl_added = ensure_base_templates(db)
     report.append("Библиотека шаблонов протокола: %s" % ("создано базовых шаблонов — %d" % tpl_added if tpl_added else "базовые шаблоны присутствуют"))
-    # 5. Пароль администратора
-    if admin_pass and admin_pass != "demo":
-        conn = db.get()
-        try:
-            with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
-                salt, h = pass_hash(admin_pass)
-                cur.execute("UPDATE users SET pass_salt=%s, pass_hash=%s WHERE login='admin'", (salt, h))
-                db.audit(cur, "SECURITY", "info", "system", "admin", "Установлен пароль администратора при установке", "Пользователь", "u1", {})
-                conn.commit()
-            report.append("Учётная запись администратора: admin (пароль задан мастером)")
-        finally:
-            db.put(conn)
-    else:
-        report.append("Учётная запись администратора: admin / demo (смените после входа!)")
+    # 5. Первичный администратор: отдельная учётная запись, без демо-набора.
+    ensure_initial_admin(db, admin_pass)
+    report.append("Учётная запись администратора: admin (пароль задан мастером)")
     # 6. Файловое хранилище
     os.makedirs(FILES_DIR, exist_ok=True)
     os.makedirs(os.path.join(DATA_DIR, "backups"), exist_ok=True)
@@ -10224,14 +10576,14 @@ def run_install(auto_path=None):
             if _gen_cert(cert, key, cn):
                 report.append("HTTPS: самоподписанный сертификат создан (%s)" % cert)
             else:
-                report.append("HTTPS: не удалось создать сертификат (нет cryptography/openssl) — сервер будет работать по HTTP")
-                cert = key = ""
+                report.append("ОШИБКА HTTPS: сертификат не создан; запуск рабочего профиля запрещён")
+                install_report_write(report); return 5
         else:
             report.append("HTTPS: использован существующий сертификат")
     else:
         report.append("HTTPS: отключён мастером (включите: --cert/--key или supip.ini)")
     # 8. Конфигурация
-    cfg = {"host": bind, "port": str(port), "dsn": dsn, "cert": cert, "key": key, "seed": "1",
+    cfg = {"host": bind, "port": str(port), "dsn": dsn, "cert": cert, "key": key, "seed": "0", "profile": "production",
            "log_level": LOG_STATE["level"], "log_dir": LOG_DIR}
     save_config(cfg)
     report.append("Конфигурация сохранена: %s" % CONFIG_PATH)
@@ -10296,7 +10648,7 @@ def run_install(auto_path=None):
         report.append("Действия: SUP-IP.exe --service status · SUP-IP.exe --service start · SUP-IP.exe --health")
     report.append("ГОТОВО. Запуск: %s" % ("SUP-IP.exe (служба)" if sys.platform == "win32" else "python3 server.py"))
     report.append("Клиенты в ЛВС: %s://<IP-этого-ПК>:%s" % (scheme, port))
-    report.append("Вход: admin / %s" % ("(пароль мастера)" if admin_pass != "demo" else "demo"))
+    report.append("Вход: admin / (пароль мастера)")
     report.append("Журнал настройки: %s" % os.path.join(LOG_DIR, "setup.log"))
     p = install_report_write(report)
     print("\n".join(report))
@@ -10584,7 +10936,8 @@ def service_command(action, cfg=None):
                 try:
                     db = DB(cfg["dsn"])
                     migrate(db)
-                    if cfg.get("seed", "1") == "1": seed(db)
+                    validate_runtime(cfg, cfg["host"], cfg["cert"] or None, cfg["key"] or None)
+                    if cfg.get("profile") == "demo" and cfg.get("seed") == "1": seed(db)
                     ensure_base_templates(db)
                     App.db = db
                     srv = Server((cfg["host"], int(cfg["port"])), App)

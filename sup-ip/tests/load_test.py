@@ -1,0 +1,209 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+СУП-ИП. Нагрузочные испытания по профилю ТТ-2 §9.1 (этап 3, PERF-01 / BUG-009).
+Свидетельство PERF-01 / BUG-009. Метки TR/FIX будут возвращены только когда протокол
+выдержит все пороги §9.1; текущий остаточный разрыв page/save зафиксирован в ЭТАП-3-ОТЧЕТ.md.
+
+Запуск при работающем сервере:
+  python3 tests/load_test.py --base http://127.0.0.1:8000 --users 10 --rounds 6
+  python3 tests/load_test.py --seed --dsn "dbname=supip user=supip password=supip host=127.0.0.1"
+
+Профиль (§9.1): 10 одновременных пользователей; страницы/карточки/сохранение ≤ 2 с,
+поиск/реестры ≤ 3 с, Гант ≤ 5 с, отчёт ≤ 10 с. Целевой объём: 100 проектов, 10 000 задач
+(--seed создаёт их напрямую в БД и удаляет после прогона; 100 ГБ файлов данным набором
+не моделируется — это отдельный приёмочный прогон на стенде).
+
+Результат: протокол JSON (--out) с p50/p95/max по классам операций и вердиктом по порогам.
+Код возврата 0 — все пороги выдержаны, 1 — есть превышения или ошибки.
+"""
+import argparse, concurrent.futures, json, statistics, sys, time, urllib.request, urllib.error
+
+BASE = "http://127.0.0.1:8000"
+# класс операции → порог §9.1, секунды
+LIMITS = {"page": 2.0, "card": 2.0, "save": 2.0, "search": 3.0, "gantt": 5.0, "report": 10.0}
+
+class Client:
+    def __init__(self): self.cookie = None
+    def req(self, method, path, body=None, timeout=120, parse=True):
+        """parse=False — тело читается, но не разбирается: на целевом объёме §9.1 снимок
+        состояния весит ~5 МБ, и json.loads в 10 потоках самого стенда стал бы основным
+        потребителем CPU и памяти, искажая измерение задержек сервера (браузер разбирает
+        JSON нативным кодом, на порядок быстрее). Кодировка ответа при этом проверяется."""
+        data = json.dumps(body, ensure_ascii=False).encode() if body is not None else None
+        r = urllib.request.Request(BASE + path, data=data, method=method)
+        if data is not None: r.add_header("Content-Type", "application/json")
+        if self.cookie: r.add_header("Cookie", self.cookie)
+        headers = {}
+        try:
+            resp = urllib.request.urlopen(r, timeout=timeout)
+            status, payload, headers = resp.status, resp.read(), resp.headers
+        except urllib.error.HTTPError as e:
+            status, payload, headers = e.code, e.read(), e.headers
+        sc = headers.get("Set-Cookie")
+        if sc and "supip_sid=" in sc:
+            v = sc.split("supip_sid=")[1].split(";")[0]
+            self.cookie = "supip_sid=" + v if v else None
+        if not parse:
+            return status, {"ok": status == 200, "bytes": len(payload)}
+        return status, json.loads(payload.decode()) if payload else {}
+    def login(self, login, pw="demo"): return self.req("POST", "/api/login", {"login": login, "password": pw})
+    def rpc(self, action, **payload): return self.req("POST", "/api/rpc", {"action": action, "payload": payload})
+
+def timed(cls, samples, errors, fn):
+    t0 = time.time()
+    try:
+        ok = fn()
+    except Exception as e:
+        ok = False
+        errors.append("%s: %s" % (cls, e))
+    dt = time.time() - t0
+    samples[cls].append(dt)
+    if not ok: errors.append("%s: неуспешный ответ (%.2fs)" % (cls, dt))
+    return dt
+
+def seed_target(dsn, projects=100, tasks=10000):
+    """Целевой объём §9.1: 100 проектов / 10 000 задач (префикс LOAD, удаляется после прогона)."""
+    import psycopg2, psycopg2.extras
+    conn = psycopg2.connect(dsn)
+    conn.autocommit = False
+    cur = conn.cursor()
+    now = int(time.time() * 1000)
+    cur.execute("SELECT id FROM users WHERE role='pm' ORDER BY id LIMIT 1")
+    pm = cur.fetchone()[0]
+    cur.execute("SELECT id FROM users WHERE role='exec' ORDER BY id LIMIT 1")
+    ex = cur.fetchone()[0]
+    pids = ["loadp%03d" % i for i in range(projects)]
+    for i, pid in enumerate(pids):
+        cur.execute("""INSERT INTO projects(id,code,name,cat,status,pm,start,"end",budget_hours,team,descr,baseline,baseline_at,created_at,archived_at,archived_from,revision)
+                       VALUES(%s,%s,%s,'НИОКР','Выполняется',%s,'2026-01-01','2026-12-31',1000,%s,'', '{}'::jsonb, NULL, %s, NULL, '', 1)
+                       ON CONFLICT (id) DO NOTHING""",
+                    (pid, "LOAD-%03d" % i, "Нагрузочный проект %d" % i, pm, psycopg2.extras.Json([pm, ex]), now))
+    per = tasks // projects
+    tid = 0
+    rows = []
+    for pid in pids:
+        for k in range(per):
+            tid += 1
+            rows.append(("loadt%05d" % tid, "LOAD-З-%05d" % tid, pid, "Задача нагрузки %d" % tid, "В работе",
+                         "Средний", ex, "2026-02-01", "2026-06-30", 8, 10, now))
+    psycopg2.extras.execute_batch(cur, """INSERT INTO tasks(id,code,project_id,title,status,priority,assignee,start,"end",plan_hours,progress,created_at,revision)
+                                          VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,1) ON CONFLICT (id) DO NOTHING""", rows)
+    # Прямая запись в БД минует серверный кэш снимков — поднимаем ревизию, чтобы он его сбросил.
+    cur.execute("UPDATE meta SET v=(v::bigint+1)::text WHERE k='rev'")
+    conn.commit()
+    cur.close(); conn.close()
+    return pids, tid
+
+def unseed(dsn, pids):
+    import psycopg2
+    conn = psycopg2.connect(dsn); conn.autocommit = True
+    cur = conn.cursor()
+    cur.execute("DELETE FROM tasks WHERE project_id = ANY(%s)", (pids,))
+    cur.execute("DELETE FROM projects WHERE id = ANY(%s)", (pids,))
+    cur.execute("UPDATE meta SET v=(v::bigint+1)::text WHERE k='rev'")
+    cur.close(); conn.close()
+
+def main():
+    global BASE
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--base", default=BASE)
+    ap.add_argument("--users", type=int, default=10)
+    ap.add_argument("--rounds", type=int, default=6)
+    ap.add_argument("--seed", action="store_true", help="создать целевой объём 100 проектов / 10 000 задач")
+    ap.add_argument("--dsn", default=None)
+    ap.add_argument("--out", default=None, help="файл протокола JSON")
+    ap.add_argument("--keep-seed", action="store_true")
+    args = ap.parse_args()
+    BASE = args.base.rstrip("/")
+
+    logins = ["admin", "morozov", "volkova", "lebedev", "novikov", "kozlova", "orlov", "zaytseva"]
+    clients = []
+    for i in range(args.users):
+        c = Client()
+        s, j = c.login(logins[i % len(logins)])
+        if s != 200:
+            print("Вход %s не выполнен: %s %s" % (logins[i % len(logins)], s, j)); return 1
+        clients.append(c)
+    s, j = clients[0].req("GET", "/api/state")
+    st = j["state"]
+    pid = next((p["id"] for p in st["projects"] if not p["id"].startswith("loadp")), st["projects"][0]["id"])
+    tid = next((t["id"] for t in st["tasks"] if not t["id"].startswith("loadt")), st["tasks"][0]["id"])
+    card_tid = next((t["id"] for t in st["tasks"] if t.get("type") == "directive"), tid)
+    print("Объём данных: проектов=%d задач=%d пользователей=%d раундов=%d" % (len(st["projects"]), len(st["tasks"]), args.users, args.rounds))
+
+    pids = None
+    if args.seed:
+        if not args.dsn: print("--seed требует --dsn"); return 1
+        pids, n = seed_target(args.dsn)
+        print("Создан целевой набор: %d проектов, %d задач" % (len(pids), n))
+        s, j = clients[0].req("GET", "/api/state")
+        st = j["state"]
+        pid = pids[0]; tid = "loadt00001"
+        print("Объём после seed: проектов=%d задач=%d" % (len(st["projects"]), len(st["tasks"])))
+
+    # сохранение выполняют пользователи с правом edit на.demo-задачу t3 (admin/head/РП p1);
+    # остальные роли проверяют чтения — отказ 403 для них является корректным ACL, а не нагрузкой.
+    savers = [clients[0], clients[1], clients[2]]
+    samples = {k: [] for k in LIMITS}
+    errors = []
+    def op(c, action, **payload):
+        return c.req("POST", "/api/rpc", {"action": action, "payload": payload}, parse=False)
+    def worker(c, rnd, saver):
+        # страница/дашборд
+        timed("page", samples, errors, lambda: c.req("GET", "/api/state", parse=False)[0] == 200)
+        # карточка поручения
+        timed("card", samples, errors, lambda: op(c, "directive.card", id=card_tid)[0] == 200)
+        # поиск/реестр
+        timed("search", samples, errors, lambda: op(c, "meeting.decisions.list")[0] == 200)
+        timed("search", samples, errors, lambda: op(c, "directive.list")[0] == 200)
+        # Гант
+        timed("gantt", samples, errors, lambda: op(c, "gantt.impact", id=tid, delta=1)[0] in (200, 400))
+        # отчёт
+        timed("report", samples, errors, lambda: op(c, "directive.report", kind="registry")[0] == 200)
+        # сохранение
+        timed("save", samples, errors, lambda: op(saver, "task.comment", id=tid, text="Нагрузка r%d" % rnd)[0] == 200)
+
+    t0 = time.time()
+    try:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=args.users) as ex:
+            futs = []
+            for rnd in range(args.rounds):
+                for i, c in enumerate(clients):
+                    futs.append(ex.submit(worker, c, rnd, savers[i % len(savers)]))
+            for f in futs: f.result()
+    finally:
+        if pids and not args.keep_seed:
+            unseed(args.dsn, pids)
+            print("Целевой набор удалён")
+    wall = time.time() - t0
+
+    print("\n== Протокол нагрузки (ТТ-2 §9.1) ==")
+    report = {"base": BASE, "users": args.users, "rounds": args.rounds, "seeded": bool(pids),
+              "projects": len(st["projects"]), "tasks": len(st["tasks"]), "wall_s": round(wall, 2),
+              "limits_s": LIMITS, "classes": {}, "errors": errors[:50], "verdict": "OK"}
+    for cls, lim in LIMITS.items():
+        xs = samples[cls]
+        if not xs: continue
+        xs_sorted = sorted(xs)
+        p50 = statistics.median(xs)
+        p95 = xs_sorted[min(len(xs_sorted) - 1, int(round(0.95 * len(xs_sorted))) - 1)]
+        mx = max(xs)
+        okc = mx <= lim and not any(e.startswith(cls + ":") for e in errors)
+        report["classes"][cls] = {"n": len(xs), "p50_s": round(p50, 3), "p95_s": round(p95, 3),
+                                  "max_s": round(mx, 3), "limit_s": lim, "ok": okc}
+        print("  %-7s n=%3d p50=%6.3f p95=%6.3f max=%6.3f  порог=%4.1f  %s" %
+              (cls, len(xs), p50, p95, mx, lim, "OK" if okc else "ПРЕВЫШЕНИЕ"))
+        if not okc: report["verdict"] = "FAIL"
+    if errors:
+        report["verdict"] = "FAIL"
+        print("  ошибки: %d (первые: %s)" % (len(errors), errors[:3]))
+    print("Вердикт: %s · общее время %.1f с" % (report["verdict"], wall))
+    if args.out:
+        with open(args.out, "w", encoding="utf-8") as f:
+            json.dump(report, f, ensure_ascii=False, indent=1)
+        print("Протокол сохранён: %s" % args.out)
+    return 0 if report["verdict"] == "OK" else 1
+
+if __name__ == "__main__":
+    sys.exit(main())

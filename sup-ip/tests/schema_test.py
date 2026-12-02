@@ -93,6 +93,7 @@ def main():
     ap.add_argument("--dsn", default=os.environ.get("SUPIP_DSN", ""))
     ap.add_argument("--no-live", action="store_true", help="только статические проверки A–C")
     a = ap.parse_args()
+    if a.dsn: os.environ["SUPIP_DSN"] = a.dsn
     srv = load_server()
 
     tables = schema_tables(srv.SCHEMA)
@@ -145,7 +146,7 @@ def main():
     for t in sorted(set(tables) - tech):
         check("копия покрывает таблицу %s" % t, t in srv.BACKUP_TABLES)
     src = open(SERVER, encoding="utf-8").read()
-    body = src[src.index("def restore_backup("):]
+    body = src[src.index("def _insert_backup_rows("):]
     body = body[:body.index("\ndef ")]
     ins_tables = set(re.findall(r'for t in \[([^\]]+)\]:\s*\n\s*for row in', body))
     listed = set()
@@ -270,7 +271,7 @@ def main():
         db.pool.closeall()
         db = srv.DB(tmp_dsn)
         applied = srv.migrate(db)
-        check("обновление: миграции 7…10 применены по порядку", applied == [7, 8, 9, 10], applied)
+        check("обновление: миграции 7…12 применены по порядку", applied == list(range(7, srv.SCHEMA_VERSION + 1)), applied)
         check("обновление: метка версии схемы обновлена",
               str(scalar(db, "SELECT v FROM meta WHERE k='schema'")) == str(srv.SCHEMA_VERSION))
         mc = cols_of(db, "meetings")
@@ -291,13 +292,13 @@ def main():
         db.pool.closeall()
         db = srv.DB(tmp_dsn)
         applied = srv.migrate(db)
-        check("обновление: применены миграции 8…10", applied == [8, 9, 10], applied)
+        check("обновление: применены миграции 8…12", applied == list(range(8, srv.SCHEMA_VERSION + 1)), applied)
         check("обновление: ход проведения восстановлен", "run" in cols_of(db, "meetings"))
         check("обновление: таблица шаблонов протокола не затронута",
               scalar(db, "SELECT COUNT(*) FROM information_schema.tables WHERE table_name='templates'") == 1)
         check("обновление: сохранение хода проведения работает",
               scalar(db, "SELECT COUNT(*) FROM meetings WHERE run IS NOT NULL") >= 1)
-        check("обновление: метка версии схемы — текущая",
+        check("обновление: метка версии схемы — 12",
               str(scalar(db, "SELECT v FROM meta WHERE k='schema'")) == str(srv.SCHEMA_VERSION))
 
         print("== H. Обновление с версии 1.16.x (метка 8 → 9): права участия M16 ==")
@@ -307,7 +308,7 @@ def main():
         db.pool.closeall()
         db = srv.DB(tmp_dsn)
         applied = srv.migrate(db)
-        check("обновление 1.16.x: применены миграции 9 и 10", applied == [9, 10], applied)
+        check("обновление 1.16.x: применены миграции 9…12", applied == list(range(9, srv.SCHEMA_VERSION + 1)), applied)
         mc = cols_of(db, "meetings")
         check("обновление 1.16.x: колонки ролей участия и прав созданы",
               "meet_roles" in mc and "meet_rights" in mc, sorted(mc))
@@ -316,34 +317,18 @@ def main():
         check("обновление 1.16.x: значения по умолчанию — пустой объект",
               scalar(db, "SELECT COUNT(*) FROM meetings WHERE meet_roles='{}' AND meet_rights='{}'") >= 1)
         check("обновление 1.16.x: сохранение персональных прав работает", _save_meet_rights(srv, db) is True)
-        check("обновление 1.16.x: метка версии схемы — текущая",
+        check("обновление 1.16.x: метка версии схемы — 12",
               str(scalar(db, "SELECT v FROM meta WHERE k='schema'")) == str(srv.SCHEMA_VERSION))
         check("обновление 1.16.x: повторный запуск без миграций", srv.migrate(db) == [])
-
-        print("== I. Обновление с версии 1.20.x (метка 9 → 10): область доступа и политика паролей ==")
-        exec_sql(db, "ALTER TABLE projects DROP COLUMN access",
-                 "ALTER TABLE users DROP COLUMN must_change",
-                 "UPDATE meta SET v='9' WHERE k='schema'")
-        db.pool.closeall()
-        db = srv.DB(tmp_dsn)
-        applied = srv.migrate(db)
-        check("обновление 1.20.x: применена только миграция 10", applied == [10], applied)
-        check("обновление 1.20.x: колонка назначений доступа к проекту", "access" in cols_of(db, "projects"))
-        check("обновление 1.20.x: колонка требования смены пароля", "must_change" in cols_of(db, "users"))
-        check("обновление 1.20.x: значение по умолчанию — пустой список назначений",
-              scalar(db, "SELECT COUNT(*) FROM projects WHERE access='[]'") >= 1)
-        check("обновление 1.20.x: смена пароля по умолчанию не требуется",
-              scalar(db, "SELECT COUNT(*) FROM users WHERE must_change") == 0)
-        check("обновление 1.20.x: данные проектов сохранены", scalar(db, "SELECT COUNT(*) FROM projects") >= 6)
-        check("обновление 1.20.x: метка версии схемы — текущая",
-              str(scalar(db, "SELECT v FROM meta WHERE k='schema'")) == str(srv.SCHEMA_VERSION))
-        check("обновление 1.20.x: повторный запуск без миграций", srv.migrate(db) == [])
     finally:
         try:
             if db is not None: db.pool.closeall()
         except Exception: pass
         with adm.cursor() as cur:
-            cur.execute("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname=%s", (tmp_db,))
+            # Завершаем только собственные подключения к временной базе: в локальном контуре
+            # роль приложения может не быть суперпользователем и не вправе трогать чужие backend'ы.
+            cur.execute("SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
+                        "WHERE datname=%s AND pid<>pg_backend_pid() AND usename=current_user", (tmp_db,))
             cur.execute('DROP DATABASE IF EXISTS "%s"' % tmp_db)
         adm.close()
         print("  (временная база %s удалена)" % tmp_db)

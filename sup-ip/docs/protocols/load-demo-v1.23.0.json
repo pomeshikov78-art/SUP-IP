@@ -1,0 +1,69 @@
+{
+ "base": "http://127.0.0.1:8000",
+ "users": 10,
+ "rounds": 4,
+ "seeded": false,
+ "projects": 6,
+ "tasks": 28,
+ "wall_s": 7.53,
+ "limits_s": {
+  "page": 2.0,
+  "card": 2.0,
+  "save": 2.0,
+  "search": 3.0,
+  "gantt": 5.0,
+  "report": 10.0
+ },
+ "classes": {
+  "page": {
+   "n": 40,
+   "p50_s": 0.315,
+   "p95_s": 0.52,
+   "max_s": 0.578,
+   "limit_s": 2.0,
+   "ok": true
+  },
+  "card": {
+   "n": 40,
+   "p50_s": 0.175,
+   "p95_s": 0.281,
+   "max_s": 0.394,
+   "limit_s": 2.0,
+   "ok": true
+  },
+  "save": {
+   "n": 40,
+   "p50_s": 0.377,
+   "p95_s": 0.493,
+   "max_s": 0.627,
+   "limit_s": 2.0,
+   "ok": true
+  },
+  "search": {
+   "n": 80,
+   "p50_s": 0.186,
+   "p95_s": 0.29,
+   "max_s": 0.401,
+   "limit_s": 3.0,
+   "ok": true
+  },
+  "gantt": {
+   "n": 40,
+   "p50_s": 0.197,
+   "p95_s": 0.37,
+   "max_s": 0.463,
+   "limit_s": 5.0,
+   "ok": true
+  },
+  "report": {
+   "n": 40,
+   "p50_s": 0.333,
+   "p95_s": 0.528,
+   "max_s": 0.67,
+   "limit_s": 10.0,
+   "ok": true
+  }
+ },
+ "errors": [],
+ "verdict": "OK"
+}

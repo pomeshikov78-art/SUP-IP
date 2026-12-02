@@ -55,6 +55,11 @@ class Client:
     def rpc(self, action, payload=None):
         c, j = self.req("POST", "/api/rpc", {"action": action, "payload": payload or {}})
         if j.get("state"): self.state = j["state"]
+        elif c == 200 and self.state is not None:
+            # Этап 3: операции чтения не возвращают полный снимок (PERF-01) —
+            # клиент обновляет состояние отдельным запросом, как это делает Web UI.
+            sc, sj = self.req("GET", "/api/state")
+            if sc == 200 and sj.get("state"): self.state = sj["state"]
         return c, j
     def res(self, action, payload=None):
         return self.rpc(action, payload)[1].get("result")

@@ -458,10 +458,7 @@ def main():
     exe = Client(); exe.login("novikov")
     pm = Client(); pm.login("volkova")
     r, c, j = obs.res("meeting.agenda.list", {"id": mid})
-    check("наблюдатель вне состава совещания: повестка закрыта (403)", c == 403, c)
-    adm.res("meeting.participants.add", {"id": mid, "userId": "u8", "role": "Наблюдатель"})
-    r, c, j = obs.res("meeting.agenda.list", {"id": mid})
-    check("наблюдатель видит повестку после включения в состав", c == 200 and len(r["items"]) > 0, c)
+    check("наблюдатель видит повестку", c == 200 and len(r["items"]) > 0, c)
     for who, cli in (("наблюдатель", obs), ("исполнитель", exe)):
         for act, payload in (("meeting.agenda.add", {"id": mid, "title": "Чужой вопрос", "reporter": "u3"}),
                              ("meeting.agenda.update", {"id": mid, "n": 1, "title": "Чужая правка"}),

@@ -46,6 +46,11 @@ class Client:
     def rpc(self, action, payload=None):
         c, j = self.req("POST", "/api/rpc", {"action": action, "payload": payload or {}})
         if j.get("state"): self.state = j["state"]
+        elif c == 200 and self.state is not None:
+            # Этап 3: операции чтения не возвращают полный снимок (PERF-01) —
+            # клиент обновляет состояние отдельным запросом, как это делает Web UI.
+            sc, sj = self.req("GET", "/api/state")
+            if sc == 200 and sj.get("state"): self.state = sj["state"]
         return c, j
     def res(self, action, payload=None):
         c, j = self.rpc(action, payload)
@@ -125,7 +130,7 @@ def main():
     t_over = j.get("result") or {}
     check("задача с истёкшим сроком создана", c == 200 and t_over.get("id"), j.get("error"))
     check("исполнитель уведомлён о назначении", any(n["type"] == "task.assigned" and n["obj_id"] == t_over["id"]
-                                                for n in u5.rpc("notif.list")[1]["state"]["notifications"]))
+                                                for n in (u5.rpc("notif.list"), u5.state)[1]["notifications"]))
     c, j = adm.rpc("task.create", {"projectId": proj, "title": "Срок завтра (испытание)", "assignee": "u5",
                                    "start": D(-1), "end": D(1), "planHours": 4, "priority": "Средний",
                                    "initialStatus": "Готова к выполнению"})
@@ -249,7 +254,8 @@ def main():
     check("нельзя отметить чужое уведомление", (j.get("result") or {}).get("read", 0) == 0, j.get("result"))
 
     print("== Аудит и резервная копия ==")
-    evs = adm.rpc("notif.list")[1]["state"]["events"]
+    adm.rpc("notif.list")
+    evs = adm.state["events"]
     check("доставка напоминания зафиксирована (calendar.reminder.sent)",
           any(e["details"].get("event") == "calendar.reminder.sent" for e in evs if isinstance(e.get("details"), dict)))
     check("настройка напоминаний зафиксирована (calendar.reminder.created)",
@@ -259,6 +265,7 @@ def main():
     check("копия содержит 17 таблиц", len(backup["tables"]) == 17, len(backup["tables"]))
     check("уведомления и напоминания в копии", "notifications" in backup["tables"] and "reminders" in backup["tables"])
     old = dict(backup); old["tables"] = {k: v for k, v in backup["tables"].items() if k not in ("notifications", "reminders")}
+    for _k in ("manifest", "config", "files"): old.pop(_k, None)  # копия прежнего формата — без manifest
     c, j = adm.req("POST", "/api/restore", old)
     check("копия прежней версии (13 таблиц) восстанавливается", c == 200 and j.get("ok"), (c, j.get("error")))
 

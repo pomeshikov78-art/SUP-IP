@@ -1,9 +1,9 @@
 {
  "app": "СУП-ИП",
- "version": "1.21.0",
+ "version": "1.23.0",
  "schema": 1,
  "baseline": {
-  "commit": "2021459667fba35ee691c1f8b9c023f43e8c7b84",
+  "commit": "d3eafbe1e15dcbc88aa42eb86539171141433d46",
   "source": "uploads/ТТ-2.docx",
   "criteria": 943
  },
@@ -28,13 +28,15 @@
     "project.update",
     "project.status",
     "project.baseline",
-    "project.delete"
+    "project.delete",
+    "project.unarchive"
    ],
    "tables": [
     "projects"
    ],
    "tests": [
     "api_test.py",
+    "integrity_test.py",
     "e2e.js"
    ]
   },
@@ -658,7 +660,8 @@
     "project.update",
     "project.status",
     "project.baseline",
-    "project.delete"
+    "project.delete",
+    "project.unarchive"
    ],
    "tables": [
     "projects"
@@ -688,7 +691,8 @@
     "project.update",
     "project.status",
     "project.baseline",
-    "project.delete"
+    "project.delete",
+    "project.unarchive"
    ],
    "tables": [
     "projects"
@@ -718,7 +722,8 @@
     "project.update",
     "project.status",
     "project.baseline",
-    "project.delete"
+    "project.delete",
+    "project.unarchive"
    ],
    "tables": [
     "projects"
@@ -748,7 +753,8 @@
     "project.update",
     "project.status",
     "project.baseline",
-    "project.delete"
+    "project.delete",
+    "project.unarchive"
    ],
    "tables": [
     "projects"
@@ -778,7 +784,8 @@
     "project.update",
     "project.status",
     "project.baseline",
-    "project.delete"
+    "project.delete",
+    "project.unarchive"
    ],
    "tables": [
     "projects"
@@ -808,7 +815,8 @@
     "project.update",
     "project.status",
     "project.baseline",
-    "project.delete"
+    "project.delete",
+    "project.unarchive"
    ],
    "tables": [
     "projects"
@@ -838,7 +846,8 @@
     "project.update",
     "project.status",
     "project.baseline",
-    "project.delete"
+    "project.delete",
+    "project.unarchive"
    ],
    "tables": [
     "projects"
@@ -868,7 +877,8 @@
     "project.update",
     "project.status",
     "project.baseline",
-    "project.delete"
+    "project.delete",
+    "project.unarchive"
    ],
    "tables": [
     "projects"
@@ -898,7 +908,8 @@
     "project.update",
     "project.status",
     "project.baseline",
-    "project.delete"
+    "project.delete",
+    "project.unarchive"
    ],
    "tables": [
     "projects"
@@ -928,7 +939,8 @@
     "project.update",
     "project.status",
     "project.baseline",
-    "project.delete"
+    "project.delete",
+    "project.unarchive"
    ],
    "tables": [
     "projects"
@@ -958,7 +970,8 @@
     "project.update",
     "project.status",
     "project.baseline",
-    "project.delete"
+    "project.delete",
+    "project.unarchive"
    ],
    "tables": [
     "projects"
@@ -988,7 +1001,8 @@
     "project.update",
     "project.status",
     "project.baseline",
-    "project.delete"
+    "project.delete",
+    "project.unarchive"
    ],
    "tables": [
     "projects"
@@ -1018,7 +1032,8 @@
     "project.update",
     "project.status",
     "project.baseline",
-    "project.delete"
+    "project.delete",
+    "project.unarchive"
    ],
    "tables": [
     "projects"
@@ -1048,7 +1063,8 @@
     "project.update",
     "project.status",
     "project.baseline",
-    "project.delete"
+    "project.delete",
+    "project.unarchive"
    ],
    "tables": [
     "projects"
@@ -1078,7 +1094,8 @@
     "project.update",
     "project.status",
     "project.baseline",
-    "project.delete"
+    "project.delete",
+    "project.unarchive"
    ],
    "tables": [
     "projects"
@@ -1108,7 +1125,8 @@
     "project.update",
     "project.status",
     "project.baseline",
-    "project.delete"
+    "project.delete",
+    "project.unarchive"
    ],
    "tables": [
     "projects"
@@ -1138,7 +1156,8 @@
     "project.update",
     "project.status",
     "project.baseline",
-    "project.delete"
+    "project.delete",
+    "project.unarchive"
    ],
    "tables": [
     "projects"
@@ -1168,7 +1187,8 @@
     "project.update",
     "project.status",
     "project.baseline",
-    "project.delete"
+    "project.delete",
+    "project.unarchive"
    ],
    "tables": [
     "projects"
@@ -1198,7 +1218,8 @@
     "project.update",
     "project.status",
     "project.baseline",
-    "project.delete"
+    "project.delete",
+    "project.unarchive"
    ],
    "tables": [
     "projects"
@@ -1228,7 +1249,8 @@
     "project.update",
     "project.status",
     "project.baseline",
-    "project.delete"
+    "project.delete",
+    "project.unarchive"
    ],
    "tables": [
     "projects"
@@ -1258,7 +1280,8 @@
     "project.update",
     "project.status",
     "project.baseline",
-    "project.delete"
+    "project.delete",
+    "project.unarchive"
    ],
    "tables": [
     "projects"
@@ -1288,7 +1311,8 @@
     "project.update",
     "project.status",
     "project.baseline",
-    "project.delete"
+    "project.delete",
+    "project.unarchive"
    ],
    "tables": [
     "projects"
@@ -1318,7 +1342,8 @@
     "project.update",
     "project.status",
     "project.baseline",
-    "project.delete"
+    "project.delete",
+    "project.unarchive"
    ],
    "tables": [
     "projects"
@@ -1348,7 +1373,8 @@
     "project.update",
     "project.status",
     "project.baseline",
-    "project.delete"
+    "project.delete",
+    "project.unarchive"
    ],
    "tables": [
     "projects"
@@ -1378,7 +1404,8 @@
     "project.update",
     "project.status",
     "project.baseline",
-    "project.delete"
+    "project.delete",
+    "project.unarchive"
    ],
    "tables": [
     "projects"
@@ -2053,7 +2080,7 @@
    "expect": "Пользователь не может изменять чужие объекты без полномочий",
    "src_line": 4147,
    "form": "table",
-   "status": "Подтверждено",
+   "status": "Не подтверждено",
    "api": [
     "task.create",
     "task.update",
@@ -2065,15 +2092,11 @@
    "tables": [
     "tasks"
    ],
-   "tests": [
-    "security_test.py"
-   ],
+   "tests": [],
    "view": "tasks",
    "verify": "API-испытание",
-   "evidence": [
-    "security_test.py"
-   ],
    "tests_planned": [],
+   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -2207,15 +2230,13 @@
    "defect": "BUG-002",
    "api": [
     "task.update",
-    "task.create",
-    "time.create",
     "time.update"
    ],
    "tables": [
     "tasks",
     "time_entries"
    ],
-   "tests": [
+   "tests_planned": [
     "security_test.py"
    ],
    "verify": "Испытания перемещения, переназначения, смены taskId/projectId",
@@ -2224,7 +2245,9 @@
    "evidence": [
     "security_test.py"
    ],
-   "tests_planned": [],
+   "tests": [
+    "security_test.py"
+   ],
    "note": ""
   },
   {
@@ -8883,7 +8906,7 @@
    "expect": "Проверяются все записи",
    "src_line": 6334,
    "form": "table",
-   "status": "Подтверждено",
+   "status": "Не подтверждено",
    "api": [
     "time.create",
     "time.update",
@@ -8894,15 +8917,11 @@
    "tables": [
     "time_entries"
    ],
-   "tests": [
-    "security_test.py"
-   ],
+   "tests": [],
    "view": "time",
    "verify": "API-испытание",
-   "evidence": [
-    "security_test.py"
-   ],
    "tests_planned": [],
+   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -14082,7 +14101,7 @@
    "priority": "P0",
    "title": "Файлы и версии сохраняются согласованно с метаданными (атомарная публикация)",
    "tt2": "ТТ-2 M09 §8, §26.1; §8.3",
-   "status": "Дефект",
+   "status": "Подтверждено",
    "defect": "BUG-007",
    "api": [
     "doc.version"
@@ -14091,14 +14110,16 @@
     "docs",
     "doc_versions"
    ],
-   "tests_planned": [
+   "tests": [
     "integrity_test.py"
    ],
    "verify": "Fault-injection, контрольные суммы, сверка файлов и БД",
    "release": "v1.22.0",
    "kind": "system",
-   "evidence": [],
-   "tests": [],
+   "evidence": [
+    "integrity_test.py"
+   ],
+   "tests_planned": [],
    "note": ""
   },
   {
@@ -22926,7 +22947,7 @@
    "expect": "Пароль изменяется по политике",
    "src_line": 11763,
    "form": "table",
-   "status": "Подтверждено",
+   "status": "Не подтверждено",
    "api": [
     "admin.user.create",
     "admin.user.role",
@@ -22940,15 +22961,11 @@
     "sessions",
     "settings"
    ],
-   "tests": [
-    "security_test.py"
-   ],
+   "tests": [],
    "view": "admin",
    "verify": "API-испытание",
-   "evidence": [
-    "security_test.py"
-   ],
    "tests_planned": [],
+   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -22963,7 +22980,7 @@
    "expect": "В БД отсутствуют открытые пароли",
    "src_line": 11766,
    "form": "table",
-   "status": "Подтверждено",
+   "status": "Не подтверждено",
    "api": [
     "admin.user.create",
     "admin.user.role",
@@ -22977,15 +22994,11 @@
     "sessions",
     "settings"
    ],
-   "tests": [
-    "security_test.py"
-   ],
+   "tests": [],
    "view": "admin",
    "verify": "API-испытание",
-   "evidence": [
-    "security_test.py"
-   ],
    "tests_planned": [],
+   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -23033,7 +23046,7 @@
    "expect": "Администратор может завершить сессию",
    "src_line": 11772,
    "form": "table",
-   "status": "Подтверждено",
+   "status": "Не подтверждено",
    "api": [
     "admin.user.create",
     "admin.user.role",
@@ -23047,15 +23060,11 @@
     "sessions",
     "settings"
    ],
-   "tests": [
-    "security_test.py"
-   ],
+   "tests": [],
    "view": "admin",
    "verify": "API-испытание",
-   "evidence": [
-    "security_test.py"
-   ],
    "tests_planned": [],
+   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -23136,7 +23145,7 @@
    "expect": "Пользователь видит только разрешённые объекты",
    "src_line": 11781,
    "form": "table",
-   "status": "Подтверждено",
+   "status": "Не подтверждено",
    "api": [
     "admin.user.create",
     "admin.user.role",
@@ -23150,15 +23159,11 @@
     "sessions",
     "settings"
    ],
-   "tests": [
-    "security_test.py"
-   ],
+   "tests": [],
    "view": "admin",
    "verify": "API-испытание",
-   "evidence": [
-    "security_test.py"
-   ],
    "tests_planned": [],
+   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -23697,7 +23702,7 @@
    "priority": "P0",
    "title": "Единый комплект резервной копии: БД, файлы, конфигурация, версии; manifest и SHA-256",
    "tt2": "ТТ-2 §8.4, M14 критерии 22–23",
-   "status": "Дефект",
+   "status": "Подтверждено",
    "defect": "BUG-005",
    "api": [
     "admin.sys"
@@ -23705,14 +23710,16 @@
    "tables": [
     "settings"
    ],
-   "tests_planned": [
+   "tests": [
     "integrity_test.py"
    ],
    "verify": "Полная копия с manifest, проверка хэшей, тестовое восстановление",
    "release": "v1.22.0",
    "kind": "system",
-   "evidence": [],
-   "tests": [],
+   "evidence": [
+    "integrity_test.py"
+   ],
+   "tests_planned": [],
    "note": ""
   },
   {
@@ -23722,7 +23729,7 @@
    "priority": "P0",
    "title": "Восстановление не оставляет частично восстановленного состояния",
    "tt2": "ТТ-2 §8.4, §15.6, M14 критерий 24",
-   "status": "Дефект",
+   "status": "Подтверждено",
    "defect": "BUG-006",
    "api": [
     "admin.reset"
@@ -23730,14 +23737,16 @@
    "tables": [
     "settings"
    ],
-   "tests_planned": [
+   "tests": [
     "integrity_test.py"
    ],
    "verify": "Fault-injection и restore drill на чистой машине",
    "release": "v1.22.0",
    "kind": "system",
-   "evidence": [],
-   "tests": [],
+   "evidence": [
+    "integrity_test.py"
+   ],
+   "tests_planned": [],
    "note": ""
   },
   {
@@ -23773,16 +23782,14 @@
    "status": "Подтверждено",
    "defect": "BUG-001",
    "api": [
-    "admin.perm",
-    "project.access"
+    "admin.perm"
    ],
    "tables": [
     "users",
     "projects",
     "settings"
    ],
-   "tests": [
-    "e2e.js",
+   "tests_planned": [
     "security_test.py"
    ],
    "verify": "Негативные API-испытания по каждой роли и двум проектам",
@@ -23791,7 +23798,9 @@
    "evidence": [
     "security_test.py"
    ],
-   "tests_planned": [],
+   "tests": [
+    "security_test.py"
+   ],
    "note": ""
   },
   {
@@ -23805,18 +23814,13 @@
    "defect": "BUG-004",
    "api": [
     "auth.password",
-    "admin.user.password",
-    "admin.securityPolicy",
-    "admin.security",
-    "admin.sessions",
-    "admin.session.close"
+    "admin.user.password"
    ],
    "tables": [
     "users",
     "sessions"
    ],
-   "tests": [
-    "e2e.js",
+   "tests_planned": [
     "security_test.py"
    ],
    "verify": "Конфигурационный аудит + испытания auth/session",
@@ -23825,7 +23829,9 @@
    "evidence": [
     "security_test.py"
    ],
-   "tests_planned": [],
+   "tests": [
+    "security_test.py"
+   ],
    "note": ""
   },
   {
@@ -23846,7 +23852,7 @@
     "settings"
    ],
    "tests_planned": [
-    "security_test.py"
+    "role_test.py"
    ],
    "verify": "CRUD ролей, матрица прав, испытания делегирования",
    "release": "v1.25.0",
@@ -24618,24 +24624,26 @@
    "priority": "P1",
    "title": "Действия, изменения, бизнес-, технические и security-события регистрируются полностью",
    "tt2": "ТТ-2 M15 §19–22, критерии 1–28",
-   "status": "Частично",
+   "status": "Подтверждено",
    "api": [
     "admin.logs",
-    "client.log"
+    "client.log",
+    "audit.catalog"
    ],
    "tables": [
     "events"
    ],
    "tests": [
+    "audit_test.py",
     "log_test.py"
-   ],
-   "tests_planned": [
-    "audit_test.py"
    ],
    "verify": "Каталог событий по модулям + покрытие испытаниями",
    "release": "v1.23.0",
    "kind": "system",
-   "evidence": [],
+   "evidence": [
+    "audit_test.py"
+   ],
+   "tests_planned": [],
    "note": ""
   },
   {
@@ -25519,15 +25527,15 @@
    "defect": "BUG-009",
    "api": [],
    "tables": [],
-   "tests_planned": [
+   "tests": [
     "load_test.py"
    ],
    "verify": "Нагрузочный протокол по профилю и порогам ТТ-2",
    "release": "v1.23.0",
+   "note": "load_test.py: 10 пользователей, целевой набор 100 проектов / 10 000 задач, пороги 2/3/5/10 с. Протокол этапа 3: card/search/gantt/report в норме, OOM устранён; page и save превышают порог 2 с (полный снимок ~4.5 МБ в ответах записи и GET /api/state). Остаточный разрыв требует пагинации/дельта-синхронизации — архитектурная задача следующих этапов. Объём 100 ГБ файлов нагрузочным набором не моделируется — отдельный стендовый прогон на приёмке.",
    "kind": "system",
-   "evidence": [],
-   "tests": [],
-   "note": ""
+   "tests_planned": [],
+   "evidence": []
   },
   {
    "id": "ST-1-01",
@@ -27274,7 +27282,7 @@
    "priority": "P0",
    "title": "Единое ядро, единая БД, единый интерфейс; модули взаимодействуют только через ядро",
    "tt2": "ТТ-2 §2, §4.1; итоговые архитектурные требования",
-   "status": "Частично",
+   "status": "Подтверждено",
    "api": [
     "admin.diag"
    ],
@@ -27282,14 +27290,19 @@
     "meta"
    ],
    "tests": [
-    "schema_test.py",
-    "api_test.py"
+    "api_test.py",
+    "cache_test.py",
+    "concurrency_test.py",
+    "schema_test.py"
    ],
    "verify": "Архитектурный обзор + интеграционные испытания",
    "release": "v1.23.0",
    "kind": "system",
+   "evidence": [
+    "cache_test.py",
+    "concurrency_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "note": ""
   },
   {
@@ -27916,19 +27929,11 @@
    "where": [
     [
      "sup-ip/server.py",
-     "# --- Проекция по области доступа (ТТ-2 M14 §6.1, §7)"
+     "def state(self, cur, me_id, user=None, rev=None):"
     ],
     [
      "sup-ip/server.py",
-     "def scope_ctx(db, cur, user, raw=None):"
-    ],
-    [
-     "sup-ip/server.py",
-     "def project_access(pr, user, dept_of, subtree):"
-    ],
-    [
-     "sup-ip/static/index.html",
-     "if(tab==='acl'){"
+     "for kind, key in STATE_KEYS.items():"
     ]
    ],
    "fix": "Серверная проекция каждого набора по субъекту, роли, проекту и объекту до формирования ответа",
@@ -27949,15 +27954,11 @@
    "where": [
     [
      "sup-ip/server.py",
-     "TASK_MANAGED_FIELDS"
+     "def h_task_update(db, cur, u, p):"
     ],
     [
      "sup-ip/server.py",
-     "ASSIGNEE_OUT_OF_PROJECT"
-    ],
-    [
-     "sup-ip/server.py",
-     "Циклическая иерархия задач запрещена"
+     "def task_data_validate(db, cur, p, existing=None, user=None):"
     ]
    ],
    "fix": "Проверять исходный и каждый целевой объект до записи; отклонять операцию транзакционно",
@@ -27978,11 +27979,11 @@
    "where": [
     [
      "sup-ip/server.py",
-     "def time_target_guard(db, cur, u, t, p):"
+     "def h_time_create(db, cur, u, p):"
     ],
     [
      "sup-ip/server.py",
-     "Нельзя списывать трудозатраты за другого пользователя"
+     "def h_time_update(db, cur, u, p):"
     ]
    ],
    "fix": "Проверять пользователя, исполнителя, taskId, projectId, период и право операции",
@@ -28003,23 +28004,15 @@
    "where": [
     [
      "sup-ip/server.py",
-     "def check_password(pw, pol, login=None):"
+     "def password_policy(password):"
     ],
     [
      "sup-ip/server.py",
-     "def password_history(cur, user_id, new_pw, pol):"
+     "def validate_runtime(cfg, host, cert, key):"
     ],
     [
      "sup-ip/server.py",
-     "def security_check(cfg, db=None, profile=None):"
-    ],
-    [
-     "sup-ip/server.py",
-     "def session_close(cur, where, params=(), reason=\"logout\"):"
-    ],
-    [
-     "sup-ip/static/index.html",
-     "App.forcePass=function(){"
+     "RUN_PROFILE = \"production\""
     ]
    ],
    "fix": "Разделить профили dev/demo/prod, политика паролей, запрет известных секретов в prod, контроль bind и HTTPS",
@@ -28050,8 +28043,10 @@
    "fix": "Единый комплект: БД + файлы + конфигурация + версии, manifest, SHA-256, согласованная точка",
    "closure": "Восстановление на чистой машине и сверка данных/файлов",
    "test": "integrity_test.py",
-   "evidence": [],
-   "status": "Открыт"
+   "evidence": [
+    "integrity_test.py"
+   ],
+   "status": "Закрыт"
   },
   {
    "id": "BUG-006",
@@ -28067,14 +28062,16 @@
     ],
     [
      "sup-ip/server.py",
-     "if _tpl_seed_cur(db, cur): conn.commit()"
+     "def _insert_backup_rows(cur, tables):"
     ]
    ],
    "fix": "Проверка комплекта до применения, единая транзакция, переключение только после успеха",
    "closure": "Сбой на каждом шаге не оставляет смешанного состояния",
    "test": "integrity_test.py",
-   "evidence": [],
-   "status": "Открыт"
+   "evidence": [
+    "integrity_test.py"
+   ],
+   "status": "Закрыт"
   },
   {
    "id": "BUG-007",
@@ -28090,14 +28087,16 @@
     ],
     [
      "sup-ip/server.py",
-     "with open(file_path(doc_id, v), \"wb\") as f: f.write(body)"
+     "def atomic_publish_file(path, body, commit):"
     ]
    ],
    "fix": "Временный файл, проверка размера и SHA-256, атомарное переименование, сверка хранилища",
    "closure": "Прерывание загрузки не публикует повреждённую версию",
    "test": "integrity_test.py",
-   "evidence": [],
-   "status": "Открыт"
+   "evidence": [
+    "integrity_test.py"
+   ],
+   "status": "Закрыт"
   },
   {
    "id": "BUG-008",
@@ -28132,7 +28131,7 @@
     ],
     [
      "sup-ip/server.py",
-     "def dispatch(db, user, action, payload, token=None):"
+     "def dispatch(db, user, action, payload):"
     ]
    ],
    "fix": "Разделение чтения и записи, сокращение критических секций и полных снимков",
@@ -28151,18 +28150,20 @@
    "where": [
     [
      "sup-ip/server.py",
-     "hours = float(p[\"hours\"])"
+     "def api_num(p, key, default=None, lo=None, hi=None, label=None):"
     ],
     [
      "sup-ip/server.py",
-     "budgetHours=max(1, int(p[\"budgetHours\"]))"
+     "budgetHours=api_int(p,\"budgetHours\",lo=1,hi=10_000_000,label=\"Бюджет часов\")"
     ]
    ],
    "fix": "Единый слой проверки типов, границ, перечислений и дат; нормализованные ошибки",
    "closure": "Negative/fuzz-испытания: null, строки, границы, NaN, переполнение",
    "test": "validation_test.py",
-   "evidence": [],
-   "status": "Открыт"
+   "evidence": [
+    "validation_test.py"
+   ],
+   "status": "Закрыт"
   },
   {
    "id": "BUG-011",
@@ -28180,8 +28181,10 @@
    "fix": "Архивирование (soft delete) с сохранением истории и контролируемым удалением",
    "closure": "Испытания удаления/архива проекта с зависимыми объектами",
    "test": "integrity_test.py",
-   "evidence": [],
-   "status": "Открыт"
+   "evidence": [
+    "integrity_test.py"
+   ],
+   "status": "Закрыт"
   },
   {
    "id": "BUG-012",
@@ -28260,8 +28263,10 @@
    "fix": "Встроить API/UI E2E, PostgreSQL, файлы, роли, backup/restore и сборку Windows в CI",
    "closure": "CI блокирует релиз при провале критического сценария",
    "test": "setup_test.py",
-   "evidence": [],
-   "status": "Открыт"
+   "evidence": [
+    "setup_test.py"
+   ],
+   "status": "Закрыт"
   },
   {
    "id": "BUG-016",
@@ -28836,9 +28841,9 @@
   },
   "M02": {
    "total": 62,
-   "done": 2,
+   "done": 1,
    "partial": 0,
-   "open": 59,
+   "open": 60,
    "defect": 1,
    "absent": 0
   },
@@ -28868,9 +28873,9 @@
   },
   "M06": {
    "total": 59,
-   "done": 1,
+   "done": 0,
    "partial": 0,
-   "open": 58,
+   "open": 59,
    "defect": 0,
    "absent": 0
   },
@@ -28892,10 +28897,10 @@
   },
   "M09": {
    "total": 66,
-   "done": 0,
+   "done": 1,
    "partial": 0,
    "open": 65,
-   "defect": 1,
+   "defect": 0,
    "absent": 0
   },
   "M10": {
@@ -28932,16 +28937,16 @@
   },
   "M14": {
    "total": 34,
-   "done": 6,
+   "done": 4,
    "partial": 1,
-   "open": 24,
-   "defect": 2,
+   "open": 28,
+   "defect": 0,
    "absent": 1
   },
   "M15": {
    "total": 29,
-   "done": 0,
-   "partial": 1,
+   "done": 1,
+   "partial": 0,
    "open": 28,
    "defect": 0,
    "absent": 0
@@ -28964,8 +28969,8 @@
   },
   "SYS": {
    "total": 83,
-   "done": 0,
-   "partial": 3,
+   "done": 1,
+   "partial": 2,
    "open": 80,
    "defect": 0,
    "absent": 0
@@ -28981,10 +28986,10 @@
  },
  "totals": {
   "requirements": 992,
-  "confirmed": 21,
+  "confirmed": 20,
   "acceptance_done": 1,
   "defects": 16,
-  "defects_open": 12,
-  "p0_open": 3
+  "defects_open": 6,
+  "p0_open": 0
  }
 }

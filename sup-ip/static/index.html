@@ -772,11 +772,12 @@ async function rpc(action, payload){
   App.lastRpcError=e;
   clog('warn','Операция '+action+' отклонена: '+(e.code||'')+' '+(e.message||''));
   if(r.status===401){ stopPolling(); App.user=null; renderLogin(); toast('info','Требуется вход', e.message||'Сессия завершена'); return false; }
+  if(e.code==='CONFLICT'){ App.closeModal(true); toast('warn','Конфликт версий', e.message||'Запись изменена другим пользователем. Откройте карточку заново.'); return false; }
   toast('err', e.title||'Операция отклонена', e.message||'');
   return false;
  }
  if(j.msg) toast(j.msg.tone==='warn'?'warn':'ok', j.msg.title, j.msg.sub||'');
- dbSave(); renderView(); updateNotifBadge(); App.forcePass();
+ dbSave(); renderView(); updateNotifBadge();
  return j.result===undefined ? true : j.result;
 }
 /* Клиентский кольцевой журнал (ТЗ §15): последние 300 событий браузера — доступен и выгружается
@@ -836,7 +837,7 @@ function projHealth(p){
 }
 function userLoad(uid_, day){
  const u=U(uid_);
- const abs=u.absences.find(a=>a.from<=day&&day<=a.to);
+ const abs=(u.absences||[]).find(a=>a.from<=day&&day<=a.to);
  if(abs) return {abs:abs.reason, hours:0, cap:0, pct:0, tasks:[]};
  if(isWk(day)) return {weekend:true, hours:0, cap:0, pct:0, tasks:[]};
  const ts=DB.tasks.filter(t=>t.assignee===uid_ && ACTIVE_ST.includes(t.status) && t.type!=='milestone' && t.start<=day && day<=t.end);
@@ -905,14 +906,12 @@ function toast(tone, title, sub){
  setTimeout(()=>{ el.classList.add('out'); setTimeout(()=>el.remove(),350); }, 4200);
 }
 function openModal(html, opts){
- opts=opts||{}; App.dirty=false; App.modalLocked=!!opts.locked;
- $('#modal-root').innerHTML='<div class="overlay"'+(opts.locked?'':' onmousedown="if(event.target===this)App.closeModal()"')+'><div class="modal '+(opts.wide?'wide':'')+' '+(opts.xwide?'xwide':'')+'">'+html+'</div></div>';
+ opts=opts||{}; App.dirty=false;
+ $('#modal-root').innerHTML='<div class="overlay" onmousedown="if(event.target===this)App.closeModal()"><div class="modal '+(opts.wide?'wide':'')+' '+(opts.xwide?'xwide':'')+'">'+html+'</div></div>';
 }
 App.closeModal=function(force){
- // блокирующее окно смены пароля (ТТ-2 M14 §5.2) закрывается только после успешной смены
- if(App.modalLocked && !force){ toast('warn','Требуется смена пароля','Задайте собственный пароль по политике безопасности'); return; }
  if(App.dirty && !force){ if(!confirm('Есть несохранённые изменения. Закрыть без сохранения?')) return; }
- App.dirty=false; App.modalLocked=false; $('#modal-root').innerHTML='';
+ App.dirty=false; $('#modal-root').innerHTML='';
 };
 App.markDirty=function(){ App.dirty=true; };
 function openDrawer(html, wide){
@@ -1092,16 +1091,16 @@ function renderLogin(){
    '<div class="arch"><b style="color:#b9c9e2">Архитектура:</b><br>Уровень 1 — серверное ядро (PostgreSQL, права, события, аудит, файлы)<br>Уровень 2 — функциональные модули M00–M17<br>Уровень 3 — веб-интерфейс (браузер в ЛВС)</div>'+
   '</div>'+
   '<div class="login-right">'+
-   '<h2>Вход в систему</h2><div class="hint">Демо-учётки: пароль <b>demo</b>. Нажмите на карточку, чтобы подставить логин, или введите свой.</div>'+
-   '<div class="user-grid">'+DEMO_ACCOUNTS.map(u=>
-    '<button class="user-pick'+(App.loginSel===u.login?' sel':'')+'" onclick="App.pickUser(\''+u.login+'\')">'+avatar(u)+'<span><span class="nm">'+esc(u.name)+'</span><br><span class="rl">'+esc(ROLES[u.role].name)+'</span></span></button>').join('')+'</div>'+
-   '<div class="login-row"><input id="login-user" type="text" placeholder="Логин" value="'+esc(App.loginSel||'')+'" style="max-width:130px"><input id="login-pass" type="password" placeholder="Пароль" value="demo" onkeydown="if(event.key===\'Enter\')App.doLogin()"><button class="btn pri" onclick="App.doLogin()">'+ic('logout')+' Войти</button></div>'+
+   '<h2>Вход в систему</h2><div class="hint">'+(SERVER.profile==='demo'?'Демо-учётки: пароль <b>demo</b>. Нажмите на карточку, чтобы подставить логин, или введите свой.':'Введите логин и пароль, выданные администратором.')+'</div>'+
+   (SERVER.profile==='demo'?'<div class="user-grid">'+DEMO_ACCOUNTS.map(u=>
+    '<button class="user-pick'+(App.loginSel===u.login?' sel':'')+'" onclick="App.pickUser(\''+u.login+'\')">'+avatar(u)+'<span><span class="nm">'+esc(u.name)+'</span><br><span class="rl">'+esc(ROLES[u.role].name)+'</span></span></button>').join('')+'</div>':'')+
+   '<div class="login-row"><input id="login-user" type="text" placeholder="Логин" value="'+esc(App.loginSel||'')+'" style="max-width:130px"><input id="login-pass" type="password" placeholder="Пароль" value="'+(SERVER.profile==='demo'?'demo':'')+'" onkeydown="if(event.key===\'Enter\')App.doLogin()"><button class="btn pri" onclick="App.doLogin()">'+ic('logout')+' Войти</button></div>'+
    '<div class="login-err" id="login-err"></div>'+
    '<div class="login-foot"><span>'+ic('shield')+' Права проверяются сервером на каждую операцию; входы и отказы — журнал SECURITY (M15)</span></div>'+
   '</div>'+
  '</div></div>';
 }
-App.pickUser=function(login){ App.loginSel=login; renderLogin(); const p=$('#login-pass'); if(p){p.value='demo';p.focus();} };
+App.pickUser=function(login){ App.loginSel=login; renderLogin(); const p=$('#login-pass'); if(p){p.value=SERVER.profile==='demo'?'demo':'';p.focus();} };
 let SESS_GEN=0;   // защита от гонки: ответ позднего выхода не должен сбрасывать новый сеанс
 App.doLogin=async function(){
  const err=$('#login-err'); const login=val('login-user')||App.loginSel; const pass=val('login-pass');
@@ -1114,7 +1113,7 @@ App.doLogin=async function(){
   SESS_GEN++;
   DB=j.state; App.user=DB.users.find(u=>u.id===DB.me); App.lastSync=new Date(); App.loginSel=login;
   App.view=can('dash','view')?'dash':'portfolio';
-  renderShell(); startPolling(); App.forcePass();
+  renderShell(); startPolling();
   toast('ok','Добро пожаловать, '+App.user.name+'!','Роль: '+ROLES[App.user.role].name+' · доступные модули определены матрицей прав');
  }catch(e){ err.textContent='Сервер недоступен: '+e.message; }
 };
@@ -1218,51 +1217,7 @@ App.searchGo=function(i){ const a=App._search[i]; $('#search-pop').innerHTML='';
 App.changePass=function(){
  const o=val('pw-old'),n=val('pw-new');
  if(!o||!n){$('#pw-msg').textContent='Заполните оба поля';return;}
- const bad=App.passPolicyError(n);
- if(bad){$('#pw-msg').textContent=bad;return;}
  rpc('auth.password',{old:o,new:n}).then(r=>{if(r)App.closeModal(true);});
-};
-/* Политика паролей (ТТ-2 M14 §5.2): подсказка клиенту; авторитетная проверка — на сервере */
-App.passPol=function(){ return (DB&&DB.settings&&DB.settings.security)||{minLen:12,complex:true}; };
-App.passPolicyText=function(){
- const p=App.passPol(), t=['минимум '+p.minLen+' символов'];
- if(p.complex)t.push('буквы и цифры');
- t.push('не совпадает с логином и не входит в перечень типовых');
- if(p.history)t.push('не повторяет последние '+p.history+' паролей');
- if(p.minIntervalMin)t.push('интервал между сменами '+p.minIntervalMin+' мин');
- if(p.maxAgeDays)t.push('срок действия '+p.maxAgeDays+' дн');
- return t.join(' · ');
-};
-App.passPolicyError=function(n){
- const p=App.passPol();
- if(n.length<(p.minLen||12))return 'Пароль: минимум '+(p.minLen||12)+' символов';
- if(p.complex&&!(/[A-Za-zА-Яа-яЁё]/.test(n)&&/\d/.test(n)))return 'Пароль должен содержать и буквы, и цифры';
- if(App.user&&n.toLowerCase().includes(String(App.user.login).toLowerCase()))return 'Пароль не должен содержать логин';
- return '';
-};
-/* Первый вход по временному паролю: работа запрещена до смены пароля (сервер: PASSWORD_CHANGE_REQUIRED) */
-App.forcePass=function(){
- if(!DB||!DB.mustChange||!App.user)return;
- if(document.getElementById('fp-new'))return;
- openModal('<div class="mh">'+ic('lock')+'<h3>Требуется смена пароля</h3></div>'+
- '<div class="mb form">'+
-  '<div class="help-note">'+ic('shield')+'<div>Администратор выдал временный пароль. До смены пароля операции в системе заблокированы сервером (ТТ-2 M14 §5.2). Требования: <b>'+esc(App.passPolicyText())+'</b>.</div></div>'+
-  '<div class="row mt14">'+field('Временный (текущий) пароль',inp('fp-old','','password'),true)+'</div>'+
-  '<div class="row">'+field('Новый пароль',inp('fp-new','','password'),true)+field('Повторите новый пароль',inp('fp-rep','','password'),true)+'</div>'+
-  '<div class="fmsg" id="fp-msg"></div>'+
- '</div>'+
- '<div class="mf"><button class="btn" onclick="App.closeModal(true);App.logout()">'+ic('logout')+' Выйти</button><button class="btn pri" id="fp-go" onclick="App.forcePassSave()">'+ic('check')+' Сменить пароль</button></div>',{locked:true});
-};
-App.forcePassSave=function(){
- const o=val('fp-old'),n=val('fp-new'),r2=val('fp-rep'),msg=$('#fp-msg');
- if(!o||!n){msg.textContent='Заполните поля пароля';return;}
- if(n!==r2){msg.textContent='Повтор пароля не совпадает';return;}
- const bad=App.passPolicyError(n);
- if(bad){msg.textContent=bad;return;}
- rpc('auth.password',{old:o,new:n}).then(r=>{
-  if(r){App.closeModal(true);toast('ok','Пароль изменён','Работа в системе разрешена');renderShell();}
-  else msg.textContent=(App.lastRpcError||{}).message||'Пароль отклонён политикой безопасности';
- });
 };
 App.profile=function(){
  const u=App.user;
@@ -1273,7 +1228,7 @@ App.profile=function(){
  '<div class="stat-line"><span>Норма времени</span><b>'+u.capacity+' ч/день</b></div>'+
  '<div class="stat-line"><span>Таймаут неактивной сессии</span><b>'+DB.settings.sessionMin+' мин</b></div>'+
  '<div class="help-note mt14">'+ic('info')+'<div>Блокировка учётных записей и политика попыток входа — в модуле M14 «Администрирование». Все входы и выходы фиксируются в журнале M15 (категория SECURITY).</div></div>'+
- '<div class="row mt14">'+field('Текущий пароль',inp('pw-old','','password'))+field('Новый пароль',inp('pw-new','','password'),false,esc(App.passPolicyText()))+'</div>'+
+ '<div class="row mt14">'+field('Текущий пароль',inp('pw-old','','password'))+field('Новый пароль',inp('pw-new','','password'))+'</div>'+
  '<button class="btn" onclick="App.changePass()">'+ic('lock')+' Сменить пароль</button><div class="fmsg" id="pw-msg"></div></div>'+
  '<div class="mf"><button class="btn" onclick="App.closeModal()">Закрыть</button><button class="btn danger" onclick="App.closeModal(true);App.logout()">'+ic('logout')+' Завершить сессию</button></div>');
 };
@@ -1496,6 +1451,7 @@ const PROJ_TEMPLATES={
 };
 App.projModal=function(pid){
  if(!guard('portfolio',pid?'edit':'create',pid?P(pid):null))return;
+ App._revProj=pid?(P(pid)||{}).revision:null;
  const p=pid?P(pid):{name:'',cat:DB.settings.dicts.projCats[0],pm:App.user.role==='pm'?App.user.id:'u3',start:dISO(TODAY),end:D(60),budgetHours:1000,desc:'',status:'Инициатива'};
  openModal(mh(pid?'Редактирование проекта':'Новый проект','folder')+
  '<div class="mb form">'+
@@ -1514,7 +1470,7 @@ App.projSave=function(pid){
  if(data.end<=data.start){$('#pm-msg').textContent='Дата окончания должна быть позже даты начала';return;}
  if(pid){
   const p=P(pid); const before={name:p.name,start:p.start,end:p.end,status:p.status};
-  rpc('project.update',{id:pid,...data}).then(r=>{if(r){App.closeModal(true);openProject(pid);}});
+  rpc('project.update',{id:pid,expectedRevision:App._revProj,...data}).then(r=>{if(r){App.closeModal(true);openProject(pid);}});
  }else{
   const tplKey=val('pm-tpl')||'none'; const team=val('pm-team');
   rpc('project.create',{...data,team:team||data.pm,template:tplKey}).then(r=>{if(r){App.closeModal(true);openProject(r.id);}});
@@ -1525,7 +1481,7 @@ function openProject(pid){
  if(!can('portfolio','view')){deny('portfolio','view',p);return;}
  const tab=App.f.projTab||'over';
  const h=projHealth(p); const used=projActualHours(pid);
- const tabs=[['over','Обзор'],['tasks','Задачи'],['plan','План'],['team','Команда'],['acl','Доступ'],['risks','Риски'],['docs','Документы'],['calcs','Расчёты'],['hist','История']];
+ const tabs=[['over','Обзор'],['tasks','Задачи'],['plan','План'],['team','Команда'],['risks','Риски'],['docs','Документы'],['calcs','Расчёты'],['hist','История']];
  const nexts=(P_TRANS[p.status]||[]);
  let body='';
  if(tab==='over'){
@@ -1557,28 +1513,6 @@ function openProject(pid){
  if(tab==='team'){
   body='<div class="list-rows">'+p.team.map(uid_=>{const u=U(uid_);const ts=DB.tasks.filter(t=>t.projectId===pid&&t.assignee===uid_&&!DONE_ST.includes(t.status)&&t.status!=='Отменена');return '<div class="lr" style="cursor:default">'+avatar(u)+'<div class="lt"><b>'+esc(u.name)+'</b><small>'+esc(u.position)+' · '+ROLES[u.role].name+'</small></div><span class="chip">активных задач: '+ts.length+'</span><span class="chip">'+fmtN(sum(ts.map(t=>t.planHours)))+' ч план</span></div>';}).join('')+'</div>';
  }
- if(tab==='acl'){
-  const lv=(DB.settings&&DB.settings.accessLevels)||{view:'Просмотр',participate:'Участие',edit:'Редактирование',manage:'Руководство проектом',approve:'Согласование',sign:'Утверждение'};
-  const gs=p.access||[], editable=can('portfolio','edit',p)&&(App.user.role==='admin'||p.pm===App.user.id);
-  const taken=new Set(gs.map(g=>g.userId));
-  const cand=DB.users.filter(u=>!u.blocked&&!taken.has(u.id));
-  body='<div class="help-note">'+ic('shield')+'<div>Роль задаёт операции, область доступа — перечень объектов (ТТ-2 M14 §6.1, §7). Проект виден руководителю проекта, участникам команды, руководителю подразделения (поддерево структуры) и сотрудникам с персональным назначением. Проекция состояния выполняется сервером.</div></div>'+
-  '<div class="card mt14"><div class="ch">'+ic('users')+'Доступ по составу проекта</div><div class="cb">'+
-   '<div class="stat-line"><span>Руководитель проекта</span><b>'+esc(U(p.pm).name)+' · '+lv.manage+'</b></div>'+
-   (p.team||[]).map(t=>'<div class="stat-line"><span>'+esc(U(t).name)+'</span><b>команда · '+lv.participate+'</b></div>').join('')+
-   '<p class="small mut mt8">Состав проекта изменяется в карточке проекта (M01) и определяет участие автоматически.</p>'+
-  '</div></div>'+
-  '<div class="card mt14"><div class="ch">'+ic('lock')+'Персональные назначения ('+gs.length+' / 50)'+(editable?'<span class="r small mut">назначает руководитель проекта или администратор</span>':'')+'</div><div class="cb">'+
-   (gs.length?'<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Сотрудник</th><th>Уровень доступа</th><th>Основание</th><th>Назначил</th><th>Дата</th><th></th></tr></thead><tbody>'+
-    gs.map(g=>'<tr class="nohover"><td><div class="flex">'+avatar(U(g.userId))+'<b>'+esc(U(g.userId).name)+'</b></div></td><td>'+badge(lv[g.level]||g.level,'#2563eb','#eff6ff')+'</td><td class="small">'+esc(g.note||'—')+'</td><td class="small">'+esc(U(g.by).name)+'</td><td class="small">'+(g.ts?fmtDT(g.ts):'—')+'</td><td>'+(editable?'<button class="btn sm danger" id="pa-drop-'+esc(g.userId)+'" onclick="App.projAclDrop(\''+pid+'\',\''+g.userId+'\')">'+ic('x')+' Отозвать</button>':'')+'</td></tr>').join('')+
-    '</tbody></table></div>':emptyBlock('Персональных назначений нет','Доступ определяется составом проекта и структурой подразделения','lock'))+
-   (editable?'<div class="form mt14"><div class="row">'+
-     field('Сотрудник',sel('pa-user',cand.map(u=>[u.id,u.name+' · '+ROLES[u.role].name]),cand.length?cand[0].id:''))+
-     field('Уровень доступа',sel('pa-level',Object.entries(lv),'view'))+'</div>'+
-     '<div class="row">'+field('Основание (запись в журнале SECURITY)',inp('pa-note',''))+'</div>'+
-     '<button class="btn pri" id="pa-add" onclick="App.projAclAdd(\''+pid+'\')">'+ic('plus')+' Назначить доступ</button></div>':'')+
-  '</div></div>';
- }
  if(tab==='risks'){
   const rs=DB.risks.filter(r=>r.projectId===pid);
   body=(can('risks','create')?'<div class="flexw mb8"><span class="spacer"></span><button class="btn sm pri" onclick="App.riskModal(null,\''+pid+'\')">'+ic('plus')+' Риск</button></div>':'')+
@@ -1603,27 +1537,12 @@ function openProject(pid){
   (can('portfolio','edit',p)?'<button class="btn" onclick="App.projModal(\''+pid+'\')">'+ic('edit')+' Редактировать</button>':'')+
   '<button class="btn" onclick="App.closeDrawer();nav(\'gantt\');App.gantt.proj=\''+pid+'\';renderView()">'+ic('gantt')+' Гант</button>'+
   '<span class="spacer"></span>'+
-  (can('portfolio','delete',p)?'<button class="btn danger" onclick="App.projDelete(\''+pid+'\')">'+ic('trash')+' Удалить</button>':'')+
+  (p.status==='Архивный'
+    ?(can('portfolio','delete',p)?'<button class="btn" onclick="App.projUnarchive(\''+pid+'\')">'+ic('refresh')+' Вернуть из архива</button>':'')
+    :(can('portfolio','delete',p)?'<button class="btn danger" onclick="App.projDelete(\''+pid+'\')">'+ic('trash')+' В архив</button>':''))+
  '</div>',true);
 }
 App.projTabTo=function(k,pid){App.f.projTab=k;openProject(pid);};
-/* Персональные назначения доступа к проекту (ТТ-2 M14 §7): сервер проверяет права и пишет аудит */
-App.projAclAdd=function(pid){
- const p=P(pid); if(!p)return;
- if(!guard('portfolio','edit',p))return;
- const u=val('pa-user'), lvl=val('pa-level');
- if(!u){toast('warn','Нет доступных сотрудников','Все незаблокированные пользователи уже назначены');return;}
- const grants=(p.access||[]).map(g=>({userId:g.userId,level:g.level,note:g.note||''}));
- grants.push({userId:u,level:lvl,note:val('pa-note')});
- rpc('project.access',{id:pid,grants:grants}).then(r=>{if(r)openProject(pid);});
-};
-App.projAclDrop=function(pid,uid_){
- const p=P(pid); if(!p)return;
- if(!guard('portfolio','edit',p))return;
- if(!confirm('Отозвать доступ пользователя '+U(uid_).name+' к проекту '+p.code+'?'))return;
- const grants=(p.access||[]).filter(g=>g.userId!==uid_).map(g=>({userId:g.userId,level:g.level,note:g.note||''}));
- rpc('project.access',{id:pid,grants:grants}).then(r=>{if(r)openProject(pid);});
-};
 App.projStatus=function(pid,s){
  const p=P(pid);
  if(!(P_TRANS[p.status]||[]).includes(s)){toast('err','Недопустимый переход','Workflow не разрешает «'+p.status+'» → «'+s+'»');return;}
@@ -1640,8 +1559,13 @@ App.saveBaseline=function(pid){
 };
 App.projDelete=function(pid){
  const p=P(pid);
- if(!confirm('Удалить проект '+p.code+' вместе с задачами? Действие фиксируется в журнале.'))return;
+ if(!confirm('Архивировать проект '+p.code+'? Задачи, риски, документы, расчёты, файлы и история сохраняются. Рабочие изменения будут заблокированы до возврата из архива.'))return;
  rpc('project.delete',{id:pid}).then(r=>{if(r)App.closeDrawer();});
+};
+App.projUnarchive=function(pid){
+ const p=P(pid);
+ if(!confirm('Вернуть проект '+p.code+' из архива?'))return;
+ rpc('project.unarchive',{id:pid}).then(r=>{if(r)openProject(pid);});
 };
 
 /* ---------- M02: управление задачами ---------- */
@@ -1699,6 +1623,7 @@ App.tkExport=function(){ if(!guard('tasks','export'))return;
 };
 App.taskModal=function(tid,presetProj,presetStatus){
  if(!guard('tasks',tid?'edit':'create',tid?T_(tid):null))return;
+ App._revTask=tid?(T_(tid)||{}).revision:null;
  const t=tid?T_(tid):{title:'',projectId:presetProj||(DB.projects[0]||{}).id,type:'task',status:presetStatus||'Черновик',priority:'Средний',assignee:App.user.role==='exec'?App.user.id:'u5',start:dISO(TODAY),end:D(7),planHours:24,desc:'',parent:null,deps:[]};
  const dep=t.deps[0]||{id:'',type:'FS',lag:0};
  openModal(mh(tid?'Редактирование задачи '+t.code:'Новая задача','tasks')+
@@ -1724,7 +1649,7 @@ App.taskSave=function(tid){
  const data={title:val('tm-title'),projectId:val('tm-proj'),type,assignee:val('tm-as'),priority:val('tm-pr'),start,end,planHours:type==='milestone'?0:Math.max(0,num('tm-hours')||0),desc:val('tm-desc'),deps:depId?[{id:depId,type:val('tm-dtype'),lag:parseInt(val('tm-lag'))||0}]:[]};
  if(tid){
   const t=T_(tid); const before={title:t.title,start:t.start,end:t.end,assignee:t.assignee,priority:t.priority};
-  rpc('task.update',{id:tid,...data}).then(r=>{if(r){App.closeModal(true);openTask(tid);}});
+  rpc('task.update',{id:tid,expectedRevision:App._revTask,...data}).then(r=>{if(r){App.closeModal(true);openTask(tid);}});
  }else{
   rpc('task.create',{...data,initialStatus:App._tmStatus||'Черновик'}).then(r=>{App._tmStatus=null;if(r){App.closeModal(true);openTask(r.id);}});
  }
@@ -2146,7 +2071,7 @@ Views.resources=function(){
  '</div>'+
  '<div class="card mt14" id="res-directory"><div class="ch">'+ic('users')+'Справочник сотрудников<span class="r small mut">единый справочник: ФИО, должность, подразделение (ТЗ §2.7, M05 §3.5)</span></div><div class="cb">'+
   '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>ФИО</th><th>Должность</th><th>Подразделение</th><th>Роль в системе</th><th>Норма, ч/день</th><th>Состояние</th>'+(can('admin','edit')?'<th>Действия</th>':'')+'</tr></thead><tbody>'+
-  DB.users.map(u=>'<tr id="res-row-'+u.id+'"><td><div class="flex">'+avatar(u,'sm')+'<b class="small">'+esc(u.name)+'</b></div></td><td class="small">'+esc(u.position||'—')+'</td><td class="small">'+esc(u.department||'—')+'</td><td class="small">'+esc(ROLES[u.role]?ROLES[u.role].name:u.role)+'</td><td class="num small">'+u.capacity+'</td><td class="small">'+(u.blocked?'заблокирован':'активен')+'</td>'+
+  DB.users.map(u=>'<tr id="res-row-'+u.id+'"><td><div class="flex">'+avatar(u,'sm')+'<b class="small">'+esc(u.name)+'</b></div></td><td class="small">'+esc(u.position||'—')+'</td><td class="small">'+esc(u.department||'—')+'</td><td class="small">'+esc(ROLES[u.role]?ROLES[u.role].name:u.role)+'</td><td class="num small">'+(u.capacity||'—')+'</td><td class="small">'+(u.blocked?'заблокирован':'активен')+'</td>'+
    (can('admin','edit')?'<td><button class="btn sm res-edit" onclick="App.userProfile(\''+u.id+'\')">'+ic('edit')+'</button></td>':'')+'</tr>').join('')+
   '</tbody></table></div>'+
  '</div></div>';
@@ -2159,11 +2084,14 @@ App.userProfile=function(uid_){
   field('ФИО',inp('ud-name',u.name),true)+
   field('Должность',inp('ud-pos',u.position))+
   field('Подразделение',inp('ud-dept',u.department||''))+
+  field('Область доступа (проекты)', '<select id="ud-projects" multiple size="5" style="width:100%">'+DB.projects.map(p=>'<option value="'+p.id+'"'+((u.accessProjects||[]).includes(p.id)?' selected':'')+'>'+esc(p.code+' · '+p.name)+'</option>').join('')+'</select>')+
+  '<div class="help-note">'+ic('shield')+'<div>Изменение области доступа завершает сессии пользователя; он войдёт заново и увидит только назначенные проекты.</div></div>'+
   '</div><div class="mf"><button class="btn" onclick="App.closeModal()">Отмена</button><button class="btn pri" id="ud-save" onclick="App.userProfileSave(\''+uid_+'\')">'+ic('save')+' Сохранить</button></div>');
 };
 App.userProfileSave=function(uid_){
  if(!requireFields(['ud-name']))return;
- rpc('admin.user.profile',{id:uid_,name:val('ud-name'),position:val('ud-pos'),department:val('ud-dept')})
+ const projects=[...($('#ud-projects')?.selectedOptions||[])].map(o=>o.value);
+ rpc('admin.user.profile',{id:uid_,name:val('ud-name'),position:val('ud-pos'),department:val('ud-dept'),accessProjects:projects})
   .then(r=>{if(r){App.closeModal(true);renderView();}});
 };
 App.resExport=function(){ if(!guard('resources','export'))return;
@@ -2188,9 +2116,9 @@ App.resCard=function(uid_){
  const hours=sum(DB.time.filter(x=>x.userId===uid_&&x.status==='Утверждена').map(x=>x.hours));
  openDrawer(dh(ROLES[u.role].name,u.name,badge(u.position,'#475569','#f1f5f9'))+
  '<div class="db">'+
-  '<div class="stat-line"><span>Норма времени</span><b>'+u.capacity+' ч/день</b></div>'+
+  '<div class="stat-line"><span>Норма времени</span><b>'+(u.capacity||'—')+' ч/день</b></div>'+
   '<div class="stat-line"><span>Утверждённые трудозатраты (всего)</span><b>'+fmtN(hours)+' ч</b></div>'+
-  '<div class="stat-line"><span>Недоступность</span><b>'+(u.absences.length?u.absences.map(a=>fmtD(a.from)+'—'+fmtD(a.to)+' ('+a.reason+')').join('; '):'нет')+'</b></div>'+
+  '<div class="stat-line"><span>Недоступность</span><b>'+((u.absences||[]).length?(u.absences||[]).map(a=>fmtD(a.from)+'—'+fmtD(a.to)+' ('+a.reason+')').join('; '):'нет')+'</b></div>'+
   '<h4 style="margin:14px 0 6px">Задачи ('+ts.length+')</h4>'+
   (ts.length?'<div class="list-rows">'+ts.map(t=>'<div class="lr" onclick="openTask(\''+t.id+'\')">'+stDot(t)+'<div class="lt"><b>'+esc(t.title)+'</b><small>'+t.code+' · '+esc((P(t.projectId)||{}).code||'')+' · до '+fmtDs(t.end)+'</small></div>'+stBadge(t.status)+overdueMark(t)+'</div>').join('')+'</div>':emptyBlock('Задач нет','','tasks'))+
  '</div><div class="df">'+(can('resources','edit')?'<button class="btn" onclick="App.resEdit(\''+uid_+'\')">'+ic('edit')+' Норма и доступность</button>':'')+'<span class="spacer"></span><button class="btn" onclick="App.closeDrawer()">Закрыть</button></div>');
@@ -2198,10 +2126,10 @@ App.resCard=function(uid_){
 App.resEdit=function(uid_){
  const u=U(uid_);
  openModal(mh('Ресурс: '+u.name,'users')+'<div class="mb form">'+
-  field('Норма времени, ч/день',inp('re-cap',u.capacity,'number','min="1" max="12"'),true)+
+  field('Норма времени, ч/день',inp('re-cap',u.capacity||8,'number','min="1" max="12"'),true)+
   '<div class="row">'+field('Недоступен с',inp('re-from','','date'))+field('по',inp('re-to','','date'))+'</div>'+
   field('Причина недоступности',inp('re-reason','','text','placeholder="Отпуск / командировка / больничный"'))+
-  (u.absences.length?'<div class="small mut">Текущие периоды: '+u.absences.map(a=>fmtD(a.from)+'—'+fmtD(a.to)+' ('+esc(a.reason)+')').join('; ')+' <button class="btn sm" onclick="App.resClearAbs(\''+uid_+'\')">Очистить</button></div>':'')+
+  ((u.absences||[]).length?'<div class="small mut">Текущие периоды: '+(u.absences||[]).map(a=>fmtD(a.from)+'—'+fmtD(a.to)+' ('+esc(a.reason)+')').join('; ')+' <button class="btn sm" onclick="App.resClearAbs(\''+uid_+'\')">Очистить</button></div>':'')+
  '</div><div class="mf"><button class="btn" onclick="App.closeModal()">Отмена</button><button class="btn pri" onclick="App.resSave(\''+uid_+'\')">'+ic('save')+' Сохранить</button></div>');
 };
 App.resClearAbs=function(uid_){ rpc('resource.update',{userId:uid_,clearAbsences:true}).then(r=>{if(r){App.closeModal(true);App.resCard(uid_);}}); };
@@ -2260,6 +2188,7 @@ Views.time=function(){
 };
 App.timeModal=function(eid,presetTask){
  if(!guard('time',eid?'edit':'create',eid?DB.time.find(x=>x.id===eid):null))return;
+ App._revTime=eid?(DB.time.find(x=>x.id===eid)||{}).revision:null;
  const e=eid?DB.time.find(x=>x.id===eid):{date:dISO(TODAY),projectId:presetTask?(T_(presetTask)||{}).projectId:(DB.projects[0]||{}).id,taskId:presetTask||'',hours:4,act:DB.settings.dicts.activities[4],comment:'',userId:App.user.id};
  const tasksOf=DB.tasks.filter(t=>t.projectId===e.projectId&&t.type!=='milestone');
  openModal(mh(eid?'Запись трудозатрат':'Списание часов','clock')+
@@ -2285,7 +2214,7 @@ App.timeSave=function(eid){
  if(date>dISO(TODAY)){$('#te-msg').textContent='Нельзя списывать часы на будущую дату';return;}
  const t=T_(val('te-task'));
  const data={date,hours,taskId:t.id,projectId:t.projectId,act:val('te-act'),comment:val('te-comm')};
- rpc(eid?'time.update':'time.create', eid?{id:eid,...data}:data).then(r=>{if(r)App.closeModal(true);});
+ rpc(eid?'time.update':'time.create', eid?{id:eid,expectedRevision:App._revTime,...data}:data).then(r=>{if(r)App.closeModal(true);});
 };
 App.timeStatus=function(eid,s){
  rpc('time.status',{id:eid,to:s});
@@ -2401,6 +2330,7 @@ App.rkExport=function(){ if(!guard('risks','export'))return;
 };
 App.riskModal=function(rid,presetProj){
  if(!guard('risks',rid?'edit':'create',rid?R_(rid):null))return;
+ App._revRisk=rid?(R_(rid)||{}).revision:null;
  const r=rid?R_(rid):{title:'',cat:DB.settings.dicts.riskCats[0],projectId:presetProj||(DB.projects[0]||{}).id,p:3,i:3,strategy:'Снижение',owner:App.user.id,review:D(14),desc:'',status:'Открыт'};
  openModal(mh(rid?'Риск '+r.code:'Регистрация риска','alert')+
  '<div class="mb form">'+
@@ -2418,7 +2348,7 @@ App.riskSave=function(rid){
  if(!requireFields(['rm-title','rm-review']))return;
  const data={title:val('rm-title'),cat:val('rm-cat'),projectId:val('rm-proj'),p:parseInt(val('rm-p')),i:parseInt(val('rm-i')),strategy:val('rm-strat'),owner:val('rm-owner'),review:val('rm-review'),status:val('rm-st'),desc:val('rm-desc')};
  if(rid){
-  rpc('risk.update',{id:rid,...data}).then(r=>{if(r){App.closeModal(true);openRisk(rid);}});
+  rpc('risk.update',{id:rid,expectedRevision:App._revRisk,...data}).then(r=>{if(r){App.closeModal(true);openRisk(rid);}});
  }else{
   rpc('risk.create',data).then(r=>{if(r){App.closeModal(true);openRisk(r.id);}});
  }
@@ -3011,6 +2941,7 @@ Views.meetings=function(){
 };
 App.meetModal=function(mid){
  if(!guard('meetings',mid?'edit':'create',mid?MEET(mid):null))return;
+ App._revMeet=mid?(MEET(mid)||{}).revision:null;
  const m=mid?MEET(mid):{title:'',type:'Оперативное',date:D(1),time:'10:00',chair:'u2',secretary:App.user.id,attendees:['u2','u3','u4']};
  openModal(mh(mid?'Совещание '+m.code:'Новое совещание','meeting')+
  '<div class="mb form">'+
@@ -3036,7 +2967,7 @@ App.meetSave=function(mid){
    monthDay:parseInt(val('mt-md'))||0,until:val('mt-until'),count:parseInt(val('mt-count'))||0};
  }
  if(mid){
-  rpc('meeting.update',{id:mid,...data}).then(r=>{if(r){App.closeModal(true);openMeeting(mid);}});
+  rpc('meeting.update',{id:mid,expectedRevision:App._revMeet,...data}).then(r=>{if(r){App.closeModal(true);openMeeting(mid);}});
  }else{
   rpc('meeting.create',data).then(r=>{if(r){App.closeModal(true);openMeeting(r.id);}});
  }
@@ -6072,54 +6003,14 @@ App.meetDelete=function(mid){
 /* ---------- M14: администрирование ---------- */
 Views.admin=function(){
  const tab=App.f.adm||'users';
- const tabs=[['users','Пользователи'],['perms','Роли и права'],['sec','Безопасность'],['dicts','Справочники'],['wf','Workflow'],['sys','Система']];
+ const tabs=[['users','Пользователи'],['perms','Роли и права'],['dicts','Справочники'],['wf','Workflow'],['sys','Система']];
  let body='';
  if(tab==='users'){
-  body='<div class="card"><div class="ch">'+ic('users')+'Учётные записи ('+DB.users.length+' / 10 по ТЗ)'+(can('admin','create')?'<span class="r"><button class="btn sm pri" onclick="App.userModal()">'+ic('plus')+' Пользователь</button></span>':'')+'</div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Сотрудник</th><th>Логин</th><th>Роль</th><th>Норма, ч/д</th><th>Статус</th><th>Пароль</th><th>Действия</th></tr></thead><tbody>'+
-  DB.users.map(u=>'<tr class="nohover"><td><div class="flex">'+avatar(u)+'<div><b>'+esc(u.name)+'</b><div class="sub">'+esc(u.position)+'</div></div></div></td><td class="small">'+esc(u.login)+'</td><td>'+(can('admin','edit')&&u.id!==App.user.id?sel('ur-'+u.id,Object.entries(ROLES).map(([k,v])=>[k,v.name]),u.role,'onchange="App.userRole(\''+u.id+'\',this.value)"'):badge(ROLES[u.role].name,ROLES[u.role].color,'#f1f5f9'))+'</td><td class="num">'+u.capacity+'</td><td>'+(u.blocked?badge('Заблокирована','#dc2626','#fee2e2'):badge('Активна','#16a34a','#dcfce7'))+'</td>'+
-   '<td>'+(u.mustChange?badge('Смена обязательна','#d97706','#fef3c7'):'<span class="small mut">'+(u.passChanged?fmtDT(u.passChanged):'—')+'</span>')+'</td><td class="nowrap">'+
-   (can('admin','edit')&&u.id!==App.user.id?'<button class="btn sm" id="up-'+u.id+'" onclick="App.userPassReset(\''+u.id+'\')">'+ic('lock')+' Сбросить пароль</button> <button class="btn sm '+(u.blocked?'ok':'danger')+'" onclick="App.userBlock(\''+u.id+'\')">'+ic(u.blocked?'check':'lock')+' '+(u.blocked?'Разблокировать':'Блокировать')+'</button>':'<span class="small mut">'+(u.id===App.user.id?'текущая сессия':'')+'</span>')+'</td></tr>').join('')+
+  body='<div class="card"><div class="ch">'+ic('users')+'Учётные записи ('+DB.users.length+' / 10 по ТЗ)'+(can('admin','create')?'<span class="r"><button class="btn sm pri" onclick="App.userModal()">'+ic('plus')+' Пользователь</button></span>':'')+'</div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Сотрудник</th><th>Логин</th><th>Роль</th><th>Норма, ч/д</th><th>Статус</th><th>Действия</th></tr></thead><tbody>'+
+  DB.users.map(u=>'<tr class="nohover"><td><div class="flex">'+avatar(u)+'<div><b>'+esc(u.name)+'</b><div class="sub">'+esc(u.position)+'</div></div></div></td><td class="small">'+esc(u.login)+'</td><td>'+(can('admin','edit')&&u.id!==App.user.id?sel('ur-'+u.id,Object.entries(ROLES).map(([k,v])=>[k,v.name]),u.role,'onchange="App.userRole(\''+u.id+'\',this.value)"'):badge(ROLES[u.role].name,ROLES[u.role].color,'#f1f5f9'))+'</td><td class="num">'+u.capacity+'</td><td>'+(u.blocked?badge('Заблокирована','#dc2626','#fee2e2'):badge('Активна','#16a34a','#dcfce7'))+'</td><td class="nowrap">'+
+   (can('admin','edit')&&u.id!==App.user.id?'<button class="btn sm '+(u.blocked?'ok':'danger')+'" onclick="App.userBlock(\''+u.id+'\')">'+ic(u.blocked?'check':'lock')+' '+(u.blocked?'Разблокировать':'Блокировать')+'</button>':'<span class="small mut">'+(u.id===App.user.id?'текущая сессия':'')+'</span>')+'</td></tr>').join('')+
   '</tbody></table></div></div>'+
-  '<div class="help-note mt14">'+ic('shield')+'<div>Новая учётная запись получает временный пароль (показывается один раз) и обязана сменить его при первом входе. Политика паролей, блокировки и журнал сессий — вкладка «Безопасность»; все входы/выходы и отказы — категория SECURITY в M15. В демонстрационном наборе пароль учёток — <b>demo</b>.</div></div>';
- }
- if(tab==='sec'){
-  const sec=App._sec, pol=(sec&&sec.policy)||DB.settings.security||{};
-  if(!App._sec&&!App._secBusy){App._secBusy=1;setTimeout(()=>App.secLoad(),0);}
-  const iss=(sec&&sec.issues)||[], ses=App._ses;
-  const lvlBadge=l=>l==='error'?badge('Ошибка','#dc2626','#fee2e2'):badge('Предупреждение','#d97706','#fef3c7');
-  body='<div class="grid g2">'+
-  '<div class="card"><div class="ch">'+ic('lock')+'Политика паролей и сессий (M14 §5.1–5.3)</div><div class="cb form">'+
-   '<div class="row">'+field('Минимальная длина пароля',inp('sp-len',pol.minLen||12,'number','min="8" max="128"'))+field('Проверка сложности',sel('sp-cplx',[['1','Включена'],['0','Отключена']],pol.complex?'1':'0'))+'</div>'+
-   '<div class="row">'+field('Неудачных попыток до блокировки',inp('sp-fail',pol.maxFailed||3,'number','min="1" max="10"'))+field('Длительность блокировки, с',inp('sp-lock',pol.lockSec||60,'number','min="10" max="3600"'))+'</div>'+
-   '<div class="row">'+field('Одновременных сессий на пользователя',inp('sp-sess',pol.maxSessions||3,'number','min="1" max="10"'))+field('Длина временного пароля',inp('sp-temp',pol.tempLen||14,'number','min="12" max="64"'))+'</div>'+
-   '<div class="row">'+field('Срок действия пароля, дн (0 — не установлен)',inp('sp-age',pol.maxAgeDays||0,'number','min="0" max="365"'))+field('История паролей, шт',inp('sp-hist',pol.history==null?5:pol.history,'number','min="0" max="24"'))+'</div>'+
-   '<div class="row">'+field('Минимальный интервал между сменами, мин',inp('sp-gap',pol.minIntervalMin||0,'number','min="0" max="1440"'))+'</div>'+
-   (can('admin','edit')?'<button class="btn pri" id="sp-save" onclick="App.secPolicySave()">'+ic('save')+' Сохранить политику</button>':'')+
-   '<p class="small mut mt8">Пароли хранятся только как хеш PBKDF2-SHA256 с индивидуальной солью. Временный пароль выдаётся один раз и требует смены при первом входе.</p>'+
-  '</div></div>'+
-  '<div class="card"><div class="ch">'+ic('shield')+'Проверка рабочей конфигурации'+(sec?'<span class="r">'+(sec.ok?badge('Нарушений нет','#16a34a','#dcfce7'):badge('Нарушения: '+sec.errors.length,'#dc2626','#fee2e2'))+'</span>':'')+'</div><div class="cb">'+
-   (sec?
-    '<div class="stat-line"><span>Профиль эксплуатации</span><b>'+(sec.prod?'рабочий (prod)':'демонстрационный (demo)')+'</b></div>'+
-    '<div class="stat-line"><span>Активных сессий</span><b>'+sec.sessions+'</b></div>'+
-    '<div class="stat-line"><span>Ожидают смены пароля</span><b>'+((sec.mustChange||[]).join(', ')||'нет')+'</b></div>'+
-    '<div class="stat-line"><span>Истёк срок действия пароля</span><b>'+((sec.expired||[]).join(', ')||'нет')+'</b></div>'+
-    (iss.length?'<div class="list-rows mt8">'+iss.map(x=>'<div class="lr" style="cursor:default"><div class="lt"><b>'+esc(x.title)+'</b><small>'+esc(x.code)+' · '+esc(x.detail)+'</small></div>'+lvlBadge(x.level)+'</div>').join('')+'</div>':'<div class="help-note mt8">'+ic('check')+'<div>Нарушений не выявлено: конфигурация соответствует требованиям рабочей эксплуатации в ЛВС.</div></div>')
-    :'<p class="small mut">Проверка выполняется…</p>')+
-   '<div class="flexw mt14"><button class="btn" id="sec-check" onclick="App.secLoad()">'+ic('refresh')+' Проверить текущий профиль</button>'+
-    '<button class="btn" id="sec-check-prod" onclick="App.secLoad(\'prod\')">'+ic('shield')+' Проверить как рабочий (prod)</button></div>'+
-   '<p class="small mut mt8">В профиле prod нарушения уровня «Ошибка» запрещают запуск сервера: типовой пароль СУБД, отсутствие TLS, включённый демо-набор, демонстрационные пароли учёток (ТТ-2 §7, M14 §5, §12).</p>'+
-  '</div></div>'+
-  '</div>'+
-  '<div class="card mt14"><div class="ch">'+ic('users')+'Журнал сессий (M14 §5.3)'+(ses?'<span class="r small mut">максимум '+ses.maxSessions+' сессий · тайм-аут '+ses.idleMin+' мин</span>':'')+'</div><div class="cb">'+
-   '<div class="flexw mb8"><button class="btn sm" id="ses-refresh" onclick="App.secSessions()">'+ic('refresh')+' Обновить</button>'+
-    '<button class="btn sm'+(App.f.sesStatus==='active'?' pri':'')+'" onclick="App.f.sesStatus=\'active\';App.secSessions()">Активные</button>'+
-    '<button class="btn sm'+(App.f.sesStatus==='closed'?' pri':'')+'" onclick="App.f.sesStatus=\'closed\';App.secSessions()">Завершённые</button>'+
-    '<button class="btn sm'+(!App.f.sesStatus?' pri':'')+'" onclick="App.f.sesStatus=\'\';App.secSessions()">Все</button></div>'+
-   (ses&&ses.sessions.length?'<div class="tbl-wrap"><table class="tbl"><thead><tr><th>ID</th><th>Пользователь</th><th>Вход</th><th>Активность</th><th>IP</th><th>Браузер</th><th>Статус</th><th>Завершение</th><th></th></tr></thead><tbody>'+
-    ses.sessions.map(x=>'<tr class="nohover"><td class="small">'+esc(x.id)+(x.mine?' <span class="chip">текущая</span>':'')+'</td><td>'+esc(x.name)+'</td><td class="small">'+fmtDT(x.created)+'</td><td class="small">'+fmtDT(x.lastSeen)+'</td><td class="small">'+esc(x.ip||'—')+'</td><td class="small">'+esc(x.agent||'—')+'</td><td>'+(x.status==='active'?badge('Активна','#16a34a','#dcfce7'):badge('Завершена','#64748b','#f1f5f9'))+'</td><td class="small">'+(x.closedAt?fmtDT(x.closedAt)+' · '+esc(x.reason):'—')+'</td><td>'+(x.status==='active'&&can('admin','edit')&&!x.mine?'<button class="btn sm danger" id="ses-close-'+esc(x.id)+'" onclick="App.secSessionClose(\''+x.id+'\')">'+ic('lock')+' Завершить</button>':'')+'</td></tr>').join('')+
-    '</tbody></table></div>':(ses?emptyBlock('Сессий не найдено','Измените фильтр или обновите журнал','users'):'<p class="small mut">Нажмите «Обновить» для загрузки журнала сессий.</p>'))+
-  '</div></div>'+
-  '<div class="help-note mt14">'+ic('info')+'<div>Область доступа к проектам назначается в карточке проекта → вкладка «Доступ» (M14 §7). Отказы прав и области доступа фиксируются в M15 (категория SECURITY) и сохраняются даже при откате отклонённой операции.</div></div>';
+  '<div class="help-note mt14">'+ic('shield')+'<div>Политика безопасности: '+(SERVER.profile==='demo'?'пароль демо-учёток — <b>demo</b>; ':'пароли выдаёт администратор; в рабочем профиле минимум 12 символов, буквы и цифры; ')+ '3 неудачные попытки блокируют вход на 60 секунд; неактивная сессия завершается через '+DB.settings.sessionMin+' мин; все входы/выходы и отказы — категория SECURITY в M15.</div></div>';
  }
  if(tab==='perms'){
   const role=App.f.admRole||'head';
@@ -6161,9 +6052,9 @@ Views.admin=function(){
    '<div class="stat-line"><span>Записей: проекты / задачи / события</span><b>'+DB.projects.length+' / '+DB.tasks.length+' / '+DB.events.length+'</b></div>'+
    '<div class="stat-line"><span>Сервер</span><b>'+esc(SERVER.name)+' v'+esc(SERVER.version)+' · '+esc(SERVER.db)+'</b></div>'+
    '<div class="flexw mt14">'+
-    '<button class="btn" onclick="App.backup()">'+ic('download')+' Резервная копия (JSON)</button>'+
+    '<button class="btn" onclick="App.backup()">'+ic('download')+' Резервный комплект (ZIP)</button>'+
     '<button class="btn" onclick="document.getElementById(\'restore-file\').click()">'+ic('upload')+' Восстановить</button>'+
-    '<input type="file" id="restore-file" accept=".json" style="display:none" onchange="App.restore(this)">'+
+    '<input type="file" id="restore-file" accept=".zip,.json" style="display:none" onchange="App.restore(this)">'+
     '<button class="btn" onclick="App.diag()">'+ic('wrench')+' Диагностика</button>'+
     '<button class="btn danger" onclick="App.resetDemo()">'+ic('refresh')+' Сброс демо-данных</button>'+
    '</div>'+
@@ -6197,26 +6088,16 @@ App.userModal=function(){
  openModal(mh('Новая учётная запись','users')+'<div class="mb form">'+
   '<div class="row">'+field('ФИО',inp('um-name',''),true)+field('Логин',inp('um-login',''),true)+'</div>'+
   '<div class="row">'+field('Роль',sel('um-role',Object.entries(ROLES).map(([k,v])=>[k,v.name]),'exec'),true)+field('Должность',inp('um-pos','Инженер'))+'</div>'+
-  '<div class="row">'+field('Подразделение',inp('um-dept','Инженерное подразделение'))+'</div>'+
-  '<div class="help-note">'+ic('shield')+'<div>Сервер выдаст временный пароль по политике безопасности и покажет его один раз. При первом входе пользователь обязан сменить пароль; до смены операции заблокированы. Требования: '+esc(App.passPolicyText())+'.</div></div>'+
+  '<div class="row">'+field('Пароль',inp('um-pass',''),true)+field('Подразделение',inp('um-dept','Инженерное подразделение'))+'</div>'+
+  field('Область доступа (проекты)', '<select id="um-projects" multiple size="5" style="width:100%">'+DB.projects.map(p=>'<option value="'+p.id+'">'+esc(p.code+' · '+p.name)+'</option>').join('')+'</select>')+
+  '<div class="help-note">'+ic('info')+'<div>Новая учётная запись не получает доступ ко всему портфелю: выберите проекты явно. Пароль не выводится в журнал; смена пароля/роли/области завершает сессии пользователя (SECURITY).</div></div>'+
  '</div><div class="mf"><button class="btn" onclick="App.closeModal()">Отмена</button><button class="btn pri" onclick="App.userSave()">Создать</button></div>');
 };
 App.userSave=function(){
- if(!requireFields(['um-name','um-login']))return;
+ if(!requireFields(['um-name','um-login','um-pass']))return;
  if(DB.users.length>=10){toast('warn','Лимит 10 пользователей','Ограничение лицензии по ТЗ');return;}
- const lg=val('um-login');
- rpc('admin.user.create',{name:val('um-name'),login:lg,role:val('um-role'),position:val('um-pos')||'Инженер',department:val('um-dept')||'Инженерное подразделение'}).then(r=>{
-  if(!r)return;
-  App.closeModal(true);
-  if(r.temporary){
-   openModal(mh('Учётная запись создана · временный пароль','lock')+'<div class="mb">'+
-    '<div class="help-note">'+ic('shield')+'<div>Пароль показывается один раз и не хранится в открытом виде. Передайте его сотруднику защищённым способом: при первом входе система потребует смену (ТТ-2 M14 §5.2).</div></div>'+
-    '<div class="stat-line mt14"><span>Логин</span><b>'+esc(lg)+'</b></div>'+
-    '<div class="stat-line"><span>Временный пароль</span><b style="font-family:monospace;font-size:15px">'+esc(r.temporary)+'</b></div>'+
-    '<div class="stat-line"><span>Требования к новому паролю</span><b>'+esc(App.passPolicyText())+'</b></div>'+
-   '</div><div class="mf"><button class="btn pri" onclick="App.closeModal(true)">Закрыть</button></div>');
-  }
- });
+ const projects=[...($('#um-projects')?.selectedOptions||[])].map(o=>o.value);
+ rpc('admin.user.create',{name:val('um-name'),login:val('um-login'),role:val('um-role'),position:val('um-pos')||'Инженер',department:val('um-dept')||'Инженерное подразделение',password:val('um-pass'),accessProjects:projects}).then(r=>{if(r)App.closeModal(true);});
 };
 App.userRole=function(uid_,role){
  rpc('admin.user.role',{id:uid_,role});
@@ -6244,70 +6125,29 @@ App.sysSave=function(){
 };
 App.backup=function(){
  if(!guard('admin','export'))return;
- const a=document.createElement('a'); a.href='/api/backup'; a.download='';
+ const a=document.createElement('a'); a.href='/api/backup?format=zip'; a.download='';
  document.body.appendChild(a); a.click(); a.remove();
- toast('ok','Резервная копия создаётся','JSON-дамп всех таблиц PostgreSQL · событие TECH в M15');
+ toast('ok','Резервный комплект создаётся','ZIP: БД + файлы + конфигурация + manifest SHA-256 · событие TECH в M15');
 };
-App.restore=function(input){
+App.restore=async function(input){
  const f=input.files[0]; if(!f)return;
- const rd=new FileReader();
- rd.onload=async()=>{
-  try{
-   const d=JSON.parse(rd.result);
-   if(!d||!d.tables)throw new Error('формат не распознан: ожидается резервная копия СУП-ИП (поле tables)');
-   if(!confirm('Восстановить БД из копии '+f.name+'? Текущие данные будут полностью заменены.')){input.value='';return;}
-   const r=await fetch('/api/restore',{method:'POST',headers:{'Content-Type':'application/json'},body:rd.result});
-   const j=await r.json();
-   if(!j.ok){toast('err','Не удалось восстановить',(j.error||{}).message||'');return;}
-   toast('ok','База восстановлена',f.name+' · все клиенты получат обновлённое состояние');
-   if(j.relogin){stopPolling();App.user=null;renderLogin();return;}
-   const st=await fetch('/api/state'); const sj=await st.json();
-   if(sj.ok&&sj.state){DB=sj.state;App.user=DB.users.find(u=>u.id===DB.me)||App.user;renderShell();}
-  }catch(e){toast('err','Не удалось восстановить',e.message);}
-  input.value='';
- };
- rd.readAsText(f);
-};
-App.secLoad=function(profile){
- if(!guard('admin','view'))return;
- App._secBusy=1;
- rpc('admin.security',profile?{profile:profile}:{}).then(r=>{
-  App._secBusy=0;
-  if(r){App._sec=r;if(App.f.adm==='sec')renderView();}
- });
-};
-App.secPolicySave=function(){
- if(!guard('admin','edit'))return;
- rpc('admin.securityPolicy',{minLen:parseInt(val('sp-len'))||12,complex:val('sp-cplx')==='1',
-  maxFailed:parseInt(val('sp-fail'))||3,lockSec:parseInt(val('sp-lock'))||60,
-  maxSessions:parseInt(val('sp-sess'))||3,tempLen:parseInt(val('sp-temp'))||14,
-  maxAgeDays:parseInt(val('sp-age'))||0,history:parseInt(val('sp-hist'))||0,
-  minIntervalMin:parseInt(val('sp-gap'))||0}).then(r=>{if(r){App._sec=null;App.secLoad();}});
-};
-App.secSessions=function(){
- if(!guard('admin','view'))return;
- rpc('admin.sessions',App.f.sesStatus?{status:App.f.sesStatus}:{}).then(r=>{
-  if(r){App._ses=r;if(App.f.adm==='sec')renderView();}
- });
-};
-App.secSessionClose=function(sid){
- if(!guard('admin','edit'))return;
- if(!confirm('Завершить сессию '+sid+'? Пользователь должен будет войти заново.'))return;
- rpc('admin.session.close',{id:sid}).then(r=>{if(r)App.secSessions();});
-};
-App.userPassReset=function(uid_){
- if(!guard('admin','edit'))return;
- const u=U(uid_);
- if(!confirm('Сбросить пароль пользователя '+u.name+'? Будет выдан временный пароль, смена при входе обязательна.'))return;
- rpc('admin.user.password',{id:uid_}).then(r=>{
-  if(!r)return;
-  openModal(mh('Временный пароль','lock')+'<div class="mb">'+
-   '<div class="help-note">'+ic('shield')+'<div>Пароль показывается один раз. Передайте его пользователю защищённым способом; при первом входе система потребует смену (ТТ-2 M14 §5.2). Все сессии пользователя завершены.</div></div>'+
-   '<div class="stat-line mt14"><span>Пользователь</span><b>'+esc(u.name)+' ('+esc(u.login)+')</b></div>'+
-   '<div class="stat-line"><span>Временный пароль</span><b id="tmp-pass" style="font-family:monospace;font-size:15px">'+esc(r.temporary||'')+'</b></div>'+
-   '<div class="stat-line"><span>Требования к новому паролю</span><b>'+esc(App.passPolicyText())+'</b></div>'+
-  '</div><div class="mf"><button class="btn pri" onclick="App.closeModal(true)">Закрыть</button></div>');
- });
+ try{
+  const isZip=/\.zip$/i.test(f.name);
+  if(!isZip){
+   const txt=await f.text();
+   const d=JSON.parse(txt);
+   if(!d||!d.tables)throw new Error('формат не распознан: ожидается комплект СУП-ИП (.zip или .json)');
+  }
+  if(!confirm('Восстановить комплект '+f.name+'? Текущие БД и файлы будут полностью заменены. Конфигурация подключения к PostgreSQL не перезаписывается.')){input.value='';return;}
+  const r=await fetch('/api/restore',{method:'POST',headers:{'Content-Type':isZip?'application/zip':'application/json'},body:f});
+  const j=await r.json();
+  if(!j.ok){toast('err','Не удалось восстановить',(j.error||{}).message||'');input.value='';return;}
+  toast('ok','Комплект восстановлен',f.name+' · БД и файлы проверены по SHA-256'+(j.legacy?' · копия прежнего формата (только таблицы)':''));
+  if(j.relogin){stopPolling();App.user=null;renderLogin();input.value='';return;}
+  const st=await fetch('/api/state'); const sj=await st.json();
+  if(sj.ok&&sj.state){DB=sj.state;App.user=DB.users.find(u=>u.id===DB.me)||App.user;renderShell();}
+ }catch(e){toast('err','Не удалось восстановить',e.message);}
+ input.value='';
 };
 App.diag=function(){ rpc('admin.diag'); };
 App.notifTick=function(){ if(!guard('admin','edit'))return; rpc('notif.tick'); };
@@ -6346,7 +6186,7 @@ Views.journal=function(){
  if(f.q)rows=rows.filter(e=>(e.action+' '+e.obj+' '+e.objId).toLowerCase().includes(f.q.toLowerCase()));
  const counts={}; DB.events.forEach(e=>counts[e.cat]=(counts[e.cat]||0)+1);
  return '<div class="page-head"><div><h2>Журнал событий</h2><div class="desc">Централизованная регистрация всех действий: AUDIT (изменения данных), BUSINESS (бизнес-операции), TECH (системные), SECURITY (доступ), INTEGRATION (обмен/экспорт). Журнал пишется ядром при каждой мутации — включая отказы в правах.</div></div>'+
- '<div class="acts">'+(can('journal','export')?'<button class="btn" onclick="App.jrExport()">'+ic('excel')+' CSV</button>':'')+docBtns('journal')+'</div></div>'+
+ '<div class="acts"><button class="btn" onclick="App.jrCatalog()">'+ic('journal')+' Каталог событий</button>'+(can('journal','export')?'<button class="btn" onclick="App.jrExport()">'+ic('excel')+' CSV</button>':'')+docBtns('journal')+'</div></div>'+
  '<div class="grid" style="grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:14px">'+Object.entries(EV_CATS).map(([k,v])=>
   '<div class="kpi tone-acc" onclick="App.f.jr.cat=App.f.jr.cat===\''+k+'\'?\'\':\''+k+'\';renderView()" style="'+(f.cat===k?'border-color:'+v.c+';box-shadow:0 0 0 3px '+v.c+'22':'')+'"><span class="ki" style="background:'+v.c+'18;color:'+v.c+'">'+ic({AUDIT:'journal',BUSINESS:'tasks',TECH:'wrench',SECURITY:'shield',INTEGRATION:'link'}[k])+'</span><span class="kv" style="color:'+v.c+'">'+(counts[k]||0)+'</span><span class="kl">'+v.n+'</span><span class="ks">'+k+'</span></div>').join('')+
  '</div>'+
@@ -6374,6 +6214,19 @@ App.jrOpen=function(eid){
   (e.objId&&T_(e.objId)?'<button class="btn mt14" onclick="App.closeDrawer();openTask(\''+e.objId+'\')">'+ic('tasks')+' Открыть задачу</button>':'')+
   (e.objId&&P(e.objId)?'<button class="btn mt14" onclick="App.closeDrawer();openProject(\''+e.objId+'\')">'+ic('folder')+' Открыть проект</button>':'')+
  '</div><div class="df"><button class="btn" onclick="App.closeDrawer()">Закрыть</button></div>');
+};
+App.jrCatalog=function(){
+ rpc('audit.catalog',{}).then(c=>{
+  if(!c)return;
+  const catRows=Object.entries(c.categories).map(([k,v])=>'<tr><td><span class="tag" style="background:'+(EV_CATS[k]||{}).c+'18;color:'+(EV_CATS[k]||{}).c+'">'+k+'</span></td><td><b>'+esc(v.name)+'</b><div class="small mut">'+esc(v.desc)+'</div></td><td class="small">'+v.modules.map(m=>(MOD[m]?MOD[m].code:m)).join(', ')+'</td><td>'+Object.values(c.counts[k]||{}).reduce((a,b)=>a+b,0)+'</td></tr>').join('');
+  const kindRows=c.kinds.map(x=>'<tr><td class="small">'+x.cat+'</td><td class="small">'+(MOD[x.module]?MOD[x.module].code+' · '+MOD[x.module].name:x.module)+'</td><td class="small">'+esc(x.actions)+'</td></tr>').join('');
+  openDrawer(dh('M15 · Каталог событий','Типы регистрируемых событий','<span class="chip">'+fmtDT(Date.now())+'</span>')+
+  '<div class="db"><div class="small mut mb8">Всего событий в журнале: '+c.total+'. Уровни: '+c.levels.join(', ')+'. '+esc(c.retention)+'</div>'+
+  '<table class="tbl"><thead><tr><th>Категория</th><th>Назначение</th><th>Модули</th><th>Событий</th></tr></thead><tbody>'+catRows+'</tbody></table>'+
+  '<h4 style="margin:14px 0 6px">Типовые события по модулям</h4>'+
+  '<table class="tbl"><thead><tr><th>Категория</th><th>Модуль</th><th>Действия</th></tr></thead><tbody>'+kindRows+'</tbody></table>'+
+  '</div><div class="df"><button class="btn" onclick="App.closeDrawer()">Закрыть</button></div>');
+ });
 };
 App.jrExport=function(){ if(!guard('journal','export'))return;
  exportCSV('zhurnal_sobytiy.csv',[['Время','Категория','Уровень','Пользователь','Модуль','Действие','Объект','ID объекта','Детали'],...DB.events.map(e=>[new Date(e.ts).toLocaleString('ru-RU'),e.cat,e.level,U(e.user).name,(MOD[e.module]||{}).code||e.module,e.action,e.obj,e.objId,JSON.stringify(e.details)])]);

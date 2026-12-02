@@ -1,0 +1,122 @@
+{
+ "security_test.py": {
+  "ok": 82,
+  "fail": 0,
+  "rc": 0
+ },
+ "integrity_test.py": {
+  "ok": 41,
+  "fail": 0,
+  "rc": 0
+ },
+ "api_test.py": {
+  "ok": 93,
+  "fail": 0,
+  "rc": 0
+ },
+ "export_test.py": {
+  "ok": 99,
+  "fail": 0,
+  "rc": 0
+ },
+ "notif_test.py": {
+  "ok": 67,
+  "fail": 0,
+  "rc": 0
+ },
+ "log_test.py": {
+  "ok": 41,
+  "fail": 0,
+  "rc": 0
+ },
+ "protocol_test.py": {
+  "ok": 100,
+  "fail": 0,
+  "rc": 0
+ },
+ "directive_test.py": {
+  "ok": 80,
+  "fail": 0,
+  "rc": 0
+ },
+ "registry_test.py": {
+  "ok": 84,
+  "fail": 0,
+  "rc": 0
+ },
+ "directive_card_test.py": {
+  "ok": 213,
+  "fail": 0,
+  "rc": 0
+ },
+ "control_test.py": {
+  "ok": 135,
+  "fail": 0,
+  "rc": 0
+ },
+ "escalation_test.py": {
+  "ok": 181,
+  "fail": 0,
+  "rc": 0
+ },
+ "materials_test.py": {
+  "ok": 150,
+  "fail": 0,
+  "rc": 0
+ },
+ "agenda_test.py": {
+  "ok": 176,
+  "fail": 0,
+  "rc": 0
+ },
+ "participants_test.py": {
+  "ok": 159,
+  "fail": 0,
+  "rc": 0
+ },
+ "planning_test.py": {
+  "ok": 156,
+  "fail": 0,
+  "rc": 0
+ },
+ "decisions_test.py": {
+  "ok": 186,
+  "fail": 0,
+  "rc": 0
+ },
+ "conduct_test.py": {
+  "ok": 136,
+  "fail": 0,
+  "rc": 0
+ },
+ "templates_test.py": {
+  "ok": 297,
+  "fail": 0,
+  "rc": 0
+ },
+ "meeting_rights_test.py": {
+  "ok": 162,
+  "fail": 0,
+  "rc": 0
+ },
+ "docgen_test.py": {
+  "ok": 47,
+  "fail": 0,
+  "rc": 0
+ },
+ "schema_test.py": {
+  "ok": 376,
+  "fail": 0,
+  "rc": 0
+ },
+ "setup_test.py": {
+  "ok": 191,
+  "fail": 0,
+  "rc": 0
+ },
+ "traceability_test.py": {
+  "ok": 265,
+  "fail": 0,
+  "rc": 0
+ }
+}

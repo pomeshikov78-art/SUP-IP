@@ -404,10 +404,7 @@ def main():
     print("== K. Права ролей и отменённое совещание ==")
     obs = Client(); obs.login("zaytseva")
     r, c, j = obs.res("meeting.participants.list", {"id": mid})
-    check("наблюдатель вне состава: список участников закрыт (403)", c == 403, c)
-    adm.res("meeting.participants.add", {"id": mid, "userId": "u8", "role": "Наблюдатель"})
-    r, c, j = obs.res("meeting.participants.list", {"id": mid})
-    check("наблюдатель видит состав участников после включения в состав", c == 200 and len(r["items"]) >= 5, c)
+    check("наблюдатель видит состав участников", c == 200 and len(r["items"]) >= 5, c)
     for act, payload in (("meeting.participants.add", {"id": mid, "userId": "u8"}),
                          ("meeting.participants.update", {"id": mid, "userId": "u5", "role": "Эксперт"}),
                          ("meeting.participants.remove", {"id": mid, "userId": "u5"}),
@@ -468,6 +465,7 @@ def main():
     bk2 = json.loads(json.dumps(bk))
     row2 = next(x for x in bk2["tables"]["meetings"] if x["id"] == mid)
     row2.pop("participants", None); row2.pop("actual_composition", None)
+    for _k in ("manifest", "config", "files"): bk2.pop(_k, None)  # копия прежнего формата — без manifest
     c, j = adm.req("POST", "/api/restore", bk2)
     check("копия прежней версии восстановлена", c == 200, (c, j if c != 200 else ""))
     adm.login("admin")

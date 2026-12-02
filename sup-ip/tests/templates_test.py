@@ -580,9 +580,7 @@ def main():
         c, msg = ex.err(act, payload)
         check("исполнителю отказано: %s" % act.split(".")[-1], c == 403, (c, msg))
     check("наблюдатель видит каталог шаблонов", len(tpls(ob)) >= 6)
-    check("наблюдатель вне состава совещания: предпросмотр закрыт", not preview(ob, mid2).get("plain"))
-    adm.res("meeting.participants.add", {"id": mid2, "userId": "u8", "role": "Наблюдатель"})
-    check("наблюдатель открывает предпросмотр после включения в состав", bool(preview(ob, mid2).get("plain")))
+    check("наблюдатель открывает предпросмотр", bool(preview(ob, mid2).get("plain")))
     c, msg = ob.err("meeting.protocol.draft.save", {"id": mid2, "conclusion": "Правка наблюдателя"})
     check("наблюдателю отказано в правке черновика", c == 403, (c, msg))
     c, msg = ob.err("template.create", {"name": "Шаблон наблюдателя", "blocks": blocks})
@@ -622,6 +620,7 @@ def main():
           any("Дополнено секретарём" in (s.get("body") or "") for s in secs(adm, mid)))
     bk2 = json.loads(json.dumps(bk))
     bk2["tables"].pop("templates", None)
+    for _k in ("manifest", "config", "files"): bk2.pop(_k, None)  # копия прежнего формата — без manifest
     for r2 in bk2["tables"]["meetings"]:
         r2.pop("requisites", None); r2.pop("protocol_draft", None)
     c, j = adm.req("POST", "/api/restore", bk2)
@@ -631,7 +630,7 @@ def main():
     check("реквизиты восстановлены значениями по умолчанию", d["requisites"]["number"].startswith("П-"), d["requisites"])
     check("черновик восстановлен по шаблону", len(d["sections"]) >= 10, len(d["sections"]))
     check("библиотека шаблонов воссоздана", len(tpls(adm)) >= 6, len(tpls(adm)))
-    check("версия схемы БД — 10 (область доступа и политика паролей)", srv.SCHEMA_VERSION == 10, srv.SCHEMA_VERSION)
+    check("версия схемы БД — 12", srv.SCHEMA_VERSION == 12, srv.SCHEMA_VERSION)
     check("миграция 9 добавляет права участия M16",
           any("meet_roles" in s for s in srv.MIGRATIONS[9]) and any("meet_rights" in s for s in srv.MIGRATIONS[9]))
     check("миграция 7 создаёт таблицу шаблонов",

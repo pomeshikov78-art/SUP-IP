@@ -45,6 +45,14 @@ jobs:
           python-version: '3.11'
       - name: Зависимости
         run: python -m pip install --upgrade pip psycopg2-binary
+      - name: Испытания безопасности и области доступа (этап 1)
+        working-directory: sup-ip
+        run: python tests/security_test.py --base http://127.0.0.1:8000
+      - name: Испытания целостности файлов, комплекта и архива (этап 2)
+        working-directory: sup-ip
+        env:
+          SUPIP_DSN: host=127.0.0.1 port=5432 dbname=supip user=supip password=supip
+        run: python tests/integrity_test.py --base http://127.0.0.1:8000
       - name: Испытания трассируемости требований ТТ-2 (этап 0 дорожной карты)
         working-directory: sup-ip
         run: python tests/traceability_test.py
@@ -58,7 +66,7 @@ jobs:
         env:
           SUPIP_DSN: host=127.0.0.1 port=5432 dbname=supip user=supip password=supip
         run: |
-          python server.py --host 127.0.0.1 --port 8000 > server.log 2>&1 &
+          python server.py --profile demo --host 127.0.0.1 --port 8000 > server.log 2>&1 &
           for i in $(seq 1 30); do
             if python -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/api/health',timeout=2)" 2>/dev/null; then exit 0; fi
             sleep 1
@@ -70,9 +78,6 @@ jobs:
       - name: Испытания API
         working-directory: sup-ip
         run: python tests/api_test.py --base http://127.0.0.1:8000
-      - name: Испытания безопасности и области доступа (этап 1)
-        working-directory: sup-ip
-        run: python tests/security_test.py --base http://127.0.0.1:8000
       - name: Испытания выгрузки DOCX/XLSX/PDF
         working-directory: sup-ip
         run: python tests/export_test.py --base http://127.0.0.1:8000
@@ -124,6 +129,40 @@ jobs:
       - name: Испытания событий и матрицы прав M16 (ТЗ §2.13–2.14)
         working-directory: sup-ip
         run: python tests/meeting_rights_test.py --base http://127.0.0.1:8000
+      - name: Испытания единой валидации API (этап 3, BUG-010)
+        working-directory: sup-ip
+        run: python tests/validation_test.py --base http://127.0.0.1:8000
+      - name: Испытания полноты аудита M15 (этап 3, LOG-01)
+        working-directory: sup-ip
+        run: python tests/audit_test.py --base http://127.0.0.1:8000
+      - name: Испытания конкурентного редактирования (этап 3)
+        working-directory: sup-ip
+        run: python tests/concurrency_test.py --base http://127.0.0.1:8000
+      - name: Испытания кэша снимка состояния (этап 3)
+        working-directory: sup-ip
+        env:
+          SUPIP_DSN: host=127.0.0.1 port=5432 dbname=supip user=supip password=supip
+        run: python tests/cache_test.py
+      - name: Нагрузочные испытания ТТ-2 §9.1 (этап 3, PERF-01)
+        working-directory: sup-ip
+        run: python tests/load_test.py --base http://127.0.0.1:8000 --users 10 --rounds 4 --seed --dsn "host=127.0.0.1 port=5432 dbname=supip user=supip password=supip" --out load-report.json
+      - name: Артефакт протокола нагрузки
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: load-report
+          path: sup-ip/load-report.json
+          if-no-files-found: ignore
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Браузерные E2E-испытания (этап 3, BUG-015)
+        working-directory: sup-ip
+        env:
+          E2E_SHOTS: '0'
+        run: |
+          npm ci
+          node tests/e2e.js
       - name: Формирование эксплуатационных руководств (DOCX/DOC)
         run: python tools/make_docs.py
       - name: Испытания установки, запуска и журналов (со сборкой сценария NSIS)
