@@ -1,1404 +1,1861 @@
 {
-  "TP-M00-01": {
-    "suite": "e2e.js",
-    "checks": [
-      "дашборд: KPI виджеты",
-      "роль РП видна"
-    ]
-  },
-  "TP-M00-02": {
-    "suite": "e2e.js",
-    "checks": [
-      "дашборд: KPI виджеты",
-      "роль РП видна"
-    ]
-  },
-  "TP-M00-05": {
-    "suite": "builder_test.py",
-    "checks": [
-      "preview returns data",
-      "project filter applied"
-    ]
-  },
-  "TP-M00-03": {
-    "suite": "builder_test.py",
-    "checks": [
-      "average exact",
-      "aggregation sum",
-      "aggregation count"
-    ]
-  },
-  "TP-M00-04": {
-    "suite": "builder_e2e.js",
-    "checks": [
-      "предпросмотр с данными",
-      "ACL сохранён через форму"
-    ]
-  },
-  "TP-M00-06": {
-    "suite": "builder_e2e.js",
-    "checks": [
-      "M00 использует выбранную панель",
-      "публикация через интерфейс"
-    ]
-  },
-  "TP-M00-07": {
-    "suite": "security_test.py",
-    "checks": [
-      "РП видит только свои проекты",
-      "исполнитель видит только участие"
-    ]
-  },
-  "TP-M00-08": {
-    "suite": "builder_test.py",
-    "checks": [
-      "widget diagnostics",
-      "wrong field type rejected"
-    ]
-  },
-  "TP-M00-09": {
-    "suite": "builder_test.py",
-    "checks": [
-      "refresh timestamp"
-    ]
-  },
-  "TP-M00-10": {
-    "suite": "builder_e2e.js",
-    "checks": [
-      "таймер обновления без pageerror"
-    ]
-  },
-  "TP-M00-11": {
-    "suite": "integrity_test.py",
-    "checks": [
-      "восстановление ZIP-комплекта 200",
-      "проект восстановлен из комплекта"
-    ]
-  },
-  "TP-M00-12": {
-    "suite": "load_test.py",
-    "checks": [
-      "page p95 ≤ 2.0s",
-      "verdict OK"
-    ]
-  },
-  "TP-M01-01": {
-    "suite": "api_test.py",
-    "checks": [
-      "project.create",
-      "team нормализован (РП + исполнители)"
-    ]
-  },
-  "TP-M01-02": {
-    "suite": "api_test.py",
-    "checks": [
-      "код проекта П-YYYY-NN"
-    ]
-  },
-  "TP-M01-08": {
-    "suite": "api_test.py",
-    "checks": [
-      "doc.create"
-    ]
-  },
-  "TP-M01-09": {
-    "suite": "api_test.py",
-    "checks": [
-      "risk.create"
-    ]
-  },
-  "TP-M01-10": {
-    "suite": "api_test.py",
-    "checks": [
-      "meeting.create",
-      "решение → поручение"
-    ]
-  },
-  "TP-M01-11": {
-    "suite": "export_test.py",
-    "checks": [
-      "DOCX и XLSX доступны"
-    ]
-  },
-  "TP-M01-13": {
-    "suite": "acceptance_gaps_test.py",
-    "checks": [
-      "AC-M01-07 недопустимый статус проекта отклонён"
-    ]
-  },
-  "AC-M02-01": {
-    "suite": "api_test.py",
-    "checks": [
-      "task.create",
-      "переход В работе"
-    ]
-  },
-  "AC-M02-02": {
-    "suite": "api_test.py",
-    "checks": [
-      "task.create",
-      "переход В работе"
-    ]
-  },
-  "TP-M02-01": {
-    "suite": "api_test.py",
-    "checks": [
-      "task.create",
-      "переход В работе"
-    ]
-  },
-  "TP-M02-02": {
-    "suite": "api_test.py",
-    "checks": [
-      "task.create",
-      "переход В работе"
-    ]
-  },
-  "AC-M02-06": {
-    "suite": "acceptance_gaps_test.py",
-    "checks": [
-      "AC-M02-06 прогресс >100 отклонён"
-    ]
-  },
-  "TP-M02-06": {
-    "suite": "acceptance_gaps_test.py",
-    "checks": [
-      "TP-M02-06 отрицательный прогресс отклонён"
-    ]
-  },
-  "AC-M02-07": {
-    "suite": "acceptance_gaps_test.py",
-    "checks": [
-      "AC-M02-07 недопустимый статус задачи отклонён"
-    ]
-  },
-  "TP-M02-17": {
-    "suite": "api_test.py",
-    "checks": [
-      "комментарий задачи"
-    ]
-  },
-  "TP-M02-10": {
-    "suite": "acceptance_gaps_test.py",
-    "checks": [
-      "TP-M02-10 задача удалена",
-      "TP-M02-10 удаление несуществующей задачи → 404"
-    ]
-  },
-  "AC-M02-11": {
-    "suite": "security_test.py",
-    "checks": [
-      "исполнитель меняет прогресс своей задачи",
-      "исполнитель не переназначает задачу"
-    ]
-  },
-  "TP-M02-11": {
-    "suite": "security_test.py",
-    "checks": [
-      "исполнитель меняет прогресс своей задачи",
-      "исполнитель не переназначает задачу"
-    ]
-  },
-  "AC-M02-12": {
-    "suite": "audit_test.py",
-    "checks": [
-      "событие задачи записано"
-    ]
-  },
-  "TP-M02-12": {
-    "suite": "audit_test.py",
-    "checks": [
-      "событие задачи записано"
-    ]
-  },
-  "AC-M02-16": {
-    "suite": "integrity_test.py",
-    "checks": [
-      "изменение задачи архивного проекта заблокировано",
-      "после возврата задача снова редактируется"
-    ]
-  },
-  "TP-M02-16": {
-    "suite": "integrity_test.py",
-    "checks": [
-      "изменение задачи архивного проекта заблокировано",
-      "после возврата задача снова редактируется"
-    ]
-  },
-  "AC-M02-17": {
-    "suite": "api_test.py",
-    "checks": [
-      "комментарий задачи"
-    ]
-  },
-  "AC-M03-06": {
-    "suite": "api_test.py",
-    "checks": [
-      "kanban.move → В работе",
-      "kanban: move без результата отклонён"
-    ]
-  },
-  "AC-M03-07": {
-    "suite": "api_test.py",
-    "checks": [
-      "kanban.move → В работе",
-      "kanban: move без результата отклонён"
-    ]
-  },
-  "AC-M03-08": {
-    "suite": "validation_test.py",
-    "checks": [
-      "wip=0 → 400"
-    ]
-  },
-  "AC-M03-23": {
-    "suite": "e2e.js",
-    "checks": [
-      "канбан: карточка В работе"
-    ]
-  },
-  "TP-M03-01": {
-    "suite": "api_test.py",
-    "checks": [
-      "task.create"
-    ]
-  },
-  "TP-M03-07": {
-    "suite": "graph_test.py",
-    "checks": [
-      "B родитель A допустим"
-    ]
-  },
-  "TP-M03-08": {
-    "suite": "graph_test.py",
-    "checks": [
-      "цепочка из 21 уровня отклонена по глубине"
-    ]
-  },
-  "TP-M03-09": {
-    "suite": "graph_test.py",
-    "checks": [
-      "цикл иерархии A↔B отклонён",
-      "самородительство отклонено"
-    ]
-  },
-  "TP-M03-12": {
-    "suite": "api_test.py",
-    "checks": [
-      "task.create с зависимостью FS"
-    ]
-  },
-  "TP-M03-13": {
-    "suite": "graph_test.py",
-    "checks": [
-      "SS/лаг сохранены",
-      "каскад SF сдвигает последователя"
-    ]
-  },
-  "TP-M03-14": {
-    "suite": "graph_test.py",
-    "checks": [
-      "цикл A→B→A отклонён",
-      "цикл A→B→C→A отклонён"
-    ]
-  },
-  "TP-M03-15": {
-    "suite": "api_test.py",
-    "checks": [
-      "нелегальный переход отклонён"
-    ]
-  },
-  "AC-M04-05": {
-    "suite": "graph_test.py",
-    "checks": [
-      "тип по умолчанию FS",
-      "SS/лаг сохранены",
-      "каскад SF сдвигает последователя",
-      "SF последователь сдвинут по окончанию"
-    ]
-  },
-  "AC-M04-06": {
-    "suite": "graph_test.py",
-    "checks": [
-      "тип по умолчанию FS",
-      "SS/лаг сохранены",
-      "каскад SF сдвигает последователя",
-      "SF последователь сдвинут по окончанию"
-    ]
-  },
-  "AC-M04-07": {
-    "suite": "graph_test.py",
-    "checks": [
-      "тип по умолчанию FS",
-      "SS/лаг сохранены",
-      "каскад SF сдвигает последователя",
-      "SF последователь сдвинут по окончанию"
-    ]
-  },
-  "AC-M04-08": {
-    "suite": "graph_test.py",
-    "checks": [
-      "тип по умолчанию FS",
-      "SS/лаг сохранены",
-      "каскад SF сдвигает последователя",
-      "SF последователь сдвинут по окончанию"
-    ]
-  },
-  "TP-M04-10": {
-    "suite": "graph_test.py",
-    "checks": [
-      "тип по умолчанию FS",
-      "SS/лаг сохранены",
-      "каскад SF сдвигает последователя",
-      "SF последователь сдвинут по окончанию"
-    ]
-  },
-  "TP-M04-11": {
-    "suite": "graph_test.py",
-    "checks": [
-      "тип по умолчанию FS",
-      "SS/лаг сохранены",
-      "каскад SF сдвигает последователя",
-      "SF последователь сдвинут по окончанию"
-    ]
-  },
-  "TP-M04-12": {
-    "suite": "graph_test.py",
-    "checks": [
-      "тип по умолчанию FS",
-      "SS/лаг сохранены",
-      "каскад SF сдвигает последователя",
-      "SF последователь сдвинут по окончанию"
-    ]
-  },
-  "TP-M04-13": {
-    "suite": "graph_test.py",
-    "checks": [
-      "тип по умолчанию FS",
-      "SS/лаг сохранены",
-      "каскад SF сдвигает последователя",
-      "SF последователь сдвинут по окончанию"
-    ]
-  },
-  "AC-M04-09": {
-    "suite": "graph_test.py",
-    "checks": [
-      "цикл A→B→A отклонён",
-      "самозависимость отклонена"
-    ]
-  },
-  "TP-M04-14": {
-    "suite": "graph_test.py",
-    "checks": [
-      "цикл A→B→A отклонён",
-      "самозависимость отклонена"
-    ]
-  },
-  "AC-M04-10": {
-    "suite": "graph_test.py",
-    "checks": [
-      "критический путь рассчитан",
-      "критический путь CA→CB→CC",
-      "длительность критического пути 14 дн"
-    ]
-  },
-  "TP-M04-15": {
-    "suite": "graph_test.py",
-    "checks": [
-      "критический путь рассчитан",
-      "критический путь CA→CB→CC",
-      "длительность критического пути 14 дн"
-    ]
-  },
-  "AC-M04-13": {
-    "suite": "api_test.py",
-    "checks": [
-      "gantt.shift применён"
-    ]
-  },
-  "AC-M04-20": {
-    "suite": "acceptance_gaps_test.py",
-    "checks": [
-      "AC-M04-20 веха нормализует end и hours"
-    ]
-  },
-  "AC-M04-24": {
-    "suite": "security_test.py",
-    "checks": [
-      "РП не меняет чужой проект"
-    ]
-  },
-  "AC-M05-04": {
-    "suite": "acceptance_gaps_test.py",
-    "checks": [
-      "AC-M05-04 capacity вне диапазона отклонена"
-    ]
-  },
-  "TP-M05-11": {
-    "suite": "acceptance_gaps_test.py",
-    "checks": [
-      "TP-M05-11 период недоступности to<from отклонён"
-    ]
-  },
-  "AC-M05-14": {
-    "suite": "acceptance_gaps_test.py",
-    "checks": [
-      "AC-M05-14 параметры ресурса сохранены"
-    ]
-  },
-  "AC-M05-21": {
-    "suite": "security_test.py",
-    "checks": [
-      "исполнитель без export-права не выгружает ресурсы"
-    ]
-  },
-  "AC-M05-25": {
-    "suite": "audit_test.py",
-    "checks": [
-      "AUDIT portfolio записан"
-    ]
-  },
-  "AC-M06-01": {
-    "suite": "acceptance_gaps_test.py",
-    "checks": [
-      "AC-M06-01 запись трудозатрат создана"
-    ]
-  },
-  "TP-M06-01": {
-    "suite": "acceptance_gaps_test.py",
-    "checks": [
-      "AC-M06-01 запись трудозатрат создана"
-    ]
-  },
-  "AC-M06-10": {
-    "suite": "api_test.py",
-    "checks": [
-      "time Отправлена"
-    ]
-  },
-  "TP-M06-12": {
-    "suite": "acceptance_gaps_test.py",
-    "checks": [
-      "TP-M06-12 отправка недели без черновиков отклонена"
-    ]
-  },
-  "AC-M06-13": {
-    "suite": "api_test.py",
-    "checks": [
-      "РП утверждает часы",
-      "правка не-черновика отклонена"
-    ]
-  },
-  "TP-M06-13": {
-    "suite": "acceptance_gaps_test.py",
-    "checks": [
-      "AC-M06-13 черновик трудозатрат удалён",
-      "TP-M06-13 повторное удаление → 404"
-    ]
-  },
-  "AC-M06-19": {
-    "suite": "security_test.py",
-    "checks": [
-      "исполнитель списывает свои часы",
-      "РП утверждает часы исполнителя",
-      "исполнитель не утверждает сам себя"
-    ]
-  },
-  "AC-M06-21": {
-    "suite": "audit_test.py",
-    "checks": [
-      "BUSINESS time записан"
-    ]
-  },
-  "TP-M06-06": {
-    "suite": "api_test.py",
-    "checks": [
-      "hours>12 отклонён"
-    ]
-  },
-  "AC-M07-01": {
-    "suite": "e2e.js",
-    "checks": [
-      "поручение без срока выявлено",
-      "режим «Просроченные поручения»"
-    ]
-  },
-  "AC-M07-02": {
-    "suite": "e2e.js",
-    "checks": [
-      "поручение без срока выявлено",
-      "режим «Просроченные поручения»"
-    ]
-  },
-  "AC-M07-07": {
-    "suite": "e2e.js",
-    "checks": [
-      "шесть категорий отклонений на экране",
-      "отбор по категории отклонения применён"
-    ]
-  },
-  "AC-M07-08": {
-    "suite": "e2e.js",
-    "checks": [
-      "восемь контрольных правил §18.4",
-      "четыре уровня эскалации §18.5"
-    ]
-  },
-  "AC-M07-16": {
-    "suite": "e2e.js",
-    "checks": [
-      "контрольная таблица из десяти столбцов §18.2",
-      "состав столбцов соответствует ТЗ §18.2"
-    ]
-  },
-  "AC-M07-19": {
-    "suite": "e2e.js",
-    "checks": [
-      "руководителю недоступна системная настройка",
-      "исполнителю ручная эскалация недоступна"
-    ]
-  },
-  "AC-M07-20": {
-    "suite": "e2e.js",
-    "checks": [
-      "история эскалаций показана в карточке"
-    ]
-  },
-  "AC-M07-21": {
-    "suite": "e2e.js",
-    "checks": [
-      "восемь контрольных правил §18.4",
-      "новые пороги применены"
-    ]
-  },
-  "AC-M07-22": {
-    "suite": "e2e.js",
-    "checks": [
-      "контроль выполнен и рассылка отправлена"
-    ]
-  },
-  "TP-M07-25": {
-    "suite": "e2e.js",
-    "checks": [
-      "эскалация выполнена",
-      "цепочка уровней эскалации показана"
-    ]
-  },
-  "TP-M07-31": {
-    "suite": "e2e.js",
-    "checks": [
-      "руководителю недоступна системная настройка"
-    ]
-  },
-  "AC-M08-01": {
-    "suite": "acceptance_gaps_test.py",
-    "checks": [
-      "AC-M08-01 риск создан"
-    ]
-  },
-  "TP-M08-01": {
-    "suite": "acceptance_gaps_test.py",
-    "checks": [
-      "AC-M08-01 риск создан"
-    ]
-  },
-  "AC-M08-03": {
-    "suite": "api_test.py",
-    "checks": [
-      "risk.create",
-      "p=6 отклонён"
-    ]
-  },
-  "AC-M08-04": {
-    "suite": "api_test.py",
-    "checks": [
-      "risk.create",
-      "p=6 отклонён"
-    ]
-  },
-  "AC-M08-05": {
-    "suite": "api_test.py",
-    "checks": [
-      "risk.create",
-      "p=6 отклонён"
-    ]
-  },
-  "AC-M08-08": {
-    "suite": "api_test.py",
-    "checks": [
-      "мера добавлена",
-      "мера выполнена"
-    ]
-  },
-  "TP-M08-13": {
-    "suite": "api_test.py",
-    "checks": [
-      "мера добавлена",
-      "мера выполнена"
-    ]
-  },
-  "AC-M08-11": {
-    "suite": "api_test.py",
-    "checks": [
-      "переоценка пишет историю"
-    ]
-  },
-  "TP-M08-16": {
-    "suite": "api_test.py",
-    "checks": [
-      "переоценка пишет историю"
-    ]
-  },
-  "AC-M08-12": {
-    "suite": "acceptance_gaps_test.py",
-    "checks": [
-      "AC-M08-12 остаточный риск p вне диапазона отклонён",
-      "AC-M08-12 остаточный риск рассчитан отдельно"
-    ]
-  },
-  "AC-M08-13": {
-    "suite": "api_test.py",
-    "checks": [
-      "риск реализован"
-    ]
-  },
-  "AC-M08-19": {
-    "suite": "audit_test.py",
-    "checks": [
-      "AUDIT risks с before/after оценки"
-    ]
-  },
-  "TP-M08-28": {
-    "suite": "audit_test.py",
-    "checks": [
-      "AUDIT risks с before/after оценки"
-    ]
-  },
-  "TP-M08-19": {
-    "suite": "acceptance_gaps_test.py",
-    "checks": [
-      "TP-M08-19 риск удалён"
-    ]
-  },
-  "AC-M09-01": {
-    "suite": "api_test.py",
-    "checks": [
-      "doc.create",
-      "загрузка файла v1"
-    ]
-  },
-  "AC-M09-05": {
-    "suite": "api_test.py",
-    "checks": [
-      "doc.create",
-      "загрузка файла v1"
-    ]
-  },
-  "TP-M09-01": {
-    "suite": "api_test.py",
-    "checks": [
-      "doc.create",
-      "загрузка файла v1"
-    ]
-  },
-  "AC-M09-07": {
-    "suite": "api_test.py",
-    "checks": [
-      "новая версия сбрасывает статус"
-    ]
-  },
-  "TP-M09-12": {
-    "suite": "api_test.py",
-    "checks": [
-      "новая версия сбрасывает статус"
-    ]
-  },
-  "AC-M09-08": {
-    "suite": "api_test.py",
-    "checks": [
-      "скачивание файла = загруженному"
-    ]
-  },
-  "TP-M09-26": {
-    "suite": "api_test.py",
-    "checks": [
-      "скачивание файла = загруженному"
-    ]
-  },
-  "AC-M09-09": {
-    "suite": "integrity_test.py",
-    "checks": [
-      "метаданные версии хранят SHA-256"
-    ]
-  },
-  "TP-M09-10": {
-    "suite": "integrity_test.py",
-    "checks": [
-      "метаданные версии хранят SHA-256"
-    ]
-  },
-  "AC-M09-10": {
-    "suite": "integrity_test.py",
-    "checks": [
-      "повреждённый файл версии → FILE_CORRUPT, не демо-текст",
-      "SHA-256 восстановленной версии совпадает"
-    ]
-  },
-  "AC-M09-15": {
-    "suite": "acceptance_gaps_test.py",
-    "checks": [
-      "AC-M09-15 недопустимый статус документа отклонён"
-    ]
-  },
-  "AC-M09-18": {
-    "suite": "security_test.py",
-    "checks": [
-      "чужой РП не скачивает файл",
-      "после отзыва назначения файл закрыт"
-    ]
-  },
-  "AC-M09-22": {
-    "suite": "integrity_test.py",
-    "checks": [
-      "atomic_publish: сбой commit поднят",
-      "atomic_publish: прежний файл сохранён после сбоя commit"
-    ]
-  },
-  "AC-M09-23": {
-    "suite": "integrity_test.py",
-    "checks": [
-      "файл восстановлен побайтно",
-      "восстановление ZIP-комплекта 200"
-    ]
-  },
-  "AC-M09-24": {
-    "suite": "concurrency_test.py",
-    "checks": [
-      "устаревшая ревизия → 409 CONFLICT",
-      "конфликт не применил изменение"
-    ]
-  },
-  "TP-M09-33": {
-    "suite": "acceptance_gaps_test.py",
-    "checks": [
-      "TP-M09-33 документ удалён"
-    ]
-  },
-  "AC-M10-01": {
-    "suite": "acceptance_gaps_test.py",
-    "checks": [
-      "AC-M10-01 расчёт создан"
-    ]
-  },
-  "TP-M10-16": {
-    "suite": "acceptance_gaps_test.py",
-    "checks": [
-      "AC-M10-01 расчёт создан"
-    ]
-  },
-  "AC-M10-05": {
-    "suite": "api_test.py",
-    "checks": [
-      "calc.run link",
-      "FSPL≈126.42 дБ"
-    ]
-  },
-  "AC-M10-07": {
-    "suite": "acceptance_gaps_test.py",
-    "checks": [
-      "AC-M10-07 повторный запуск с невалидным вводом отклонён"
-    ]
-  },
-  "AC-M10-09": {
-    "suite": "api_test.py",
-    "checks": [
-      "rerun сбрасывает проверку"
-    ]
-  },
-  "TP-M10-21": {
-    "suite": "acceptance_gaps_test.py",
-    "checks": [
-      "TP-M10-21 расчёт удалён"
-    ]
-  },
-  "AC-M10-17": {
-    "suite": "api_test.py",
-    "checks": [
-      "calc.verify"
-    ]
-  },
-  "TP-M10-31": {
-    "suite": "api_test.py",
-    "checks": [
-      "calc.verify"
-    ]
-  },
-  "AC-M11-15": {
-    "suite": "builder_test.py",
-    "checks": [
-      "metric passport saved",
-      "average exact",
-      "aggregation sum"
-    ]
-  },
-  "TP-M11-08": {
-    "suite": "builder_test.py",
-    "checks": [
-      "metric passport saved",
-      "average exact",
-      "aggregation sum"
-    ]
-  },
-  "AC-M11-16": {
-    "suite": "builder_test.py",
-    "checks": [
-      "incompatible units rejected"
-    ]
-  },
-  "TP-M11-20": {
-    "suite": "builder_test.py",
-    "checks": [
-      "incompatible units rejected"
-    ]
-  },
-  "AC-M11-17": {
-    "suite": "builder_test.py",
-    "checks": [
-      "empty sample is null, not zero",
-      "division by zero explicit"
-    ]
-  },
-  "TP-M11-22": {
-    "suite": "builder_test.py",
-    "checks": [
-      "empty sample is null, not zero",
-      "division by zero explicit"
-    ]
-  },
-  "AC-M11-18": {
-    "suite": "builder_test.py",
-    "checks": [
-      "version recorded",
-      "draft changes do not mutate published snapshot"
-    ]
-  },
-  "TP-M11-31": {
-    "suite": "builder_test.py",
-    "checks": [
-      "version recorded",
-      "draft changes do not mutate published snapshot"
-    ]
-  },
-  "AC-M11-19": {
-    "suite": "acceptance_gaps_test.py",
-    "checks": [
-      "AC-M11-19 базовый план не меняется при правке задачи"
-    ]
-  },
-  "AC-M11-21": {
-    "suite": "builder_test.py",
-    "checks": [
-      "preview returns data",
-      "project filter applied"
-    ]
-  },
-  "TP-M11-27": {
-    "suite": "builder_test.py",
-    "checks": [
-      "preview returns data",
-      "project filter applied"
-    ]
-  },
-  "AC-M11-22": {
-    "suite": "builder_test.py",
-    "checks": [
-      "project filter applied",
-      "ACL saved"
-    ]
-  },
-  "TP-M11-06": {
-    "suite": "builder_test.py",
-    "checks": [
-      "project filter applied",
-      "ACL saved"
-    ]
-  },
-  "AC-M11-23": {
-    "suite": "builder_test.py",
-    "checks": [
-      "export pdf",
-      "export csv",
-      "export xlsx",
-      "export html"
-    ]
-  },
-  "TP-M11-29": {
-    "suite": "builder_test.py",
-    "checks": [
-      "export pdf",
-      "export csv",
-      "export xlsx",
-      "export html"
-    ]
-  },
-  "TP-M11-30": {
-    "suite": "builder_test.py",
-    "checks": [
-      "export pdf",
-      "export csv",
-      "export xlsx",
-      "export html"
-    ]
-  },
-  "AC-M11-24": {
-    "suite": "builder_test.py",
-    "checks": [
-      "viewer data ACL differs from owner",
-      "no foreign task identifiers in preview"
-    ]
-  },
-  "TP-M11-28": {
-    "suite": "builder_test.py",
-    "checks": [
-      "viewer data ACL differs from owner",
-      "no foreign task identifiers in preview"
-    ]
-  },
-  "AC-M11-26": {
-    "suite": "builder_test.py",
-    "checks": [
-      "restore creates draft without deleting v2",
-      "restore preserves published ACL and definition"
-    ]
-  },
-  "AC-M11-28": {
-    "suite": "docgen_test.py",
-    "checks": [
-      "HTML: автономность (нет внешних ссылок)"
-    ]
-  },
-  "AC-M12-06": {
-    "suite": "acceptance_gaps_test.py",
-    "checks": [
-      "AC-M12-06 некорректная дата события отклонена",
-      "TP-M12-12 событие создано"
-    ]
-  },
-  "TP-M12-12": {
-    "suite": "acceptance_gaps_test.py",
-    "checks": [
-      "AC-M12-06 некорректная дата события отклонена",
-      "TP-M12-12 событие создано"
-    ]
-  },
-  "TP-M12-14": {
-    "suite": "acceptance_gaps_test.py",
-    "checks": [
-      "TP-M12-14 событие удалено"
-    ]
-  },
-  "AC-M12-16": {
-    "suite": "e2e.js",
-    "checks": [
-      "событие календаря создано",
-      "выбранные интервалы напоминаний применены",
-      "напоминания пересчитаны сервером (3 интервала × 4 участника)"
-    ]
-  },
-  "AC-M12-17": {
-    "suite": "e2e.js",
-    "checks": [
-      "событие календаря создано",
-      "выбранные интервалы напоминаний применены",
-      "напоминания пересчитаны сервером (3 интервала × 4 участника)"
-    ]
-  },
-  "AC-M13-02": {
-    "suite": "api_test.py",
-    "checks": [
-      "report.save"
-    ]
-  },
-  "AC-M13-26": {
-    "suite": "api_test.py",
-    "checks": [
-      "report.save"
-    ]
-  },
-  "TP-M13-05": {
-    "suite": "api_test.py",
-    "checks": [
-      "report.save"
-    ]
-  },
-  "AC-M13-07": {
-    "suite": "acceptance_gaps_test.py",
-    "checks": [
-      "AC-M13-07 снимок отчёта сохранён"
-    ]
-  },
-  "AC-M13-16": {
-    "suite": "export_test.py",
-    "checks": [
-      "протокол сформирован",
-      "две формы представления (DOCX + PDF)"
-    ]
-  },
-  "AC-M13-17": {
-    "suite": "export_test.py",
-    "checks": [
-      "протокол сформирован",
-      "две формы представления (DOCX + PDF)"
-    ]
-  },
-  "TP-M13-13": {
-    "suite": "export_test.py",
-    "checks": [
-      "протокол сформирован",
-      "две формы представления (DOCX + PDF)"
-    ]
-  },
-  "TP-M13-15": {
-    "suite": "export_test.py",
-    "checks": [
-      "протокол сформирован",
-      "две формы представления (DOCX + PDF)"
-    ]
-  },
-  "AC-M13-28": {
-    "suite": "export_test.py",
-    "checks": [
-      "документ зарегистрирован в M09",
-      "версия сохранена в хранилище"
-    ]
-  },
-  "TP-M13-34": {
-    "suite": "export_test.py",
-    "checks": [
-      "документ зарегистрирован в M09",
-      "версия сохранена в хранилище"
-    ]
-  },
-  "AC-M13-09": {
-    "suite": "acceptance_gaps_test.py",
-    "checks": [
-      "AC-M13-09 отчёт утверждён администратором"
-    ]
-  },
-  "TP-M13-04": {
-    "suite": "acceptance_gaps_test.py",
-    "checks": [
-      "TP-M13-04 слишком большой отчёт отклонён"
-    ]
-  },
-  "AC-M13-29": {
-    "suite": "export_test.py",
-    "checks": [
-      "протокол зафиксирован в M15"
-    ]
-  },
-  "TP-M13-39": {
-    "suite": "export_test.py",
-    "checks": [
-      "протокол зафиксирован в M15"
-    ]
-  },
-  "AC-M14-01": {
-    "suite": "api_test.py",
-    "checks": [
-      "admin.user.create",
-      "вход администратора"
-    ]
-  },
-  "AC-M14-05": {
-    "suite": "api_test.py",
-    "checks": [
-      "admin.user.create",
-      "вход администратора"
-    ]
-  },
-  "AC-M14-03": {
-    "suite": "api_test.py",
-    "checks": [
-      "блокировка",
-      "заблокированный не входит",
-      "разблокировка"
-    ]
-  },
-  "AC-M14-06": {
-    "suite": "security_test.py",
-    "checks": [
-      "сброс пароля выполнен",
-      "короткий пароль отклонён"
-    ]
-  },
-  "AC-M14-08": {
-    "suite": "api_test.py",
-    "checks": [
-      "после 3 ошибок даже верный пароль → 429"
-    ]
-  },
-  "AC-M14-10": {
-    "suite": "security_test.py",
-    "checks": [
-      "пользовательская роль создана",
-      "право portfolio.create выдано роли",
-      "матрица роли применена"
-    ]
-  },
-  "AC-M14-11": {
-    "suite": "security_test.py",
-    "checks": [
-      "пользовательская роль создана",
-      "право portfolio.create выдано роли",
-      "матрица роли применена"
-    ]
-  },
-  "AC-M14-12": {
-    "suite": "security_test.py",
-    "checks": [
-      "после назначения виден только p1",
-      "несуществующий проект в области отклонён"
-    ]
-  },
-  "AC-M14-16": {
-    "suite": "api_test.py",
-    "checks": [
-      "builder.set",
-      "builder.preset"
-    ]
-  },
-  "AC-M14-22": {
-    "suite": "api_test.py",
-    "checks": [
-      "backup скачан",
-      "backup содержит 19 таблиц"
-    ]
-  },
-  "AC-M14-23": {
-    "suite": "api_test.py",
-    "checks": [
-      "backup скачан",
-      "backup содержит 19 таблиц"
-    ]
-  },
-  "AC-M14-24": {
-    "suite": "api_test.py",
-    "checks": [
-      "restore админом",
-      "сессия жива после restore"
-    ]
-  },
-  "AC-M14-26": {
-    "suite": "deployment_test.py",
-    "checks": [
-      "program rolled back",
-      "config rolled back",
-      "data preserved"
-    ]
-  },
-  "AC-M14-28": {
-    "suite": "audit_test.py",
-    "checks": [
-      "TECH диагностика записана"
-    ]
-  },
-  "AC-M14-07": {
-    "suite": "acceptance_gaps_test.py",
-    "checks": [
-      "AC-M14-07 журнал недоступен наблюдателю"
-    ]
-  },
-  "AC-M15-01": {
-    "suite": "acceptance_gaps_test.py",
-    "checks": [
-      "AC-M15-01 каталог аудита недоступен наблюдателю"
-    ]
-  },
-  "AC-M15-02": {
-    "suite": "acceptance_gaps_test.py",
-    "checks": [
-      "AC-M15-02 каталог аудита доступен администратору"
-    ]
-  },
-  "AC-M15-03": {
-    "suite": "audit_test.py",
-    "checks": [
-      "AUDIT portfolio записан",
-      "событие задачи записано"
-    ]
-  },
-  "AC-M15-04": {
-    "suite": "audit_test.py",
-    "checks": [
-      "AUDIT portfolio записан",
-      "событие задачи записано"
-    ]
-  },
-  "AC-M15-05": {
-    "suite": "audit_test.py",
-    "checks": [
-      "before/after в деталях изменения"
-    ]
-  },
-  "AC-M15-06": {
-    "suite": "audit_test.py",
-    "checks": [
-      "событие содержит пользователя",
-      "событие содержит время и уровень"
-    ]
-  },
-  "AC-M15-07": {
-    "suite": "audit_test.py",
-    "checks": [
-      "событие содержит пользователя",
-      "событие содержит время и уровень"
-    ]
-  },
-  "AC-M15-13": {
-    "suite": "audit_test.py",
-    "checks": [
-      "уровни info/warning/error"
-    ]
-  },
-  "AC-M15-14": {
-    "suite": "audit_test.py",
-    "checks": [
-      "отказ записи записан в SECURITY",
-      "отказ содержит роль и операцию"
-    ]
-  },
-  "AC-M15-16": {
-    "suite": "audit_test.py",
-    "checks": [
-      "наблюдателю каталог недоступен (journal view)"
-    ]
-  },
-  "AC-M15-20": {
-    "suite": "log_test.py",
-    "checks": [
-      "полная выгрузка журнала",
-      "выгрузка отдаётся как файл"
-    ]
-  },
-  "AC-M15-21": {
-    "suite": "log_test.py",
-    "checks": [
-      "не-администратору список журналов запрещён (403)",
-      "RPC admin.logs не-администратору → 403"
-    ]
-  },
-  "AC-M07-24": {
-    "suite": "load_test.py",
-    "checks": [
-      "page p95 ≤ 2.0s",
-      "verdict OK"
-    ]
-  },
-  "TP-M07-38": {
-    "suite": "load_test.py",
-    "checks": [
-      "page p95 ≤ 2.0s",
-      "verdict OK"
-    ]
-  },
-  "AC-M09-25": {
-    "suite": "load_test.py",
-    "checks": [
-      "card p95 ≤ 2.0s",
-      "verdict OK"
-    ]
-  },
-  "AC-M11-27": {
-    "suite": "load_test.py",
-    "checks": [
-      "page p95 ≤ 2.0s",
-      "verdict OK"
-    ]
-  },
-  "AC-M13-31": {
-    "suite": "load_test.py",
-    "checks": [
-      "report p95 ≤ 10.0s",
-      "verdict OK"
-    ]
-  },
-  "TP-M01-03": {
-    "suite": "api_test.py",
-    "checks": [
-      "project.create",
-      "team нормализован (РП + исполнители)"
-    ]
-  },
-  "TP-M01-04": {
-    "suite": "api_test.py",
-    "checks": [
-      "project.create"
-    ]
-  },
-  "TP-M01-05": {
-    "suite": "api_test.py",
-    "checks": [
-      "team нормализован (РП + исполнители)"
-    ]
-  },
-  "TP-M01-07": {
-    "suite": "api_test.py",
-    "checks": [
-      "task.create"
-    ]
-  },
-  "TP-M01-14": {
-    "suite": "acceptance_gaps_test.py",
-    "checks": [
-      "AC-M01-06 базовый план проекта сохранён"
-    ]
-  },
-  "TP-M01-15": {
-    "suite": "api_test.py",
-    "checks": [
-      "gantt.impact считает каскад",
-      "gantt.shift применён"
-    ]
-  },
-  "TP-M01-19": {
-    "suite": "api_test.py",
-    "checks": [
-      "report.save"
-    ]
-  },
-  "TP-M01-21": {
-    "suite": "integrity_test.py",
-    "checks": [
-      "project.delete архивирует, а не удаляет",
-      "задачи архивного проекта сохранены"
-    ]
-  },
-  "TP-M01-22": {
-    "suite": "integrity_test.py",
-    "checks": [
-      "проект восстановлен из комплекта",
-      "задача восстановлена из комплекта"
-    ]
-  },
-  "TP-M01-23": {
-    "suite": "concurrency_test.py",
-    "checks": [
-      "устаревшая ревизия → 409 CONFLICT",
-      "конфликт не применил изменение"
-    ]
-  },
-  "TP-M01-24": {
-    "suite": "audit_test.py",
-    "checks": [
-      "AUDIT portfolio записан",
-      "before/after в деталях изменения"
-    ]
-  },
-  "TP-M01-25": {
-    "suite": "e2e.js",
-    "checks": [
-      "дашборд: KPI виджеты"
-    ]
-  }
+ "TP-M00-01": {
+  "suite": "e2e.js",
+  "checks": [
+   "дашборд: KPI виджеты",
+   "роль РП видна"
+  ]
+ },
+ "TP-M00-02": {
+  "suite": "e2e.js",
+  "checks": [
+   "дашборд: KPI виджеты",
+   "роль РП видна"
+  ]
+ },
+ "TP-M00-05": {
+  "suite": "acceptance_ui_test.js",
+  "checks": [
+   "TP-M00-05 KPI открывает детализированный список"
+  ]
+ },
+ "TP-M00-03": {
+  "suite": "builder_test.py",
+  "checks": [
+   "average exact",
+   "aggregation sum",
+   "aggregation count"
+  ]
+ },
+ "TP-M00-04": {
+  "suite": "builder_e2e.js",
+  "checks": [
+   "предпросмотр с данными",
+   "ACL сохранён через форму"
+  ]
+ },
+ "TP-M00-06": {
+  "suite": "builder_e2e.js",
+  "checks": [
+   "M00 использует выбранную панель",
+   "публикация через интерфейс"
+  ]
+ },
+ "TP-M00-07": {
+  "suite": "security_test.py",
+  "checks": [
+   "РП видит только свои проекты",
+   "исполнитель видит только участие"
+  ]
+ },
+ "TP-M00-08": {
+  "suite": "builder_test.py",
+  "checks": [
+   "widget diagnostics",
+   "wrong field type rejected"
+  ]
+ },
+ "TP-M00-09": {
+  "suite": "builder_test.py",
+  "checks": [
+   "refresh timestamp"
+  ]
+ },
+ "TP-M00-10": {
+  "suite": "builder_e2e.js",
+  "checks": [
+   "таймер обновления без pageerror"
+  ]
+ },
+ "TP-M00-11": {
+  "suite": "integrity_test.py",
+  "checks": [
+   "восстановление ZIP-комплекта 200",
+   "проект восстановлен из комплекта"
+  ]
+ },
+ "TP-M00-12": {
+  "suite": "load_test.py",
+  "checks": [
+   "page p95 ≤ 2.0s",
+   "verdict OK"
+  ]
+ },
+ "TP-M01-01": {
+  "suite": "api_test.py",
+  "checks": [
+   "project.create",
+   "team нормализован (РП + исполнители)"
+  ]
+ },
+ "TP-M01-02": {
+  "suite": "api_test.py",
+  "checks": [
+   "код проекта П-YYYY-NN"
+  ]
+ },
+ "TP-M01-08": {
+  "suite": "acceptance_ui_test.js",
+  "checks": [
+   "TP-M01-08 связанные документы видны"
+  ]
+ },
+ "TP-M01-09": {
+  "suite": "acceptance_ui_test.js",
+  "checks": [
+   "TP-M01-09 связанные риски видны"
+  ]
+ },
+ "TP-M01-10": {
+  "suite": "api_test.py",
+  "checks": [
+   "meeting.create",
+   "решение → поручение"
+  ]
+ },
+ "TP-M01-11": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "TP-M01-11 паспорт проекта DOCX сформирован"
+  ]
+ },
+ "TP-M01-13": {
+  "suite": "acceptance_gaps_test.py",
+  "checks": [
+   "AC-M01-07 недопустимый статус проекта отклонён"
+  ]
+ },
+ "AC-M02-01": {
+  "suite": "api_test.py",
+  "checks": [
+   "task.create",
+   "переход В работе"
+  ]
+ },
+ "AC-M02-02": {
+  "suite": "api_test.py",
+  "checks": [
+   "task.create",
+   "переход В работе"
+  ]
+ },
+ "TP-M02-01": {
+  "suite": "api_test.py",
+  "checks": [
+   "task.create",
+   "переход В работе"
+  ]
+ },
+ "TP-M02-02": {
+  "suite": "api_test.py",
+  "checks": [
+   "task.create",
+   "переход В работе"
+  ]
+ },
+ "AC-M02-06": {
+  "suite": "acceptance_gaps_test.py",
+  "checks": [
+   "AC-M02-06 прогресс >100 отклонён"
+  ]
+ },
+ "TP-M02-06": {
+  "suite": "acceptance_gaps_test.py",
+  "checks": [
+   "TP-M02-06 отрицательный прогресс отклонён"
+  ]
+ },
+ "AC-M02-07": {
+  "suite": "acceptance_gaps_test.py",
+  "checks": [
+   "AC-M02-07 недопустимый статус задачи отклонён"
+  ]
+ },
+ "TP-M02-17": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "TP-M02-17 задача передана на проверку"
+  ]
+ },
+ "TP-M02-10": {
+  "suite": "acceptance_gaps_test.py",
+  "checks": [
+   "TP-M02-10 задача удалена",
+   "TP-M02-10 удаление несуществующей задачи → 404"
+  ]
+ },
+ "AC-M02-11": {
+  "suite": "security_test.py",
+  "checks": [
+   "исполнитель меняет прогресс своей задачи",
+   "исполнитель не переназначает задачу"
+  ]
+ },
+ "TP-M02-11": {
+  "suite": "security_test.py",
+  "checks": [
+   "исполнитель меняет прогресс своей задачи",
+   "исполнитель не переназначает задачу"
+  ]
+ },
+ "AC-M02-12": {
+  "suite": "audit_test.py",
+  "checks": [
+   "событие задачи записано"
+  ]
+ },
+ "TP-M02-12": {
+  "suite": "audit_test.py",
+  "checks": [
+   "событие задачи записано"
+  ]
+ },
+ "AC-M02-16": {
+  "suite": "integrity_test.py",
+  "checks": [
+   "изменение задачи архивного проекта заблокировано",
+   "после возврата задача снова редактируется"
+  ]
+ },
+ "TP-M02-16": {
+  "suite": "integrity_test.py",
+  "checks": [
+   "изменение задачи архивного проекта заблокировано",
+   "после возврата задача снова редактируется"
+  ]
+ },
+ "AC-M02-17": {
+  "suite": "api_test.py",
+  "checks": [
+   "комментарий задачи"
+  ]
+ },
+ "AC-M03-06": {
+  "suite": "api_test.py",
+  "checks": [
+   "kanban.move → В работе",
+   "kanban: move без результата отклонён"
+  ]
+ },
+ "AC-M03-07": {
+  "suite": "api_test.py",
+  "checks": [
+   "kanban.move → В работе",
+   "kanban: move без результата отклонён"
+  ]
+ },
+ "AC-M03-08": {
+  "suite": "validation_test.py",
+  "checks": [
+   "wip=0 → 400"
+  ]
+ },
+ "AC-M03-23": {
+  "suite": "e2e.js",
+  "checks": [
+   "канбан: карточка В работе"
+  ]
+ },
+ "TP-M03-01": {
+  "suite": "api_test.py",
+  "checks": [
+   "task.create"
+  ]
+ },
+ "TP-M03-07": {
+  "suite": "graph_test.py",
+  "checks": [
+   "B родитель A допустим"
+  ]
+ },
+ "TP-M03-08": {
+  "suite": "graph_test.py",
+  "checks": [
+   "цепочка из 21 уровня отклонена по глубине"
+  ]
+ },
+ "TP-M03-09": {
+  "suite": "graph_test.py",
+  "checks": [
+   "цикл иерархии A↔B отклонён",
+   "самородительство отклонено"
+  ]
+ },
+ "TP-M03-12": {
+  "suite": "api_test.py",
+  "checks": [
+   "task.create с зависимостью FS"
+  ]
+ },
+ "TP-M03-13": {
+  "suite": "graph_test.py",
+  "checks": [
+   "SS/лаг сохранены",
+   "каскад SF сдвигает последователя"
+  ]
+ },
+ "TP-M03-14": {
+  "suite": "graph_test.py",
+  "checks": [
+   "цикл A→B→A отклонён",
+   "цикл A→B→C→A отклонён"
+  ]
+ },
+ "TP-M03-15": {
+  "suite": "api_test.py",
+  "checks": [
+   "нелегальный переход отклонён"
+  ]
+ },
+ "AC-M04-05": {
+  "suite": "graph_test.py",
+  "checks": [
+   "тип по умолчанию FS",
+   "SS/лаг сохранены",
+   "каскад SF сдвигает последователя",
+   "SF последователь сдвинут по окончанию"
+  ]
+ },
+ "AC-M04-06": {
+  "suite": "graph_test.py",
+  "checks": [
+   "тип по умолчанию FS",
+   "SS/лаг сохранены",
+   "каскад SF сдвигает последователя",
+   "SF последователь сдвинут по окончанию"
+  ]
+ },
+ "AC-M04-07": {
+  "suite": "graph_test.py",
+  "checks": [
+   "тип по умолчанию FS",
+   "SS/лаг сохранены",
+   "каскад SF сдвигает последователя",
+   "SF последователь сдвинут по окончанию"
+  ]
+ },
+ "AC-M04-08": {
+  "suite": "graph_test.py",
+  "checks": [
+   "тип по умолчанию FS",
+   "SS/лаг сохранены",
+   "каскад SF сдвигает последователя",
+   "SF последователь сдвинут по окончанию"
+  ]
+ },
+ "TP-M04-10": {
+  "suite": "graph_test.py",
+  "checks": [
+   "тип по умолчанию FS",
+   "SS/лаг сохранены",
+   "каскад SF сдвигает последователя",
+   "SF последователь сдвинут по окончанию"
+  ]
+ },
+ "TP-M04-11": {
+  "suite": "graph_test.py",
+  "checks": [
+   "тип по умолчанию FS",
+   "SS/лаг сохранены",
+   "каскад SF сдвигает последователя",
+   "SF последователь сдвинут по окончанию"
+  ]
+ },
+ "TP-M04-12": {
+  "suite": "graph_test.py",
+  "checks": [
+   "тип по умолчанию FS",
+   "SS/лаг сохранены",
+   "каскад SF сдвигает последователя",
+   "SF последователь сдвинут по окончанию"
+  ]
+ },
+ "TP-M04-13": {
+  "suite": "graph_test.py",
+  "checks": [
+   "тип по умолчанию FS",
+   "SS/лаг сохранены",
+   "каскад SF сдвигает последователя",
+   "SF последователь сдвинут по окончанию"
+  ]
+ },
+ "AC-M04-09": {
+  "suite": "graph_test.py",
+  "checks": [
+   "цикл A→B→A отклонён",
+   "самозависимость отклонена"
+  ]
+ },
+ "TP-M04-14": {
+  "suite": "graph_test.py",
+  "checks": [
+   "цикл A→B→A отклонён",
+   "самозависимость отклонена"
+  ]
+ },
+ "AC-M04-10": {
+  "suite": "graph_test.py",
+  "checks": [
+   "критический путь рассчитан",
+   "критический путь CA→CB→CC",
+   "длительность критического пути 14 дн"
+  ]
+ },
+ "TP-M04-15": {
+  "suite": "graph_test.py",
+  "checks": [
+   "критический путь рассчитан",
+   "критический путь CA→CB→CC",
+   "длительность критического пути 14 дн"
+  ]
+ },
+ "AC-M04-13": {
+  "suite": "api_test.py",
+  "checks": [
+   "gantt.shift применён"
+  ]
+ },
+ "AC-M04-20": {
+  "suite": "acceptance_gaps_test.py",
+  "checks": [
+   "AC-M04-20 веха нормализует end и hours"
+  ]
+ },
+ "AC-M04-24": {
+  "suite": "security_test.py",
+  "checks": [
+   "РП не меняет чужой проект"
+  ]
+ },
+ "AC-M05-04": {
+  "suite": "acceptance_gaps_test.py",
+  "checks": [
+   "AC-M05-04 capacity вне диапазона отклонена"
+  ]
+ },
+ "TP-M05-11": {
+  "suite": "acceptance_gaps_test.py",
+  "checks": [
+   "TP-M05-11 период недоступности to<from отклонён"
+  ]
+ },
+ "AC-M05-14": {
+  "suite": "acceptance_gaps_test.py",
+  "checks": [
+   "AC-M05-14 параметры ресурса сохранены"
+  ]
+ },
+ "AC-M05-21": {
+  "suite": "security_test.py",
+  "checks": [
+   "исполнитель без export-права не выгружает ресурсы"
+  ]
+ },
+ "AC-M05-25": {
+  "suite": "audit_test.py",
+  "checks": [
+   "AUDIT portfolio записан"
+  ]
+ },
+ "AC-M06-01": {
+  "suite": "acceptance_gaps_test.py",
+  "checks": [
+   "AC-M06-01 запись трудозатрат создана"
+  ]
+ },
+ "TP-M06-01": {
+  "suite": "acceptance_gaps_test.py",
+  "checks": [
+   "AC-M06-01 запись трудозатрат создана"
+  ]
+ },
+ "AC-M06-10": {
+  "suite": "api_test.py",
+  "checks": [
+   "time Отправлена"
+  ]
+ },
+ "TP-M06-12": {
+  "suite": "acceptance_gaps_test.py",
+  "checks": [
+   "TP-M06-12 отправка недели без черновиков отклонена"
+  ]
+ },
+ "AC-M06-13": {
+  "suite": "api_test.py",
+  "checks": [
+   "РП утверждает часы",
+   "правка не-черновика отклонена"
+  ]
+ },
+ "TP-M06-13": {
+  "suite": "acceptance_gaps_test.py",
+  "checks": [
+   "AC-M06-13 черновик трудозатрат удалён",
+   "TP-M06-13 повторное удаление → 404"
+  ]
+ },
+ "AC-M06-19": {
+  "suite": "security_test.py",
+  "checks": [
+   "исполнитель списывает свои часы",
+   "РП утверждает часы исполнителя",
+   "исполнитель не утверждает сам себя"
+  ]
+ },
+ "AC-M06-21": {
+  "suite": "audit_test.py",
+  "checks": [
+   "BUSINESS time записан"
+  ]
+ },
+ "TP-M06-06": {
+  "suite": "api_test.py",
+  "checks": [
+   "hours>12 отклонён"
+  ]
+ },
+ "AC-M07-01": {
+  "suite": "e2e.js",
+  "checks": [
+   "поручение без срока выявлено",
+   "режим «Просроченные поручения»"
+  ]
+ },
+ "AC-M07-02": {
+  "suite": "e2e.js",
+  "checks": [
+   "поручение без срока выявлено",
+   "режим «Просроченные поручения»"
+  ]
+ },
+ "AC-M07-07": {
+  "suite": "e2e.js",
+  "checks": [
+   "шесть категорий отклонений на экране",
+   "отбор по категории отклонения применён"
+  ]
+ },
+ "AC-M07-08": {
+  "suite": "e2e.js",
+  "checks": [
+   "восемь контрольных правил §18.4",
+   "четыре уровня эскалации §18.5"
+  ]
+ },
+ "AC-M07-16": {
+  "suite": "e2e.js",
+  "checks": [
+   "контрольная таблица из десяти столбцов §18.2",
+   "состав столбцов соответствует ТЗ §18.2"
+  ]
+ },
+ "AC-M07-19": {
+  "suite": "e2e.js",
+  "checks": [
+   "руководителю недоступна системная настройка",
+   "исполнителю ручная эскалация недоступна"
+  ]
+ },
+ "AC-M07-20": {
+  "suite": "e2e.js",
+  "checks": [
+   "история эскалаций показана в карточке"
+  ]
+ },
+ "AC-M07-21": {
+  "suite": "e2e.js",
+  "checks": [
+   "восемь контрольных правил §18.4",
+   "новые пороги применены"
+  ]
+ },
+ "AC-M07-22": {
+  "suite": "e2e.js",
+  "checks": [
+   "контроль выполнен и рассылка отправлена"
+  ]
+ },
+ "TP-M07-25": {
+  "suite": "e2e.js",
+  "checks": [
+   "эскалация выполнена",
+   "цепочка уровней эскалации показана"
+  ]
+ },
+ "TP-M07-31": {
+  "suite": "e2e.js",
+  "checks": [
+   "руководителю недоступна системная настройка"
+  ]
+ },
+ "AC-M08-01": {
+  "suite": "acceptance_gaps_test.py",
+  "checks": [
+   "AC-M08-01 риск создан"
+  ]
+ },
+ "TP-M08-01": {
+  "suite": "acceptance_gaps_test.py",
+  "checks": [
+   "AC-M08-01 риск создан"
+  ]
+ },
+ "AC-M08-03": {
+  "suite": "api_test.py",
+  "checks": [
+   "risk.create",
+   "p=6 отклонён"
+  ]
+ },
+ "AC-M08-04": {
+  "suite": "api_test.py",
+  "checks": [
+   "risk.create",
+   "p=6 отклонён"
+  ]
+ },
+ "AC-M08-05": {
+  "suite": "api_test.py",
+  "checks": [
+   "risk.create",
+   "p=6 отклонён"
+  ]
+ },
+ "AC-M08-08": {
+  "suite": "api_test.py",
+  "checks": [
+   "мера добавлена",
+   "мера выполнена"
+  ]
+ },
+ "TP-M08-13": {
+  "suite": "api_test.py",
+  "checks": [
+   "мера добавлена",
+   "мера выполнена"
+  ]
+ },
+ "AC-M08-11": {
+  "suite": "api_test.py",
+  "checks": [
+   "переоценка пишет историю"
+  ]
+ },
+ "TP-M08-16": {
+  "suite": "api_test.py",
+  "checks": [
+   "переоценка пишет историю"
+  ]
+ },
+ "AC-M08-12": {
+  "suite": "acceptance_gaps_test.py",
+  "checks": [
+   "AC-M08-12 остаточный риск p вне диапазона отклонён",
+   "AC-M08-12 остаточный риск рассчитан отдельно"
+  ]
+ },
+ "AC-M08-13": {
+  "suite": "api_test.py",
+  "checks": [
+   "риск реализован"
+  ]
+ },
+ "AC-M08-19": {
+  "suite": "audit_test.py",
+  "checks": [
+   "AUDIT risks с before/after оценки"
+  ]
+ },
+ "TP-M08-28": {
+  "suite": "audit_test.py",
+  "checks": [
+   "AUDIT risks с before/after оценки"
+  ]
+ },
+ "TP-M08-19": {
+  "suite": "acceptance_gaps_test.py",
+  "checks": [
+   "TP-M08-19 риск удалён"
+  ]
+ },
+ "AC-M09-01": {
+  "suite": "api_test.py",
+  "checks": [
+   "doc.create",
+   "загрузка файла v1"
+  ]
+ },
+ "AC-M09-05": {
+  "suite": "api_test.py",
+  "checks": [
+   "doc.create",
+   "загрузка файла v1"
+  ]
+ },
+ "TP-M09-01": {
+  "suite": "api_test.py",
+  "checks": [
+   "doc.create",
+   "загрузка файла v1"
+  ]
+ },
+ "AC-M09-07": {
+  "suite": "api_test.py",
+  "checks": [
+   "новая версия сбрасывает статус"
+  ]
+ },
+ "TP-M09-12": {
+  "suite": "api_test.py",
+  "checks": [
+   "новая версия сбрасывает статус"
+  ]
+ },
+ "AC-M09-08": {
+  "suite": "api_test.py",
+  "checks": [
+   "скачивание файла = загруженному"
+  ]
+ },
+ "TP-M09-26": {
+  "suite": "api_test.py",
+  "checks": [
+   "скачивание файла = загруженному"
+  ]
+ },
+ "AC-M09-09": {
+  "suite": "integrity_test.py",
+  "checks": [
+   "метаданные версии хранят SHA-256"
+  ]
+ },
+ "TP-M09-10": {
+  "suite": "integrity_test.py",
+  "checks": [
+   "метаданные версии хранят SHA-256"
+  ]
+ },
+ "AC-M09-10": {
+  "suite": "integrity_test.py",
+  "checks": [
+   "повреждённый файл версии → FILE_CORRUPT, не демо-текст",
+   "SHA-256 восстановленной версии совпадает"
+  ]
+ },
+ "AC-M09-15": {
+  "suite": "acceptance_gaps_test.py",
+  "checks": [
+   "AC-M09-15 недопустимый статус документа отклонён"
+  ]
+ },
+ "AC-M09-18": {
+  "suite": "security_test.py",
+  "checks": [
+   "чужой РП не скачивает файл",
+   "после отзыва назначения файл закрыт"
+  ]
+ },
+ "AC-M09-22": {
+  "suite": "integrity_test.py",
+  "checks": [
+   "atomic_publish: сбой commit поднят",
+   "atomic_publish: прежний файл сохранён после сбоя commit"
+  ]
+ },
+ "AC-M09-23": {
+  "suite": "integrity_test.py",
+  "checks": [
+   "файл восстановлен побайтно",
+   "восстановление ZIP-комплекта 200"
+  ]
+ },
+ "AC-M09-24": {
+  "suite": "concurrency_test.py",
+  "checks": [
+   "устаревшая ревизия → 409 CONFLICT",
+   "конфликт не применил изменение"
+  ]
+ },
+ "TP-M09-33": {
+  "suite": "acceptance_gaps_test.py",
+  "checks": [
+   "TP-M09-33 документ удалён"
+  ]
+ },
+ "AC-M10-01": {
+  "suite": "acceptance_gaps_test.py",
+  "checks": [
+   "AC-M10-01 расчёт создан"
+  ]
+ },
+ "TP-M10-16": {
+  "suite": "acceptance_gaps_test.py",
+  "checks": [
+   "AC-M10-01 расчёт создан"
+  ]
+ },
+ "AC-M10-05": {
+  "suite": "api_test.py",
+  "checks": [
+   "calc.run link",
+   "FSPL≈126.42 дБ"
+  ]
+ },
+ "AC-M10-07": {
+  "suite": "acceptance_gaps_test.py",
+  "checks": [
+   "AC-M10-07 повторный запуск с невалидным вводом отклонён"
+  ]
+ },
+ "AC-M10-09": {
+  "suite": "api_test.py",
+  "checks": [
+   "rerun сбрасывает проверку"
+  ]
+ },
+ "TP-M10-21": {
+  "suite": "acceptance_gaps_test.py",
+  "checks": [
+   "TP-M10-21 расчёт удалён"
+  ]
+ },
+ "AC-M10-17": {
+  "suite": "api_test.py",
+  "checks": [
+   "calc.verify"
+  ]
+ },
+ "TP-M10-31": {
+  "suite": "api_test.py",
+  "checks": [
+   "calc.verify"
+  ]
+ },
+ "AC-M11-15": {
+  "suite": "builder_test.py",
+  "checks": [
+   "metric passport saved",
+   "average exact",
+   "aggregation sum"
+  ]
+ },
+ "TP-M11-08": {
+  "suite": "builder_test.py",
+  "checks": [
+   "metric passport saved",
+   "average exact",
+   "aggregation sum"
+  ]
+ },
+ "AC-M11-16": {
+  "suite": "builder_test.py",
+  "checks": [
+   "incompatible units rejected"
+  ]
+ },
+ "TP-M11-20": {
+  "suite": "builder_test.py",
+  "checks": [
+   "incompatible units rejected"
+  ]
+ },
+ "AC-M11-17": {
+  "suite": "builder_test.py",
+  "checks": [
+   "empty sample is null, not zero",
+   "division by zero explicit"
+  ]
+ },
+ "TP-M11-22": {
+  "suite": "builder_test.py",
+  "checks": [
+   "empty sample is null, not zero",
+   "division by zero explicit"
+  ]
+ },
+ "AC-M11-18": {
+  "suite": "builder_test.py",
+  "checks": [
+   "version recorded",
+   "draft changes do not mutate published snapshot"
+  ]
+ },
+ "TP-M11-31": {
+  "suite": "builder_test.py",
+  "checks": [
+   "version recorded",
+   "draft changes do not mutate published snapshot"
+  ]
+ },
+ "AC-M11-19": {
+  "suite": "acceptance_gaps_test.py",
+  "checks": [
+   "AC-M11-19 базовый план не меняется при правке задачи"
+  ]
+ },
+ "AC-M11-21": {
+  "suite": "builder_test.py",
+  "checks": [
+   "preview returns data",
+   "project filter applied"
+  ]
+ },
+ "TP-M11-27": {
+  "suite": "builder_test.py",
+  "checks": [
+   "preview returns data",
+   "project filter applied"
+  ]
+ },
+ "AC-M11-22": {
+  "suite": "builder_test.py",
+  "checks": [
+   "project filter applied",
+   "ACL saved"
+  ]
+ },
+ "TP-M11-06": {
+  "suite": "builder_test.py",
+  "checks": [
+   "project filter applied",
+   "ACL saved"
+  ]
+ },
+ "AC-M11-23": {
+  "suite": "builder_test.py",
+  "checks": [
+   "export pdf",
+   "export csv",
+   "export xlsx",
+   "export html"
+  ]
+ },
+ "TP-M11-29": {
+  "suite": "builder_test.py",
+  "checks": [
+   "export pdf",
+   "export csv",
+   "export xlsx",
+   "export html"
+  ]
+ },
+ "TP-M11-30": {
+  "suite": "builder_test.py",
+  "checks": [
+   "export pdf",
+   "export csv",
+   "export xlsx",
+   "export html"
+  ]
+ },
+ "AC-M11-24": {
+  "suite": "builder_test.py",
+  "checks": [
+   "viewer data ACL differs from owner",
+   "no foreign task identifiers in preview"
+  ]
+ },
+ "TP-M11-28": {
+  "suite": "builder_test.py",
+  "checks": [
+   "viewer data ACL differs from owner",
+   "no foreign task identifiers in preview"
+  ]
+ },
+ "AC-M11-26": {
+  "suite": "builder_test.py",
+  "checks": [
+   "restore creates draft without deleting v2",
+   "restore preserves published ACL and definition"
+  ]
+ },
+ "AC-M11-28": {
+  "suite": "docgen_test.py",
+  "checks": [
+   "HTML: автономность (нет внешних ссылок)"
+  ]
+ },
+ "AC-M12-06": {
+  "suite": "acceptance_gaps_test.py",
+  "checks": [
+   "AC-M12-06 некорректная дата события отклонена",
+   "TP-M12-12 событие создано"
+  ]
+ },
+ "TP-M12-12": {
+  "suite": "acceptance_gaps_test.py",
+  "checks": [
+   "AC-M12-06 некорректная дата события отклонена",
+   "TP-M12-12 событие создано"
+  ]
+ },
+ "TP-M12-14": {
+  "suite": "acceptance_gaps_test.py",
+  "checks": [
+   "TP-M12-14 событие удалено"
+  ]
+ },
+ "AC-M12-16": {
+  "suite": "e2e.js",
+  "checks": [
+   "событие календаря создано",
+   "выбранные интервалы напоминаний применены",
+   "напоминания пересчитаны сервером (3 интервала × 4 участника)"
+  ]
+ },
+ "AC-M12-17": {
+  "suite": "e2e.js",
+  "checks": [
+   "событие календаря создано",
+   "выбранные интервалы напоминаний применены",
+   "напоминания пересчитаны сервером (3 интервала × 4 участника)"
+  ]
+ },
+ "AC-M13-02": {
+  "suite": "api_test.py",
+  "checks": [
+   "report.save"
+  ]
+ },
+ "AC-M13-26": {
+  "suite": "api_test.py",
+  "checks": [
+   "report.save"
+  ]
+ },
+ "TP-M13-05": {
+  "suite": "api_test.py",
+  "checks": [
+   "report.save"
+  ]
+ },
+ "AC-M13-07": {
+  "suite": "acceptance_gaps_test.py",
+  "checks": [
+   "AC-M13-07 снимок отчёта сохранён"
+  ]
+ },
+ "AC-M13-16": {
+  "suite": "export_test.py",
+  "checks": [
+   "протокол сформирован",
+   "две формы представления (DOCX + PDF)"
+  ]
+ },
+ "AC-M13-17": {
+  "suite": "export_test.py",
+  "checks": [
+   "протокол сформирован",
+   "две формы представления (DOCX + PDF)"
+  ]
+ },
+ "TP-M13-13": {
+  "suite": "export_test.py",
+  "checks": [
+   "протокол сформирован",
+   "две формы представления (DOCX + PDF)"
+  ]
+ },
+ "TP-M13-15": {
+  "suite": "export_test.py",
+  "checks": [
+   "протокол сформирован",
+   "две формы представления (DOCX + PDF)"
+  ]
+ },
+ "AC-M13-28": {
+  "suite": "export_test.py",
+  "checks": [
+   "документ зарегистрирован в M09",
+   "версия сохранена в хранилище"
+  ]
+ },
+ "TP-M13-34": {
+  "suite": "export_test.py",
+  "checks": [
+   "документ зарегистрирован в M09",
+   "версия сохранена в хранилище"
+  ]
+ },
+ "AC-M13-09": {
+  "suite": "acceptance_gaps_test.py",
+  "checks": [
+   "AC-M13-09 отчёт утверждён администратором"
+  ]
+ },
+ "TP-M13-04": {
+  "suite": "acceptance_gaps_test.py",
+  "checks": [
+   "TP-M13-04 слишком большой отчёт отклонён"
+  ]
+ },
+ "AC-M13-29": {
+  "suite": "export_test.py",
+  "checks": [
+   "протокол зафиксирован в M15"
+  ]
+ },
+ "TP-M13-39": {
+  "suite": "export_test.py",
+  "checks": [
+   "протокол зафиксирован в M15"
+  ]
+ },
+ "AC-M14-01": {
+  "suite": "api_test.py",
+  "checks": [
+   "admin.user.create",
+   "вход администратора"
+  ]
+ },
+ "AC-M14-05": {
+  "suite": "api_test.py",
+  "checks": [
+   "admin.user.create",
+   "вход администратора"
+  ]
+ },
+ "AC-M14-03": {
+  "suite": "api_test.py",
+  "checks": [
+   "блокировка",
+   "заблокированный не входит",
+   "разблокировка"
+  ]
+ },
+ "AC-M14-06": {
+  "suite": "security_test.py",
+  "checks": [
+   "сброс пароля выполнен",
+   "короткий пароль отклонён"
+  ]
+ },
+ "AC-M14-08": {
+  "suite": "api_test.py",
+  "checks": [
+   "после 3 ошибок даже верный пароль → 429"
+  ]
+ },
+ "AC-M14-10": {
+  "suite": "security_test.py",
+  "checks": [
+   "пользовательская роль создана",
+   "право portfolio.create выдано роли",
+   "матрица роли применена"
+  ]
+ },
+ "AC-M14-11": {
+  "suite": "security_test.py",
+  "checks": [
+   "пользовательская роль создана",
+   "право portfolio.create выдано роли",
+   "матрица роли применена"
+  ]
+ },
+ "AC-M14-12": {
+  "suite": "security_test.py",
+  "checks": [
+   "после назначения виден только p1",
+   "несуществующий проект в области отклонён"
+  ]
+ },
+ "AC-M14-16": {
+  "suite": "api_test.py",
+  "checks": [
+   "builder.set",
+   "builder.preset"
+  ]
+ },
+ "AC-M14-22": {
+  "suite": "api_test.py",
+  "checks": [
+   "backup скачан",
+   "backup содержит 19 таблиц"
+  ]
+ },
+ "AC-M14-23": {
+  "suite": "api_test.py",
+  "checks": [
+   "backup скачан",
+   "backup содержит 19 таблиц"
+  ]
+ },
+ "AC-M14-24": {
+  "suite": "api_test.py",
+  "checks": [
+   "restore админом",
+   "сессия жива после restore"
+  ]
+ },
+ "AC-M14-26": {
+  "suite": "deployment_test.py",
+  "checks": [
+   "program rolled back",
+   "config rolled back",
+   "data preserved"
+  ]
+ },
+ "AC-M14-28": {
+  "suite": "audit_test.py",
+  "checks": [
+   "TECH диагностика записана"
+  ]
+ },
+ "AC-M14-07": {
+  "suite": "acceptance_gaps_test.py",
+  "checks": [
+   "AC-M14-07 журнал недоступен наблюдателю"
+  ]
+ },
+ "AC-M15-01": {
+  "suite": "acceptance_gaps_test.py",
+  "checks": [
+   "AC-M15-01 каталог аудита недоступен наблюдателю"
+  ]
+ },
+ "AC-M15-02": {
+  "suite": "acceptance_gaps_test.py",
+  "checks": [
+   "AC-M15-02 каталог аудита доступен администратору"
+  ]
+ },
+ "AC-M15-03": {
+  "suite": "audit_test.py",
+  "checks": [
+   "AUDIT portfolio записан",
+   "событие задачи записано"
+  ]
+ },
+ "AC-M15-04": {
+  "suite": "audit_test.py",
+  "checks": [
+   "AUDIT portfolio записан",
+   "событие задачи записано"
+  ]
+ },
+ "AC-M15-05": {
+  "suite": "audit_test.py",
+  "checks": [
+   "before/after в деталях изменения"
+  ]
+ },
+ "AC-M15-06": {
+  "suite": "audit_test.py",
+  "checks": [
+   "событие содержит пользователя",
+   "событие содержит время и уровень"
+  ]
+ },
+ "AC-M15-07": {
+  "suite": "audit_test.py",
+  "checks": [
+   "событие содержит пользователя",
+   "событие содержит время и уровень"
+  ]
+ },
+ "AC-M15-13": {
+  "suite": "audit_test.py",
+  "checks": [
+   "уровни info/warning/error"
+  ]
+ },
+ "AC-M15-14": {
+  "suite": "audit_test.py",
+  "checks": [
+   "отказ записи записан в SECURITY",
+   "отказ содержит роль и операцию"
+  ]
+ },
+ "AC-M15-16": {
+  "suite": "audit_test.py",
+  "checks": [
+   "наблюдателю каталог недоступен (journal view)"
+  ]
+ },
+ "AC-M15-20": {
+  "suite": "log_test.py",
+  "checks": [
+   "полная выгрузка журнала",
+   "выгрузка отдаётся как файл"
+  ]
+ },
+ "AC-M15-21": {
+  "suite": "log_test.py",
+  "checks": [
+   "не-администратору список журналов запрещён (403)",
+   "RPC admin.logs не-администратору → 403"
+  ]
+ },
+ "AC-M07-24": {
+  "suite": "load_test.py",
+  "checks": [
+   "page p95 ≤ 2.0s",
+   "verdict OK"
+  ]
+ },
+ "TP-M07-38": {
+  "suite": "load_test.py",
+  "checks": [
+   "page p95 ≤ 2.0s",
+   "verdict OK"
+  ]
+ },
+ "AC-M09-25": {
+  "suite": "load_test.py",
+  "checks": [
+   "card p95 ≤ 2.0s",
+   "verdict OK"
+  ]
+ },
+ "AC-M11-27": {
+  "suite": "load_test.py",
+  "checks": [
+   "page p95 ≤ 2.0s",
+   "verdict OK"
+  ]
+ },
+ "AC-M13-31": {
+  "suite": "load_test.py",
+  "checks": [
+   "report p95 ≤ 10.0s",
+   "verdict OK"
+  ]
+ },
+ "TP-M01-03": {
+  "suite": "acceptance_ui_test.js",
+  "checks": [
+   "TP-M01-03 карточка проекта открыта"
+  ]
+ },
+ "TP-M01-04": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "TP-M01-04 атрибуты проекта изменены"
+  ]
+ },
+ "TP-M01-05": {
+  "suite": "api_test.py",
+  "checks": [
+   "team нормализован (РП + исполнители)"
+  ]
+ },
+ "TP-M01-07": {
+  "suite": "api_test.py",
+  "checks": [
+   "task.create"
+  ]
+ },
+ "TP-M01-14": {
+  "suite": "acceptance_gaps_test.py",
+  "checks": [
+   "AC-M01-06 базовый план проекта сохранён"
+  ]
+ },
+ "TP-M01-15": {
+  "suite": "api_test.py",
+  "checks": [
+   "gantt.impact считает каскад",
+   "gantt.shift применён"
+  ]
+ },
+ "TP-M01-19": {
+  "suite": "api_test.py",
+  "checks": [
+   "report.save"
+  ]
+ },
+ "TP-M01-21": {
+  "suite": "integrity_test.py",
+  "checks": [
+   "project.delete архивирует, а не удаляет",
+   "задачи архивного проекта сохранены"
+  ]
+ },
+ "TP-M01-22": {
+  "suite": "integrity_test.py",
+  "checks": [
+   "проект восстановлен из комплекта",
+   "задача восстановлена из комплекта"
+  ]
+ },
+ "TP-M01-23": {
+  "suite": "concurrency_test.py",
+  "checks": [
+   "устаревшая ревизия → 409 CONFLICT",
+   "конфликт не применил изменение"
+  ]
+ },
+ "TP-M01-24": {
+  "suite": "audit_test.py",
+  "checks": [
+   "AUDIT portfolio записан",
+   "before/after в деталях изменения"
+  ]
+ },
+ "TP-M01-25": {
+  "suite": "e2e.js",
+  "checks": [
+   "дашборд: KPI виджеты"
+  ]
+ },
+ "TP-M01-06": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "TP-M01-06 этап создан в M02"
+  ]
+ },
+ "TP-M01-20": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "TP-M01-20 закрытие проекта с открытыми задачами отклонено"
+  ]
+ },
+ "TP-M01-17": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "TP-M01-17 реестр проектов сформирован"
+  ]
+ },
+ "AC-M02-03": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "AC-M02-03 задача связана с проектом"
+  ]
+ },
+ "AC-M02-04": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "AC-M02-04 исполнитель сохранён"
+  ]
+ },
+ "TP-M02-07": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "TP-M02-07 подзадача создана"
+  ]
+ },
+ "TP-M03-02": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "TP-M03-02 коды задач уникальны"
+  ]
+ },
+ "TP-M02-03": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "TP-M02-03 родитель из чужого проекта отклонён"
+  ]
+ },
+ "TP-M03-10": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "TP-M03-10 задача перемещена внутри WBS"
+  ]
+ },
+ "TP-M02-24": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "TP-M02-24 статус изменён через контур канбана"
+  ]
+ },
+ "AC-M02-10": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "AC-M02-10 прогресс хранится отдельно от часов",
+   "AC-M02-10 часы не изменили прогресс"
+  ]
+ },
+ "AC-M06-05": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "AC-M06-05 трудозатраты связаны с проектом задачи"
+  ]
+ },
+ "TP-M06-03": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "TP-M06-03 трудозатраты связаны с задачей"
+  ]
+ },
+ "TP-M06-05": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "TP-M06-05 будущая дата трудозатрат отклонена"
+  ]
+ },
+ "TP-M06-16": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "TP-M06-16 самоутверждение трудозатрат запрещено"
+  ]
+ },
+ "TP-M06-14": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "TP-M06-14 запись отклонена уполномоченным"
+  ]
+ },
+ "TP-M03-26": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "TP-M03-26 WIP-лимит контролируется сервером"
+  ]
+ },
+ "TP-M02-19": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "TP-M02-19 блокировка без причины отклонена",
+   "TP-M02-19 причина блокировки сохранена"
+  ]
+ },
+ "TP-M02-20": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "TP-M02-20 снятие блокировки выполнено"
+  ]
+ },
+ "TP-M03-16": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "TP-M03-16 передача без результата отклонена"
+  ]
+ },
+ "TP-M03-17": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "TP-M03-17 результат передан на проверку"
+  ]
+ },
+ "TP-M02-18": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "TP-M02-18 возврат на доработку выполнен"
+  ]
+ },
+ "AC-M02-22": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "AC-M02-22 чужая задача не изменена исполнителем"
+  ]
+ },
+ "AC-M02-23": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "AC-M02-23 конфликт ревизии возвращён"
+  ]
+ },
+ "AC-M02-24": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "AC-M02-24 история задачи содержит статус и блокировку"
+  ]
+ },
+ "AC-M02-25": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "AC-M02-25 событие назначения передано в M14"
+  ]
+ },
+ "AC-M04-14": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "AC-M04-14 сдвиг задачи не меняет базовый план"
+  ]
+ },
+ "TP-M04-20": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "TP-M04-20 наблюдателю базовый план не изменяется"
+  ]
+ },
+ "TP-M08-04": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "TP-M08-04 риск связан с проектом"
+  ]
+ },
+ "TP-M08-12": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "TP-M08-12 владелец риска сохранён"
+  ]
+ },
+ "AC-M09-12": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "AC-M09-12 документ связан с задачей"
+  ]
+ },
+ "AC-M09-13": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "AC-M09-13 документ связан с риском"
+  ]
+ },
+ "TP-M09-11": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "TP-M09-11 файл сохранён в хранилище"
+  ]
+ },
+ "TP-M09-34": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "TP-M09-34 содержимое файла целостно"
+  ]
+ },
+ "AC-M10-20": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "AC-M10-20 расчёт связан с проектом"
+  ]
+ },
+ "TP-M10-32": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "TP-M10-32 расчёт связан с задачей"
+  ]
+ },
+ "AC-M10-14": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "AC-M10-14 повторный запуск сохраняет предыдущий"
+  ]
+ },
+ "AC-M10-03": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "AC-M10-03 версия модели не изменилась при пересчёте"
+  ]
+ },
+ "AC-M10-15": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "AC-M10-15 входы и модель сохранены для воспроизведения"
+  ]
+ },
+ "AC-M14-02": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "AC-M14-02 дубль логина отклонён"
+  ]
+ },
+ "AC-M14-04": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "AC-M14-04 блокировка прекращает доступ",
+   "AC-M14-04 история пользователя сохранена"
+  ]
+ },
+ "AC-M14-17": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "AC-M14-17 настройки сохранены"
+  ]
+ },
+ "AC-M14-13": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "AC-M14-13 наблюдателю системная настройка запрещена"
+  ]
+ },
+ "AC-M15-08": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "AC-M15-08 модуль-источник аудита указан"
+  ]
+ },
+ "AC-M15-22": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "AC-M15-22 секрет не попал в журнал"
+  ]
+ },
+ "AC-M15-24": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "AC-M15-24 журнал входит в резервную копию"
+  ]
+ },
+ "AC-M15-25": {
+  "suite": "acceptance_core_test.py",
+  "checks": [
+   "AC-M15-25 журнал восстановлен из копии"
+  ]
+ },
+ "TP-M01-18": {
+  "suite": "acceptance_ui_test.js",
+  "checks": [
+   "TP-M01-18 поиск проекта по названию"
+  ]
+ },
+ "TP-M01-16": {
+  "suite": "acceptance_ui_test.js",
+  "checks": [
+   "TP-M01-16 прогресс рассчитан по трудоёмкости"
+  ]
+ },
+ "AC-M02-20": {
+  "suite": "acceptance_ui_test.js",
+  "checks": [
+   "AC-M02-20 поиск задач"
+  ]
+ },
+ "AC-M02-21": {
+  "suite": "acceptance_ui_test.js",
+  "checks": [
+   "AC-M02-21 комбинированные фильтры задач"
+  ]
+ },
+ "AC-M03-04": {
+  "suite": "acceptance_ui_test.js",
+  "checks": [
+   "AC-M03-04 задачи M02 на доске"
+  ]
+ },
+ "AC-M03-03": {
+  "suite": "acceptance_ui_test.js",
+  "checks": [
+   "AC-M03-03 статусы соответствуют колонкам"
+  ]
+ },
+ "TP-M03-24": {
+  "suite": "acceptance_ui_test.js",
+  "checks": [
+   "TP-M03-24 drag-and-drop меняет статус"
+  ]
+ },
+ "AC-M03-13": {
+  "suite": "acceptance_ui_test.js",
+  "checks": [
+   "AC-M03-13 фильтр исполнителя"
+  ]
+ },
+ "AC-M03-25": {
+  "suite": "acceptance_ui_test.js",
+  "checks": [
+   "AC-M03-25 перемещение журналировано"
+  ]
+ },
+ "AC-M04-01": {
+  "suite": "acceptance_ui_test.js",
+  "checks": [
+   "AC-M04-01 график проекта открыт"
+  ]
+ },
+ "TP-M04-06": {
+  "suite": "acceptance_ui_test.js",
+  "checks": [
+   "TP-M04-06 веха на шкале"
+  ]
+ },
+ "TP-M04-08": {
+  "suite": "acceptance_ui_test.js",
+  "checks": [
+   "TP-M04-08 базовый план отображается"
+  ]
+ },
+ "TP-M04-09": {
+  "suite": "acceptance_ui_test.js",
+  "checks": [
+   "TP-M04-09 отклонение от базового плана"
+  ]
+ },
+ "TP-M04-07": {
+  "suite": "acceptance_ui_test.js",
+  "checks": [
+   "TP-M04-07 прогресс отображается"
+  ]
+ },
+ "AC-M04-03": {
+  "suite": "acceptance_ui_test.js",
+  "checks": [
+   "AC-M04-03 масштаб перестраивает шкалу"
+  ]
+ },
+ "TP-M04-04": {
+  "suite": "acceptance_ui_test.js",
+  "checks": [
+   "TP-M04-04 переключение масштабов"
+  ]
+ },
+ "TP-M12-01": {
+  "suite": "acceptance_ui_test.js",
+  "checks": [
+   "TP-M12-01 календарь открыт"
+  ]
+ },
+ "TP-M12-04": {
+  "suite": "acceptance_ui_test.js",
+  "checks": [
+   "TP-M12-04 режим месяца"
+  ]
+ },
+ "TP-M12-17": {
+  "suite": "acceptance_ui_test.js",
+  "checks": [
+   "TP-M12-17 сроки задач M02"
+  ]
+ },
+ "TP-M12-19": {
+  "suite": "acceptance_ui_test.js",
+  "checks": [
+   "TP-M12-19 контрольная точка"
+  ]
+ },
+ "TP-M12-20": {
+  "suite": "acceptance_ui_test.js",
+  "checks": [
+   "TP-M12-20 совещание M16"
+  ]
+ },
+ "AC-M12-09": {
+  "suite": "acceptance_ui_test.js",
+  "checks": [
+   "AC-M12-09 события из первичных модулей"
+  ]
+ },
+ "TP-M12-09": {
+  "suite": "acceptance_ui_test.js",
+  "checks": [
+   "TP-M12-09 фильтр категории"
+  ]
+ },
+ "TP-M12-02": {
+  "suite": "acceptance_ui_test.js",
+  "checks": [
+   "TP-M12-02 просмотр дня"
+  ]
+ },
+ "TP-M12-24": {
+  "suite": "acceptance_ui_test.js",
+  "checks": [
+   "TP-M12-24 переход к исходному событию"
+  ]
+ },
+ "AC-M12-26": {
+  "suite": "acceptance_ui_test.js",
+  "checks": [
+   "AC-M12-26 операция календаря в M15"
+  ]
+ },
+ "AC-M15-10": {
+  "suite": "acceptance_ui_test.js",
+  "checks": [
+   "AC-M15-10 поиск по журналу"
+  ]
+ },
+ "AC-M15-11": {
+  "suite": "acceptance_ui_test.js",
+  "checks": [
+   "AC-M15-11 комбинированные фильтры журнала"
+  ]
+ },
+ "AC-M03-09": {
+  "suite": "acceptance_ui_test.js",
+  "checks": [
+   "AC-M03-09 наблюдателю недоступно создание на доске"
+  ]
+ }
 }

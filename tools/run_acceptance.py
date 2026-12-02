@@ -48,6 +48,8 @@ DEFAULT_SUITES = [
     ('deployment_test.py', [PY, 'tests/deployment_test.py']),
     ('docs_test.py', [PY, 'tests/docs_test.py']),
     ('acceptance_gaps_test.py', [PY, 'tests/acceptance_gaps_test.py']),
+    ('acceptance_core_test.py', [PY, 'tests/acceptance_core_test.py']),
+    ('acceptance_ui_test.js', [NODE, 'tests/acceptance_ui_test.js']),
     ('load_test.py', [PY, 'tests/load_test.py', '--seed', '--dsn', os.environ.get('SUPIP_DSN', 'dbname=supip user=supip password=supip host=127.0.0.1'), '--out', str(ROOT / 'docs/protocols/load-acceptance.json')]),
     ('e2e.js', [NODE, 'tests/e2e.js']),
 ]
