@@ -1,0 +1,76 @@
+{
+ "base": "http://127.0.0.1:8000",
+ "users": 10,
+ "rounds": 6,
+ "seeded": true,
+ "projects": 106,
+ "tasks": 10029,
+ "wall_s": 14.88,
+ "environment": {
+  "platform": "Linux-5.10.134-013.15.kangaroo.al8.x86_64-x86_64-with-glibc2.36",
+  "cpu_count": 2,
+  "cgroup_memory_max": "1073741824",
+  "cgroup_cpu_quota": "-1",
+  "cgroup_cpuset": "0-1"
+ },
+ "limits_s": {
+  "page": 2.0,
+  "card": 2.0,
+  "save": 2.0,
+  "search": 3.0,
+  "gantt": 5.0,
+  "report": 10.0
+ },
+ "classes": {
+  "page": {
+   "n": 60,
+   "p50_s": 0.265,
+   "p95_s": 0.556,
+   "max_s": 0.837,
+   "limit_s": 2.0,
+   "ok": true
+  },
+  "card": {
+   "n": 60,
+   "p50_s": 0.216,
+   "p95_s": 0.375,
+   "max_s": 0.398,
+   "limit_s": 2.0,
+   "ok": true
+  },
+  "save": {
+   "n": 60,
+   "p50_s": 0.284,
+   "p95_s": 0.415,
+   "max_s": 0.468,
+   "limit_s": 2.0,
+   "ok": true
+  },
+  "search": {
+   "n": 120,
+   "p50_s": 0.24,
+   "p95_s": 0.369,
+   "max_s": 0.476,
+   "limit_s": 3.0,
+   "ok": true
+  },
+  "gantt": {
+   "n": 60,
+   "p50_s": 0.327,
+   "p95_s": 0.495,
+   "max_s": 0.571,
+   "limit_s": 5.0,
+   "ok": true
+  },
+  "report": {
+   "n": 60,
+   "p50_s": 0.32,
+   "p95_s": 0.41,
+   "max_s": 0.558,
+   "limit_s": 10.0,
+   "ok": true
+  }
+ },
+ "errors": [],
+ "verdict": "OK"
+}

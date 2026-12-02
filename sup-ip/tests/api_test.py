@@ -213,8 +213,14 @@ def main():
     check("решение → поручение", s == 200 and j["result"]["decisions"][0]["taskId"], j.get("error"))
     s, j = pm.rpc("meeting.approve", id=mid)
     check("РП не утверждает протокол (нет approve)", s == 403)
+    s, j = pm.rpc("protocol.send", id=mid)
+    check("протокол направлен на согласование", s == 200, j.get("error"))
+    for _ in range(8):
+        s, j = adm.rpc("protocol.review", id=mid, decision="Согласовано")
+        if s != 200: break
+        if j["result"]["protocol"]["status"] == "Согласован": break
     s, j = adm.rpc("meeting.approve", id=mid)
-    check("админ утверждает протокол", s == 200)
+    check("админ утверждает протокол", s == 200, j.get("error"))
 
     print("== Отчёты, календарь, ресурсы, дашборд ==")
     s, j = pm.rpc("report.save", type="week", title="Недельный отчёт API", html="<h1>Отчёт</h1>", params={"week": "2026-11-23"})
@@ -274,7 +280,7 @@ def main():
     s, payload = adm.req("GET", "/api/backup")
     backup = payload if isinstance(payload, dict) else json.loads(payload.decode())
     check("backup скачан", s == 200 and "tables" in backup and len(backup["tables"].get("users", [])) >= 8)
-    check("backup содержит 17 таблиц", len(backup["tables"]) == 17, len(backup["tables"]))
+    check("backup содержит 19 таблиц", len(backup["tables"]) == 19, len(backup["tables"]))
     s, j = pm.req("POST", "/api/restore", backup)
     check("restore не-админом → 403", s == 403)
     s, j = adm.req("POST", "/api/restore", backup)

@@ -447,6 +447,9 @@ def main():
             if not os.path.isfile(exe):
                 os.makedirs(os.path.dirname(exe), exist_ok=True)
                 open(exe, "wb").write(b"MZ" + b"\0" * 2048); made = True
+            for n in ("README.md", "CHANGELOG.md"):
+                dst = os.path.join(ROOT, "installer", n)
+                if not os.path.isfile(dst): shutil.copy2(os.path.join(os.path.dirname(ROOT), n), dst)
             r = subprocess.run([mk, "-V2", "setup.nsi"], cwd=os.path.join(ROOT, "installer"),
                                capture_output=True, text=True, timeout=600)
             check("установщик собирается без ошибок", r.returncode == 0, (r.stdout or "")[-500:])
@@ -499,7 +502,7 @@ def main():
         names = re.findall(r'"((?:sup-ip/dist|docs)/[^"]+)"', rel)
         check("Release: все имена активов ASCII", all(n.isascii() for n in names),
               [n for n in names if not n.isascii()])
-        check("Release: копируется и DOCX, и DOC", "for e in docx doc; do" in rel)
+        check("Release: копируется и DOCX, и PDF", "for e in docx pdf; do" in rel)
         wf2 = os.path.join(os.path.dirname(ROOT), "tools", "github", "build.yml")
         if os.path.isfile(wf2):
             check("копия сценария в tools/github идентична", io.open(wf2, encoding="utf-8").read() == w)

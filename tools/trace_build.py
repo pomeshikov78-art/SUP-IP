@@ -34,6 +34,8 @@ TESTS_DIR = os.path.join(ROOT, "sup-ip", "tests")
 DOCS = os.path.join(ROOT, "docs")
 OUT_JSON = os.path.join(HERE, "traceability.json")
 OVERLAY = os.path.join(HERE, "trace_overlay.json")
+COVER = os.path.join(HERE, "coverage_map.json")
+ACCEPT = os.path.join(DOCS, "protocols", "acceptance-latest.json")
 
 ST_OPEN = "Не подтверждено"
 ST_DONE = "Подтверждено"
@@ -53,25 +55,58 @@ def git_commit():
         return ""
 
 
+def acceptance_runs():
+    """Последний протокол: suite → {имя проверки: пройдена}. Только rc=0."""
+    if not os.path.isfile(ACCEPT):
+        return {}
+    try:
+        data = json.load(open(ACCEPT, encoding="utf-8"))
+    except Exception:
+        return {}
+    out = {}
+    for suite, info in data.get("suites", {}).items():
+        if info.get("returncode") != 0:
+            continue
+        out[suite] = {c["name"]: bool(c["passed"]) for c in info.get("checks", [])}
+    return out
+
+
+def coverage_map():
+    if not os.path.isfile(COVER):
+        return {}
+    return json.load(open(COVER, encoding="utf-8"))
+
+
 def evidence():
-    """Свидетельства: метки TR:/FIX: в наборах испытаний → {ID: [файлы]}."""
+    """Свидетельства: TR/FIX для системных/экранных/дефектов; для AC/TP —
+    только протокол конкретных проверок из coverage_map.json."""
     ev = {}
-    if not os.path.isdir(TESTS_DIR):
-        return ev
-    for fn in sorted(os.listdir(TESTS_DIR)):
-        if not (fn.endswith(".py") or fn.endswith(".js")):
-            continue
-        try:
-            txt = open(os.path.join(TESTS_DIR, fn), encoding="utf-8").read()
-        except Exception:
-            continue
-        for m in re.finditer(r"\b(?:TR|FIX):\s*([A-Za-z0-9\-,.\s]+)", txt):
-            for tok in re.split(r"[,\s]+", m.group(1).strip()):
-                tok = tok.strip().rstrip(".")
-                if re.match(r"^(?:AC|TP|ST|SYS|SEC|DATA|OPS|PERF|LOG|MTG|DASH|BUG|AT)-[A-Za-z0-9.\-]+$", tok):
-                    ev.setdefault(tok, [])
-                    if fn not in ev[tok]:
-                        ev[tok].append(fn)
+    if os.path.isdir(TESTS_DIR):
+        for fn in sorted(os.listdir(TESTS_DIR)):
+            if not (fn.endswith(".py") or fn.endswith(".js")):
+                continue
+            try:
+                txt = open(os.path.join(TESTS_DIR, fn), encoding="utf-8").read()
+            except Exception:
+                continue
+            for m in re.finditer(r"\b(?:TR|FIX):\s*([A-Za-z0-9\-,.\s]+)", txt):
+                for tok in re.split(r"[,\s]+", m.group(1).strip()):
+                    tok = tok.strip().rstrip(".")
+                    if re.match(r"^(?:AC|TP|ST|SYS|SEC|DATA|OPS|PERF|LOG|MTG|DASH|BUG|AT)-[A-Za-z0-9.\-]+$", tok):
+                        # AC/TP не подтверждаются файловой меткой набора.
+                        if tok.startswith(("AC-", "TP-")):
+                            continue
+                        ev.setdefault(tok, [])
+                        if fn not in ev[tok]:
+                            ev[tok].append(fn)
+    cmap, runs = coverage_map(), acceptance_runs()
+    for rid, spec in cmap.items():
+        suite, checks = spec["suite"], spec["checks"]
+        got = runs.get(suite, {})
+        if checks and all(got.get(c) is True for c in checks):
+            ev.setdefault(rid, [])
+            if suite not in ev[rid]:
+                ev[rid].append(suite)
     return ev
 
 
@@ -110,6 +145,11 @@ def build(version, commit):
         o = overlay.get(r["id"], {})
         r.update({k: v for k, v in o.items() if k in ("status", "tests", "note", "release", "priority")})
         e = ev.get(r["id"], [])
+        if r.get("kind") == "criteria":
+            spec = coverage_map().get(r["id"])
+            if spec:
+                r["checks"] = spec["checks"]
+                r["protocol"] = os.path.basename(ACCEPT)
         if e:
             r["evidence"] = e
             r["status"] = ST_DONE

@@ -99,7 +99,7 @@ def main():
     m = j.get("result") or {}; mid = m.get("id")
     check("совещание создано", c == 200 and mid, j.get("error"))
     pr = prot(adm, mid)
-    check("протокол в статусе «Подготовка»", pr.get("status") == "Подготовка", pr.get("status"))
+    check("протокол в статусе «Черновик» (§19.3)", pr.get("status") == "Черновик", pr.get("status"))
     check("номер версии 0, маршрут и история пусты",
           pr.get("version") == 0 and pr.get("route") == [] and pr.get("versions") == [], pr)
     check("дата направления и утверждения не заполнены",
@@ -142,7 +142,7 @@ def main():
     check("решение зафиксировано", c == 200 and len(meet(adm, mid)["decisions"]) == 1, j.get("error"))
     c, j = adm.rpc("protocol.send", {"id": mid, "note": "Протокол подготовлен секретарём"})
     pr = prot(adm, mid)
-    check("протокол направлен на согласование", c == 200 and pr["status"] == "Направлен на согласование", j.get("error"))
+    check("протокол направлен на проверку комплектности", c == 200 and pr["status"] == "На проверке", j.get("error"))
     check("дата направления и автор зафиксированы", bool(pr["sentAt"]) and pr["sentBy"] == "u1", pr)
     check("отметка о направлении в истории комментария",
           any(x["kind"] == "Направление" for x in pr["comments"]), pr["comments"])
@@ -160,30 +160,30 @@ def main():
     check("недопустимый результат отклоняется", c == 400, c)
     c, j = sec.rpc("protocol.review", {"id": mid, "decision": "Замечания", "comment": "Уточнить сроки по п.2"})
     pr = prot(adm, mid)
-    check("протокол возвращён на доработку", c == 200 and pr["status"] == "На доработке", j.get("error"))
+    check("протокол возвращён на доработку", c == 200 and pr["status"] == "Возвращён", j.get("error"))
     check("результат и замечание шага зарегистрированы",
           pr["route"][0]["state"] == "Замечания" and "Уточнить сроки" in pr["route"][0]["comment"], pr["route"][0])
     check("дата результата согласования зафиксирована", bool(pr["route"][0]["ts"]))
     check("инициатор направления уведомлён о доработке", len(notifs(adm, "protocol.rework", mid)) >= 1)
     c, j = adm.rpc("protocol.route", {"id": mid, "route": route})
-    check("в статусе «На доработке» маршрут можно менять", c == 200, j.get("error"))
+    check("в статусе «Возвращён» маршрут можно менять", c == 200, j.get("error"))
     c, j = adm.rpc("protocol.send", {"id": mid, "note": "Замечания устранены"})
     pr = prot(adm, mid)
-    check("повторное направление после доработки", pr["status"] == "Направлен на согласование")
+    check("повторное направление после доработки", pr["status"] == "На проверке")
     check("шаги маршрута сброшены в «Ожидает»", all(x["state"] == "Ожидает" for x in pr["route"]))
 
     print("== Прохождение маршрута ==")
     c, j = sec.rpc("protocol.review", {"id": mid, "decision": "Согласовано", "comment": "Замечаний нет"})
     pr = prot(adm, mid)
     check("первый согласующий согласовал", c == 200 and pr["route"][0]["state"] == "Согласовано", j.get("error"))
-    check("протокол остаётся на согласовании", pr["status"] == "Направлен на согласование")
+    check("проверка комплектности передаёт протокол на согласование", pr["status"] == "На согласовании")
     check("очередь передана председателю", len(notifs(chair, "protocol.review", mid)) == 1)
     c, j = chair.rpc("protocol.review", {"id": mid, "decision": "Согласовано"})
     check("председатель согласовал", c == 200 and prot(adm, mid)["route"][1]["state"] == "Согласовано", j.get("error"))
     c, j = other.rpc("protocol.review", {"id": mid, "decision": "Согласовано", "comment": "Согласовано без замечаний"})
     pr = prot(adm, mid)
     check("последний согласующий согласовал", c == 200 and pr["route"][2]["state"] == "Согласовано", j.get("error"))
-    check("статус «Согласован» после всего маршрута", pr["status"] == "Согласован", pr["status"])
+    check("маршрут завершён, протокол готов к передаче на утверждение", pr["status"] == "На утверждении", pr["status"])
     c, j = other.rpc("protocol.review", {"id": mid, "decision": "Согласовано"})
     check("повторное согласование отклоняется", c == 400, c)
 
@@ -225,7 +225,7 @@ def main():
     print("== Публикация и новая редакция с сохранением истории ==")
     c, j = adm.rpc("protocol.publish", {"id": mid})
     pr = prot(adm, mid)
-    check("протокол опубликован", c == 200 and pr["status"] == "Опубликован", j.get("error"))
+    check("протокол опубликован, статус утверждения сохранён", c == 200 and pr["status"] == "Утверждён" and pr["publishedAt"], j.get("error"))
     check("дата публикации зафиксирована", bool(pr["publishedAt"]))
     check("участники уведомлены о публикации", len(notifs(other, "protocol.published", mid)) >= 1)
     c, j = sec.rpc("protocol.newVersion", {"id": mid, "note": "Дополнено решение по п.3"})
@@ -243,7 +243,7 @@ def main():
     sec.rpc("protocol.review", {"id": mid, "decision": "Согласовано"})
     chair.rpc("protocol.review", {"id": mid, "decision": "Согласовано"})
     c, j = other.rpc("protocol.review", {"id": mid, "decision": "Согласовано"})
-    check("вторая редакция прошла маршрут", prot(other, mid)["status"] == "Согласован", j.get("error"))
+    check("вторая редакция прошла маршрут", prot(other, mid)["status"] == "На утверждении", j.get("error"))
     c, j = chair.rpc("protocol.approve", {"id": mid, "note": "Редакция 2"})
     pr = prot(chair, mid)
     check("вторая редакция утверждена", c == 200 and pr["version"] == 2, j.get("error"))
@@ -272,8 +272,8 @@ def main():
     pr2 = prot(adm, mid2)
     check("типовой маршрут построен автоматически", c == 200 and len(pr2["route"]) >= 2, j.get("error"))
     check("типовой маршрут: секретарь → председатель → руководитель",
-          [x["role"] for x in pr2["route"]] == ["Секретарь", "Председатель"] or
-          [x["role"] for x in pr2["route"]] == ["Секретарь", "Председатель", "Руководитель подразделения"],
+          [x["role"] for x in pr2["route"]] == ["Организатор", "Председатель"] or
+          [x["role"] for x in pr2["route"]] == ["Организатор", "Председатель", "Руководитель подразделения"],
           pr2["route"])
     c, j = adm.rpc("meeting.approve", {"id": mid2})
     check("утверждение без маршрута отклоняется", c == 400, c)

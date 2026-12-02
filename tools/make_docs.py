@@ -4,12 +4,13 @@
 СУП-ИП. Формирование эксплуатационных руководств (ТТ-2 §7, §15).
 
 Создаёт в каталоге docs/:
-  Руководство_пользователя.docx / .doc
-  Руководство_администратора.docx / .doc
+  Руководство_пользователя.docx / .pdf
+  Руководство_администратора.docx / .pdf
+  ПМИ.docx / .pdf, ПРОТОКОЛ-ИСПЫТАНИЙ.docx / .pdf, РЕЕСТР-ОГРАНИЧЕНИЙ.docx / .pdf
 
 Формат .docx — штатный генератор документов СУП-ИП (sup-ip/docgen.py).
-Формат .doc  — Word-совместимый HTML из тех же блоков (открывается MS Word,
-LibreOffice Writer и «МойОфис» без преобразования).
+Формат .pdf — печать через docgen (шрифты assets/fonts). Устаревший бинарный .doc
+не выпускается; при необходимости DOCX конвертируется целевым офисным пакетом.
 
 Запуск:  python3 tools/make_docs.py [--out docs] [--version 1.14.0]
 Только стандартная библиотека Python и модуль docgen из поставки.
@@ -53,7 +54,9 @@ def word_html(d):
 def save(d, outdir, name):
     os.makedirs(outdir, exist_ok=True)
     paths = []
-    for ext, data in (("docx", docgen.render(d, "docx")), ("doc", word_html(d))):
+    fmts = [("docx", docgen.render(d, "docx"))]
+    if docgen.available("pdf"): fmts.append(("pdf", docgen.render(d, "pdf")))
+    for ext, data in fmts:
         p = os.path.join(outdir, "%s.%s" % (name, ext))
         with open(p, "wb") as f:
             f.write(data)
@@ -1155,6 +1158,79 @@ def admin_manual(ver, today):
     return d
 
 
+def acceptance_docs(ver, today):
+    """Этап 7: ПМИ, сводный протокол и реестр известных ограничений."""
+    pmi = docgen.Document("Программа и методика испытаний", subtitle="СУП-ИП v%s · комплексная приёмка" % ver,
+        meta=[("Версия", ver), ("Дата", today), ("Основание", "ТТ-2 ред. 3.0/3.1, §§15, 19, M00–M17")])
+    pmi.h1("1. Объект и объём испытаний")
+    pmi.p("Объект: сервер СУП-ИП, веб-клиент M00–M17, установщик Windows, комплект резервирования и документация. "
+          "Объём: функциональные, интеграционные, security, нагрузочные, отказные и восстановительные испытания по матрице трассируемости.")
+    pmi.h1("2. Условия проведения")
+    pmi.table(["Параметр", "Значение"], [
+        ["ОС сервера испытаний", "Linux (CI) / Windows 10/11 x64 (целевая)"],
+        ["БД", "PostgreSQL 15/16, отдельная БД supip"],
+        ["Клиент", "Chrome/Chromium, разрешения 1366×768 и 1920×1080"],
+        ["Профиль", "Демо-стенд изолирован; продуктивный профиль не используется для разрушающих проверок"],
+        ["Данные", "Демо-набор; reset до и после разрушающих наборов"]])
+    pmi.h1("3. Методика")
+    pmi.p("Каждый набор запускается последовательно на одной БД. Критерий прохождения: 0 FAIL, отсутствие pageerror в браузерных наборах, "
+          "соответствие порогов ТТ-2 §9.1. Статус критерия AC/TP повышается только при прохождении всех сопоставленных проверок в протоколе acceptance-latest.json (карта tools/coverage_map.json). Файловая метка TR набора недостаточна. "
+          "Откат программы проверяется deployment_test.py; откат БД — только через резервный комплект при совпадении схемы.")
+    pmi.h1("4. Перечень наборов")
+    pmi.table(["Набор", "Назначение"], [
+        ["builder_test.py / builder_e2e.js", "M17 DASH-01…17, M00 shared model"],
+        ["e2e_flow_test.py", "Сквозной M16→M02→M06→M07→M13/M15→M17→backup/restore"],
+        ["protocol_test.py / delta_test.py / schema_test.py", "Протокол M16, дельта, схема/миграции"],
+        ["security_test.py / integrity_test.py / audit_test.py", "Права, целостность, аудит"],
+        ["load_test.py", "Нагрузка §9.1"],
+        ["setup_test.py / deployment_test.py", "Установка, журналы, манифест, откат программы"],
+        ["e2e.js", "Полный браузерный регресс M00–M16"]])
+    pmi.h1("5. Критерии приёмки")
+    pmi.p("Приёмка считается завершённой только при отсутствии открытых P0/P1, подтверждении всех обязательных требований и численных порогов производительности. "
+          "Настоящий комплект фиксирует текущее состояние; известные ограничения перечислены в отдельном реестре.")
+    pmi.signatures([("Председатель комиссии", "____________"), ("Испытатель", "____________")])
+    proto = docgen.Document("Протокол испытаний (сводный)", subtitle="СУП-ИП v%s · %s" % (ver, today))
+    proto.h1("Результаты на испытательном стенде")
+    import json as _json
+    ap = os.path.join(ROOT, "docs", "protocols", "acceptance-latest.json")
+    rows = []
+    if os.path.isfile(ap):
+        data = _json.load(open(ap, encoding="utf-8"))
+        for name, info in data.get("suites", {}).items():
+            rows.append([name, "%d ok / %d FAIL" % (info["passed"], info["failed"]),
+                         "rc=%d, %.1f с" % (info["returncode"], info["seconds"])])
+        env = data.get("environment", {})
+        proto.p("Окружение: %s; CPU=%s; cgroup memory=%s; cpuset=%s." % (
+            env.get("platform"), env.get("cpu_count"), env.get("cgroup_memory_max"), env.get("cgroup_cpuset")))
+    else:
+        rows.append(["acceptance-latest.json", "ОТСУТСТВУЕТ", "Запустите tools/run_acceptance.py"])
+    rows.append(["Windows install/upgrade/rollback", "НЕ ПОДТВЕРЖДЕНО ЛОКАЛЬНО", "Добавлен CI job windows-acceptance; требуется протокол чистой ОС"])
+    proto.table(["Набор", "Результат", "Примечание"], rows)
+    proto.h1("Покрытие критериев ТТ-2 по модулям")
+    regp = os.path.join(ROOT, "tools", "traceability.json")
+    if os.path.isfile(regp):
+        reg = _json.load(open(regp, encoding="utf-8"))
+        mrows = []
+        for mid, st in sorted(reg["stats"].items()):
+            pct = 100.0 * st["done"] / st["total"] if st["total"] else 0
+            mrows.append([mid, "%d/%d" % (st["done"], st["total"]), "%.1f%%" % pct,
+                          "≥95%" if pct >= 95 else "не достигнут"])
+        proto.table(["Модуль", "Подтверждено", "Доля", "Порог"], mrows)
+    proto.h1("Заключение")
+    proto.p("Комплексная приёмка не завершена: Windows-стенд не подтверждён локально, а доля подтверждённых критериев по большинству модулей ниже 95%. "
+            "Выпуск является кандидатом. Протокол фиксирует только реально прошедшие проверки; неподтверждённые критерии не объявляются выполненными.")
+    limits = docgen.Document("Реестр известных ограничений", subtitle="СУП-ИП v%s" % ver)
+    limits.table(["ID", "Ограничение", "Влияние", "План закрытия"], [
+        ["L-01", "Windows install/upgrade/rollback не подтверждён на чистой ОС", "P1", "CI job windows-acceptance добавлен; нужен протокол прогона"],
+        ["L-02", "Закрыто: нагрузка §9.1 выполнена в контуре 1 ГиБ / 2 CPU (cgroup)", "—", "Протокол load-acceptance.json, environment зафиксирован"],
+        ["L-03", "Закрыто: clean-DB restore выполнен, роль supip имеет CREATEDB", "—", "schema_test.py 426 ok, сценарии D–F"],
+        ["L-04", "DASH/M17: экранные требования подтверждены, но не все AC/TP M11 имеют отдельные проверки", "P2", "Расширение coverage_map и целевых тестов"],
+        ["L-05", "Откат БД при смене схемы требует ручного восстановления копии", "P1", "Автоматизация только при совпадении схемы"],
+        ["L-06", "PDF зависит от шрифтов assets/fonts", "P2", "Контроль комплектности поставки"],
+        ["L-07", "Покрытие критериев ТТ-2 по модулям ниже 95%", "P1", "Целевые тесты на непокрытые AC/TP; не подменять процент файловой разметкой"]])
+    return [("ПМИ", pmi), ("ПРОТОКОЛ-ИСПЫТАНИЙ", proto), ("РЕЕСТР-ОГРАНИЧЕНИЙ", limits)]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=os.path.join(ROOT, "docs"))
@@ -1167,8 +1243,9 @@ def main():
         ver = re.search(r'^VERSION = "([^"]+)"', src, re.M).group(1)
     today = datetime.date.today().strftime("%d.%m.%Y")
     total = []
-    for name, doc in (("Руководство_пользователя", user_manual(ver, today)),
-                      ("Руководство_администратора", admin_manual(ver, today))):
+    docs = [("Руководство_пользователя", user_manual(ver, today)),
+            ("Руководство_администратора", admin_manual(ver, today))] + acceptance_docs(ver, today)
+    for name, doc in docs:
         for p, size in save(doc, a.out, name):
             print("%-70s %8.1f КиБ" % (p, size / 1024))
             total.append(p)

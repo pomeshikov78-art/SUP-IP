@@ -15,8 +15,8 @@
 # tables — таблицы схемы PostgreSQL
 # tests  — наборы испытаний, подтверждающие модуль
 MODULES = {
-    "M00": dict(name="Главный дашборд", view="dash", api=[], tables=["settings"],
-                tests=["api_test.py", "e2e.js"]),
+    "M00": dict(name="Главный дашборд", view="dash", api=["dashboard.preview", "dashboard.refresh"], tables=["settings", "dashboards"],
+                tests=["api_test.py", "e2e.js", "builder_test.py", "builder_e2e.js"]),
     "M01": dict(name="Портфель проектов", view="portfolio",
                 api=["project.create", "project.update", "project.status", "project.baseline", "project.delete", "project.unarchive"],
                 tables=["projects"], tests=["api_test.py", "integrity_test.py", "e2e.js"]),
@@ -68,9 +68,9 @@ MODULES = {
                 tests=["planning_test.py", "agenda_test.py", "participants_test.py", "materials_test.py",
                        "conduct_test.py", "templates_test.py", "protocol_test.py", "decisions_test.py",
                        "directive_test.py", "registry_test.py", "control_test.py", "directive_card_test.py",
-                       "escalation_test.py", "meeting_rights_test.py", "e2e.js"]),
-    "M17": dict(name="Настраиваемый дашборд", view="builder", api=["builder.set", "builder.preset"],
-                tables=["settings"], tests=["api_test.py", "e2e.js"]),
+                       "escalation_test.py", "meeting_rights_test.py", "e2e_flow_test.py", "e2e.js"]),
+    "M17": dict(name="Настраиваемый дашборд", view="builder", api=["dashboard.catalog", "dashboard.create", "dashboard.save", "dashboard.widget", "dashboard.publish", "dashboard.access", "dashboard.versions", "dashboard.restore", "dashboard.export", "dashboard.diagnostics", "dashboard.review", "metric.catalog", "metric.save", "metric.evaluate"],
+                tables=["dashboards", "metrics"], tests=["builder_test.py", "builder_e2e.js", "e2e_flow_test.py", "e2e.js"]),
 }
 
 # --- Системные требования плана завершения (лист «Матрица требований») ------
@@ -84,12 +84,12 @@ SYSTEM = [
     dict(id="SYS-02", module="SYS", area="Автономность", priority="P0",
          title="Работа в изолированной локальной сети без обязательного доступа к Интернету",
          tt2="ТТ-2 §8, §15.7; M12/M13 §36", status="Частично",
-         api=[], tables=[], tests=["setup_test.py"],
+         api=[], tables=[], tests=["setup_test.py", "deployment_test.py"],
          verify="Испытание в изолированном контуре + анализ внешних зависимостей", release="v1.28.0"),
     dict(id="SYS-03", module="SYS", area="Поставка", priority="P0",
          title="Единый EXE-установщик, централизованное обновление и проверенный откат",
          tt2="ТТ-2 §7, §15.3, §15.8; M14 критерии 25–26", status="Частично",
-         api=[], tables=[], tests=["setup_test.py"],
+         api=[], tables=[], tests=["setup_test.py", "deployment_test.py"],
          verify="Протокол чистой установки Windows 10/11 x64, обновление N→N+1 и откат", release="v1.28.0"),
     dict(id="SEC-01", module="M14", area="Безопасность", priority="P0",
          title="Пользователь получает только разрешённые ему объекты и проекты (серверная проекция)",
@@ -172,7 +172,7 @@ MTG = [
     ("MTG-13", "Реестр поручений", "Частично", ["directive.list"], ["directive_card_test.py", "registry_test.py"], "v1.26.0"),
     ("MTG-14", "Карточка поручения", "Частично", ["directive.card", "directive.submit"], ["directive_card_test.py"], "v1.26.0"),
     ("MTG-15", "Контроль исполнения", "Частично", ["directive.control", "directive.escalate"], ["control_test.py", "escalation_test.py"], "v1.26.0"),
-    ("MTG-16", "Согласование и утверждение", "Не реализовано", [], ["protocol_test.py"], "v1.26.0"),
+    ("MTG-16", "Согласование и утверждение", "Частично", ["protocol.submitApproval", "protocol.review", "protocol.approve", "protocol.publish"], ["protocol_test.py", "e2e_flow_test.py"], "v1.27.0"),
     ("MTG-17", "Архив совещаний", "Частично", ["meeting.delete", "meeting.restore"], ["planning_test.py"], "v1.26.0"),
     ("MTG-18", "Аналитика совещаний", "Частично", ["directive.report", "directive.reportKinds"], ["control_test.py"], "v1.26.0"),
 ]

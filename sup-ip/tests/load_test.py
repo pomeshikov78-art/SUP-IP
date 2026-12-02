@@ -1,3 +1,5 @@
+import os
+import platform
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
@@ -197,9 +199,16 @@ def main():
     wall = time.time() - t0
 
     print("\n== Протокол нагрузки (ТТ-2 §9.1) ==")
+    def _rd(p):
+        try: return open(p).read().strip()
+        except OSError: return None
+    env = {"platform": platform.platform(), "cpu_count": os.cpu_count(),
+           "cgroup_memory_max": _rd("/sys/fs/cgroup/memory.max") or _rd("/sys/fs/cgroup/memory/memory.limit_in_bytes"),
+           "cgroup_cpu_quota": _rd("/sys/fs/cgroup/cpu.max") or _rd("/sys/fs/cgroup/cpu/cpu.cfs_quota_us"),
+           "cgroup_cpuset": _rd("/sys/fs/cgroup/cpuset.cpus.effective") or _rd("/sys/fs/cgroup/cpuset/cpuset.cpus")}
     report = {"base": BASE, "users": args.users, "rounds": args.rounds, "seeded": bool(pids),
               "projects": len(st["projects"]), "tasks": len(st["tasks"]), "wall_s": round(wall, 2),
-              "limits_s": LIMITS, "classes": {}, "errors": errors[:50], "verdict": "OK"}
+              "environment": env, "limits_s": LIMITS, "classes": {}, "errors": errors[:50], "verdict": "OK"}
     for cls, lim in LIMITS.items():
         xs = samples[cls]
         if not xs: continue

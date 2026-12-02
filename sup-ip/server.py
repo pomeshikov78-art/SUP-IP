@@ -40,7 +40,7 @@ except ImportError:
     docgen = None
 
 APP_NAME = "СУП-ИП"
-VERSION = "1.26.0"
+VERSION = "1.29.0"
 BASE_DIR = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 STATIC_DIR = os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))), "static")
 MAX_USERS_ONLINE = 10
@@ -70,7 +70,7 @@ BASE_PERMS = {
              "control": ["view", "create", "edit", "export"], "risks": ALL,
              "docs": ["view", "create", "edit", "approve", "export"], "calcs": ["view", "create", "edit", "approve", "export"],
              "analytics": ["view", "export"], "reports": ["view", "create", "approve", "export"],
-             "meetings": ["view", "create", "edit", "approve", "export"], "builder": ["view", "edit"],
+             "meetings": ["view", "create", "edit", "approve", "export"], "builder": ["view", "edit", "approve", "export"],
              "admin": [], "journal": ["view", "export"]},
     "pm": {"dash": ["view", "edit"], "portfolio": ["view", "create", "edit", "export"],
            "tasks": ["view", "create", "edit", "approve", "export"], "kanban": ["view", "edit"],
@@ -79,13 +79,13 @@ BASE_PERMS = {
            "control": ["view", "create", "edit"], "risks": ["view", "create", "edit", "export"],
            "docs": ["view", "create", "edit", "approve", "export"], "calcs": ["view", "create", "edit", "approve", "export"],
            "analytics": ["view", "export"], "reports": ["view", "create", "export"],
-           "meetings": ["view", "create", "edit", "export"], "builder": ["view", "edit"],
+           "meetings": ["view", "create", "edit", "export"], "builder": ["view", "edit", "approve", "export"],
            "admin": [], "journal": ["view"]},
     "exec": {"dash": ["view", "edit"], "portfolio": VIEW, "tasks": ["view", "edit"], "kanban": ["view", "edit"],
              "gantt": VIEW, "calendar": ["view", "create"], "resources": VIEW,
              "time": ["view", "create", "edit"], "control": VIEW, "risks": ["view", "create"],
              "docs": ["view", "create"], "calcs": ["view", "create"], "analytics": VIEW, "reports": VIEW,
-             "meetings": VIEW, "builder": ["view", "edit"], "admin": [], "journal": []},
+             "meetings": VIEW, "builder": ["view", "edit", "export"], "admin": [], "journal": []},
     "observer": {"dash": VIEW, "portfolio": VIEW, "tasks": VIEW, "kanban": VIEW, "gantt": VIEW,
                  "calendar": VIEW, "resources": [], "time": [], "control": VIEW, "risks": VIEW,
                  "docs": VIEW, "calcs": [], "analytics": VIEW, "reports": VIEW, "meetings": VIEW,
@@ -508,6 +508,21 @@ CREATE TABLE IF NOT EXISTS events(
   obj TEXT NOT NULL DEFAULT '', obj_id TEXT NOT NULL DEFAULT '', details JSONB NOT NULL DEFAULT '{}');
 CREATE INDEX IF NOT EXISTS ix_events_ts ON events(ts DESC);
 CREATE TABLE IF NOT EXISTS settings(id INT PRIMARY KEY DEFAULT 1, data JSONB NOT NULL);
+CREATE TABLE IF NOT EXISTS dashboards(
+ id TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES users(id), name TEXT NOT NULL,
+ description TEXT NOT NULL DEFAULT '', category TEXT NOT NULL, scope TEXT NOT NULL,
+ project_id TEXT REFERENCES projects(id), department TEXT NOT NULL DEFAULT '', visibility TEXT NOT NULL,
+ status TEXT NOT NULL, definition JSONB NOT NULL, versions JSONB NOT NULL DEFAULT '[]',
+ acl JSONB NOT NULL DEFAULT '{}', favorites JSONB NOT NULL DEFAULT '[]', history JSONB NOT NULL DEFAULT '[]',
+ published_version INT NOT NULL DEFAULT 0, definition_version INT NOT NULL DEFAULT 1,
+ created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL, revision BIGINT NOT NULL DEFAULT 1);
+CREATE INDEX IF NOT EXISTS ix_dashboards_owner ON dashboards(owner);
+CREATE TABLE IF NOT EXISTS metrics(
+ id TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES users(id), name TEXT NOT NULL,
+ definition JSONB NOT NULL, source TEXT NOT NULL, unit TEXT NOT NULL DEFAULT '',
+ version INT NOT NULL DEFAULT 1, public BOOLEAN NOT NULL DEFAULT FALSE,
+ created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL, revision BIGINT NOT NULL DEFAULT 1);
+
 CREATE TABLE IF NOT EXISTS notifications(
   id TEXT PRIMARY KEY, ts BIGINT NOT NULL, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   type TEXT NOT NULL, module TEXT NOT NULL, obj TEXT NOT NULL DEFAULT '', obj_id TEXT NOT NULL DEFAULT '',
@@ -560,8 +575,11 @@ ENT = {
  "report": ("reports", [("id","id","t"),("code","code","t"),("type","type","t"),("title","title","t"),("params","params","j"),
    ("ts","ts","i"),("by","by_user","t"),("status","status","t"),("html","html","t"),("revision","revision","i")]),
 }
+ENT["dashboard"] = ("dashboards", [("id","id","t"),("owner","owner","t"),("name","name","t"),("description","description","t"),("category","category","t"),("scope","scope","t"),("projectId","project_id","t"),("department","department","t"),("visibility","visibility","t"),("status","status","t"),("definition","definition","j"),("versions","versions","j"),("acl","acl","j"),("favorites","favorites","j"),("history","history","j"),("publishedVersion","published_version","i"),("definitionVersion","definition_version","i"),("createdAt","created_at","i"),("updatedAt","updated_at","i"),("revision","revision","i")])
+ENT["metric"] = ("metrics", [("id","id","t"),("owner","owner","t"),("name","name","t"),("definition","definition","j"),("source","source","t"),("unit","unit","t"),("version","version","i"),("public","public","b"),("createdAt","created_at","i"),("updatedAt","updated_at","i"),("revision","revision","i")])
 STATE_KEYS = {"project":"projects","task":"tasks","risk":"risks","doc":"docs","calc":"calcs","time":"time",
-              "meeting":"meetings","calEvent":"calEvents","report":"reports","template":"templates"}
+              "meeting":"meetings","calEvent":"calEvents","report":"reports","template":"templates",
+              "dashboard":"dashboards","metric":"metrics"}
 
 # Этап 3 (PERF-01/BUG-009): снимок состояния на целевом объёме (100 проектов / 10 000 задач,
 # ТТ-2 §9.1) — это ~5 МБ JSON. Строить и сериализовать его заново на каждый RPC при 10
@@ -631,12 +649,29 @@ class DB:
     def get(self): return self.pool.getconn()
     def put(self, c): self.pool.putconn(c)
     def row2obj(self, kind, row):
+        if kind in ("dashboard", "metric"):
+            o = dict(row.get("definition") or {}); o["id"] = row["id"]; o["revision"] = row["revision"]
+            if kind == "metric":
+                for js,col,ty in ENT[kind][1]:
+                    if col not in ("definition","id","revision"): o[js]=row[col]
+                o["definition"] = row["definition"]
+            return o
         _, fields = ENT[kind]
         o = {}
         for js, col, ty in fields:
             o[js] = row[col.strip('"')]
         return o
     def obj2row(self, kind, o):
+        if kind in ("dashboard", "metric"):
+            o = dict(o); definition = o.pop("definition") if kind == "metric" else {k:v for k,v in o.items() if k not in ("id","revision")}
+            out={"id":o["id"],"revision":o.get("revision",1),"definition":psycopg2.extras.Json(definition)}
+            for js,col,ty in ENT[kind][1]:
+                if col not in out:
+                    v=o.get(js)
+                    if ty=="j": v=psycopg2.extras.Json(v if v is not None else ([] if js in ("versions","favorites","history") else {}))
+                    if ty=="b": v=bool(v)
+                    out[col]=v
+            return out
         _, fields = ENT[kind]
         vals = {}
         for js, col, ty in fields:
@@ -661,6 +696,9 @@ class DB:
     def all_ent(self, cur, kind, order="code"):
         """Все сущности вида. Обычный курсор и только нужные столбцы: на 10 000 задач это
         втрое дешевле RealDictCursor + SELECT * (замер этапа 3: 0.306 с → 0.096 с)."""
+        if kind in ("dashboard","metric"):
+            cur.execute("SELECT * FROM "+ENT[kind][0]+" ORDER BY id")
+            return [self.row2obj(kind,r) for r in cur.fetchall()]
         table, fields = ENT[kind]
         oc = order if order in [c.strip('"') for _,c,_ in fields] else "id"
         names = [js for js, _, _ in fields]
@@ -760,9 +798,15 @@ class DB:
                 removed_out.setdefault(key, []).append(id_)
                 continue
             mod = {"project":"portfolio", "task":"tasks", "risk":"risks", "doc":"docs", "calc":"calcs",
-                   "time":"time", "meeting":"meetings", "calEvent":"calendar", "report":"reports", "template":"meetings"}[kind]
+                   "time":"time", "meeting":"meetings", "calEvent":"calendar", "report":"reports", "template":"meetings",
+                   "dashboard":"builder", "metric":"builder"}[kind]
             if "view" not in role_perms.get(mod, []): continue
-            if not object_visible(self, cur, user, kind, obj, policy):
+            if kind in ("dashboard","metric"):
+                import dashboards as builder
+                if not builder.visible(self,cur,user,obj) if kind=="dashboard" else obj not in builder.metric_rows(self,cur,user):
+                    removed_out.setdefault(key,[]).append(id_); continue
+                if kind=="dashboard": obj=builder.get(self,cur,user,id_)
+            elif not object_visible(self, cur, user, kind, obj, policy):
                 removed_out.setdefault(key, []).append(id_)
                 continue
             if kind == "template": obj = tpl_pub(obj)
@@ -815,7 +859,12 @@ class DB:
         else:
             cur.execute("SELECT id,owner_type,owner_id,user_id,offset_min,fire_at,sent_at FROM reminders WHERE user_id=%s ORDER BY fire_at", (me_id,))
         s["reminders"] = [dict(r) for r in cur.fetchall()]
+        s.update(self._builder_collections(cur,user))
         return s
+    def _builder_collections(self, cur, user):
+        import dashboards as builder
+        return {"dashboards":[builder.get(self,cur,user,x["id"]) for x in self.all_ent(cur,"dashboard") if builder.visible(self,cur,user,x)],
+                "metrics":builder.metric_rows(self,cur,user), "dashboardCatalog":builder.catalog(self,cur,user)}
     def rev(self, cur):
         cur.execute("SELECT v FROM meta WHERE k='rev'"); return int(cur.fetchone()["v"])
     def audit(self, cur, cat, level, user_id, module, action, obj="", obj_id="", details=None):
@@ -934,9 +983,11 @@ class DB:
         allrows = self._state_rows(cur, rev)
         for kind, key in STATE_KEYS.items():
             mod = {"project":"portfolio", "task":"tasks", "risk":"risks", "doc":"docs", "calc":"calcs",
-                   "time":"time", "meeting":"meetings", "calEvent":"calendar", "report":"reports", "template":"meetings"}[kind]
+                   "time":"time", "meeting":"meetings", "calEvent":"calendar", "report":"reports", "template":"meetings",
+                   "dashboard":"builder", "metric":"builder"}[kind]
             rows = allrows[kind] if "view" in role_perms.get(mod, []) else []
-            rows = [o for o in rows if object_visible(self, cur, user, kind, o, policy)]
+            if kind not in ("dashboard","metric"):
+                rows = [o for o in rows if object_visible(self, cur, user, kind, o, policy)]
             visible[kind] = {o["id"] for o in rows}
             s[key] = rows
         s["templates"] = [tpl_pub(t) for t in s["templates"]]
@@ -986,6 +1037,7 @@ class DB:
         s["reminders"] = [dict(r) for r in cur.fetchall()]
         cur.execute("SELECT id,meeting_id,decision_id,task_id,ts,by_user FROM meeting_tasks ORDER BY ts")
         s["meetingTasks"] = [dict(r) for r in cur.fetchall() if r["meeting_id"] in visible["meeting"] and r["task_id"] in visible["task"]]
+        s.update(self._builder_collections(cur,user))
         return s
 
 # ---------------- Демо-данные (эталонный набор) ----------------
@@ -1398,7 +1450,10 @@ def guard(db, cur, user, mod, op, obj=None):
 # ---------------- RPC: вспомогательные ----------------
 HANDLERS = {}
 def reg(name):
-    def deco(fn): HANDLERS[name] = fn; return fn
+    def deco(fn):
+        def handler(db,cur,u,p):
+            q=dict(p or {}); q["_action"]=name; return fn(db,cur,u,q)
+        HANDLERS[name]=handler; return fn
     return deco
 def req(p, *keys):
     for k in keys:
@@ -5874,7 +5929,7 @@ def h_admin_reset(db, cur, u, p):
     db.invalidate_state_cache()
     cur.execute("SELECT token, user_id, created FROM sessions")
     keep_sessions = cur.fetchall()
-    for tbl in ("notifications","reminders","meeting_tasks","doc_versions","docs","calcs","time_entries","tasks","risks","meetings","projects","cal_events","reports","events","settings","templates","users"):
+    for tbl in ("dashboards","metrics","notifications","reminders","meeting_tasks","doc_versions","docs","calcs","time_entries","tasks","risks","meetings","projects","cal_events","reports","events","settings","templates","users"):
         cur.execute("DELETE FROM " + tbl)
     cur.execute("DELETE FROM sessions WHERE user_id NOT IN (SELECT id FROM users)")
     conn = cur.connection
@@ -6711,13 +6766,12 @@ def h_meeting_protocol(db, cur, u, p):
 # Утверждённый протокол сохраняется отдельной версией (DOCX+PDF в M09 + снимок содержания);
 # изменение утверждённого протокола возможно только через новую редакцию с сохранением истории.
 
-PROTOCOL_STATUSES = ["Подготовка", "Черновик", "Направлен на согласование", "На доработке",
-                     "Согласован", "Утверждён", "Опубликован", "Архивный"]
+PROTOCOL_STATUSES = ["Черновик", "Подготовлен", "На проверке", "Возвращён", "На согласовании", "Согласован", "На утверждении", "Утверждён", "Архивный", "Аннулирован"]
 PROTOCOL_ROLES = ["Секретарь", "Председатель", "Руководитель подразделения", "Согласующий"]
-PROTOCOL_EDITABLE = ("Подготовка", "Черновик", "На доработке")
+PROTOCOL_EDITABLE = ("Черновик", "Подготовлен", "Возвращён")
 
 def protocol_default():
-    return {"status": "Подготовка", "route": [], "sentAt": None, "sentBy": None,
+    return {"status": "Черновик", "route": [], "sentAt": None, "sentBy": None,
             "approvedAt": None, "approvedBy": None, "publishedAt": None,
             "version": 0, "versions": [], "comments": []}
 
@@ -6725,6 +6779,9 @@ def prot_of(m):
     """Состояние протокола совещания (для записей прежних версий — значения по умолчанию)."""
     p = dict(protocol_default())
     p.update(m.get("protocol") or {})
+    p["status"] = {"Подготовка":"Черновик","Направлен на согласование":"На согласовании","На доработке":"Возвращён","Опубликован":"Утверждён"}.get(p["status"],p["status"])
+    p.setdefault("history", []); p.setdefault("agreedSections", {}); p.setdefault("dueAt", None)
+    p["initiator"] = p.get("sentBy")
     for k in ("route", "versions", "comments"):
         if not isinstance(p.get(k), list): p[k] = []
     return p
@@ -6741,7 +6798,7 @@ def _prot_comment(pr, u, kind, text):
 def _prot_default_route(db, cur, m):
     """Типовой маршрут: секретарь → председатель → руководитель подразделения (ТЗ §2.9)."""
     route = []
-    if m.get("secretary"): route.append({"user": m["secretary"], "role": "Секретарь"})
+    if m.get("secretary"): route.append({"user": m["secretary"], "role": "Организатор"})
     if m.get("chair") and m["chair"] != m.get("secretary"): route.append({"user": m["chair"], "role": "Председатель"})
     for usr in db.users_public(cur):
         if usr["role"] == "head" and not usr["blocked"] and usr["id"] not in [x["user"] for x in route]:
@@ -6788,6 +6845,51 @@ def _protocol_register(db, cur, u, m, fmts, note):
              {"v": v, "source": "M16"})
     return {"docId": doc["id"], "docCode": doc["code"], "docV": v, "files": stored}
 
+@reg("protocol.route.config")
+def h_protocol_route_config(db,cur,u,p):
+    guard(db,cur,u,"admin","edit"); s=db.settings(cur)
+    routes=s.setdefault("protocolRoutes",{}); routes[p["meetingType"]]=p["route"]
+    db.save_settings(cur,s); return routes,msg("Маршрут для типа совещания сохранён")
+
+@reg("protocol.card")
+def h_protocol_card(db,cur,u,p):
+    m=get_req(db,cur,"meeting",p["id"]); guard(db,cur,u,"meetings","view",m); pr=prot_of(m)
+    idx,step=_prot_step_pending(pr)
+    return {"version":pr["version"]+1,"initiator":pr.get("sentBy"),"currentApprover":(step or {}).get("user"),
+      "route":pr["route"],"sentAt":pr["sentAt"],"dueAt":pr.get("dueAt"),"status":pr["status"],
+      "result":pr.get("approvedBy"),"comments":pr["comments"],"history":pr["history"]},None
+
+@reg("protocol.submitApproval")
+def h_protocol_submit_approval(db,cur,u,p):
+    m=get_req(db,cur,"meeting",p["id"]); mguard2(db,cur,u,"edit","protocolEdit",m); pr=prot_of(m)
+    if pr["status"]!="Согласован": raise RpcError("Протокол должен быть согласован")
+    pr["status"]="На утверждении"; pr["history"].append({"ts":now_ms(),"by":u["id"],"to":pr["status"]})
+    m["protocol"]=pr; db.save_ent(cur,"meeting",m); return pr,None
+
+@reg("protocol.prepare")
+@reg("protocol.cancel")
+def h_protocol_lifecycle(db,cur,u,p):
+    m=get_req(db,cur,"meeting",p["id"]); mguard2(db,cur,u,"edit","protocolEdit",m); pr=prot_of(m)
+    if pr["status"] not in PROTOCOL_EDITABLE: raise RpcError("Статус не допускает переход")
+    if p.get("_action")=="protocol.cancel" and not p.get("reason"): raise RpcError("Причина аннулирования обязательна")
+    pr["status"]="Подготовлен" if p.get("_action")=="protocol.prepare" else "Аннулирован"
+    pr["history"].append({"ts":now_ms(),"by":u["id"],"to":pr["status"],"reason":p.get("reason","")})
+    m["protocol"]=pr; db.save_ent(cur,"meeting",m); return pr,None
+
+@reg("protocol.reapprove")
+def h_protocol_reapprove(db,cur,u,p):
+    m=get_req(db,cur,"meeting",p["id"]); mguard2(db,cur,u,"edit","protocolEdit",m); pr=prot_of(m)
+    secs=protocol_sections(db,cur,m); old=pr.get("agreedSections",{})
+    changed=[x["key"] for x in secs if old.get(x["key"])!=hashlib.sha256(protocol_plain(db,cur,m,[x]).encode()).hexdigest()]
+    if not changed: return {"changed":[],"required":False},None
+    for step in pr["route"]:
+        if not step.get("sections") or set(changed)&set(step["sections"]): step.update(state="Ожидает",ts=None,comment="")
+    pr["status"]="Возвращён"; pr["changedSections"]=changed
+    pr["history"].append({"ts":now_ms(),"by":u["id"],"to":"Возвращён","changed":changed})
+    m["protocol"]=pr; db.save_ent(cur,"meeting",m)
+    db.audit(cur,"BUSINESS","warning",u["id"],"meetings","Изменены согласованные разделы протокола","Совещание",m["id"],{"changed":changed,"event":"meeting.protocol.returned"})
+    return {"changed":changed,"required":True},None
+
 @reg("protocol.route")
 def h_protocol_route(db, cur, u, p):
     """Настройка маршрута согласования (ТЗ §2.9): состав и порядок согласующих."""
@@ -6803,9 +6905,10 @@ def h_protocol_route(db, cur, u, p):
         if not cur.fetchone(): raise RpcError("Согласующий не найден: %s" % uid_)
         if uid_ in [x["user"] for x in route]: continue
         role = (item.get("role") if isinstance(item, dict) else None) or "Согласующий"
-        if role not in PROTOCOL_ROLES: role = "Согласующий"
-        route.append({"user": uid_, "role": role, "state": "Ожидает", "ts": None, "comment": ""})
+        if role not in PROTOCOL_ROLES + ["Организатор", "Участник", "Уполномоченное лицо"]: role = "Согласующий"
+        route.append({"user": uid_, "role": role, "sections": list(dict.fromkeys(item.get("sections",[]))) if isinstance(item,dict) else [], "state": "Ожидает", "ts": None, "comment": ""})
     pr["route"] = route
+    pr.pop("agreedSections",None); pr.pop("changedSections",None)
     m["protocol"] = pr
     db.save_ent(cur, "meeting", m)
     db.audit(cur, "AUDIT", "info", u["id"], "meetings", "Настроен маршрут согласования протокола", "Совещание", m["id"],
@@ -6822,11 +6925,16 @@ def h_protocol_send(db, cur, u, p):
     if pr["status"] not in PROTOCOL_EDITABLE:
         raise RpcError("Протокол уже в статусе «%s»" % pr["status"], "Протокол")
     if not pr["route"]:
-        pr["route"] = [dict(x, state="Ожидает", ts=None, comment="") for x in _prot_default_route(db, cur, m)]
+        configured=(db.settings(cur).get("protocolRoutes") or {}).get(m["type"])
+        pr["route"] = [dict(x, state="Ожидает", ts=None, comment="") for x in (configured or _prot_default_route(db, cur, m))]
     if not pr["route"]: raise RpcError("Маршрут согласования пуст: назначьте согласующих", "Протокол")
-    for s in pr["route"]: s.update(state="Ожидает", ts=None, comment="")
-    pr["status"] = "Направлен на согласование"
-    pr["sentAt"] = now_ms(); pr["sentBy"] = u["id"]
+    partial=bool(pr.get("changedSections"))
+    for s in pr["route"]:
+        if not partial or not s.get("sections") or set(pr["changedSections"])&set(s["sections"]): s.update(state="Ожидает", ts=None, comment="")
+    pr["status"] = "На проверке" if pr["route"][0].get("role") in ("Организатор","Секретарь") else "На согласовании"
+    pr["sentAt"] = now_ms(); pr["sentBy"] = u["id"]; pr["initiator"] = u["id"]
+    pr["dueAt"] = p.get("dueAt") or now_ms() + 3 * DAY * 1000
+    pr["history"].append({"ts":now_ms(),"by":u["id"],"from":"Черновик","to":pr["status"],"version":pr["version"]+1,"route":json.loads(json.dumps(pr["route"]))})
     _prot_comment(pr, u, "Направление", p.get("note", ""))
     m["protocol"] = pr
     db.save_ent(cur, "meeting", m)
@@ -6840,7 +6948,7 @@ def h_protocol_review(db, cur, u, p):
     """Результат согласования: «Согласовано» либо «Замечания» (возврат на доработку)."""
     m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "view", m); mguard(db, cur, u, "approveRoute", m)
     pr = prot_of(m)
-    if pr["status"] != "Направлен на согласование":
+    if pr["status"] not in ("На проверке", "На согласовании"):
         raise RpcError("Протокол не на согласовании (статус «%s»)" % pr["status"], "Протокол")
     idx, step = _prot_step_pending(pr)
     if not step: raise RpcError("Все согласующие уже дали результат", "Протокол")
@@ -6853,9 +6961,10 @@ def h_protocol_review(db, cur, u, p):
     if decision == "Замечания" and not comment.strip():
         raise RpcError("Замечания должны содержать текст", "Протокол")
     step.update(state=decision, ts=now_ms(), comment=comment)
+    previous = pr["status"]
     _prot_comment(pr, u, decision, comment)
     if decision == "Замечания":
-        pr["status"] = "На доработке"
+        pr["status"] = "Возвращён"
         for uid_ in dict.fromkeys([m.get("secretary"), pr.get("sentBy")]):
             if uid_ and uid_ != u["id"]:
                 notify(db, cur, uid_, "protocol.rework", "Протокол возвращён на доработку: %s" % m["title"],
@@ -6869,7 +6978,7 @@ def h_protocol_review(db, cur, u, p):
             _prot_notify_step(db, cur, m, pr, nxt)
             msg_ = msg("Согласовано", "Следующий согласующий: %s" % _uname(db, cur, nxt["user"]))
         else:
-            pr["status"] = "Согласован"
+            pr["status"] = "На утверждении"
             for uid_ in dict.fromkeys([m.get("chair"), m.get("secretary")]):
                 if uid_ and uid_ != u["id"]:
                     notify(db, cur, uid_, "protocol.approved", "Протокол согласован: %s" % m["title"],
@@ -6877,6 +6986,8 @@ def h_protocol_review(db, cur, u, p):
                            dedupe="protocol.agreed:%s:%s:%s" % (m["id"], uid_, pr["version"]))
             msg_ = msg("Протокол согласован", "Все согласующие дали положительный результат")
         ev = "MEETING_PROTOCOL_AGREED"
+    if decision == "Согласовано" and idx == 0 and previous == "На проверке": pr["status"] = "На согласовании"
+    pr["history"].append({"ts":now_ms(),"by":u["id"],"from":previous,"to":pr["status"],"decision":decision,"comment":comment,"step":idx+1})
     m["protocol"] = pr
     db.save_ent(cur, "meeting", m)
     db.audit(cur, "BUSINESS", "info", u["id"], "meetings", "Согласование протокола: " + decision, "Совещание", m["id"],
@@ -6886,9 +6997,9 @@ def h_protocol_review(db, cur, u, p):
 def _protocol_approve(db, cur, u, m, note=""):
     """Утверждение протокола: отдельная версия с файлами и снимком содержания (ТЗ §2.9)."""
     pr = prot_of(m)
-    if pr["status"] not in ("Согласован", "Подготовка", "Черновик"):
+    if pr["status"] not in ("Согласован", "На утверждении"):
         raise RpcError("Утвердить можно согласованный протокол (статус «%s»)" % pr["status"], "Протокол")
-    if pr["route"] and pr["status"] != "Согласован":
+    if pr["route"] and pr["status"] not in ("Согласован", "На утверждении"):
         raise RpcError("Протокол должен пройти маршрут согласования", "Протокол")
     reg = _protocol_register(db, cur, u, m, ["docx", "pdf"],
                              "Утверждённый протокол %s · редакция %d" % (m["code"], pr["version"] + 1))
@@ -6909,6 +7020,8 @@ def _protocol_approve(db, cur, u, m, note=""):
                            "conclusion": draft_of(m)["conclusion"],
                            "checksum": hashlib.sha256(plain.encode("utf-8")).hexdigest()})
     pr["status"] = "Утверждён"
+    pr["agreedSections"] = {s["key"]:hashlib.sha256(protocol_plain(db,cur,m,[s]).encode()).hexdigest() for s in secs}
+    pr["history"].append({"ts":now_ms(),"by":u["id"],"to":"Утверждён","version":pr["version"]})
     pr["approvedAt"] = now_ms(); pr["approvedBy"] = u["id"]
     m["protocol"] = pr
     m["status"] = "Протокол утверждён"
@@ -6938,7 +7051,7 @@ def h_protocol_new_version(db, cur, u, p):
     """Новая редакция утверждённого протокола: история предыдущих редакций сохраняется."""
     m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "editCard", m)
     pr = prot_of(m)
-    if pr["status"] not in ("Утверждён", "Опубликован", "Архивный"):
+    if pr["status"] not in ("Утверждён", "Архивный"):
         raise RpcError("Новая редакция создаётся из утверждённого протокола", "Протокол")
     pr["status"] = "Черновик"
     pr["sentAt"] = None; pr["sentBy"] = None; pr["approvedAt"] = None; pr["approvedBy"] = None; pr["publishedAt"] = None
@@ -6956,7 +7069,7 @@ def h_protocol_publish(db, cur, u, p):
     m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "approve", m); mguard(db, cur, u, "approve", m)
     pr = prot_of(m)
     if pr["status"] != "Утверждён": raise RpcError("Опубликовать можно утверждённый протокол", "Протокол")
-    pr["status"] = "Опубликован"; pr["publishedAt"] = now_ms()
+    pr["publishedAt"] = now_ms()
     m["protocol"] = pr
     db.save_ent(cur, "meeting", m)
     notify_many(db, cur, [x for x in dict.fromkeys([m["chair"], m["secretary"]] + (m.get("attendees") or [])) if x != u["id"]],
@@ -6971,7 +7084,7 @@ def h_protocol_publish(db, cur, u, p):
 def h_protocol_archive(db, cur, u, p):
     m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "approve", m); mguard(db, cur, u, "protocolEdit", m)
     pr = prot_of(m)
-    if pr["status"] not in ("Утверждён", "Опубликован"): raise RpcError("В архив переводится утверждённый протокол", "Протокол")
+    if pr["status"] != "Утверждён": raise RpcError("В архив переводится утверждённый протокол", "Протокол")
     pr["status"] = "Архивный"
     m["protocol"] = pr
     db.save_ent(cur, "meeting", m)
@@ -7621,7 +7734,9 @@ def h_protocol_draft_get(db, cur, u, p):
 def h_protocol_draft_save(db, cur, u, p):
     """Сохранение черновика: ручная правка заголовков и текста разделов, автозаполнение вкл/выкл."""
     m = get_req(db, cur, "meeting", p["id"]); guard(db, cur, u, "meetings", "edit", m); mguard(db, cur, u, "editCard", m)
-    pr = _prot_editable(m)
+    pr = prot_of(m)
+    if pr["status"] not in PROTOCOL_EDITABLE + ("Согласован",): raise RpcError("Редактирование запрещено; создайте новую редакцию","Протокол",409,"PROTOCOL_LOCKED")
+    before_sections=protocol_sections(db,cur,m)
     tpl = tpl_for_meeting(db, cur, m)
     cur_secs = {s["key"]: s for s in protocol_sections(db, cur, m, tpl)}
     dr = draft_of(m)
@@ -7655,6 +7770,16 @@ def h_protocol_draft_save(db, cur, u, p):
     m["_tpl_cache"] = tpl
     _draft_touch(m, u, pr)
     m.pop("_tpl_cache", None)
+    after_sections=protocol_sections(db,cur,m,tpl)
+    if pr["status"]=="Согласован":
+        old=pr.get("agreedSections") or {x["key"]:hashlib.sha256(protocol_plain(db,cur,m,[x]).encode()).hexdigest() for x in before_sections}
+        changed=[x["key"] for x in after_sections if old.get(x["key"])!=hashlib.sha256(protocol_plain(db,cur,m,[x]).encode()).hexdigest()]
+        if changed:
+            for step in pr["route"]:
+                if not step.get("sections") or set(changed)&set(step["sections"]): step.update(state="Ожидает",ts=None,comment="")
+            pr["status"]="Возвращён"; pr["changedSections"]=changed
+            pr["history"].append({"ts":now_ms(),"by":u["id"],"to":"Возвращён","changed":changed})
+            m["protocol"]=pr
     db.save_ent(cur, "meeting", m)
     db.audit(cur, "BUSINESS", "info", u["id"], "meetings", "Сохранён черновик протокола", "Совещание", m["id"],
              {"code": m["code"], "sections": len(dr["sections"]), "event": "MEETING_PROTOCOL_DRAFT_SAVED"})
@@ -9811,7 +9936,7 @@ def read_file_bytes(db, cur, user, doc_id, v, fmt=None):
     return demo, re.sub(r"\.[A-Za-z0-9]+$", "", ver["name"]) + "_demo.txt", True
 
 # ---------------- Резервное копирование (M14) ----------------
-BACKUP_TABLES = ["users","projects","meetings","risks","tasks","docs","doc_versions","calcs","time_entries","cal_events","reports","events","settings",
+BACKUP_TABLES = ["dashboards","metrics","users","projects","meetings","risks","tasks","docs","doc_versions","calcs","time_entries","cal_events","reports","events","settings",
                  "notifications","reminders","meeting_tasks","templates"]
 # копии прежних версий (13 таблиц) восстанавливаются: новые таблицы считаются пустыми
 BACKUP_REQUIRED = ["users","projects","meetings","risks","tasks","docs","doc_versions","calcs","time_entries","cal_events","reports","events","settings"]
@@ -9986,22 +10111,18 @@ def _insert_backup_rows(cur, tables):
         cols = ", ".join('"%s"' % k for k in row)
         ph = ", ".join(["%s"] * len(row))
         cur.execute("INSERT INTO %s(%s) VALUES(%s)" % (t, cols, ph), list(row.values()))
-    for t in ["sessions"] + BACKUP_TABLES[::-1]:
+    # Явный порядок зависимостей: определения и связи удаляются до владельцев.
+    for t in ["sessions","dashboards","metrics","meeting_tasks","doc_versions","notifications","reminders",
+              "calcs","time_entries","docs","tasks","risks","cal_events","reports","events","templates","meetings","projects","users","settings"]:
         cur.execute("DELETE FROM " + t)
+    cur.execute("SET CONSTRAINTS ALL DEFERRED")
     for t in ["users","projects","meetings","risks"]:
         for row in tables[t]: ins(t, row)
-    pending = list(tables["tasks"]); guard_n = 0
-    while pending and guard_n < 1000:
-        rest = []
-        ids_done = {r["id"] for r in tables["tasks"]} - {r["id"] for r in pending}
-        for row in pending:
-            par = row.get("parent")
-            if not par or par in ids_done: ins("tasks", row)
-            else: rest.append(row)
-        if len(rest) == len(pending): raise RpcError("Циклическая иерархия задач в копии", "Восстановление")
-        pending = rest; guard_n += 1
-    for t in ["meeting_tasks","docs","doc_versions","calcs","time_entries","cal_events","reports","events","settings","reminders","notifications","templates"]:
-        for row in tables[t]: ins(t, row)
+    # Отложенные FK допускают любой порядок строк и взаимные ссылки parent/meeting/risk.
+    # Целостность всего набора проверяется PostgreSQL при COMMIT, без отключения проверок.
+    for row in tables["tasks"]: ins("tasks", row)
+    for t in ["docs","meeting_tasks","doc_versions","calcs","time_entries","cal_events","reports","events","settings","reminders","notifications","templates","metrics","dashboards"]:
+        for row in tables.get(t,[]): ins(t, row)
 
 def _finish_restore(db, cur, conn, user, token, tables, ts, legacy):
     cur.execute("UPDATE meta SET v=(v::bigint+1)::text WHERE k='rev'")
@@ -10520,7 +10641,16 @@ def main():
     cert = args.cert or cfg["cert"] or None
     key = args.key or cfg["key"] or None
     global RUN_PROFILE
-    RUN_PROFILE = validate_runtime(cfg, host, cert, key)
+    try:
+        RUN_PROFILE = 'demo' if args.backup_now else validate_runtime(cfg, host, cert, key)
+    except RpcError as e:
+        if args.backup_now:
+            LOG.warning("Резервная копия не создана: конфигурация недоступна (%s)", str(e))
+            print("Резервная копия не создана: %s\nПри первой установке это нормально — данных ещё нет; при обновлении проверьте конфигурацию и PostgreSQL." % str(e))
+            print("Журнал: %s" % os.path.join(LOG_DIR, "supip.log")); sys.exit(3)
+        LOG.critical("Конфигурация запуска отклонена: %s", str(e))
+        print("Не удалось запустить сервер: %s\nЗапустите мастер установки: SUP-IP.exe --install (или run.bat)." % str(e))
+        print("Журнал: %s" % os.path.join(LOG_DIR, "supip.log")); sys.exit(2)
     os.makedirs(FILES_DIR, exist_ok=True)
     LOG.info("Подключение к PostgreSQL: %s", log_mask(dsn))
     try:
@@ -10627,7 +10757,7 @@ def main():
 
 # ================= Установка и настройка через EXE (ТЗ §7) =================
 CONFIG_PATH = os.path.join(BASE_DIR, "supip.ini")
-SCHEMA_VERSION = 13   # 2 — уведомления (v1.4.0), 3 — маршрут протокола (v1.5.0), 4 — поручения (v1.6.0), 5 — планирование совещаний (v1.10.0), 6 — участники совещания (v1.13.0), 7 — шаблоны протокола (v1.14.0), 8 — ход проведения (v1.15.0), 9 — права участия M16 (v1.17.0)
+SCHEMA_VERSION = 14   # 2 — уведомления (v1.4.0), 3 — маршрут протокола (v1.5.0), 4 — поручения (v1.6.0), 5 — планирование совещаний (v1.10.0), 6 — участники совещания (v1.13.0), 7 — шаблоны протокола (v1.14.0), 8 — ход проведения (v1.15.0), 9 — права участия M16 (v1.17.0)
 MIGRATIONS = {   # {версия: [SQL, ...]} — применяется по порядку при старте/обновлении
     2: [  # v1.4.0: центр уведомлений и напоминаний
         """CREATE TABLE IF NOT EXISTS notifications(
@@ -10716,6 +10846,15 @@ MIGRATIONS = {   # {версия: [SQL, ...]} — применяется по п
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS custom_role TEXT",
     ],
 }
+
+MIGRATIONS[14] = [x.strip() for x in SCHEMA.split(';') if x.strip().startswith(('CREATE TABLE IF NOT EXISTS dashboards','CREATE TABLE IF NOT EXISTS metrics','CREATE INDEX IF NOT EXISTS ix_dashboards'))]
+# Восстановление полного набора проверяет ссылки на COMMIT, в том числе циклы parent.
+MIGRATIONS[14] += [
+    "ALTER TABLE tasks ALTER CONSTRAINT tasks_parent_fkey DEFERRABLE INITIALLY IMMEDIATE",
+    "ALTER TABLE tasks ALTER CONSTRAINT tasks_meeting_id_fkey DEFERRABLE INITIALLY IMMEDIATE",
+    "ALTER TABLE tasks ALTER CONSTRAINT tasks_risk_id_fkey DEFERRABLE INITIALLY IMMEDIATE",
+    "ALTER TABLE docs ALTER CONSTRAINT docs_task_id_fkey DEFERRABLE INITIALLY IMMEDIATE",
+]
 
 def migrate(db):
     """Миграции схемы БД (ТЗ §7.6: обновление выполняет миграции)."""
@@ -11326,6 +11465,11 @@ def service_command(action, cfg=None):
         servicemanager.StartServiceCtrlDispatcher()
         return 0
     print("Неизвестное действие службы: %s" % action); return 1
+
+if BASE_DIR not in sys.path: sys.path.insert(0, BASE_DIR)
+import dashboards
+dashboards.init(globals())
+READ_ACTIONS.update({"dashboard.catalog","dashboard.get","dashboard.preview","dashboard.versions","dashboard.diagnostics","metric.catalog","metric.list","metric.evaluate","protocol.card"})
 
 if __name__ == "__main__":
     main()

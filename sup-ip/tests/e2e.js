@@ -104,7 +104,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await shot('shot_dash.png');
 
  await gcNow(); console.log('== Модули: рендер ==');
- for(const [key,sel] of [['portfolio','.tbl'],['tasks','.tbl'],['kanban','.kb-col'],['gantt','svg'],['resources','.card'],['time','.tbl'],['control','.card'],['risks','.tbl'],['docs','.tbl'],['calcs','.tbl'],['analytics','svg'],['calendar','.cal-cell'],['reports','.card'],['meetings','.tbl'],['journal','.tbl'],['builder','.scenario']]){
+ for(const [key,sel] of [['portfolio','.tbl'],['tasks','.tbl'],['kanban','.kb-col'],['gantt','svg'],['resources','.card'],['time','.tbl'],['control','.card'],['risks','.tbl'],['docs','.tbl'],['calcs','.tbl'],['analytics','svg'],['calendar','.cal-cell'],['reports','.card'],['meetings','.tbl'],['journal','.tbl'],['builder','.page-head']]){
   await page.evaluate(k=>nav(k),key);
   await sleep(250);
   const has = await page.$(sel)!==null;
@@ -889,7 +889,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await page.evaluate(()=>{document.getElementById('pr-note').value='E2E направление';});
  await clickId('pr-send-go');
  await sleep(800);
- ok('статус «Направлен на согласование»', (await protTxt()).includes('Направлен на согласование'));
+ ok('статус «Направлен на согласование»', (await protTxt()).includes('На проверке'));
  ok('дата направления зарегистрирована', await page.evaluate(m=>{const x=DB.meetings.find(y=>y.id===m);return !!x.protocol.sentAt;},pmid));
  ok('кнопки результата согласования доступны', await page.evaluate(()=>!!document.getElementById('pr-agree')&&!!document.getElementById('pr-rework')));
  await shot('shot_protocol_route.png');
@@ -901,7 +901,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await page.evaluate(()=>{document.getElementById('pr-cmt').value='E2E замечание к протоколу';});
  await clickId('pr-rework-go');
  await sleep(800);
- ok('статус «На доработке»', (await protTxt()).includes('На доработке'));
+ ok('статус «На доработке»', (await protTxt()).includes('Возвращён'));
  ok('замечание показано в истории отметок', (await protTxt()).includes('E2E замечание к протоколу'));
  await page.evaluate(m=>App.protSend(m),pmid);
  await sleep(250);
@@ -939,7 +939,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await sleep(400);
  await page.evaluate(m=>{App.f.meetTab='prot';openMeeting(m);},pmid);
  await sleep(300);
- ok('статус «Опубликован»', (await protTxt()).includes('Опубликован'));
+ ok('статус «Опубликован»', (await protTxt()).includes('Утверждён'));
  const dlg = async d=>{ await d.accept(); };
  page.on('dialog',dlg);
  await page.evaluate(()=>{setTimeout(()=>{ document.getElementById('pr-newver').click(); },0);});

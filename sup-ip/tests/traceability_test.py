@@ -55,8 +55,12 @@ def main():
     server = read(os.path.join(APP, "server.py"))
     ui = read(os.path.join(APP, "static", "index.html"))
     actions = set(re.findall(r'@reg\("([^"]+)"\)', server))
+    dash_src = read(os.path.join(APP, "dashboards.py")) if os.path.isfile(os.path.join(APP, "dashboards.py")) else ""
+    actions |= set(re.findall(r"@reg\(['\"]([^'\"]+)['\"]\)", dash_src))
     tables = set(re.findall(r"CREATE TABLE IF NOT EXISTS ([a-z_]+)", server))
     views = set(re.findall(r"Views\.([a-z]+)\s*=\s*function", ui))
+    dash_js = read(os.path.join(APP, "static", "dashboards.js")) if os.path.isfile(os.path.join(APP, "static", "dashboards.js")) else ""
+    views |= set(re.findall(r"Views\.([a-z]+)\s*=\s*function", dash_js))
     testfiles = set(os.listdir(HERE))
     reqs = reg["requirements"]
     byid = {r["id"]: r for r in reqs}
@@ -185,6 +189,17 @@ def main():
                 check("свидетельство %s существует" % f, False)
     check("свидетельства указывают на существующие наборы",
           all(f in testfiles for r in reqs for f in r["evidence"]))
+    cm = TB.coverage_map()
+    check("карта покрытия AC/TP ссылается на существующие наборы",
+          all(v["suite"] in testfiles for v in cm.values()),
+          sorted({v["suite"] for v in cm.values()} - testfiles))
+    bad = [r["id"] for r in reqs if r.get("kind") == "criteria" and r["status"] == TB.ST_DONE
+           and not r.get("checks")]
+    check("подтверждённый критерий имеет конкретные проверки", not bad, bad[:5])
+    sys03 = byid.get("SYS-03", {})
+    check("SYS-03 не подтверждён без Windows-протокола",
+          sys03.get("status") != TB.ST_DONE or any("windows" in f.lower() for f in sys03.get("evidence", [])),
+          sys03.get("evidence"))
 
     print("== Дорожная карта и приёмка ==")
     stages = reg["stages"]

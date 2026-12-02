@@ -152,7 +152,7 @@ def main():
     st = "\n".join(r.get("lines", []))
     check("журнал настройки создан", r.get("exists") is True, r.get("files"))
     check("самотестирование записано в журнал настройки", "Самотестирование" in st, st[-200:])
-    p = subprocess.run([sys.executable, SERVER, "--health"], capture_output=True, text=True, env=env, timeout=120)
+    p = subprocess.run([sys.executable, SERVER, "--profile", "demo", "--health"], capture_output=True, text=True, env=env, timeout=120)
     check("диагностика --health выполняется", p.returncode == 0, p.stdout[-200:])
     c, t, _ = adm.req("GET", "/api/logs/supip.log")
     check("запуск в режиме диагностики зафиксирован", "Режим запуска: --health" in t, t[-300:])
