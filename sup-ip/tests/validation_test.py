@@ -63,7 +63,8 @@ def main():
     check("budgetHours строкой '1500' → 200", s == 200 and j["result"]["budgetHours"] == 1500, j.get("error"))
     s, j = adm.rpc("task.progress", id=tid, value="55")
     check("progress строкой '55' → 200", s == 200 and j["result"]["progress"] == 55, j.get("error"))
-    s, j = adm.rpc("risk.update", id=rid, p="4", i="4")
+    s, j = adm.rpc("risk.update", id=rid, p="4", i="4",
+                   cause="Неопределённость требований", consequence="Срыв срока")
     check("risk p/i строками → 200", s == 200 and j["result"]["p"] == 4, j.get("error"))
     s, j = adm.rpc("resource.update", userId="u5", capacity="7")
     check("capacity строкой → 200", s == 200, j.get("error"))
@@ -93,7 +94,8 @@ def main():
         s, j = adm.rpc("task.progress", id=tid, value=v)
         check("progress=%d → %s" % (v, "200" if okv else "400"), (s == 200) == okv, (s, j.get("error")))
     for v, okv in [(0, False), (1, True), (5, True), (6, False)]:
-        s, j = adm.rpc("risk.update", id=rid, p=v, i=3)
+        s, j = adm.rpc("risk.update", id=rid, p=v, i=3,
+                       cause="Неопределённость требований", consequence="Срыв срока")
         check("risk p=%d → %s" % (v, "200" if okv else "400"), (s == 200) == okv, (s, j.get("error")))
     for v, okv in [(0, False), (0.5, True), (12, True), (12.5, False), (-1, False)]:
         s, j = adm.rpc("time.create", date="2026-01-10", hours=v, taskId=tid, act="Разработка")
@@ -185,6 +187,26 @@ def main():
     s, j = adm.rpc("calc.run", title="Валидация", model="link", projectId=pid,
                    inputs={"f": 1e9, "d": 12, "ptx": 30, "gtx": 18, "grx": 18, "lmisc": 2, "sens": -100})
     check("calc.run f вне диапазона → 400", s == 400, (s, j.get("error")))
+
+    print("== Обёртки углублённых модулей: некорректный ввод → 400, не 500 ==")
+    # Проверки углубления (M05/M06/M08/M09/M10) выполняются ДО обработчика ядра,
+    # поэтому разбор чисел в них обязан идти через валидаторы ядра.
+    for v in ["abc", {}, [], True, None]:
+        s, j = adm.rpc("risk.create", title="Типы оценок", projectId=pid, cat="Технические", p=v, i=3,
+                       owner="u3", strategy="Снижение", review="2026-12-15", status="Открыт",
+                       cause="Причина", consequence="Последствие")
+        check("risk.create p=%r → 400" % (v,), s == 400, (s, j.get("error")))
+    for v in ["abc", {}, [], True]:
+        s, j = adm.rpc("doc.create", projectId=pid, title="Типы размера", type="ТЗ",
+                       fileName="probe.txt", fileSize=v)
+        check("doc.create fileSize=%r → 400" % (v,), s == 400, (s, j.get("error")))
+    s, j = adm.rpc("model.save", title="Типы диапазона", kernel="labor",
+                   inputs=[{"key": "base", "min": "abc"}])
+    check("model.save min='abc' → 400", s == 400, (s, j.get("error")))
+    s, j = adm.rpc("model.save", title="Типы диапазона", kernel="labor", inputs=["base"])
+    check("model.save inputs не объектом → 400", s == 400, (s, j.get("error")))
+    s, j = adm.rpc("time.create", date="2026-01-11", hours="abc", taskId=tid, act="Разработка", confirm=True)
+    check("time.create hours='abc' с confirm → 400", s == 400, (s, j.get("error")))
 
     print("== Ошибки нормализованы: code/title/message/status ==")
     s, j = adm.rpc("project.update", id=pid, budgetHours="abc")

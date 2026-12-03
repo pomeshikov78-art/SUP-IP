@@ -273,14 +273,16 @@ svg.ic{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.8;str
 .kb-add:hover{background:#dde3ee;color:var(--ink)}
 
 /* ===== GANTT ===== */
-.gantt-wrap{overflow:auto;max-height:calc(100vh - 280px);border:1px solid var(--line);border-radius:var(--r);background:#fff;position:relative}
+.gantt-wrap{overflow:hidden;max-height:calc(100vh - 280px);border:1px solid var(--line);border-radius:var(--r);background:#fff;position:relative}
 .gantt-inner{display:flex;min-width:100%}
-.gantt-left{flex:none;width:250px;border-right:1px solid var(--line);background:#fff;position:sticky;left:0;z-index:5}
+/* TP-M04-03: таблица и диаграмма — две области прокрутки с одной позицией (Deep.syncScroll) */
+.gantt-left{flex:none;width:250px;border-right:1px solid var(--line);background:#fff;z-index:5;overflow-y:auto;overflow-x:hidden;max-height:calc(100vh - 280px);scrollbar-width:none}
+.gantt-left::-webkit-scrollbar{width:0;height:0}
 .gantt-left .glh{height:44px;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 12px;font-size:10.5px;font-weight:700;color:var(--mut2);text-transform:uppercase;letter-spacing:.7px;background:#f8fafc;position:sticky;top:0;z-index:3}
 .gantt-left .glr{height:34px;display:flex;align-items:center;gap:7px;padding:0 12px;border-bottom:1px solid #eef2f8;font-size:12px;cursor:pointer;white-space:nowrap;overflow:hidden}
 .gantt-left .glr:hover{background:var(--acc-bg)}
 .gantt-left .glr .gt{overflow:hidden;text-overflow:ellipsis}
-.gantt-right{flex:1;position:relative}
+.gantt-right{flex:1;position:relative;overflow:auto;max-height:calc(100vh - 280px)}
 .gantt-right svg{display:block}
 .g-bar{cursor:grab}
 .g-bar:hover rect.bar{filter:brightness(1.08)}
@@ -1943,7 +1945,7 @@ Views.gantt=function(){
   }
  });
  svg+='</svg>';
- const left='<div class="gantt-left"><div class="glh">Задача / исполнитель</div>'+ts.map(t=>'<div class="glr" onclick="openTask(\''+t.id+'\')">'+stDot(t)+'<span class="gt" title="'+esc(t.title)+'">'+(t.type==='milestone'?'◆ ':'')+esc(t.title)+'</span><span class="spacer"></span>'+avatar(U(t.assignee),'sm')+'</div>').join('')+'</div>';
+ const left='<div class="gantt-left" id="gantt-table" onscroll="Deep.syncScroll(\'gantt\',\'table\')"><div class="glh">Задача / исполнитель</div>'+ts.map(t=>'<div class="glr" onclick="openTask(\''+t.id+'\')">'+stDot(t)+'<span class="gt" title="'+esc(t.title)+'">'+(t.type==='milestone'?'◆ ':'')+esc(t.title)+'</span><span class="spacer"></span>'+avatar(U(t.assignee),'sm')+'</div>').join('')+'</div>';
  return '<div class="page-head"><div><h2>Диаграмма Ганта</h2><div class="desc">Календарно-сетевое планирование проекта. Перетащите бар, чтобы сдвинуть сроки: ядро покажет затронутые зависимости и запросит подтверждение. Базовый план отображается серой полосой и не меняется автоматически.</div></div>'+
  '<div class="acts">'+(can('gantt','edit',p)?'<button class="btn" onclick="App.saveBaselineG(\''+p.id+'\')">'+ic('save')+' Сохранить базовый план</button>':'')+docBtns('gantt',p.id)+'</div></div>'+
  '<div class="filters">'+
@@ -1954,7 +1956,7 @@ Views.gantt=function(){
   '<span class="spacer"></span>'+
   '<div class="legend"><span class="li"><span class="sw" style="background:#0891b2"></span>в работе</span><span class="li"><span class="sw" style="background:#16a34a"></span>принята</span><span class="li"><span class="sw" style="background:#7c3aed;transform:rotate(45deg)"></span>веха</span><span class="li"><span class="sw" style="background:#cbd5e1"></span>базовый план</span><span class="li"><span class="sw" style="border:2px solid #dc2626;background:#fff"></span>критический путь</span></div>'+
  '</div>'+
- '<div class="gantt-wrap"><div class="gantt-inner">'+left+'<div class="gantt-right">'+svg+'</div></div></div>'+
+ '<div class="gantt-wrap" id="gantt-scroll"><div class="gantt-inner">'+left+'<div class="gantt-right" id="gantt-chart" onscroll="Deep.syncScroll(\'gantt\',\'chart\')">'+svg+'</div></div></div>'+
  '<div class="small mut mt8">'+ic('info')+' Проект: '+esc(p.name)+' · базовый план '+(p.baselineAt?'от '+fmtD(dISO(new Date(p.baselineAt))):'не сохранён')+' · зависимостей: '+sum(ts.map(t=>t.deps.length))+'</div>';
 };
 function criticalPath(ts){
@@ -6318,5 +6320,6 @@ async function pollState(){
 
 </script>
 <script src="/dashboards.js"></script>
+<script src="/deep.js"></script>
 </body>
 </html>

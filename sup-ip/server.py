@@ -41,7 +41,7 @@ except ImportError:
     docgen = None
 
 APP_NAME = "СУП-ИП"
-VERSION = "1.29.0"
+VERSION = "1.30.0"
 BASE_DIR = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 STATIC_DIR = os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))), "static")
 MAX_USERS_ONLINE = 10
@@ -436,7 +436,9 @@ CREATE TABLE IF NOT EXISTS projects(
   start TEXT NOT NULL, "end" TEXT NOT NULL, budget_hours INT NOT NULL DEFAULT 0,
   team JSONB NOT NULL DEFAULT '[]', descr TEXT NOT NULL DEFAULT '',
   baseline JSONB NOT NULL DEFAULT '{}', baseline_at BIGINT, created_at BIGINT NOT NULL,
-  archived_at BIGINT, archived_from TEXT NOT NULL DEFAULT '', revision BIGINT NOT NULL DEFAULT 1);
+  archived_at BIGINT, archived_from TEXT NOT NULL DEFAULT '', revision BIGINT NOT NULL DEFAULT 1,
+  attrs JSONB NOT NULL DEFAULT '{}', closure JSONB NOT NULL DEFAULT '{}', baselines JSONB NOT NULL DEFAULT '[]',
+  links JSONB NOT NULL DEFAULT '[]', template_id TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS meetings(
   id TEXT PRIMARY KEY, code TEXT UNIQUE NOT NULL, title TEXT NOT NULL, type TEXT NOT NULL,
   date TEXT NOT NULL, mtime TEXT NOT NULL DEFAULT '', chair TEXT REFERENCES users(id) ON DELETE SET NULL,
@@ -464,7 +466,8 @@ CREATE TABLE IF NOT EXISTS risks(
   project_id TEXT REFERENCES projects(id) ON DELETE CASCADE, p INT NOT NULL, i INT NOT NULL,
   strategy TEXT NOT NULL, owner TEXT REFERENCES users(id) ON DELETE SET NULL, status TEXT NOT NULL,
   review TEXT NOT NULL, residual JSONB, descr TEXT NOT NULL DEFAULT '',
-  measures JSONB NOT NULL DEFAULT '[]', history JSONB NOT NULL DEFAULT '[]', risk_events JSONB NOT NULL DEFAULT '[]', revision BIGINT NOT NULL DEFAULT 1);
+  measures JSONB NOT NULL DEFAULT '[]', history JSONB NOT NULL DEFAULT '[]', risk_events JSONB NOT NULL DEFAULT '[]', revision BIGINT NOT NULL DEFAULT 1,
+  attrs JSONB NOT NULL DEFAULT '{}', links JSONB NOT NULL DEFAULT '[]');
 CREATE TABLE IF NOT EXISTS tasks(
   id TEXT PRIMARY KEY, code TEXT UNIQUE NOT NULL, project_id TEXT REFERENCES projects(id) ON DELETE CASCADE,
   parent TEXT REFERENCES tasks(id) ON DELETE SET NULL, title TEXT NOT NULL, type TEXT NOT NULL DEFAULT 'task',
@@ -473,7 +476,10 @@ CREATE TABLE IF NOT EXISTS tasks(
   result TEXT NOT NULL DEFAULT '', block_reason TEXT NOT NULL DEFAULT '',
   deps JSONB NOT NULL DEFAULT '[]', comments JSONB NOT NULL DEFAULT '[]', descr TEXT NOT NULL DEFAULT '',
   created_at BIGINT NOT NULL, created_by TEXT, meeting_id TEXT REFERENCES meetings(id) ON DELETE SET NULL,
-  risk_id TEXT REFERENCES risks(id) ON DELETE SET NULL, directive JSONB NOT NULL DEFAULT '{}', revision BIGINT NOT NULL DEFAULT 1);
+  risk_id TEXT REFERENCES risks(id) ON DELETE SET NULL, directive JSONB NOT NULL DEFAULT '{}', revision BIGINT NOT NULL DEFAULT 1,
+  attrs JSONB NOT NULL DEFAULT '{}', coassignees JSONB NOT NULL DEFAULT '[]', acceptance JSONB NOT NULL DEFAULT '{}',
+  attachments JSONB NOT NULL DEFAULT '[]', history JSONB NOT NULL DEFAULT '[]',
+  actual_start TEXT NOT NULL DEFAULT '', actual_end TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS meeting_tasks(
   id TEXT PRIMARY KEY, meeting_id TEXT NOT NULL REFERENCES meetings(id) ON DELETE CASCADE,
   decision_id TEXT NOT NULL, task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
@@ -487,7 +493,8 @@ CREATE TABLE IF NOT EXISTS docs(
   id TEXT PRIMARY KEY, code TEXT UNIQUE NOT NULL, title TEXT NOT NULL, type TEXT NOT NULL,
   project_id TEXT REFERENCES projects(id) ON DELETE CASCADE, task_id TEXT REFERENCES tasks(id) ON DELETE SET NULL,
   risk_id TEXT REFERENCES risks(id) ON DELETE SET NULL, meeting_id TEXT,
-  status TEXT NOT NULL, author TEXT REFERENCES users(id) ON DELETE SET NULL, revision BIGINT NOT NULL DEFAULT 1);
+  status TEXT NOT NULL, author TEXT REFERENCES users(id) ON DELETE SET NULL, revision BIGINT NOT NULL DEFAULT 1,
+  attrs JSONB NOT NULL DEFAULT '{}', route JSONB NOT NULL DEFAULT '{}', classifier JSONB NOT NULL DEFAULT '{}');
 CREATE TABLE IF NOT EXISTS doc_versions(
   doc_id TEXT NOT NULL REFERENCES docs(id) ON DELETE CASCADE, v INT NOT NULL, ts BIGINT NOT NULL,
   by_user TEXT, size BIGINT NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '',
@@ -501,14 +508,17 @@ CREATE TABLE IF NOT EXISTS time_entries(
   id TEXT PRIMARY KEY, user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
   task_id TEXT REFERENCES tasks(id) ON DELETE SET NULL, project_id TEXT REFERENCES projects(id) ON DELETE SET NULL,
   date TEXT NOT NULL, hours REAL NOT NULL, act TEXT NOT NULL, comment TEXT NOT NULL DEFAULT '',
-  status TEXT NOT NULL, approved_by TEXT, revision BIGINT NOT NULL DEFAULT 1);
+  status TEXT NOT NULL, approved_by TEXT, revision BIGINT NOT NULL DEFAULT 1,
+  attrs JSONB NOT NULL DEFAULT '{}', sheet_id TEXT NOT NULL DEFAULT '');
 CREATE INDEX IF NOT EXISTS ix_time_user_date ON time_entries(user_id, date);
 CREATE TABLE IF NOT EXISTS cal_events(
   id TEXT PRIMARY KEY, title TEXT NOT NULL, date TEXT NOT NULL, mtime TEXT NOT NULL DEFAULT '',
-  type TEXT NOT NULL DEFAULT 'Событие', participants JSONB NOT NULL DEFAULT '[]', note TEXT NOT NULL DEFAULT '', revision BIGINT NOT NULL DEFAULT 1);
+  type TEXT NOT NULL DEFAULT 'Событие', participants JSONB NOT NULL DEFAULT '[]', note TEXT NOT NULL DEFAULT '', revision BIGINT NOT NULL DEFAULT 1,
+  attrs JSONB NOT NULL DEFAULT '{}');
 CREATE TABLE IF NOT EXISTS reports(
   id TEXT PRIMARY KEY, code TEXT UNIQUE NOT NULL, type TEXT NOT NULL, title TEXT NOT NULL,
-  params JSONB NOT NULL DEFAULT '{}', ts BIGINT NOT NULL, by_user TEXT, status TEXT NOT NULL, html TEXT NOT NULL, revision BIGINT NOT NULL DEFAULT 1);
+  params JSONB NOT NULL DEFAULT '{}', ts BIGINT NOT NULL, by_user TEXT, status TEXT NOT NULL, html TEXT NOT NULL, revision BIGINT NOT NULL DEFAULT 1,
+  lineage JSONB NOT NULL DEFAULT '{}', route JSONB NOT NULL DEFAULT '{}', template_id TEXT NOT NULL DEFAULT '', period JSONB NOT NULL DEFAULT '{}');
 CREATE TABLE IF NOT EXISTS events(
   id TEXT PRIMARY KEY, ts BIGINT NOT NULL, cat TEXT NOT NULL, level TEXT NOT NULL,
   user_id TEXT NOT NULL, module TEXT NOT NULL, action TEXT NOT NULL,
@@ -556,28 +566,179 @@ ALTER TABLE events ADD COLUMN IF NOT EXISTS prev_hash TEXT NOT NULL DEFAULT '';
 ALTER TABLE events ADD COLUMN IF NOT EXISTS hash TEXT NOT NULL DEFAULT '';
 CREATE INDEX IF NOT EXISTS ix_events_correlation ON events(correlation_id, seq);
 """
+
+# ---------------- Углубление модулей M00–M13 (v1.30.0) ----------------
+# Предметные реестры углублённых модулей. Единая форма записи: ключевые поля вынесены
+# в колонки (поиск, фильтры, область доступа), полный состав карточки — в JSONB data.
+# Владелец данных по-прежнему один — серверная БД; клиент получает проекцию по правам.
+DEEP_SCHEMA = """
+CREATE TABLE IF NOT EXISTS project_templates(
+  id TEXT PRIMARY KEY, code TEXT NOT NULL DEFAULT '', name TEXT NOT NULL DEFAULT '',
+  project_id TEXT, owner TEXT, status TEXT NOT NULL DEFAULT '',
+  data JSONB NOT NULL DEFAULT '{}', created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL,
+  revision BIGINT NOT NULL DEFAULT 1);
+CREATE INDEX IF NOT EXISTS ix_project_templates_status ON project_templates(status);
+CREATE TABLE IF NOT EXISTS boards(
+  id TEXT PRIMARY KEY, code TEXT NOT NULL DEFAULT '', name TEXT NOT NULL DEFAULT '',
+  project_id TEXT, owner TEXT, status TEXT NOT NULL DEFAULT '',
+  data JSONB NOT NULL DEFAULT '{}', created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL,
+  revision BIGINT NOT NULL DEFAULT 1);
+CREATE INDEX IF NOT EXISTS ix_boards_project ON boards(project_id);
+CREATE TABLE IF NOT EXISTS resources(
+  id TEXT PRIMARY KEY, code TEXT NOT NULL DEFAULT '', name TEXT NOT NULL DEFAULT '',
+  project_id TEXT, owner TEXT, status TEXT NOT NULL DEFAULT '',
+  data JSONB NOT NULL DEFAULT '{}', created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL,
+  revision BIGINT NOT NULL DEFAULT 1);
+CREATE INDEX IF NOT EXISTS ix_resources_status ON resources(status);
+CREATE TABLE IF NOT EXISTS res_calendars(
+  id TEXT PRIMARY KEY, code TEXT NOT NULL DEFAULT '', name TEXT NOT NULL DEFAULT '',
+  project_id TEXT, owner TEXT, status TEXT NOT NULL DEFAULT '',
+  data JSONB NOT NULL DEFAULT '{}', created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL,
+  revision BIGINT NOT NULL DEFAULT 1);
+CREATE INDEX IF NOT EXISTS ix_res_calendars_owner ON res_calendars(owner);
+CREATE TABLE IF NOT EXISTS assignments(
+  id TEXT PRIMARY KEY, code TEXT NOT NULL DEFAULT '', name TEXT NOT NULL DEFAULT '',
+  project_id TEXT, owner TEXT, status TEXT NOT NULL DEFAULT '',
+  data JSONB NOT NULL DEFAULT '{}', created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL,
+  revision BIGINT NOT NULL DEFAULT 1);
+CREATE INDEX IF NOT EXISTS ix_assignments_project ON assignments(project_id);
+CREATE TABLE IF NOT EXISTS res_scenarios(
+  id TEXT PRIMARY KEY, code TEXT NOT NULL DEFAULT '', name TEXT NOT NULL DEFAULT '',
+  project_id TEXT, owner TEXT, status TEXT NOT NULL DEFAULT '',
+  data JSONB NOT NULL DEFAULT '{}', created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL,
+  revision BIGINT NOT NULL DEFAULT 1);
+CREATE INDEX IF NOT EXISTS ix_res_scenarios_status ON res_scenarios(status);
+CREATE TABLE IF NOT EXISTS control_points(
+  id TEXT PRIMARY KEY, code TEXT NOT NULL DEFAULT '', name TEXT NOT NULL DEFAULT '',
+  project_id TEXT, owner TEXT, status TEXT NOT NULL DEFAULT '',
+  data JSONB NOT NULL DEFAULT '{}', created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL,
+  revision BIGINT NOT NULL DEFAULT 1);
+CREATE INDEX IF NOT EXISTS ix_control_points_project ON control_points(project_id);
+CREATE TABLE IF NOT EXISTS deviations(
+  id TEXT PRIMARY KEY, code TEXT NOT NULL DEFAULT '', name TEXT NOT NULL DEFAULT '',
+  project_id TEXT, owner TEXT, status TEXT NOT NULL DEFAULT '',
+  data JSONB NOT NULL DEFAULT '{}', created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL,
+  revision BIGINT NOT NULL DEFAULT 1);
+CREATE INDEX IF NOT EXISTS ix_deviations_project ON deviations(project_id);
+CREATE TABLE IF NOT EXISTS corr_actions(
+  id TEXT PRIMARY KEY, code TEXT NOT NULL DEFAULT '', name TEXT NOT NULL DEFAULT '',
+  project_id TEXT, owner TEXT, status TEXT NOT NULL DEFAULT '',
+  data JSONB NOT NULL DEFAULT '{}', created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL,
+  revision BIGINT NOT NULL DEFAULT 1);
+CREATE INDEX IF NOT EXISTS ix_corr_actions_project ON corr_actions(project_id);
+CREATE TABLE IF NOT EXISTS timesheets(
+  id TEXT PRIMARY KEY, code TEXT NOT NULL DEFAULT '', name TEXT NOT NULL DEFAULT '',
+  project_id TEXT, owner TEXT, status TEXT NOT NULL DEFAULT '',
+  data JSONB NOT NULL DEFAULT '{}', created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL,
+  revision BIGINT NOT NULL DEFAULT 1);
+CREATE INDEX IF NOT EXISTS ix_timesheets_owner ON timesheets(owner);
+CREATE TABLE IF NOT EXISTS calc_models(
+  id TEXT PRIMARY KEY, code TEXT NOT NULL DEFAULT '', name TEXT NOT NULL DEFAULT '',
+  project_id TEXT, owner TEXT, status TEXT NOT NULL DEFAULT '',
+  data JSONB NOT NULL DEFAULT '{}', created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL,
+  revision BIGINT NOT NULL DEFAULT 1);
+CREATE INDEX IF NOT EXISTS ix_calc_models_status ON calc_models(status);
+CREATE TABLE IF NOT EXISTS calc_datasets(
+  id TEXT PRIMARY KEY, code TEXT NOT NULL DEFAULT '', name TEXT NOT NULL DEFAULT '',
+  project_id TEXT, owner TEXT, status TEXT NOT NULL DEFAULT '',
+  data JSONB NOT NULL DEFAULT '{}', created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL,
+  revision BIGINT NOT NULL DEFAULT 1);
+CREATE INDEX IF NOT EXISTS ix_calc_datasets_project ON calc_datasets(project_id);
+CREATE TABLE IF NOT EXISTS report_templates(
+  id TEXT PRIMARY KEY, code TEXT NOT NULL DEFAULT '', name TEXT NOT NULL DEFAULT '',
+  project_id TEXT, owner TEXT, status TEXT NOT NULL DEFAULT '',
+  data JSONB NOT NULL DEFAULT '{}', created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL,
+  revision BIGINT NOT NULL DEFAULT 1);
+CREATE INDEX IF NOT EXISTS ix_report_templates_status ON report_templates(status);
+CREATE TABLE IF NOT EXISTS report_schedules(
+  id TEXT PRIMARY KEY, code TEXT NOT NULL DEFAULT '', name TEXT NOT NULL DEFAULT '',
+  project_id TEXT, owner TEXT, status TEXT NOT NULL DEFAULT '',
+  data JSONB NOT NULL DEFAULT '{}', created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL,
+  revision BIGINT NOT NULL DEFAULT 1);
+CREATE INDEX IF NOT EXISTS ix_report_schedules_status ON report_schedules(status);
+CREATE TABLE IF NOT EXISTS ui_prefs(
+  user_id TEXT NOT NULL, module TEXT NOT NULL, data JSONB NOT NULL DEFAULT '{}',
+  updated_at BIGINT NOT NULL, PRIMARY KEY(user_id, module));
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS attrs JSONB NOT NULL DEFAULT '{}';
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS closure JSONB NOT NULL DEFAULT '{}';
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS baselines JSONB NOT NULL DEFAULT '[]';
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS links JSONB NOT NULL DEFAULT '[]';
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS template_id TEXT NOT NULL DEFAULT '';
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS attrs JSONB NOT NULL DEFAULT '{}';
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS coassignees JSONB NOT NULL DEFAULT '[]';
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS acceptance JSONB NOT NULL DEFAULT '{}';
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS attachments JSONB NOT NULL DEFAULT '[]';
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS history JSONB NOT NULL DEFAULT '[]';
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS actual_start TEXT NOT NULL DEFAULT '';
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS actual_end TEXT NOT NULL DEFAULT '';
+ALTER TABLE risks ADD COLUMN IF NOT EXISTS attrs JSONB NOT NULL DEFAULT '{}';
+ALTER TABLE risks ADD COLUMN IF NOT EXISTS links JSONB NOT NULL DEFAULT '[]';
+ALTER TABLE docs ADD COLUMN IF NOT EXISTS attrs JSONB NOT NULL DEFAULT '{}';
+ALTER TABLE docs ADD COLUMN IF NOT EXISTS route JSONB NOT NULL DEFAULT '{}';
+ALTER TABLE docs ADD COLUMN IF NOT EXISTS classifier JSONB NOT NULL DEFAULT '{}';
+ALTER TABLE time_entries ADD COLUMN IF NOT EXISTS attrs JSONB NOT NULL DEFAULT '{}';
+ALTER TABLE time_entries ADD COLUMN IF NOT EXISTS sheet_id TEXT NOT NULL DEFAULT '';
+ALTER TABLE cal_events ADD COLUMN IF NOT EXISTS attrs JSONB NOT NULL DEFAULT '{}';
+ALTER TABLE reports ADD COLUMN IF NOT EXISTS lineage JSONB NOT NULL DEFAULT '{}';
+ALTER TABLE reports ADD COLUMN IF NOT EXISTS route JSONB NOT NULL DEFAULT '{}';
+ALTER TABLE reports ADD COLUMN IF NOT EXISTS template_id TEXT NOT NULL DEFAULT '';
+ALTER TABLE reports ADD COLUMN IF NOT EXISTS period JSONB NOT NULL DEFAULT '{}';
+CREATE TABLE IF NOT EXISTS doc_kits(
+  id TEXT PRIMARY KEY, code TEXT NOT NULL DEFAULT '', name TEXT NOT NULL DEFAULT '',
+  project_id TEXT, owner TEXT, status TEXT NOT NULL DEFAULT '',
+  data JSONB NOT NULL DEFAULT '{}', created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL,
+  revision BIGINT NOT NULL DEFAULT 1);
+CREATE INDEX IF NOT EXISTS ix_doc_kits_project ON doc_kits(project_id);
+CREATE TABLE IF NOT EXISTS analytic_metrics(
+  id TEXT PRIMARY KEY, code TEXT NOT NULL DEFAULT '', name TEXT NOT NULL DEFAULT '',
+  project_id TEXT, owner TEXT, status TEXT NOT NULL DEFAULT '',
+  data JSONB NOT NULL DEFAULT '{}', created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL,
+  revision BIGINT NOT NULL DEFAULT 1);
+CREATE INDEX IF NOT EXISTS ix_analytic_metrics_owner ON analytic_metrics(owner);
+CREATE TABLE IF NOT EXISTS sync_ops(
+  key TEXT PRIMARY KEY, op_id TEXT NOT NULL, user_id TEXT NOT NULL, module TEXT NOT NULL DEFAULT '',
+  action TEXT NOT NULL, status TEXT NOT NULL, object_id TEXT NOT NULL DEFAULT '',
+  result JSONB NOT NULL DEFAULT '{}', error JSONB NOT NULL DEFAULT '{}',
+  ts BIGINT NOT NULL, client_ts BIGINT NOT NULL DEFAULT 0, resolved TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS ix_sync_ops_user ON sync_ops(user_id, status, ts);
+CREATE TABLE IF NOT EXISTS sys_protocols(
+  id TEXT PRIMARY KEY, code TEXT NOT NULL DEFAULT '', name TEXT NOT NULL DEFAULT '',
+  project_id TEXT, owner TEXT, status TEXT NOT NULL DEFAULT '',
+  data JSONB NOT NULL DEFAULT '{}', created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL,
+  revision BIGINT NOT NULL DEFAULT 1);
+CREATE INDEX IF NOT EXISTS ix_sys_protocols_status ON sys_protocols(status);
+"""
+SCHEMA += DEEP_SCHEMA
+DEEP_TABLES = ["project_templates", "boards", "resources", "res_calendars", "assignments", "res_scenarios",
+               "control_points", "deviations", "corr_actions", "timesheets", "calc_models", "calc_datasets",
+               "report_templates", "report_schedules", "ui_prefs", "doc_kits", "analytic_metrics",
+               "sync_ops", "sys_protocols"]
 # kind -> (table, [(jsKey, column, type)])  type: t=text i=int f=real j=jsonb b=bool
 ENT = {
  "project": ("projects", [("id","id","t"),("code","code","t"),("name","name","t"),("cat","cat","t"),("status","status","t"),
    ("pm","pm","t"),("start","start","t"),("end",'"end"',"t"),("budgetHours","budget_hours","i"),("team","team","j"),
    ("desc","descr","t"),("baseline","baseline","j"),("baselineAt","baseline_at","i"),("createdAt","created_at","i"),
-   ("archivedAt","archived_at","i"),("archivedFrom","archived_from","t"),("revision","revision","i")]),
+   ("archivedAt","archived_at","i"),("archivedFrom","archived_from","t"),("revision","revision","i"),
+   ("attrs","attrs","j"),("closure","closure","j"),("baselines","baselines","j"),("links","links","j"),("templateId","template_id","t")]),
  "task": ("tasks", [("id","id","t"),("code","code","t"),("projectId","project_id","t"),("parent","parent","t"),
    ("title","title","t"),("type","type","t"),("status","status","t"),("priority","priority","t"),("assignee","assignee","t"),
    ("start","start","t"),("end",'"end"',"t"),("planHours","plan_hours","i"),("progress","progress","i"),
    ("result","result","t"),("blockReason","block_reason","t"),("deps","deps","j"),("comments","comments","j"),
    ("desc","descr","t"),("createdAt","created_at","i"),("createdBy","created_by","t"),("meetingId","meeting_id","t"),("riskId","risk_id","t"),
-   ("directive","directive","j"),("revision","revision","i")]),
+   ("directive","directive","j"),("revision","revision","i"),
+   ("attrs","attrs","j"),("coassignees","coassignees","j"),("acceptance","acceptance","j"),("attachments","attachments","j"),
+   ("history","history","j"),("actualStart","actual_start","t"),("actualEnd","actual_end","t")]),
  "risk": ("risks", [("id","id","t"),("code","code","t"),("title","title","t"),("cat","cat","t"),("projectId","project_id","t"),
    ("p","p","i"),("i","i","i"),("strategy","strategy","t"),("owner","owner","t"),("status","status","t"),("review","review","t"),
-   ("residual","residual","j"),("desc","descr","t"),("measures","measures","j"),("history","history","j"),("events","risk_events","j"),("revision","revision","i")]),
+   ("residual","residual","j"),("desc","descr","t"),("measures","measures","j"),("history","history","j"),("events","risk_events","j"),("revision","revision","i"),("attrs","attrs","j"),("links","links","j")]),
  "doc": ("docs", [("id","id","t"),("code","code","t"),("title","title","t"),("type","type","t"),("projectId","project_id","t"),
-   ("taskId","task_id","t"),("riskId","risk_id","t"),("meetingId","meeting_id","t"),("status","status","t"),("author","author","t"),("revision","revision","i")]),
+   ("taskId","task_id","t"),("riskId","risk_id","t"),("meetingId","meeting_id","t"),("status","status","t"),("author","author","t"),("revision","revision","i"),
+   ("attrs","attrs","j"),("route","route","j"),("classifier","classifier","j")]),
  "calc": ("calcs", [("id","id","t"),("code","code","t"),("title","title","t"),("model","model","t"),("ver","ver","t"),
    ("projectId","project_id","t"),("taskId","task_id","t"),("by","by_user","t"),("ts","ts","i"),("status","status","t"),
    ("verifiedBy","verified_by","t"),("verifiedAt","verified_at","i"),("inputs","inputs","j"),("outputs","outputs","j"),("runs","runs","j"),("revision","revision","i")]),
  "time": ("time_entries", [("id","id","t"),("userId","user_id","t"),("taskId","task_id","t"),("projectId","project_id","t"),
-   ("date","date","t"),("hours","hours","f"),("act","act","t"),("comment","comment","t"),("status","status","t"),("approvedBy","approved_by","t"),("revision","revision","i")]),
+   ("date","date","t"),("hours","hours","f"),("act","act","t"),("comment","comment","t"),("status","status","t"),("approvedBy","approved_by","t"),("revision","revision","i"),("attrs","attrs","j"),("sheetId","sheet_id","t")]),
  "meeting": ("meetings", [("id","id","t"),("code","code","t"),("title","title","t"),("type","type","t"),("date","date","t"),
    ("time","mtime","t"),("chair","chair","t"),("secretary","secretary","t"),("attendees","attendees","j"),
    ("status","status","t"),("agenda","agenda","j"),("decisions","decisions","j"),("protocol","protocol","j"),
@@ -591,15 +752,40 @@ ENT = {
    ("org","org","t"),("note","note","t"),("blocks","blocks","j"),("history","history","j"),
    ("author","author","t"),("createdAt","created_at","i"),("updatedAt","updated_at","i"),("updatedBy","updated_by","t"),("revision","revision","i")]),
  "calEvent": ("cal_events", [("id","id","t"),("title","title","t"),("date","date","t"),("time","mtime","t"),
-   ("type","type","t"),("participants","participants","j"),("note","note","t"),("revision","revision","i")]),
+   ("type","type","t"),("participants","participants","j"),("note","note","t"),("revision","revision","i"),("attrs","attrs","j")]),
  "report": ("reports", [("id","id","t"),("code","code","t"),("type","type","t"),("title","title","t"),("params","params","j"),
-   ("ts","ts","i"),("by","by_user","t"),("status","status","t"),("html","html","t"),("revision","revision","i")]),
+   ("ts","ts","i"),("by","by_user","t"),("status","status","t"),("html","html","t"),("revision","revision","i"),
+   ("lineage","lineage","j"),("route","route","j"),("templateId","template_id","t"),("period","period","j")]),
 }
 ENT["dashboard"] = ("dashboards", [("id","id","t"),("owner","owner","t"),("name","name","t"),("description","description","t"),("category","category","t"),("scope","scope","t"),("projectId","project_id","t"),("department","department","t"),("visibility","visibility","t"),("status","status","t"),("definition","definition","j"),("versions","versions","j"),("acl","acl","j"),("favorites","favorites","j"),("history","history","j"),("publishedVersion","published_version","i"),("definitionVersion","definition_version","i"),("createdAt","created_at","i"),("updatedAt","updated_at","i"),("revision","revision","i")])
 ENT["metric"] = ("metrics", [("id","id","t"),("owner","owner","t"),("name","name","t"),("definition","definition","j"),("source","source","t"),("unit","unit","t"),("version","version","i"),("public","public","b"),("createdAt","created_at","i"),("updatedAt","updated_at","i"),("revision","revision","i")])
 STATE_KEYS = {"project":"projects","task":"tasks","risk":"risks","doc":"docs","calc":"calcs","time":"time",
               "meeting":"meetings","calEvent":"calEvents","report":"reports","template":"templates",
               "dashboard":"dashboards","metric":"metrics"}
+
+# Поля углубления v1.30.0: в снимке состояния передаются только при непустом значении.
+# Пустые контейнеры 10 000 задач добавляли ~1 МБ к снимку и ~40 % времени сборки,
+# что выводило загрузку страницы за порог §9.1 (2 с) при 10 одновременных пользователях.
+# Клиент читает эти поля как «отсутствие = пусто», карточка RPC *.card отдаёт их всегда.
+SPARSE_STATE_FIELDS = {
+    "project": frozenset(("attrs","closure","baselines","links","templateId")),
+    "task": frozenset(("attrs","coassignees","acceptance","attachments","history","actualStart","actualEnd")),
+    "risk": frozenset(("attrs","links")),
+    "doc": frozenset(("attrs","route","classifier")),
+    "time": frozenset(("attrs","sheetId")),
+    "calEvent": frozenset(("attrs",)),
+    "report": frozenset(("lineage","route","templateId","period")),
+}
+
+
+def sparse_state_obj(kind, obj):
+    """Проекция сущности для снимка/дельты: пустые поля углубления не передаются.
+    Правило едино для полного снимка и дельты — иначе слияние дельты на клиенте
+    не воспроизводило бы полный снимок (проверяет tests/delta_test.py)."""
+    sparse = SPARSE_STATE_FIELDS.get(kind)
+    if not sparse:
+        return obj
+    return {k: v for k, v in obj.items() if not (k in sparse and not v)}
 
 # Этап 3 (PERF-01/BUG-009): снимок состояния на целевом объёме (100 проектов / 10 000 задач,
 # ТТ-2 §9.1) — это ~5 МБ JSON. Строить и сериализовать его заново на каждый RPC при 10
@@ -746,11 +932,12 @@ class DB:
         vals = {}
         for js, col, ty in fields:
             v = o.get(js)
-            if ty == "t" and v is None and js in ("seriesId", "archivedFrom"): v = ""   # записи прежних версий
+            if ty == "t" and v is None and js in ("seriesId", "archivedFrom", "actualStart", "actualEnd",
+                                                 "sheetId", "templateId"): v = ""   # записи прежних версий и новые текстовые поля
             if js == "revision" and v is None: v = 1
             if ty == "b": v = bool(v)
             if ty == "j": v = psycopg2.extras.Json(v if v is not None else ([] if js in ("team","deps","comments","measures","history","events","attendees","agenda","decisions","participants","runs",
-                                                    "materials","projects","planLog","blocks","meetTypes") else {}))
+                                                    "materials","projects","planLog","blocks","meetTypes","coassignees","attachments","baselines","links") else {}))
             vals[col.strip('"')] = v
         return vals
     def get_ent(self, cur, kind, id_):
@@ -880,7 +1067,7 @@ class DB:
                 removed_out.setdefault(key, []).append(id_)
                 continue
             if kind == "template": obj = tpl_pub(obj)
-            changed_out.setdefault(key, []).append(obj)
+            changed_out.setdefault(key, []).append(sparse_state_obj(kind, obj))
         cols = self._delta_collections(cur, user, policy, role_perms)
         return {"same": False, "rev": rev, "changed": changed_out, "removed": removed_out, "collections": cols}
 
@@ -934,8 +1121,11 @@ class DB:
         return s
     def _builder_collections(self, cur, user):
         import dashboards as builder
-        return {"dashboards":[builder.get(self,cur,user,x["id"]) for x in self.all_ent(cur,"dashboard") if builder.visible(self,cur,user,x)],
-                "metrics":builder.metric_rows(self,cur,user), "dashboardCatalog":builder.catalog(self,cur,user)}
+        out = {"dashboards":[builder.get(self,cur,user,x["id"]) for x in self.all_ent(cur,"dashboard") if builder.visible(self,cur,user,x)],
+               "metrics":builder.metric_rows(self,cur,user), "dashboardCatalog":builder.catalog(self,cur,user)}
+        for ext in STATE_EXTENSIONS:
+            out.update(ext(self, cur, user))
+        return out
     def rev(self, cur):
         cur.execute("SELECT v FROM meta WHERE k='rev'"); return int(cur.fetchone()["v"])
     def audit_backfill(self, cur):
@@ -1024,10 +1214,16 @@ class DB:
             frags = c[1].get(kind)
             if frags is None:
                 frags = c[1][kind] = {}
+        sparse = SPARSE_STATE_FIELDS.get(kind)
         for o in rows:
             i = o["id"]
             if i not in frags:
-                frags[i] = json.dumps(o, ensure_ascii=False, default=str, separators=(",", ":")).encode("utf-8")
+                # Поля углубления v1.30.0 передаются в снимке только при непустом значении:
+                # на целевом объёме §9.1 пустые контейнеры добавляли ~1 МБ к снимку
+                # 10 000 задач и выводили загрузку страницы за порог 2 с. Карточка объекта
+                # (RPC *.card) по-прежнему отдаёт полный состав полей.
+                obj = sparse_state_obj(kind, o) if sparse else o
+                frags[i] = json.dumps(obj, ensure_ascii=False, default=str, separators=(",", ":")).encode("utf-8")
         return b"[" + b",".join(frags[o["id"]] for o in rows) + b"]"
     def _encode_state(self, st, rev):
         """Сборка JSON снимка: крупные реестры — из кэша фрагментов, остальное обычным dumps."""
@@ -1508,7 +1704,11 @@ def object_visible(db, cur, user, kind, obj, policy=None):
         m = db.get_ent(cur, "meeting", obj["meetingId"])
         return bool(m) and meeting_visible(db, cur, user, m, a)
     if kind == "time":
-        return obj.get("userId") == user["id"] or ("approve" in db.settings(cur)["perms"].get(user["role"], {}).get("time", []) and project_visible(db, cur, user, obj.get("projectId"), a))
+        if obj.get("userId") == user["id"]: return True
+        if "approve" not in db.settings(cur)["perms"].get(user["role"], {}).get("time", []): return False
+        # Непроектные трудозатраты (правка №5 ТЗ) не привязаны к проекту: их утверждает
+        # уполномоченный согласующий, а не руководитель проекта.
+        return project_visible(db, cur, user, obj.get("projectId"), a) if obj.get("projectId") else True
     if kind == "task":
         if not project_visible(db, cur, user, obj.get("projectId"), a): return False
         return user["role"] != "exec" or task_participant(obj, user["id"])
@@ -1558,6 +1758,8 @@ def guard(db, cur, user, mod, op, obj=None):
 
 # ---------------- RPC: вспомогательные ----------------
 HANDLERS = {}
+# Точки расширения снимка состояния: углублённые модули добавляют свои проекции (по правам пользователя).
+STATE_EXTENSIONS = []
 def reg(name):
     def deco(fn):
         def handler(db,cur,u,p):
@@ -1884,6 +2086,7 @@ def h_task_update(db, cur, u, p):
 
 @reg("task.status")
 def h_task_status(db, cur, u, p):
+    req(p, "id", "to")
     t = get_req(db, cur, "task", p["id"]); guard(db, cur, u, "tasks", "edit", t)
     to = p["to"]
     if to not in T_TRANS.get(t["status"], []):
@@ -6272,7 +6475,7 @@ def h_admin_reset(db, cur, u, p):
     db.invalidate_state_cache()
     cur.execute("SELECT token, user_id, created FROM sessions")
     keep_sessions = cur.fetchall()
-    for tbl in ("dashboards","metrics","notifications","reminders","meeting_tasks","doc_versions","docs","calcs","time_entries","tasks","risks","meetings","projects","cal_events","reports","audit_archives","events","settings","templates","users"):
+    for tbl in DEEP_TABLES + ["dashboards","metrics","notifications","reminders","meeting_tasks","doc_versions","docs","calcs","time_entries","tasks","risks","meetings","projects","cal_events","reports","audit_archives","events","settings","templates","users"]:
         cur.execute("DELETE FROM " + tbl)
     cur.execute("DELETE FROM sessions WHERE user_id NOT IN (SELECT id FROM users)")
     try: os.remove(audit_checkpoint_path())
@@ -6281,6 +6484,9 @@ def h_admin_reset(db, cur, u, p):
     conn.commit()
     seed(db)
     ensure_base_templates(db)
+    # Файловое хранилище приводится в соответствие с БД: файлы удалённых записей
+    # (осиротевшие) не должны накапливаться между прогонами и раздувать резервную копию.
+    purged = purge_orphan_files(db, cur)
     for s in keep_sessions:
         cur.execute("SELECT 1 FROM users WHERE id=%s AND NOT blocked", (s["user_id"],))
         if cur.fetchone():
@@ -6288,7 +6494,8 @@ def h_admin_reset(db, cur, u, p):
                         (s["token"], s["user_id"], s["created"], now_ms()))
     cur.execute("SELECT 1 FROM users WHERE id=%s", (u["id"],))
     if not cur.fetchone(): raise RpcError("Демо-данные восстановлены; войдите заново", "Сессия сброшена", 401, "RESEED")
-    db.audit(cur, "TECH", "warning", u["id"], "admin", "Демо-данные восстановлены из эталонного набора", "БД", "", {})
+    db.audit(cur, "TECH", "warning", u["id"], "admin", "Демо-данные восстановлены из эталонного набора", "БД", "",
+             {"orphanFilesPurged": purged})
     return True, msg("Демо-данные восстановлены", "База пересоздана из эталонного набора")
 
 # ---------------- M17: конструктор дашбордов ----------------
@@ -9692,8 +9899,9 @@ def _approvers(db, cur, module):
         if "approve" in (perms.get(usr["role"], {}).get(module) or []): out.append(usr["id"])
     return out
 
-def notification_cycle_cur(db, cur):
-    """Тело цикла планировщика на переданном курсоре (используется и по расписанию, и из M14)."""
+def notification_reminders_cur(db, cur):
+    """Шаг 1 цикла планировщика: напоминания событий и совещаний. Стоимость не зависит
+    от числа задач (выборка напоминаний ограничена LIMIT 200)."""
     delivered = 0
     now = now_ms()
     # 1. Напоминания событий и совещаний
@@ -9722,12 +9930,34 @@ def notification_cycle_cur(db, cur):
             db.audit(cur, "BUSINESS", "info", "system", "calendar", "Доставлено напоминание",
                      obj, r["owner_id"], {"user": r["user_id"], "offset": r["offset_min"],
                                           "event": "calendar.reminder.sent"})
-    # 2. Сроки обычных задач M02 (поручения совещаний проверяются отдельным контуром §2.11.1)
+    return delivered
+
+def notification_tasks_cur(db, cur, after_id=None, limit=None):
+    """Шаг 2 цикла: сроки обычных задач M02 (поручения совещаний проверяются отдельным
+    контуром §2.11.1). after_id/limit — курсорная страница: фоновый планировщик обходит
+    задачи короткими транзакциями и не удерживает блокировку записи на всём объёме
+    (ТТ-2 §9.1 — 10 000 задач). Полный обход без limit используется вызовом из M14."""
+    delivered = 0
     today_s = dISO(today()); tomorrow = D(1)
-    cur.execute("SELECT id,code,title,status,assignee,\"end\",type,meeting_id,created_at FROM tasks "
-                "WHERE status NOT IN ('Завершена','Отменена','Проверена') AND assignee IS NOT NULL "
-                "AND COALESCE(type,'task')<>'directive' AND COALESCE(\"end\",'')<>''")
-    for t in cur.fetchall():
+    # Дедупликация перенесена в запрос: ключ уведомления суточный (type:assignee:id:дата),
+    # поэтому уже доставленные за сегодня задачи не выбираются вовсе. Иначе цикл на целевом
+    # объёме §9.1 выполнял 10 000 холостых INSERT ... ON CONFLICT DO NOTHING (~5 с) каждые 30 с,
+    # отнимая процессор у интерактивных операций. Результат тот же, что и у ON CONFLICT.
+    q = ("SELECT t.id,t.code,t.title,t.status,t.assignee,t.\"end\",t.type,t.meeting_id,t.created_at FROM tasks t "
+         "WHERE t.status NOT IN ('Завершена','Отменена','Проверена') AND t.assignee IS NOT NULL "
+         "AND COALESCE(t.type,'task')<>'directive' AND COALESCE(t.\"end\",'')<>'' "
+         "AND NOT EXISTS (SELECT 1 FROM notifications n "
+         "WHERE n.dedupe = 'task.overdue:'||t.assignee||':'||t.id||':'||%s "
+         "OR n.dedupe = 'task.due:'||t.assignee||':'||t.id||':'||%s)")
+    params = [today_s, today_s]
+    if after_id:
+        q += " AND t.id>%s"; params.append(after_id)
+    q += " ORDER BY t.id"
+    if limit:
+        q += " LIMIT %s"; params.append(int(limit))
+    cur.execute(q, params)
+    rows = cur.fetchall()
+    for t in rows:
         if t["end"] < today_s:
             days = diffD(today_s, t["end"])
             if notify(db, cur, t["assignee"], "task.overdue", "Просрочено: %s" % t["title"],
@@ -9737,12 +9967,19 @@ def notification_cycle_cur(db, cur):
             if notify(db, cur, t["assignee"], "task.due", "Срок истекает: %s" % t["title"],
                       "%s · срок %s" % (t["code"], _fd(t["end"])), "Задача", t["id"]):
                 delivered += 1
+    return {"delivered": delivered, "n": len(rows), "last": rows[-1]["id"] if rows else None}
+
+def notification_rest_cur(db, cur):
+    """Шаги 3–6 цикла: контроль поручений, серии совещаний, пересмотр рисков,
+    очереди утверждения и очистка прочитанных уведомлений."""
+    delivered = 0
+    now = now_ms(); today_s = dISO(today())
     # 3. Контроль сроков поручений: шесть проверок и настраиваемый состав получателей (ТЗ §2.11.1)
     delivered += directive_control_cycle(db, cur)["delivered"]
     # 3а. Регулярные совещания: ближайшие даты серии — отдельными карточками (ТЗ §2.5)
     meeting_series_cycle(db, cur)
     # 4. Пересмотр рисков
-    cur.execute("SELECT id,code,title,owner FROM risks WHERE status<>'Закрыт' AND review<=%s AND owner IS NOT NULL", (today_s,))
+    cur.execute("SELECT id,code,title,owner,review FROM risks WHERE status<>'Закрыт' AND review<=%s AND owner IS NOT NULL", (today_s,))
     for r in cur.fetchall():
         notify(db, cur, r["owner"], "risk.review", "Пересмотр риска: %s" % r["title"],
                "%s · срок пересмотра %s" % (r["code"], _fd(r["review"])), "Риск", r["id"])
@@ -9766,31 +10003,74 @@ def notification_cycle_cur(db, cur):
     cur.execute("DELETE FROM notifications WHERE read_at IS NOT NULL AND ts < %s", (now - NOTIF_KEEP_DAYS * DAY * 1000,))
     return delivered
 
-def notification_cycle(db):
-    """Один цикл планировщика: доставка напоминаний и контроль сроков (ТЗ M12 §8.4, M16 §2.11.1)."""
-    delivered = 0
+def notification_cycle_cur(db, cur):
+    """Полное тело цикла планировщика на переданном курсоре — одна транзакция.
+    Используется внеочередным вызовом из M14 («Диагностика», notif.tick), где весь цикл
+    обязан пройти в транзакции вызывающего обработчика. Фоновый планировщик вызывает
+    шаги по отдельности (notification_cycle), чтобы не держать блокировку записи."""
+    delivered = notification_reminders_cur(db, cur)
+    delivered += notification_tasks_cur(db, cur)["delivered"]
+    delivered += notification_rest_cur(db, cur)
+    return delivered
+
+# Шаг 2 фонового цикла обходится страницами по NOTIF_CYCLE_BATCH задач: на целевом объёме
+# ТТ-2 §9.1 (10 000 задач) сплошной обход удерживал глобальную блокировку записи ~5 с,
+# и интерактивное сохранение карточки выходило за порог 2 с (класс save).
+NOTIF_CYCLE_BATCH = 100
+NOTIF_CYCLE_PAUSE = 0.05
+
+def notification_step(db, fn, publish=False, prior=0):
+    """Один шаг фонового цикла — отдельная короткая транзакция под блокировкой записи.
+    Между шагами блокировка освобождается, поэтому очередь интерактивных записей
+    рассасывается, а не ждёт конца всего цикла. Ревизия публикуется один раз за цикл
+    (publish=True на последнем шаге): иначе каждая страница задач сбрасывала бы кэш
+    снимков и заставляла читателей пересобирать их десятки раз за цикл."""
     with db.wlock:
         conn = db.get()
         try:
             with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
-                delivered = notification_cycle_cur(db, cur)
+                got = fn(db, cur)
+                own = got.get("delivered") if isinstance(got, dict) else got
+                # prior — доставленное предыдущими шагами цикла: ревизию публикует последний
+                # шаг, и он обязан учесть доставку всех страниц, а не только свою.
+                changed = prior + own if publish else own
                 # Этап 4: цикл меняет только коллекции уведомлений/напоминаний и safe-поля
                 # поручений; журнал дельты сохраняем, иначе каждый цикл сбрасывал бы дельту в full.
                 db._pending_safe = True
-                if delivered: db.bump(cur)
-                db._invalidate_rows()
+                if publish:
+                    if changed: db.bump(cur)
+                    db._invalidate_rows()
                 conn.commit()
-        except Exception as e:
+            return got
+        except Exception:
             conn.rollback()
-            LOG.error("Планировщик уведомлений: сбой цикла: %s\n%s", e, traceback.format_exc())
-            try:
-                with conn.cursor() as cur2:
-                    db.audit(cur2, "TECH", "error", "system", "calendar", "Ошибка планировщика уведомлений: %s" % e,
-                             "Система", "", {"event": "calendar.reminder.failed"})
-                conn.commit()
-            except Exception: pass
+            raise
         finally:
             db.put(conn)
+
+def notification_cycle(db, batch=NOTIF_CYCLE_BATCH, pause=NOTIF_CYCLE_PAUSE):
+    """Один цикл планировщика: доставка напоминаний и контроль сроков (ТЗ M12 §8.4, M16 §2.11.1).
+    Выполняется короткими транзакциями: напоминания → страницы задач → прочие проверки."""
+    delivered = 0
+    try:
+        delivered += notification_step(db, notification_reminders_cur)
+        after = None
+        while True:
+            page = notification_step(db, lambda d, c: notification_tasks_cur(d, c, after_id=after, limit=batch))
+            delivered += page["delivered"]
+            if page["n"] < batch or not page["last"]: break
+            after = page["last"]
+            time.sleep(pause)      # уступаем блокировку записи интерактивным операциям
+        delivered += notification_step(db, notification_rest_cur, publish=True, prior=delivered)
+    except Exception as e:
+        LOG.error("Планировщик уведомлений: сбой цикла: %s\n%s", e, traceback.format_exc())
+        try:
+            def _fail(db_, cur_):
+                db_.audit(cur_, "TECH", "error", "system", "calendar", "Ошибка планировщика уведомлений: %s" % e,
+                          "Система", "", {"event": "calendar.reminder.failed"})
+                return delivered      # доставленное до сбоя публикуем ревизией
+            notification_step(db, _fail, publish=True)
+        except Exception: pass
     if delivered: LOG.info("Планировщик уведомлений: доставлено %d", delivered)
     return delivered
 
@@ -10304,7 +10584,7 @@ def read_file_bytes(db, cur, user, doc_id, v, fmt=None):
 
 # ---------------- Резервное копирование (M14) ----------------
 BACKUP_TABLES = ["dashboards","metrics","users","projects","meetings","risks","tasks","docs","doc_versions","calcs","time_entries","cal_events","reports","events","settings",
-                 "notifications","reminders","meeting_tasks","templates","audit_archives"]
+                 "notifications","reminders","meeting_tasks","templates","audit_archives"] + DEEP_TABLES
 # копии прежних версий (13 таблиц) восстанавливаются: новые таблицы считаются пустыми
 BACKUP_REQUIRED = ["users","projects","meetings","risks","tasks","docs","doc_versions","calcs","time_entries","cal_events","reports","events","settings"]
 
@@ -10324,15 +10604,30 @@ def _sha_file(path):
         for chunk in iter(lambda: f.read(1024 * 1024), b""): h.update(chunk)
     return h.hexdigest()
 
-def _backup_files():
-    """Все опубликованные файлы хранилища (документы, материалы, производные форматы)."""
+def _stored_file_base(cur):
+    """Базовые имена файлов, на которые ссылается БД (опубликованные версии документов)."""
+    cur.execute("SELECT doc_id, v FROM doc_versions WHERE stored")
+    return {"%s_v%d.bin" % (re.sub(r"[^A-Za-z0-9_\-]", "", r["doc_id"]), int(r["v"]))
+            for r in cur.fetchall()}
+
+def _backup_files(cur=None):
+    """Опубликованные файлы хранилища (документы, материалы, производные форматы).
+
+    Если передан курсор, включаются только файлы, на которые ссылается БД: осиротевшие
+    файлы (после удаления документов или сброса демо-набора) в комплект не входят —
+    иначе копия раздувается мусором и не проходит по памяти на целевом стенде.
+    """
     out = []
     if not os.path.isdir(FILES_DIR): return out
+    base = _stored_file_base(cur) if cur is not None else None
     for root, _dirs, names in os.walk(FILES_DIR):
         for n in sorted(names):
             full = os.path.join(root, n)
             if not os.path.isfile(full) or ".tmp-" in n or ".old-" in n: continue
             rel = os.path.relpath(full, FILES_DIR).replace(os.sep, "/")
+            # Служебные файлы хранилища (контрольная точка цепочки журнала) входят в комплект всегда.
+            service = n.startswith(".") and n != ".probe"
+            if base is not None and not service and rel.split(".bin", 1)[0] + ".bin" not in base: continue
             out.append({"name": rel, "size": os.path.getsize(full), "sha256": _sha_file(full), "path": full})
     return sorted(out, key=lambda x: x["name"])
 
@@ -10343,6 +10638,28 @@ def _backup_tables(cur):
         tables[t] = [dict(r) for r in cur.fetchall()]
     return tables
 
+def purge_orphan_files(db, cur):
+    """Удаляет файлы хранилища, на которые не ссылается ни одна опубликованная версия.
+
+    Вызывается при сбросе демо-набора и обслуживании хранилища: без этого файлы
+    удалённых документов накапливаются и попадают в резервную копию.
+    """
+    if not os.path.isdir(FILES_DIR): return 0
+    base = _stored_file_base(cur)
+    removed = 0
+    for root, _dirs, names in os.walk(FILES_DIR):
+        for n in names:
+            if ".tmp-" in n or ".old-" in n or n.startswith("."): continue
+            rel = os.path.relpath(os.path.join(root, n), FILES_DIR).replace(os.sep, "/")
+            if rel.split(".bin", 1)[0] + ".bin" in base: continue
+            try:
+                os.remove(os.path.join(root, n)); removed += 1
+            except OSError:
+                pass
+    if removed:
+        LOG.warning("Хранилище файлов: удалено %d осиротевших файлов (нет ссылок в БД)", removed)
+    return removed
+
 def make_backup(db, user):
     """JSON-комплект (совместимость API/тестов): БД + файлы + конфигурация + manifest SHA-256."""
     with db.wlock:
@@ -10352,7 +10669,7 @@ def make_backup(db, user):
                 guard(db, cur, user, "admin", "export")
                 tables = _backup_tables(cur)
                 cfg = _backup_config()
-                files = _backup_files()
+                files = _backup_files(cur)
                 tables_raw = json.dumps(tables, ensure_ascii=False, sort_keys=True, default=str).encode("utf-8")
                 cfg_raw = json.dumps(cfg, ensure_ascii=False, sort_keys=True).encode("utf-8")
                 manifest = {"format": "supip-backup", "version": 1, "app": APP_NAME, "appVersion": VERSION,
@@ -10380,7 +10697,7 @@ def make_backup_zip(db, user, path):
                 guard(db, cur, user, "admin", "export")
                 tables = _backup_tables(cur)
                 cfg = _backup_config()
-                files = _backup_files()
+                files = _backup_files(cur)
                 tables_raw = json.dumps(tables, ensure_ascii=False, sort_keys=True, default=str).encode("utf-8")
                 cfg_raw = json.dumps(cfg, ensure_ascii=False, sort_keys=True).encode("utf-8")
                 manifest = {"format": "supip-backup-zip", "version": 1, "app": APP_NAME, "appVersion": VERSION,
@@ -10483,7 +10800,9 @@ def _insert_backup_rows(cur, tables):
         ph = ", ".join(["%s"] * len(row))
         cur.execute("INSERT INTO %s(%s) VALUES(%s)" % (t, cols, ph), list(row.values()))
     # Явный порядок зависимостей: определения и связи удаляются до владельцев.
-    for t in ["sessions","dashboards","metrics","meeting_tasks","doc_versions","notifications","reminders","audit_archives",
+    for t in ["sync_ops","sys_protocols","doc_kits","analytic_metrics",
+              "project_templates","boards","resources","res_calendars","assignments","res_scenarios","control_points","deviations","corr_actions","timesheets","calc_models","calc_datasets","report_templates","report_schedules","ui_prefs",
+              "sessions","dashboards","metrics","meeting_tasks","doc_versions","notifications","reminders","audit_archives",
               "calcs","time_entries","docs","tasks","risks","cal_events","reports","events","templates","meetings","projects","users","settings"]:
         cur.execute("DELETE FROM " + t)
     cur.execute("SET CONSTRAINTS ALL DEFERRED")
@@ -10492,7 +10811,7 @@ def _insert_backup_rows(cur, tables):
     # Отложенные FK допускают любой порядок строк и взаимные ссылки parent/meeting/risk.
     # Целостность всего набора проверяется PostgreSQL при COMMIT, без отключения проверок.
     for row in tables["tasks"]: ins("tasks", row)
-    for t in ["docs","meeting_tasks","doc_versions","calcs","time_entries","cal_events","reports","events","settings","reminders","notifications","templates","metrics","dashboards","audit_archives"]:
+    for t in ["docs","meeting_tasks","doc_versions","calcs","time_entries","cal_events","reports","events","settings","reminders","notifications","templates","metrics","dashboards","audit_archives","project_templates","boards","resources","res_calendars","assignments","res_scenarios","control_points","deviations","corr_actions","timesheets","calc_models","calc_datasets","report_templates","report_schedules","ui_prefs","doc_kits","analytic_metrics","sync_ops","sys_protocols"]:
         for row in tables.get(t,[]): ins(t, row)
     # setval нeтранзакционен: не понижаем счётчик ниже текущего last_value,
     # иначе откат восстановления оставил бы коллизии seq для новых событий.
@@ -11138,7 +11457,7 @@ def main():
 
 # ================= Установка и настройка через EXE (ТЗ §7) =================
 CONFIG_PATH = os.path.join(BASE_DIR, "supip.ini")
-SCHEMA_VERSION = 15   # 15 — корреляция/цепочка/архив M15; 2 — уведомления (v1.4.0), 3 — маршрут протокола (v1.5.0), 4 — поручения (v1.6.0), 5 — планирование совещаний (v1.10.0), 6 — участники совещания (v1.13.0), 7 — шаблоны протокола (v1.14.0), 8 — ход проведения (v1.15.0), 9 — права участия M16 (v1.17.0)
+SCHEMA_VERSION = 18   # 18 — очередь синхронизации и протоколы испытаний (v1.30.0); 17 — комплекты документов M09 и показатели M11 (v1.30.0); 16 — углубление M00–M13 (v1.30.0); 15 — корреляция/цепочка/архив M15; 2 — уведомления (v1.4.0), 3 — маршрут протокола (v1.5.0), 4 — поручения (v1.6.0), 5 — планирование совещаний (v1.10.0), 6 — участники совещания (v1.13.0), 7 — шаблоны протокола (v1.14.0), 8 — ход проведения (v1.15.0), 9 — права участия M16 (v1.17.0)
 MIGRATIONS = {   # {версия: [SQL, ...]} — применяется по порядку при старте/обновлении
     2: [  # v1.4.0: центр уведомлений и напоминаний
         """CREATE TABLE IF NOT EXISTS notifications(
@@ -11249,6 +11568,14 @@ MIGRATIONS[15] = [
          events JSONB NOT NULL DEFAULT '[]', sha256 TEXT NOT NULL)""",
     "CREATE INDEX IF NOT EXISTS ix_audit_archives_to ON audit_archives(to_ts DESC)",
 ]
+
+# v1.30.0: реестры углублённых модулей M00–M13 и полный состав карточек предметных сущностей.
+# DDL идемпотентен и совпадает с базовой схемой символ в символ (проверяется tests/schema_test.py).
+_M17 = ('doc_kits', 'analytic_metrics')
+_M18 = ('sync_ops', 'sys_protocols')
+MIGRATIONS[16] = [x.strip() for x in DEEP_SCHEMA.split(';') if x.strip() and not any(t in x for t in _M17 + _M18)]
+MIGRATIONS[17] = [x.strip() for x in DEEP_SCHEMA.split(';') if x.strip() and any(t in x for t in _M17)]
+MIGRATIONS[18] = [x.strip() for x in DEEP_SCHEMA.split(';') if x.strip() and any(t in x for t in _M18)]
 
 def migrate(db):
     """Миграции схемы БД (ТЗ §7.6: обновление выполняет миграции)."""
@@ -11865,6 +12192,13 @@ def service_command(action, cfg=None):
 if BASE_DIR not in sys.path: sys.path.insert(0, BASE_DIR)
 import dashboards
 dashboards.init(globals())
+# Углубление функциональных модулей M01–M13 (ТТ-2): общий слой + модульные расширения
+import deepcore, deep_plan, deep_res, deep_ctrl, deep_labor, deep_docs, deep_reports, deep_cal, deep_files, deep_calc, deep_analytics, deep_sync, deep_sys
+deepcore.init(globals())
+for _deep in (deep_plan, deep_res, deep_ctrl, deep_labor, deep_docs, deep_reports, deep_cal, deep_files, deep_calc, deep_analytics, deep_sync, deep_sys):
+    _deep.init(globals())
+    READ_ACTIONS.update(_deep.READS)
+STATE_EXTENSIONS.append(deepcore.state_collections)
 READ_ACTIONS.update({"admin.services","admin.assignment.history","admin.settings.history","admin.sessions","admin.org","admin.modules","audit.search","audit.chain","audit.archives","dashboard.catalog","dashboard.get","dashboard.preview","dashboard.versions","dashboard.diagnostics","metric.catalog","metric.list","metric.evaluate","protocol.card"})
 
 if __name__ == "__main__":

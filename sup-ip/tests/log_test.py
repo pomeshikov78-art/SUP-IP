@@ -155,7 +155,8 @@ def main():
     p = subprocess.run([sys.executable, SERVER, "--profile", "demo", "--health"], capture_output=True, text=True, env=env, timeout=120)
     check("диагностика --health выполняется", p.returncode == 0, p.stdout[-200:])
     c, t, _ = adm.req("GET", "/api/logs/supip.log")
-    check("запуск в режиме диагностики зафиксирован", "Режим запуска: --health" in t, t[-300:])
+    check("запуск в режиме диагностики зафиксирован",
+          re.search(r"Режим запуска:[^\n]*--health", t) is not None, t[-300:])
 
     print("== Параметры журналов ==")
     with tempfile.TemporaryDirectory() as td:

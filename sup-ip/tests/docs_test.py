@@ -41,6 +41,11 @@ def main():
         check('архитектура содержит раздел «%s»' % anchor, anchor in a)
     server = read(APP / 'server.py')
     ops = set(re.findall(r'@reg\("([^"]+)"\)', server))
+    deep_files = sorted(p for p in APP.glob('deep_*.py'))
+    check('слой углубления подключён к ядру', 'import deepcore' in server and len(deep_files) >= 10,
+          len(deep_files))
+    for p in [APP / 'dashboards.py'] + deep_files:
+        ops |= set(re.findall(r'@reg\([\'"]([^\'"]+)[\'"]\)', read(p)))
     reg = read(api)
     listed = set(re.findall(r'\| `([^`]+)` \| `\w+`', reg))
     check('реестр API покрывает все @reg-операции', ops <= listed, sorted(ops - listed)[:8])

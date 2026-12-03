@@ -7,7 +7,7 @@
 ВНИМАНИЕ: тест изменяет данные и в конце восстанавливает эталонный demo-набор (admin.reset).
 BUG-005, BUG-006, BUG-007, BUG-011.
 """
-import argparse, base64, hashlib, importlib.util, io, json, os, sys, tempfile, urllib.error, urllib.request, zipfile
+import argparse, base64, hashlib, importlib.util, io, json, os, re, sys, tempfile, urllib.error, urllib.request, zipfile
 
 BASE = "http://127.0.0.1:8000"
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -73,10 +73,10 @@ def main():
     r, c, j = adm.res("task.create", projectId=pid, title="Задача архива", assignee="u5",
                       start="2026-12-01", end="2026-12-20", priority="Средний", planHours=20)
     tid = r["id"]
-    r, c, j = adm.res("doc.create", projectId=pid, title="Файл целостности", type="ТЗ", fileName="integrity.bin")
+    r, c, j = adm.res("doc.create", projectId=pid, title="Файл целостности", type="ТЗ", fileName="integrity.txt")
     did = r["id"]
     body1 = b"version-one-" + os.urandom(64)
-    c, j, _ = adm.req("POST", "/api/files/%s/1?name=integrity.bin" % did, body1, raw=True, ctype="application/octet-stream")
+    c, j, _ = adm.req("POST", "/api/files/%s/1?name=integrity.txt" % did, body1, raw=True, ctype="application/octet-stream")
     check("загрузка файла версии 200", c == 200, j)
     c, data, _ = adm.req("GET", "/api/files/%s/1" % did)
     check("скачанный файл совпадает с загруженным", c == 200 and data == body1)
@@ -234,6 +234,22 @@ def main():
     check("возврат из архива восстанавливает прежний статус", c == 200 and r["status"] == "Инициатива", (c, j))
     r, c, j = adm.res("task.comment", id=tid, text="После возврата из архива")
     check("после возврата задача снова редактируется", c == 200, (c, j))
+
+    print("== E. Хранилище файлов: осиротевшие файлы не накапливаются ==")
+    r, c, j = adm.res("doc.create", projectId=pid, title="Файл для сброса", type="ТЗ", fileName="orphan.txt")
+    oid = r["id"]
+    c, j, _ = adm.req("POST", "/api/files/%s/1?name=orphan.txt" % oid, b"orphan-body" * 100,
+                      raw=True, ctype="application/octet-stream")
+    opath = srv.file_path(oid, 1)
+    check("файл версии опубликован", c == 200 and os.path.isfile(opath), (c, opath))
+    adm.rpc("admin.reset")
+    check("сброс демо-набора удаляет осиротевшие файлы", not os.path.exists(opath), opath)
+    st = adm.state()
+    linked = {"%s_v%d.bin" % (re.sub(r"[^A-Za-z0-9_\-]", "", d["id"]), int(v["v"]))
+              for d in st["docs"] for v in d.get("versions", []) if v.get("stored")}
+    left = [n for n in os.listdir(srv.FILES_DIR) if not n.startswith(".")]
+    check("в хранилище нет файлов без ссылок в БД",
+          all(n.split(".bin", 1)[0] + ".bin" in linked for n in left), left[:5])
 
     adm.rpc("admin.reset")
     print("\nИТОГ: %d ok, %d FAIL" % (PASS, FAIL))

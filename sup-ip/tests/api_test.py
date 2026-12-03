@@ -148,7 +148,8 @@ def main():
                   strategy="Снижение", review="2026-12-15", status="Открыт")
     check("p=6 отклонён", s == 400)
     s, j = pm.rpc("risk.create", title="Риск API", projectId=pid, cat="Технические", p=4, i=3, owner="u3",
-                  strategy="Снижение", review="2026-12-15", status="Открыт")
+                  strategy="Снижение", review="2026-12-15", status="Открыт",
+                  cause="Неопределённость требований", consequence="Срыв срока этапа")
     check("risk.create", s == 200 and j["ok"], j.get("error"))
     rid = j["result"]["id"]
     s, j = pm.rpc("risk.update", id=rid, p=2, i=2)
@@ -280,7 +281,15 @@ def main():
     s, payload = adm.req("GET", "/api/backup")
     backup = payload if isinstance(payload, dict) else json.loads(payload.decode())
     check("backup скачан", s == 200 and "tables" in backup and len(backup["tables"].get("users", [])) >= 8)
-    check("backup содержит 20 таблиц", len(backup["tables"]) == 20, len(backup["tables"]))
+    doc_ids = {d["id"] for d in adm.req("GET", "/api/state")[1]["state"]["docs"]}
+    check("backup не содержит осиротевших файлов хранилища",
+          all(f["name"].split("_v")[0] in doc_ids for f in backup.get("files", [])),
+          [f["name"] for f in backup.get("files", []) if f["name"].split("_v")[0] not in doc_ids][:5])
+    check("backup содержит полный состав таблиц (не менее 20)", len(backup["tables"]) >= 20, len(backup["tables"]))
+    check("backup покрывает таблицы углубления M01–M13",
+          all(t in backup["tables"] for t in ("project_templates", "boards", "resources", "res_calendars",
+              "assignments", "res_scenarios", "control_points", "deviations", "corr_actions", "timesheets",
+              "calc_models", "calc_datasets", "report_templates", "report_schedules", "ui_prefs")), sorted(backup["tables"]))
     s, j = pm.req("POST", "/api/restore", backup)
     check("restore не-админом → 403", s == 403)
     s, j = adm.req("POST", "/api/restore", backup)

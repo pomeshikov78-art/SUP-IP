@@ -144,7 +144,8 @@ def main():
 
     print('== M08: риски ==')
     s, j = adm.rpc('risk.create', projectId=pid, title='Приёмочный риск', cat='Технические', p=3, i=4, owner=uid,
-                   strategy='Снижение', review='2026-12-15', status='Открыт')
+                   strategy='Снижение', review='2026-12-15', status='Открыт',
+                   cause='Неопределённость требований', consequence='Срыв срока этапа')
     rid = j.get('result', {}).get('id') if s == 200 else None
     check('AC-M08-01 риск создан', s == 200 and rid, j)
     if rid:

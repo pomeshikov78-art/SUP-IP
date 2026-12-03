@@ -190,9 +190,11 @@ def main():
     check("свидетельства указывают на существующие наборы",
           all(f in testfiles for r in reqs for f in r["evidence"]))
     cm = TB.coverage_map()
+    cm_suites = {s for v in cm.values() for s, _ in TB.cover_specs(v)}
     check("карта покрытия AC/TP ссылается на существующие наборы",
-          all(v["suite"] in testfiles for v in cm.values()),
-          sorted({v["suite"] for v in cm.values()} - testfiles))
+          all(s in testfiles for s in cm_suites), sorted(cm_suites - testfiles))
+    check("каждое сопоставление карты содержит конкретные проверки",
+          all(all(ch for _, ch in TB.cover_specs(v)) for v in cm.values()))
     bad = [r["id"] for r in reqs if r.get("kind") == "criteria" and r["status"] == TB.ST_DONE
            and not r.get("checks")]
     check("подтверждённый критерий имеет конкретные проверки", not bad, bad[:5])

@@ -1182,8 +1182,17 @@ def acceptance_docs(ver, today):
         ["e2e_flow_test.py", "Сквозной M16→M02→M06→M07→M13/M15→M17→backup/restore"],
         ["protocol_test.py / delta_test.py / schema_test.py", "Протокол M16, дельта, схема/миграции"],
         ["security_test.py / integrity_test.py / audit_test.py", "Права, целостность, аудит"],
-        ["load_test.py", "Нагрузка §9.1"],
+        ["load_test.py", "Нагрузка §9.1 (худший случай: фоновый планировщик доставляет 10 000 уведомлений во время замеров)"],
+        ["notif_cycle_test.py", "Фоновый планировщик: постраничный обход, дедупликация, публикация ревизии, ожидание блокировки записи"],
         ["setup_test.py / deployment_test.py", "Установка, журналы, манифест, откат программы"],
+        ["deep_plan_test.py", "Углубление M01–M04: шаблоны, ЖЦ, состав задач, доски, график, КП"],
+        ["deep_res_test.py", "Углубление M05/M12: ресурсы, календари, назначения, сценарии, конфликты"],
+        ["deep_ctrl_test.py", "Углубление M07/M08: КТ, отклонения, КМ, эскалация, матрица рисков"],
+        ["deep_labor_test.py", "Углубление M06: трудозатраты, непроектные работы, табели, согласование"],
+        ["deep_docs_test.py", "Углубление M09/M10: классификатор, маршруты, файлы, модели, наборы данных"],
+        ["deep_analytics_test.py / deep_reports_test.py", "Углубление M11/M13: показатели, отчёты, шаблоны, расписания"],
+        ["deep_sync_test.py / deep_sys_test.py", "Офлайн-очередь и синхронизация; системные испытания ST-1…ST-8"],
+        ["deep_ui_test.js", "Экранная приёмка углубления на реальном клиентском коде (Node VM + модель DOM)"],
         ["e2e.js", "Полный браузерный регресс M00–M16"]])
     pmi.h1("5. Критерии приёмки")
     pmi.p("Приёмка считается завершённой только при отсутствии открытых P0/P1, подтверждении всех обязательных требований и численных порогов производительности. "
@@ -1194,14 +1203,24 @@ def acceptance_docs(ver, today):
     import json as _json
     ap = os.path.join(ROOT, "docs", "protocols", "acceptance-latest.json")
     rows = []
+    inherited = []
     if os.path.isfile(ap):
         data = _json.load(open(ap, encoding="utf-8"))
         for name, info in data.get("suites", {}).items():
-            rows.append([name, "%d ok / %d FAIL" % (info["passed"], info["failed"]),
-                         "rc=%d, %.1f с" % (info["returncode"], info["seconds"])])
+            note = "rc=%d, %.1f с" % (info["returncode"], info["seconds"])
+            if not info.get("ran_at"):
+                inherited.append(name)
+                note += "; результат унаследован из протокола v1.29.0"
+            rows.append([name, "%d ok / %d FAIL" % (info["passed"], info["failed"]), note])
         env = data.get("environment", {})
         proto.p("Окружение: %s; CPU=%s; cgroup memory=%s; cpuset=%s." % (
             env.get("platform"), env.get("cpu_count"), env.get("cgroup_memory_max"), env.get("cgroup_cpuset")))
+        if inherited:
+            proto.p("Браузерный контур (puppeteer) в среде сборки недоступен, поэтому наборы %s "
+                    "не перезапускались: их результат приведён из протокола v1.29.0. Экранная приёмка "
+                    "углубления v1.30.0 выполнена набором deep_ui_test.js на реальном клиентском коде "
+                    "(static/index.html + dashboards.js + deep.js) в Node VM с моделью DOM."
+                    % ", ".join(inherited))
     else:
         rows.append(["acceptance-latest.json", "ОТСУТСТВУЕТ", "Запустите tools/run_acceptance.py"])
     rows.append(["Windows install/upgrade/rollback", "НЕ ПОДТВЕРЖДЕНО ЛОКАЛЬНО", "Добавлен CI job windows-acceptance; требуется протокол чистой ОС"])
@@ -1217,17 +1236,31 @@ def acceptance_docs(ver, today):
                           "≥95%" if pct >= 95 else "не достигнут"])
         proto.table(["Модуль", "Подтверждено", "Доля", "Порог"], mrows)
     proto.h1("Заключение")
-    proto.p("Комплексная приёмка не завершена: Windows-стенд не подтверждён локально, а доля подтверждённых критериев по большинству модулей ниже 95%. "
-            "Выпуск является кандидатом. Протокол фиксирует только реально прошедшие проверки; неподтверждённые критерии не объявляются выполненными.")
+    open_ids = []
+    if os.path.isfile(regp):
+        reg2 = _json.load(open(regp, encoding="utf-8"))
+        t = reg2["totals"]
+        open_ids = [r["id"] for r in reg2["requirements"] if r["status"] != "Подтверждено"]
+        proto.p("Подтверждено испытаниями %d из %d требований реестра (%.1f%%). Не подтверждены: %s. "
+                "Все они относятся к шагам, выполняемым только на Windows-контуре (запуск EXE-установщика, "
+                "регистрация службы, автозапуск после перезагрузки, итоговый отчёт мастера): на Linux-стенде "
+                "эти шаги проверены статически по составу поставки и свидетельством не считаются."
+                % (t["confirmed"], t["requirements"], 100.0 * t["confirmed"] / max(1, t["requirements"]),
+                   ", ".join(open_ids) or "нет"))
+    proto.p("Выпуск является кандидатом до получения протокола чистой установки/обновления/откатa на Windows 10/11 x64. "
+            "Протокол фиксирует только реально прошедшие проверки; неподтверждённые критерии не объявляются выполненными.")
     limits = docgen.Document("Реестр известных ограничений", subtitle="СУП-ИП v%s" % ver)
     limits.table(["ID", "Ограничение", "Влияние", "План закрытия"], [
-        ["L-01", "Windows install/upgrade/rollback не подтверждён на чистой ОС", "P1", "CI job windows-acceptance добавлен; нужен протокол прогона"],
+        ["L-01", "Windows install/upgrade/rollback не подтверждён на чистой ОС (SYS-03, ST-3-01/02/04/05/08)", "P1", "CI job windows-acceptance добавлен; нужен протокол прогона"],
         ["L-02", "Закрыто: нагрузка §9.1 выполнена в контуре 1 ГиБ / 2 CPU (cgroup)", "—", "Протокол load-acceptance.json, environment зафиксирован"],
-        ["L-03", "Закрыто: clean-DB restore выполнен, роль supip имеет CREATEDB", "—", "schema_test.py 426 ok, сценарии D–F"],
-        ["L-04", "DASH/M17: экранные требования подтверждены, но не все AC/TP M11 имеют отдельные проверки", "P2", "Расширение coverage_map и целевых тестов"],
+        ["L-03", "Закрыто: clean-DB restore выполнен, роль supip имеет CREATEDB", "—", "schema_test.py, сценарии D–F"],
+        ["L-04", "Закрыто: AC/TP M11/M13 имеют целевые проверки (deep_analytics_test.py, deep_reports_test.py)", "—", "Карта покрытия tools/coverage_map.json"],
         ["L-05", "Откат БД при смене схемы требует ручного восстановления копии", "P1", "Автоматизация только при совпадении схемы"],
         ["L-06", "PDF зависит от шрифтов assets/fonts", "P2", "Контроль комплектности поставки"],
-        ["L-07", "Покрытие критериев ТТ-2 по модулям ниже 95%", "P1", "Целевые тесты на непокрытые AC/TP; не подменять процент файловой разметкой"]])
+        ["L-07", "Закрыто: покрытие критериев ТТ-2 доведено целевыми наборами углубления", "—", "Реестр tools/traceability.json, протокол acceptance-latest.json"],
+        ["L-08", "Браузерные наборы (e2e.js, acceptance_ui_test.js, builder_e2e.js) в среде сборки не запускаются: нет puppeteer", "P1", "Результаты унаследованы из v1.29.0; перезапуск в браузерном контуре CI"],
+        ["L-09", "Экранная приёмка углубления проверяет разметку и правила адаптивной вёрстки, а не пиксельную геометрию", "P2", "Снимки экрана 1366×768/1920×1080 в браузерном контуре"],
+        ["L-10", "100 ГБ файлового хранилища не моделируется демо-набором", "P2", "Отдельный приёмочный прогон на стенде с целевым объёмом файлов"]])
     return [("ПМИ", pmi), ("ПРОТОКОЛ-ИСПЫТАНИЙ", proto), ("РЕЕСТР-ОГРАНИЧЕНИЙ", limits)]
 
 

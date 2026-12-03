@@ -42,6 +42,7 @@ DEFAULT_SUITES = [
     ('schema_test.py', [PY, 'tests/schema_test.py']),
     ('security_test.py', [PY, 'tests/security_test.py']),
     ('concurrency_test.py', [PY, 'tests/concurrency_test.py']),
+    ('notif_cycle_test.py', [PY, 'tests/notif_cycle_test.py']),
     ('integrity_test.py', [PY, 'tests/integrity_test.py']),
     ('docgen_test.py', [PY, 'tests/docgen_test.py']),
     ('setup_test.py', [PY, 'tests/setup_test.py']),
@@ -54,6 +55,18 @@ DEFAULT_SUITES = [
     ('acceptance_ui_test.js', [NODE, 'tests/acceptance_ui_test.js']),
     ('load_test.py', [PY, 'tests/load_test.py', '--seed', '--dsn', os.environ.get('SUPIP_DSN', 'dbname=supip user=supip password=supip host=127.0.0.1'), '--out', str(ROOT / 'docs/protocols/load-acceptance.json')]),
     ('e2e.js', [NODE, 'tests/e2e.js']),
+    # Наборы углубления M00–M15 (v1.30.0): API-испытания модулей + экранная
+    # приёмка на реальном клиентском коде в Node VM (без браузера).
+    ('deep_plan_test.py', [PY, 'tests/deep_plan_test.py']),
+    ('deep_res_test.py', [PY, 'tests/deep_res_test.py']),
+    ('deep_ctrl_test.py', [PY, 'tests/deep_ctrl_test.py']),
+    ('deep_labor_test.py', [PY, 'tests/deep_labor_test.py']),
+    ('deep_docs_test.py', [PY, 'tests/deep_docs_test.py']),
+    ('deep_analytics_test.py', [PY, 'tests/deep_analytics_test.py']),
+    ('deep_reports_test.py', [PY, 'tests/deep_reports_test.py']),
+    ('deep_sync_test.py', [PY, 'tests/deep_sync_test.py']),
+    ('deep_sys_test.py', [PY, 'tests/deep_sys_test.py']),
+    ('deep_ui_test.js', [NODE, 'tests/deep_ui_test.js']),
 ]
 
 LINE = re.compile(r'^\s*(ok|FAIL)\s+(.+?)\s*$')
@@ -140,6 +153,7 @@ def main():
         out['suites'][name] = {'command': cmd, 'returncode': rc,
                                'passed': ok, 'failed': bad,
                                'seconds': round(time.time() - t0, 1),
+                               'ran_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
                                'checks': checks, 'log_tail': text[-4000:]}
         failed += bad + (1 if rc else 0)
         print('%s: %d ok, %d FAIL, rc=%d, %.1fs' % (name, ok, bad, rc,

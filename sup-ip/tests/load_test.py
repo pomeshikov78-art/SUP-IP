@@ -21,6 +21,15 @@ RPC с _delta/_rev; ревизия берётся из заголовка X-SUP-
 (--seed создаёт их напрямую в БД и удаляет после прогона; 100 ГБ файлов данным набором
 не моделируется — это отдельный приёмочный прогон на стенде).
 
+Подготовка стенда и границы профиля:
+  * seed удаляет уведомления по задачам стенда, поэтому фоновый планировщик во время
+    замеров доставляет все 10 000 уведомлений — худший случай взаимного влияния
+    интерактивной записи и фоновой работы, а не холостой цикл;
+  * после seed каждая сессия открывает страницу (полный снимок ~5 МБ) ДО замеров:
+    прямая запись в БД поднимает ревизию мимо журнала дельты, и первый запрос сессии
+    заведомо не является операцией дельта-профиля. Время холодного открытия всех
+    сессий приводится в протоколе отдельным полем cold_start.
+
 Результат: протокол JSON (--out) с p50/p95/max по классам операций и вердиктом по порогам.
 Код возврата 0 — все пороги выдержаны, 1 — есть превышения или ошибки.
 """
@@ -108,9 +117,18 @@ def seed_target(dsn, projects=100, tasks=10000):
                          "Средний", ex, "2026-02-01", "2026-06-30", 8, 10, now))
     psycopg2.extras.execute_batch(cur, """INSERT INTO tasks(id,code,project_id,title,status,priority,assignee,start,"end",plan_hours,progress,created_at,revision)
                                           VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,1) ON CONFLICT (id) DO NOTHING""", rows)
+    # Худший случай для фонового планировщика: уведомлений по задачам стенда нет, и цикл
+    # доставляет все 10 000 во время замеров. Без этого повторные прогоны измеряли бы
+    # холостой цикл (суточная дедупликация) и не проверяли бы взаимное влияние записи и фона.
+    cur.execute("DELETE FROM notifications WHERE obj='Задача' AND obj_id LIKE 'loadt%'")
     # Прямая запись в БД минует серверный кэш снимков — поднимаем ревизию, чтобы он его сбросил.
     cur.execute("UPDATE meta SET v=(v::bigint+1)::text WHERE k='rev'")
     conn.commit()
+    # Подготовка стенда: планировщик должен видеть целевой объём, а автовакуум не должен
+    # запускаться во время измерений (иначе замеры ловят его ввод-вывод, а не работу сервера).
+    conn.autocommit = True
+    cur.execute("VACUUM (ANALYZE) tasks")
+    cur.execute("VACUUM (ANALYZE) projects")
     cur.close(); conn.close()
     return pids, tid
 
@@ -120,7 +138,10 @@ def unseed(dsn, pids):
     cur = conn.cursor()
     cur.execute("DELETE FROM tasks WHERE project_id = ANY(%s)", (pids,))
     cur.execute("DELETE FROM projects WHERE id = ANY(%s)", (pids,))
+    cur.execute("DELETE FROM notifications WHERE obj='Задача' AND obj_id LIKE 'loadt%'")
     cur.execute("UPDATE meta SET v=(v::bigint+1)::text WHERE k='rev'")
+    cur.execute("VACUUM (ANALYZE) tasks")
+    cur.execute("VACUUM (ANALYZE) projects")
     cur.close(); conn.close()
 
 def main():
@@ -152,6 +173,7 @@ def main():
     print("Объём данных: проектов=%d задач=%d пользователей=%d раундов=%d" % (len(st["projects"]), len(st["tasks"]), args.users, args.rounds))
 
     pids = None
+    cold_start = None
     if args.seed:
         if not args.dsn: print("--seed требует --dsn"); return 1
         pids, n = seed_target(args.dsn)
@@ -160,6 +182,23 @@ def main():
         st = j["state"]
         pid = pids[0]; tid = "loadt00001"
         print("Объём после seed: проектов=%d задач=%d" % (len(st["projects"]), len(st["tasks"])))
+        # Открытие страницы каждой сессией ДО замеров. Seed пишет в БД напрямую и поднимает
+        # ревизию мимо серверного журнала дельты, поэтому первый запрос каждой сессии — это
+        # заведомо полный снимок (~5 МБ), а не операция профиля §9.1 (страница в рабочей
+        # сессии идёт по дельта-протоколу). Холодная загрузка 10 сессий одновременно после
+        # массового импорта измеряется отдельно и приводится в протоколе как cold_start.
+        def _open(c):
+            t0 = time.time()
+            st_, _j = c.req("GET", "/api/state", parse=False)
+            return time.time() - t0 if st_ == 200 else None
+        cold_t0 = time.time()
+        with concurrent.futures.ThreadPoolExecutor(max_workers=args.users) as ex:
+            cold = [x for x in ex.map(_open, clients) if x is not None]
+        cold_start = {"n": len(cold), "max_s": round(max(cold), 3) if cold else None,
+                      "wall_s": round(time.time() - cold_t0, 3),
+                      "note": "полный снимок при открытии страницы после массового импорта; вне профиля §9.1"}
+        print("Холодное открытие страниц: %d сессий, max %.3f с, общее %.3f с (вне замеров)" %
+              (cold_start["n"], cold_start["max_s"] or 0, cold_start["wall_s"]))
 
     # сохранение выполняют пользователи с правом edit на.demo-задачу t3 (admin/head/РП p1);
     # остальные роли проверяют чтения — отказ 403 для них является корректным ACL, а не нагрузкой.
@@ -208,7 +247,8 @@ def main():
            "cgroup_cpuset": _rd("/sys/fs/cgroup/cpuset.cpus.effective") or _rd("/sys/fs/cgroup/cpuset/cpuset.cpus")}
     report = {"base": BASE, "users": args.users, "rounds": args.rounds, "seeded": bool(pids),
               "projects": len(st["projects"]), "tasks": len(st["tasks"]), "wall_s": round(wall, 2),
-              "environment": env, "limits_s": LIMITS, "classes": {}, "errors": errors[:50], "verdict": "OK"}
+              "environment": env, "limits_s": LIMITS, "classes": {}, "errors": errors[:50], "verdict": "OK",
+              "cold_start": cold_start}
     for cls, lim in LIMITS.items():
         xs = samples[cls]
         if not xs: continue

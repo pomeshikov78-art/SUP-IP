@@ -77,6 +77,19 @@ def coverage_map():
     return json.load(open(COVER, encoding="utf-8"))
 
 
+def cover_specs(spec):
+    """Все пары (набор, проверки) записи карты: основная + дополнительные («also»).
+
+    Сборщик tools/coverage_sync.py добавляет «also», когда одно требование
+    подтверждается несколькими наборами (API-испытание + экранная проверка).
+    Требование подтверждается только при прохождении проверок ВСЕХ наборов.
+    """
+    out = [(spec["suite"], list(spec.get("checks") or []))]
+    for extra in spec.get("also") or []:
+        out.append((extra["suite"], list(extra.get("checks") or [])))
+    return out
+
+
 def evidence():
     """Свидетельства: TR/FIX для системных/экранных/дефектов; для AC/TP —
     только протокол конкретных проверок из coverage_map.json."""
@@ -101,12 +114,20 @@ def evidence():
                             ev[tok].append(fn)
     cmap, runs = coverage_map(), acceptance_runs()
     for rid, spec in cmap.items():
-        suite, checks = spec["suite"], spec["checks"]
-        got = runs.get(suite, {})
-        if checks and all(got.get(c) is True for c in checks):
+        pairs = cover_specs(spec)
+        if not pairs or not all(checks for _, checks in pairs):
+            continue
+        ok = True
+        for suite, checks in pairs:
+            got = runs.get(suite, {})
+            if not all(got.get(c) is True for c in checks):
+                ok = False
+                break
+        if ok:
             ev.setdefault(rid, [])
-            if suite not in ev[rid]:
-                ev[rid].append(suite)
+            for suite, _ in pairs:
+                if suite not in ev[rid]:
+                    ev[rid].append(suite)
     return ev
 
 
@@ -148,7 +169,12 @@ def build(version, commit):
         if r.get("kind") == "criteria":
             spec = coverage_map().get(r["id"])
             if spec:
-                r["checks"] = spec["checks"]
+                names = []
+                for _, checks in cover_specs(spec):
+                    for c in checks:
+                        if c not in names:
+                            names.append(c)
+                r["checks"] = names
                 r["protocol"] = os.path.basename(ACCEPT)
         if e:
             r["evidence"] = e
