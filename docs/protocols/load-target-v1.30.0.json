@@ -1,0 +1,82 @@
+{
+ "base": "http://127.0.0.1:8000",
+ "users": 10,
+ "rounds": 6,
+ "seeded": true,
+ "projects": 106,
+ "tasks": 10028,
+ "wall_s": 22.61,
+ "environment": {
+  "platform": "Linux-5.10.134-013.15.kangaroo.al8.x86_64-x86_64-with-glibc2.36",
+  "cpu_count": 2,
+  "cgroup_memory_max": "1073741824",
+  "cgroup_cpu_quota": "-1",
+  "cgroup_cpuset": "0-1"
+ },
+ "limits_s": {
+  "page": 2.0,
+  "card": 2.0,
+  "save": 2.0,
+  "search": 3.0,
+  "gantt": 5.0,
+  "report": 10.0
+ },
+ "classes": {
+  "page": {
+   "n": 60,
+   "p50_s": 0.307,
+   "p95_s": 0.567,
+   "max_s": 1.322,
+   "limit_s": 2.0,
+   "ok": true
+  },
+  "card": {
+   "n": 60,
+   "p50_s": 0.202,
+   "p95_s": 0.364,
+   "max_s": 0.561,
+   "limit_s": 2.0,
+   "ok": true
+  },
+  "save": {
+   "n": 60,
+   "p50_s": 0.65,
+   "p95_s": 1.014,
+   "max_s": 1.119,
+   "limit_s": 2.0,
+   "ok": true
+  },
+  "search": {
+   "n": 120,
+   "p50_s": 0.254,
+   "p95_s": 0.399,
+   "max_s": 0.595,
+   "limit_s": 3.0,
+   "ok": true
+  },
+  "gantt": {
+   "n": 60,
+   "p50_s": 0.379,
+   "p95_s": 0.531,
+   "max_s": 0.609,
+   "limit_s": 5.0,
+   "ok": true
+  },
+  "report": {
+   "n": 60,
+   "p50_s": 0.71,
+   "p95_s": 1.036,
+   "max_s": 1.171,
+   "limit_s": 10.0,
+   "ok": true
+  }
+ },
+ "errors": [],
+ "verdict": "OK",
+ "cold_start": {
+  "n": 10,
+  "max_s": 0.7,
+  "wall_s": 0.709,
+  "note": "полный снимок при открытии страницы после массового импорта; вне профиля §9.1"
+ }
+}
