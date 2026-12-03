@@ -477,6 +477,8 @@ def main():
         check("CI: расширения M00–M13 входят в конвейер", "tests/extensions_test.py" in w)
         check("CI: автономный worker M07/M13 входит в конвейер", "tests/extensions_worker_test.py" in w)
         check("CI: браузерные проверки расширений входят в конвейер", "node tests/extensions_ui_test.js" in w)
+        check("CI: HTTP-проверки M17 входят в конвейер", "tests/dashboard_test.py" in w)
+        check("CI: браузерные проверки M17 входят в конвейер", "node tests/dashboard_ui_test.js" in w)
         pj = os.path.join(ROOT, "package.json")
         check("E2E: package.json с puppeteer существует", os.path.isfile(pj))
         if os.path.isfile(pj):

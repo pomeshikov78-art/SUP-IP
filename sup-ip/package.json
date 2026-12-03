@@ -1,10 +1,10 @@
 {
   "name": "sup-ip-tests",
-  "version": "1.27.0",
+  "version": "1.28.0",
   "private": true,
   "description": "СУП-ИП: браузерные E2E-испытания (Puppeteer). Запуск: npm ci && npm run test:e2e (сервер на 127.0.0.1:8000, demo-профиль).",
   "scripts": {
-    "test:e2e": "node tests/e2e.js && node tests/extensions_ui_test.js"
+    "test:e2e": "node tests/e2e.js && node tests/extensions_ui_test.js && node tests/dashboard_ui_test.js"
   },
   "devDependencies": {
     "puppeteer": "23.11.1"

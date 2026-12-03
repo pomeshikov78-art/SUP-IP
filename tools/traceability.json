@@ -1,9 +1,9 @@
 {
  "app": "СУП-ИП",
- "version": "1.26.0",
+ "version": "1.28.0",
  "schema": 1,
  "baseline": {
-  "commit": "66f9ed7820c15baf98dbfd10b97df9ea0e8e55da",
+  "commit": "cb691bd0380151d1f3763c45bacc70289c20b440",
   "source": "uploads/ТТ-2.docx",
   "criteria": 943
  },
@@ -343,14 +343,32 @@
    "view": "builder",
    "api": [
     "builder.set",
-    "builder.preset"
+    "builder.preset",
+    "dashboard.create",
+    "dashboard.update",
+    "dashboard.preview",
+    "dashboard.publish",
+    "dashboard.access",
+    "dashboard.unpublish",
+    "dashboard.delete",
+    "dashboard.versions",
+    "dashboard.restore",
+    "dashboard.activate",
+    "dashboard.template.save",
+    "dashboard.template.apply",
+    "dashboard.template.delete",
+    "dashboard.export",
+    "dashboard.diagnostics"
    ],
    "tables": [
-    "settings"
+    "settings",
+    "domain_records"
    ],
    "tests": [
     "api_test.py",
-    "e2e.js"
+    "e2e.js",
+    "dashboard_test.py",
+    "dashboard_ui_test.js"
    ]
   }
  },
@@ -25191,16 +25209,24 @@
    "priority": "P1",
    "title": "Каталог дашбордов",
    "tt2": "ТТ-2, M17 §24 «Состав экранов», DASH-01",
-   "status": "Не реализовано",
-   "api": [],
-   "tables": [
-    "settings"
+   "status": "Подтверждено",
+   "api": [
+    "dashboard.preview"
    ],
-   "tests": [],
+   "tables": [
+    "domain_records"
+   ],
+   "tests": [
+    "dashboard_test.py",
+    "dashboard_ui_test.js"
+   ],
    "verify": "E2E (интерфейс) + API-испытание",
-   "release": "v1.27.0",
+   "release": "v1.28.0",
+   "evidence": [
+    "dashboard_test.py",
+    "dashboard_ui_test.js"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "note": ""
   },
   {
@@ -25211,16 +25237,25 @@
    "priority": "P1",
    "title": "Главный экран дашборда",
    "tt2": "ТТ-2, M17 §24 «Состав экранов», DASH-02",
-   "status": "Не реализовано",
-   "api": [],
-   "tables": [
-    "settings"
+   "status": "Подтверждено",
+   "api": [
+    "dashboard.preview",
+    "dashboard.activate"
    ],
-   "tests": [],
+   "tables": [
+    "domain_records"
+   ],
+   "tests": [
+    "dashboard_test.py",
+    "dashboard_ui_test.js"
+   ],
    "verify": "E2E (интерфейс) + API-испытание",
-   "release": "v1.27.0",
+   "release": "v1.28.0",
+   "evidence": [
+    "dashboard_test.py",
+    "dashboard_ui_test.js"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "note": ""
   },
   {
@@ -25231,16 +25266,25 @@
    "priority": "P1",
    "title": "Создание дашборда",
    "tt2": "ТТ-2, M17 §24 «Состав экранов», DASH-03",
-   "status": "Не реализовано",
-   "api": [],
-   "tables": [
-    "settings"
+   "status": "Подтверждено",
+   "api": [
+    "dashboard.create",
+    "dashboard.update"
    ],
-   "tests": [],
+   "tables": [
+    "domain_records"
+   ],
+   "tests": [
+    "dashboard_test.py",
+    "dashboard_ui_test.js"
+   ],
    "verify": "E2E (интерфейс) + API-испытание",
-   "release": "v1.27.0",
+   "release": "v1.28.0",
+   "evidence": [
+    "dashboard_test.py",
+    "dashboard_ui_test.js"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "note": ""
   },
   {
@@ -25251,16 +25295,24 @@
    "priority": "P1",
    "title": "Редактор компоновки",
    "tt2": "ТТ-2, M17 §24 «Состав экранов», DASH-04",
-   "status": "Не реализовано",
-   "api": [],
-   "tables": [
-    "settings"
+   "status": "Подтверждено",
+   "api": [
+    "dashboard.update"
    ],
-   "tests": [],
+   "tables": [
+    "domain_records"
+   ],
+   "tests": [
+    "dashboard_test.py",
+    "dashboard_ui_test.js"
+   ],
    "verify": "E2E (интерфейс) + API-испытание",
-   "release": "v1.27.0",
+   "release": "v1.28.0",
+   "evidence": [
+    "dashboard_test.py",
+    "dashboard_ui_test.js"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "note": ""
   },
   {
@@ -25271,16 +25323,25 @@
    "priority": "P1",
    "title": "Каталог виджетов",
    "tt2": "ТТ-2, M17 §24 «Состав экранов», DASH-05",
-   "status": "Не реализовано",
-   "api": [],
-   "tables": [
-    "settings"
+   "status": "Подтверждено",
+   "api": [
+    "dashboard.update",
+    "dashboard.preview"
    ],
-   "tests": [],
+   "tables": [
+    "domain_records"
+   ],
+   "tests": [
+    "dashboard_test.py",
+    "dashboard_ui_test.js"
+   ],
    "verify": "E2E (интерфейс) + API-испытание",
-   "release": "v1.27.0",
+   "release": "v1.28.0",
+   "evidence": [
+    "dashboard_test.py",
+    "dashboard_ui_test.js"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "note": ""
   },
   {
@@ -25291,16 +25352,25 @@
    "priority": "P1",
    "title": "Настройка виджета",
    "tt2": "ТТ-2, M17 §24 «Состав экранов», DASH-06",
-   "status": "Не реализовано",
-   "api": [],
-   "tables": [
-    "settings"
+   "status": "Подтверждено",
+   "api": [
+    "dashboard.update",
+    "dashboard.preview"
    ],
-   "tests": [],
+   "tables": [
+    "domain_records"
+   ],
+   "tests": [
+    "dashboard_test.py",
+    "dashboard_ui_test.js"
+   ],
    "verify": "E2E (интерфейс) + API-испытание",
-   "release": "v1.27.0",
+   "release": "v1.28.0",
+   "evidence": [
+    "dashboard_test.py",
+    "dashboard_ui_test.js"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "note": ""
   },
   {
@@ -25311,16 +25381,25 @@
    "priority": "P1",
    "title": "Настройка источника данных",
    "tt2": "ТТ-2, M17 §24 «Состав экранов», DASH-07",
-   "status": "Не реализовано",
-   "api": [],
-   "tables": [
-    "settings"
+   "status": "Подтверждено",
+   "api": [
+    "dashboard.update",
+    "dashboard.preview"
    ],
-   "tests": [],
+   "tables": [
+    "domain_records"
+   ],
+   "tests": [
+    "dashboard_test.py",
+    "dashboard_ui_test.js"
+   ],
    "verify": "E2E (интерфейс) + API-испытание",
-   "release": "v1.27.0",
+   "release": "v1.28.0",
+   "evidence": [
+    "dashboard_test.py",
+    "dashboard_ui_test.js"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "note": ""
   },
   {
@@ -25331,16 +25410,25 @@
    "priority": "P1",
    "title": "Конструктор показателей",
    "tt2": "ТТ-2, M17 §24 «Состав экранов», DASH-08",
-   "status": "Не реализовано",
-   "api": [],
-   "tables": [
-    "settings"
+   "status": "Подтверждено",
+   "api": [
+    "dashboard.update",
+    "dashboard.preview"
    ],
-   "tests": [],
+   "tables": [
+    "domain_records"
+   ],
+   "tests": [
+    "dashboard_test.py",
+    "dashboard_ui_test.js"
+   ],
    "verify": "E2E (интерфейс) + API-испытание",
-   "release": "v1.27.0",
+   "release": "v1.28.0",
+   "evidence": [
+    "dashboard_test.py",
+    "dashboard_ui_test.js"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "note": ""
   },
   {
@@ -25351,16 +25439,25 @@
    "priority": "P1",
    "title": "Настройка фильтров",
    "tt2": "ТТ-2, M17 §24 «Состав экранов», DASH-09",
-   "status": "Не реализовано",
-   "api": [],
-   "tables": [
-    "settings"
+   "status": "Подтверждено",
+   "api": [
+    "dashboard.update",
+    "dashboard.preview"
    ],
-   "tests": [],
+   "tables": [
+    "domain_records"
+   ],
+   "tests": [
+    "dashboard_test.py",
+    "dashboard_ui_test.js"
+   ],
    "verify": "E2E (интерфейс) + API-испытание",
-   "release": "v1.27.0",
+   "release": "v1.28.0",
+   "evidence": [
+    "dashboard_test.py",
+    "dashboard_ui_test.js"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "note": ""
   },
   {
@@ -25371,16 +25468,24 @@
    "priority": "P1",
    "title": "Предварительный просмотр",
    "tt2": "ТТ-2, M17 §24 «Состав экранов», DASH-10",
-   "status": "Не реализовано",
-   "api": [],
-   "tables": [
-    "settings"
+   "status": "Подтверждено",
+   "api": [
+    "dashboard.preview"
    ],
-   "tests": [],
+   "tables": [
+    "domain_records"
+   ],
+   "tests": [
+    "dashboard_test.py",
+    "dashboard_ui_test.js"
+   ],
    "verify": "E2E (интерфейс) + API-испытание",
-   "release": "v1.27.0",
+   "release": "v1.28.0",
+   "evidence": [
+    "dashboard_test.py",
+    "dashboard_ui_test.js"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "note": ""
   },
   {
@@ -25391,16 +25496,25 @@
    "priority": "P1",
    "title": "Публикация дашборда",
    "tt2": "ТТ-2, M17 §24 «Состав экранов», DASH-11",
-   "status": "Не реализовано",
-   "api": [],
-   "tables": [
-    "settings"
+   "status": "Подтверждено",
+   "api": [
+    "dashboard.publish",
+    "dashboard.unpublish"
    ],
-   "tests": [],
+   "tables": [
+    "domain_records"
+   ],
+   "tests": [
+    "dashboard_test.py",
+    "dashboard_ui_test.js"
+   ],
    "verify": "E2E (интерфейс) + API-испытание",
-   "release": "v1.27.0",
+   "release": "v1.28.0",
+   "evidence": [
+    "dashboard_test.py",
+    "dashboard_ui_test.js"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "note": ""
   },
   {
@@ -25411,16 +25525,24 @@
    "priority": "P1",
    "title": "Управление доступом",
    "tt2": "ТТ-2, M17 §24 «Состав экранов», DASH-12",
-   "status": "Не реализовано",
-   "api": [],
-   "tables": [
-    "settings"
+   "status": "Подтверждено",
+   "api": [
+    "dashboard.access"
    ],
-   "tests": [],
+   "tables": [
+    "domain_records"
+   ],
+   "tests": [
+    "dashboard_test.py",
+    "dashboard_ui_test.js"
+   ],
    "verify": "E2E (интерфейс) + API-испытание",
-   "release": "v1.27.0",
+   "release": "v1.28.0",
+   "evidence": [
+    "dashboard_test.py",
+    "dashboard_ui_test.js"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "note": ""
   },
   {
@@ -25431,16 +25553,26 @@
    "priority": "P1",
    "title": "Каталог шаблонов",
    "tt2": "ТТ-2, M17 §24 «Состав экранов», DASH-13",
-   "status": "Не реализовано",
-   "api": [],
-   "tables": [
-    "settings"
+   "status": "Подтверждено",
+   "api": [
+    "dashboard.template.save",
+    "dashboard.template.apply",
+    "dashboard.template.delete"
    ],
-   "tests": [],
+   "tables": [
+    "domain_records"
+   ],
+   "tests": [
+    "dashboard_test.py",
+    "dashboard_ui_test.js"
+   ],
    "verify": "E2E (интерфейс) + API-испытание",
-   "release": "v1.27.0",
+   "release": "v1.28.0",
+   "evidence": [
+    "dashboard_test.py",
+    "dashboard_ui_test.js"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "note": ""
   },
   {
@@ -25451,16 +25583,25 @@
    "priority": "P1",
    "title": "Версии дашборда",
    "tt2": "ТТ-2, M17 §24 «Состав экранов», DASH-14",
-   "status": "Не реализовано",
-   "api": [],
-   "tables": [
-    "settings"
+   "status": "Подтверждено",
+   "api": [
+    "dashboard.versions",
+    "dashboard.restore"
    ],
-   "tests": [],
+   "tables": [
+    "domain_records"
+   ],
+   "tests": [
+    "dashboard_test.py",
+    "dashboard_ui_test.js"
+   ],
    "verify": "E2E (интерфейс) + API-испытание",
-   "release": "v1.27.0",
+   "release": "v1.28.0",
+   "evidence": [
+    "dashboard_test.py",
+    "dashboard_ui_test.js"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "note": ""
   },
   {
@@ -25471,16 +25612,25 @@
    "priority": "P1",
    "title": "Настройки обновления",
    "tt2": "ТТ-2, M17 §24 «Состав экранов», DASH-15",
-   "status": "Не реализовано",
-   "api": [],
-   "tables": [
-    "settings"
+   "status": "Подтверждено",
+   "api": [
+    "dashboard.update",
+    "dashboard.preview"
    ],
-   "tests": [],
+   "tables": [
+    "domain_records"
+   ],
+   "tests": [
+    "dashboard_test.py",
+    "dashboard_ui_test.js"
+   ],
    "verify": "E2E (интерфейс) + API-испытание",
-   "release": "v1.27.0",
+   "release": "v1.28.0",
+   "evidence": [
+    "dashboard_test.py",
+    "dashboard_ui_test.js"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "note": ""
   },
   {
@@ -25491,16 +25641,24 @@
    "priority": "P1",
    "title": "Экспорт и печать",
    "tt2": "ТТ-2, M17 §24 «Состав экранов», DASH-16",
-   "status": "Не реализовано",
-   "api": [],
-   "tables": [
-    "settings"
+   "status": "Подтверждено",
+   "api": [
+    "dashboard.export"
    ],
-   "tests": [],
+   "tables": [
+    "domain_records"
+   ],
+   "tests": [
+    "dashboard_test.py",
+    "dashboard_ui_test.js"
+   ],
    "verify": "E2E (интерфейс) + API-испытание",
-   "release": "v1.27.0",
+   "release": "v1.28.0",
+   "evidence": [
+    "dashboard_test.py",
+    "dashboard_ui_test.js"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "note": ""
   },
   {
@@ -25511,16 +25669,24 @@
    "priority": "P1",
    "title": "Диагностика виджетов",
    "tt2": "ТТ-2, M17 §24 «Состав экранов», DASH-17",
-   "status": "Не реализовано",
-   "api": [],
-   "tables": [
-    "settings"
+   "status": "Подтверждено",
+   "api": [
+    "dashboard.diagnostics"
    ],
-   "tests": [],
+   "tables": [
+    "domain_records"
+   ],
+   "tests": [
+    "dashboard_test.py",
+    "dashboard_ui_test.js"
+   ],
    "verify": "E2E (интерфейс) + API-испытание",
-   "release": "v1.27.0",
+   "release": "v1.28.0",
+   "evidence": [
+    "dashboard_test.py",
+    "dashboard_ui_test.js"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "note": ""
   },
   {
@@ -28204,7 +28370,7 @@
    "priority": "P1",
    "component": "M17",
    "req": "DASH-01",
-   "release": "v1.27.0",
+   "release": "v1.28.0",
    "title": "builder.set/builder.preset не образуют полноценного конструктора дашбордов",
    "where": [
     [
@@ -28214,13 +28380,19 @@
     [
      "sup-ip/server.py",
      "@reg(\"builder.preset\")"
+    ],
+    [
+     "sup-ip/modules_dashboard.py",
+     "def install(namespace, extension):"
     ]
    ],
    "fix": "Каталог, компоновка, виджеты, источники, фильтры, права, шаблоны, версии, публикация, экспорт",
    "closure": "Приёмка DASH-01…DASH-17",
-   "test": "builder_test.py",
-   "evidence": [],
-   "status": "Открыт"
+   "test": "dashboard_test.py",
+   "evidence": [
+    "dashboard_ui_test.js"
+   ],
+   "status": "Закрыт"
   },
   {
    "id": "BUG-013",
@@ -28405,7 +28577,7 @@
   {
    "n": 5,
    "name": "Завершение M16 и M17",
-   "release": "v1.26.0…v1.27.0",
+   "release": "v1.26.0…v1.28.0",
    "priority": "P1",
    "works": "M16: MTG-16 согласование и утверждение (§19), сквозной сценарий совещание→поручение→M02→M07→отчёт. M17: полный конструктор DASH-01…DASH-17 и перевод M00 на общую модель",
    "result": "Сквозные протоколы M16, конструктор панелей, интеграция M00/M17",
@@ -28610,9 +28782,11 @@
    "criterion": "DASH-01…DASH-17 пройдены; данные не раскрываются сверх прав",
    "method": "E2E M17",
    "priority": "P1",
-   "release": "v1.27.0",
-   "evidence": [],
-   "status": "Открыт"
+   "release": "v1.28.0",
+   "evidence": [
+    "dashboard_ui_test.js"
+   ],
+   "status": "Подтверждено"
   },
   {
    "id": "AT-17",
@@ -28620,9 +28794,11 @@
    "criterion": "Персонализация M00 сохраняется и не нарушает общие панели",
    "method": "E2E",
    "priority": "P1",
-   "release": "v1.27.0",
-   "evidence": [],
-   "status": "Открыт"
+   "release": "v1.28.0",
+   "evidence": [
+    "dashboard_ui_test.js"
+   ],
+   "status": "Подтверждено"
   },
   {
    "id": "AT-18",
@@ -28976,11 +29152,11 @@
   },
   "M17": {
    "total": 17,
-   "done": 0,
+   "done": 17,
    "partial": 0,
    "open": 0,
    "defect": 0,
-   "absent": 17
+   "absent": 0
   },
   "SYS": {
    "total": 83,
@@ -29001,10 +29177,10 @@
  },
  "totals": {
   "requirements": 992,
-  "confirmed": 23,
-  "acceptance_done": 1,
+  "confirmed": 40,
+  "acceptance_done": 3,
   "defects": 16,
-  "defects_open": 3,
+  "defects_open": 2,
   "p0_open": 0
  }
 }

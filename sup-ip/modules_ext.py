@@ -127,7 +127,22 @@ def _visible(db, cur, user, row, policy=None):
     perms = C.role_perms_of(db, cur, user)
     if "view" not in perms.get(spec["module"], []):
         return False
-    if spec["private"] and user["role"] not in ("admin", "head") and row["owner_id"] != user["id"]:
+    if spec.get("shared") and user["role"] not in ("admin", "head") and row["owner_id"] != user["id"]:
+        # M17: публикация не заменяет объектную ACL. Сама панель доступна по sharing,
+        # а значения показателей вычисляются заново для каждого получателя.
+        if row["status"] != "Опубликован":
+            return False
+        access = (row["payload"] or {}).get("access") or {"mode": "private"}
+        mode = access.get("mode", "private")
+        allowed = mode == "all"
+        if mode == "users": allowed = user["id"] in (access.get("userIds") or [])
+        if mode == "roles":
+            roles = access.get("roles") or []
+            custom_role = user.get("customRole") or user.get("custom_role")
+            allowed = user.get("role") in roles or (custom_role and custom_role in roles)
+        if not allowed:
+            return False
+    elif spec["private"] and user["role"] not in ("admin", "head") and row["owner_id"] != user["id"]:
         return False
     if row["project_id"] and not C.project_visible(db, cur, user, row["project_id"], policy):
         return False
@@ -310,8 +325,8 @@ def _record_mutation_op(kind, existing=False):
 
 def ext_save(db, cur, u, p):
     kind = p.get("kind")
-    if kind not in KINDS or kind == "doc_route":
-        _err("Недопустимый или служебный вид записи")
+    if kind not in KINDS or kind == "doc_route" or (kind in KINDS and KINDS[kind].get("shared")):
+        _err("Недопустимый или служебный вид записи; для панелей M17 используйте предметные RPC")
     rid = p.get("id")
     old = _get_visible(db, cur, u, rid, kind) if rid else None
     spec = KINDS[kind]
@@ -357,6 +372,8 @@ def ext_save(db, cur, u, p):
 
 def ext_delete(db, cur, u, p):
     row = _get_visible(db, cur, u, C.api_str(p, "id", required=True, maxlen=100))
+    if KINDS[row["kind"]].get("shared"):
+        _err("Для панелей M17 используйте предметные RPC", "Служебная запись", "DEDICATED_RPC_REQUIRED")
     _guard_record(db, cur, u, row, _record_mutation_op(row["kind"], True))
     if row["kind"] in ("doc_route", "control_deviation") and u["role"] not in ("admin", "head"):
         raise C.PermError(KINDS[row["kind"]]["module"], "delete", u["role"])

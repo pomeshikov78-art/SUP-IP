@@ -131,11 +131,23 @@ def build(version, commit):
                                 title=name, tt2="ТТ-2, M16 §12 «Состав экранов», %s" % mid, status=st,
                                 api=api, tables=TC.MODULES["M16"]["tables"], tests=tests,
                                 verify="E2E (интерфейс) + API-испытание", release=rel)))
+    dash_api = {
+        "DASH-01": ["dashboard.preview"], "DASH-02": ["dashboard.preview", "dashboard.activate"],
+        "DASH-03": ["dashboard.create", "dashboard.update"], "DASH-04": ["dashboard.update"],
+        "DASH-05": ["dashboard.update", "dashboard.preview"], "DASH-06": ["dashboard.update", "dashboard.preview"],
+        "DASH-07": ["dashboard.update", "dashboard.preview"], "DASH-08": ["dashboard.update", "dashboard.preview"],
+        "DASH-09": ["dashboard.update", "dashboard.preview"], "DASH-10": ["dashboard.preview"],
+        "DASH-11": ["dashboard.publish", "dashboard.unpublish"], "DASH-12": ["dashboard.access"],
+        "DASH-13": ["dashboard.template.save", "dashboard.template.apply", "dashboard.template.delete"],
+        "DASH-14": ["dashboard.versions", "dashboard.restore"], "DASH-15": ["dashboard.update", "dashboard.preview"],
+        "DASH-16": ["dashboard.export"], "DASH-17": ["dashboard.diagnostics"],
+    }
     for did, name in TC.DASH:
         reqs.append(finish(dict(id=did, module="M17", kind="screen", area="Экраны M17", priority="P1",
                                 title=name, tt2="ТТ-2, M17 §24 «Состав экранов», %s" % did,
-                                status="Не реализовано", api=[], tables=["settings"], tests=[],
-                                verify="E2E (интерфейс) + API-испытание", release="v1.27.0")))
+                                status="Не реализовано", api=dash_api[did], tables=["domain_records"],
+                                tests=["dashboard_test.py", "dashboard_ui_test.js"],
+                                verify="E2E (интерфейс) + API-испытание", release="v1.28.0")))
     for c in crit:
         mod = c["module"]
         mm = TC.MODULES.get(mod, {})

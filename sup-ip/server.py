@@ -39,16 +39,23 @@ try:
 except ImportError:
     docgen = None
 
+import importlib.util as _importlib_util
 try:
     import modules_ext                 # расширение M00–M13, использует общее RPC/ACL-ядро
 except ImportError:                   # importlib-запуски тестов не добавляют каталог server.py в sys.path
-    import importlib.util as _importlib_util
     _ext_spec = _importlib_util.spec_from_file_location("supip_modules_ext", os.path.join(os.path.dirname(os.path.abspath(__file__)), "modules_ext.py"))
     modules_ext = _importlib_util.module_from_spec(_ext_spec)
     _ext_spec.loader.exec_module(modules_ext)
 
+try:
+    import modules_dashboard          # M17: панели, публикация, версии и диагностика
+except ImportError:
+    _dash_spec = _importlib_util.spec_from_file_location("supip_modules_dashboard", os.path.join(os.path.dirname(os.path.abspath(__file__)), "modules_dashboard.py"))
+    modules_dashboard = _importlib_util.module_from_spec(_dash_spec)
+    _dash_spec.loader.exec_module(modules_dashboard)
+
 APP_NAME = "СУП-ИП"
-VERSION = "1.27.0"
+VERSION = "1.28.0"
 BASE_DIR = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 STATIC_DIR = os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))), "static")
 MAX_USERS_ONLINE = 10
@@ -9082,6 +9089,7 @@ NOTIF_TYPES = {
     "report.approval":    ("Отчёт ожидает согласования", "reports"),
     "report.ready":       ("Периодический отчёт сформирован", "reports"),
     "report.error":       ("Ошибка периодического отчёта", "reports"),
+    "dashboard.shared":   ("Опубликован дашборд M17", "builder"),
     "calc.verify":        ("Расчёт ожидает проверки", "calcs"),
     "risk.review":        ("Наступил срок пересмотра риска", "risks"),
 }
@@ -9374,6 +9382,7 @@ def notification_worker(db, period=30):
 
 # ---------------- Функциональное расширение M00–M13 ----------------
 _EXT_RPC = modules_ext.install(globals())
+_DASH_RPC = modules_dashboard.install(globals(), modules_ext)
 
 # ---------------- Диспетчер RPC ----------------
 # Этап 3 (BUG-009): чтения не берут глобальную блокировку записи и не увеличивают ревизию.
@@ -9384,7 +9393,7 @@ READ_ACTIONS = {
     "admin.logs", "template.list", "template.get", "template.preview", "meeting.protocol.draft.get",
     "meeting.protocol.preview", "meeting.materials.list", "meeting.run.state", "meeting.decisions.list",
     "meeting.decisions.get", "meeting.decisions.check", "notif.list", "reminder.list", "audit.catalog",
-} | set(_EXT_RPC["read"])
+} | set(_EXT_RPC["read"]) | set(_DASH_RPC["read"])
 # Этап 4: операции, после которых можно ответить дельтой без полного снимка.
 # Они меняют содержимое уже видимой сущности или служебные коллекции, но не область доступа,
 # состав команды, исполнителя, привязки совещаний и не структуру дерева задач.
@@ -11130,6 +11139,11 @@ def selftest():
         ext_good = "App.extMetricModal" in ext_body and "/modules_ext.js" in open(idx, encoding="utf-8").read()
         print("  Расширение static/modules_ext.js: %s (%.0f КБ)" % ("OK" if ext_good else "ПОВРЕЖДЁН", len(ext_body.encode("utf-8")) / 1024))
         ok = ok and ext_good
+        dash_path = os.path.join(STATIC_DIR, "modules_dashboard.js")
+        dash_body = open(dash_path, encoding="utf-8").read()
+        dash_good = "App.m17Publish" in dash_body and "/modules_dashboard.js" in open(idx, encoding="utf-8").read()
+        print("  Дашборды static/modules_dashboard.js: %s (%.0f КБ)" % ("OK" if dash_good else "ПОВРЕЖДЁН", len(dash_body.encode("utf-8")) / 1024))
+        ok = ok and dash_good
     except Exception as e:
         print("  Веб-клиент: ОШИБКА %s" % e); ok = False
     print("  psycopg2: OK (%s)" % psycopg2.__version__)

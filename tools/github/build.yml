@@ -81,6 +81,9 @@ jobs:
       - name: Испытания функциональных расширений M00–M13
         working-directory: sup-ip
         run: python tests/extensions_test.py --base http://127.0.0.1:8000
+      - name: Дашборды M17: API, ACL, версии и restore
+        working-directory: sup-ip
+        run: python tests/dashboard_test.py --base http://127.0.0.1:8000
       - name: Автономный планировщик отклонений и отчётов M07/M13
         working-directory: sup-ip
         run: python tests/extensions_worker_test.py --base http://127.0.0.1:8000
@@ -176,6 +179,7 @@ jobs:
           npm ci
           node tests/e2e.js
           node tests/extensions_ui_test.js
+          node tests/dashboard_ui_test.js
       - name: Формирование эксплуатационных руководств (DOCX/DOC)
         run: python tools/make_docs.py
       - name: Испытания установки, запуска и журналов (со сборкой сценария NSIS)

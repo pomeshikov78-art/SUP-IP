@@ -55,7 +55,12 @@ def main():
     server = read(os.path.join(APP, "server.py"))
     ui = read(os.path.join(APP, "static", "index.html"))
     actions = set(re.findall(r'@reg\("([^"]+)"\)', server))
+    # M17 регистрирует предметные handlers через install(), а общую схему расширяет M00–M13.
+    dashboard_module = read(os.path.join(APP, "modules_dashboard.py"))
+    extension_module = read(os.path.join(APP, "modules_ext.py"))
+    actions |= set(re.findall(r'"(dashboard\.[a-z.]+)"', dashboard_module))
     tables = set(re.findall(r"CREATE TABLE IF NOT EXISTS ([a-z_]+)", server))
+    tables |= set(re.findall(r"CREATE TABLE IF NOT EXISTS ([a-z_]+)", extension_module))
     views = set(re.findall(r"Views\.([a-z]+)\s*=\s*function", ui))
     testfiles = set(os.listdir(HERE))
     reqs = reg["requirements"]
