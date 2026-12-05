@@ -194,7 +194,7 @@ jobs:
         working-directory: sup-ip
         run: python3 tests/installer_full_test.py
 
-      - name: Сквозные сервисы v1.31.0: поиск и правила автоматизации
+      - name: Сквозные сервисы v1.31.0 — поиск и правила автоматизации
         working-directory: sup-ip
         run: |
           python tests/deep_search_test.py --base http://127.0.0.1:8000
