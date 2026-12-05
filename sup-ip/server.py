@@ -11337,7 +11337,13 @@ class App(http.server.BaseHTTPRequestHandler):
         if path in ("/", ""): path = "/index.html"
         rel = os.path.normpath(urllib.parse.unquote(path)).lstrip("/\\")
         full = os.path.abspath(os.path.join(STATIC_DIR, rel))
-        if os.path.commonpath([full, os.path.abspath(STATIC_DIR)]) != os.path.abspath(STATIC_DIR) or not os.path.isfile(full):
+        # Путь на другом диске даёт ValueError в commonpath — это заведомо выход за каталог
+        # статики, отвечаем 404 (обход каталога закрыт).
+        try:
+            inside = os.path.commonpath([full, os.path.abspath(STATIC_DIR)]) == os.path.abspath(STATIC_DIR)
+        except ValueError:
+            inside = False
+        if not inside or not os.path.isfile(full):
             body = "404 · Не найдено".encode("utf-8")
             return self._headers(404, "text/plain; charset=utf-8", len(body)) or self.wfile.write(body)
         ctype = MIME.get(os.path.splitext(full)[1].lower(), "application/octet-stream")

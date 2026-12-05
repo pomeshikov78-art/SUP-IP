@@ -51,6 +51,12 @@ def main():
   except srv.RpcError: check('мастер отвергает стандартный пароль БД',True)
   strong=dict(weak,dsn='host=127.0.0.1 port=5432 dbname=supip user=supip password=SupipAccept2026')
   check('мастер принимает рабочий профиль',srv.validate_runtime(strong,'0.0.0.0',cert,key)=='production')
+ # BUS-02: снимок перед обновлением на Windows, где установка на D:, а временный каталог на C:.
+ import ntpath
+ check('снимок допускает каталог отката на другом диске',
+       D.outside_install('D:\\a\\SUP-IP\\sup-ip', 'C:\\Temp\\rb1', pathmod=ntpath) is True)
+ check('снимок отвергает каталог отката внутри установки',
+       D.outside_install('D:\\a\\SUP-IP\\sup-ip', 'D:\\a\\SUP-IP\\sup-ip\\rollback', pathmod=ntpath) is False)
  src=io.open(os.path.join(root,'server.py'),encoding='utf-8').read()
  check('проверка конфигурации выполняется до сохранения',
        '# 7a. Проверка итоговой конфигурации' in src and
