@@ -74,6 +74,7 @@ DEFAULT_SUITES = [
     # Голосование M16 и стоимостная модель M11 (v1.32.0).
     ('deep_vote_test.py', [PY, 'tests/deep_vote_test.py']),
     ('deep_cost_test.py', [PY, 'tests/deep_cost_test.py']),
+    ('install_preflight_test.py', [PY, 'tests/install_preflight_test.py']),
     ('installer_full_test.py', [PY, 'tests/installer_full_test.py']),
 ]
 

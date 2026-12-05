@@ -1,4 +1,4 @@
-# Реестр API СУП-ИП 1.32.0
+# Реестр API СУП-ИП 1.35.0
 
 Источник: декораторы `@reg` в серверном контуре — `sup-ip/server.py`,
 `sup-ip/dashboards.py`, `sup-ip/deep_*.py` (слой углубления M00–M15).
@@ -7,7 +7,7 @@
 Колонка «Право» — первая проверка `guard`/`can` в обработчике (модуль/действие);
 «—» означает проверку внутри вызываемых функций модуля.
 
-Всего операций: **555**.
+Всего операций: **557**.
 
 | Файл | Операций |
 |---|---:|
@@ -23,7 +23,7 @@
 | `deep_cal.py` | 8 |
 | `deep_files.py` | 23 |
 | `deep_calc.py` | 15 |
-| `deep_analytics.py` | 23 |
+| `deep_analytics.py` | 25 |
 | `deep_sync.py` | 11 |
 | `deep_sys.py` | 15 |
 | `deep_search.py` | 11 |
@@ -62,29 +62,31 @@
 | `admin.user.password` | `h_user_password` | `admin/edit` | `server.py:6092` | — |
 | `admin.user.profile` | `h_user_profile` | `admin/edit` | `server.py:3630` | Единый справочник сотрудников (§2.7, M05 §3.5): ФИО, должность, подразделение. |
 | `admin.user.role` | `h_user_role` | `admin/edit` | `server.py:6063` | — |
-| `an.calcs` | `h` | `analytics/view` | `deep_analytics.py:477` | — |
-| `an.directives` | `h` | `analytics/view` | `deep_analytics.py:490` | — |
-| `an.docs` | `h` | `analytics/view` | `deep_analytics.py:465` | — |
-| `an.dynamic` | `h` | `analytics/view` | `deep_analytics.py:609` | Динамика показателей по неделям (TP-M11-10). |
-| `an.export` | `h` | `analytics/view` | `deep_analytics.py:730` | — |
-| `an.forecast` | `h` | `analytics/view` | `deep_analytics.py:543` | Прогноз отдельно от факта с оценкой достоверности (AC-M11-20, TP-M11-25/26). |
-| `an.labor` | `h` | `analytics/view` | `deep_analytics.py:394` | — |
-| `an.load` | `h` | `analytics/view` | `deep_analytics.py:425` | — |
-| `an.metric.catalog` | `h` | `analytics/view` | `deep_analytics.py:668` | — |
-| `an.metric.delete` | `h` | `—` | `deep_analytics.py:720` | — |
-| `an.metric.evaluate` | `h` | `analytics/view` | `deep_analytics.py:682` | — |
-| `an.metric.list` | `h` | `analytics/view` | `deep_analytics.py:676` | — |
-| `an.metric.save` | `h` | `analytics/view` | `deep_analytics.py:695` | — |
-| `an.nioKR` | `h` | `analytics/view` | `deep_analytics.py:502` | — |
-| `an.overview` | `h` | `analytics/view` | `deep_analytics.py:629` | Главный экран аналитики: профиль, KPI, блоки, отметка актуальности. |
-| `an.portfolio` | `h` | `analytics/view` | `deep_analytics.py:313` | — |
-| `an.profiles` | `h` | `analytics/view` | `deep_analytics.py:306` | — |
-| `an.project` | `h` | `analytics/view` | `deep_analytics.py:335` | — |
-| `an.quality` | `h` | `analytics/view` | `deep_analytics.py:567` | Контроль качества данных: пропуски и противоречия (AC-M11-25). |
-| `an.results` | `h` | `analytics/view` | `deep_analytics.py:522` | Разделение неподтверждённых и утверждённых результатов (AC-M11-13). |
-| `an.risks` | `h` | `analytics/view` | `deep_analytics.py:445` | — |
-| `an.schedule` | `h` | `analytics/view` | `deep_analytics.py:369` | — |
-| `an.tasks` | `h` | `analytics/view` | `deep_analytics.py:352` | — |
+| `an.calcs` | `h` | `analytics/view` | `deep_analytics.py:668` | — |
+| `an.directives` | `h` | `analytics/view` | `deep_analytics.py:681` | — |
+| `an.docs` | `h` | `analytics/view` | `deep_analytics.py:656` | — |
+| `an.dynamic` | `h` | `analytics/view` | `deep_analytics.py:953` | Динамика показателей по неделям (TP-M11-10). |
+| `an.evm` | `h` | `analytics/view` | `deep_analytics.py:758` | Освоенный объём портфеля: план к дате, освоено, списано, SPI/CPI, прогноз и S-кривая. |
+| `an.export` | `h` | `analytics/view` | `deep_analytics.py:1075` | — |
+| `an.forecast` | `h` | `analytics/view` | `deep_analytics.py:734` | Прогноз отдельно от факта с оценкой достоверности (AC-M11-20, TP-M11-25/26). |
+| `an.labor` | `h` | `analytics/view` | `deep_analytics.py:585` | — |
+| `an.load` | `h` | `analytics/view` | `deep_analytics.py:616` | — |
+| `an.metric.catalog` | `h` | `analytics/view` | `deep_analytics.py:1013` | — |
+| `an.metric.delete` | `h` | `—` | `deep_analytics.py:1065` | — |
+| `an.metric.evaluate` | `h` | `analytics/view` | `deep_analytics.py:1027` | — |
+| `an.metric.list` | `h` | `analytics/view` | `deep_analytics.py:1021` | — |
+| `an.metric.save` | `h` | `analytics/view` | `deep_analytics.py:1040` | — |
+| `an.nioKR` | `h` | `analytics/view` | `deep_analytics.py:693` | — |
+| `an.overview` | `h` | `analytics/view` | `deep_analytics.py:973` | Главный экран аналитики: профиль, KPI, блоки, отметка актуальности. |
+| `an.portfolio` | `h` | `analytics/view` | `deep_analytics.py:504` | — |
+| `an.profiles` | `h` | `analytics/view` | `deep_analytics.py:497` | — |
+| `an.project` | `h` | `analytics/view` | `deep_analytics.py:526` | — |
+| `an.quality` | `h` | `analytics/view` | `deep_analytics.py:911` | Контроль качества данных: пропуски и противоречия (AC-M11-25). |
+| `an.results` | `h` | `analytics/view` | `deep_analytics.py:713` | Разделение неподтверждённых и утверждённых результатов (AC-M11-13). |
+| `an.risks` | `h` | `analytics/view` | `deep_analytics.py:636` | — |
+| `an.schedule` | `h` | `analytics/view` | `deep_analytics.py:560` | — |
+| `an.tasks` | `h` | `analytics/view` | `deep_analytics.py:543` | — |
+| `an.whatif` | `h` | `analytics/view` | `deep_analytics.py:809` | Сценарий «что если»: задержка и изменение мощности — без записи в БД. |
 | `asg.delete` | `h` | `—` | `deep_res.py:631` | — |
 | `asg.list` | `h` | `resources/view` | `deep_res.py:550` | — |
 | `asg.move` | `h` | `—` | `deep_res.py:603` | — |
@@ -583,10 +585,10 @@
 | `time.timer` | `h` | `—` | `deep_labor.py:298` | Таймер: состояние хранится сервером и переживает перезапуск браузера. |
 | `time.update` | `h_time_update` | `time/edit` | `server.py:2321` | — |
 | `time.views` | `h` | `time/view` | `deep_labor.py:351` | Полные представления трудозатрат: день, неделя, месяц, табель, проекты, активности, план/факт. |
-| `vote.cancel` | `h_cancel` | `—` | `deep_vote.py:353` | Отменить открытое голосование (ошибочно открытое): голоса не учитываются. |
-| `vote.cast` | `h_cast` | `—` | `deep_vote.py:289` | Голос участника по пункту: до закрытия меняет выбор, после — отклоняется. |
-| `vote.catalog` | `h_catalog` | `—` | `deep_vote.py:206` | Каталог режимов голосования: выборы, кворум, большинство, пределы. |
-| `vote.close` | `h_close` | `—` | `deep_vote.py:320` | Закрыть голосование и подсчитать решения: кворум, доли, принятые пункты. |
-| `vote.list` | `h_list` | `—` | `deep_vote.py:217` | Голосования совещания: видны участникам; анонимность скрывает имена голосовавших. |
-| `vote.open` | `h_open` | `—` | `deep_vote.py:231` | Открыть голосование по пунктам совещания (решения протокола или свои формулировки). |
-| `vote.result` | `h_result` | `—` | `deep_vote.py:376` | Итоги голосования: кворум, доли и принятые решения (доступно участникам). |
+| `vote.cancel` | `h_cancel` | `—` | `deep_vote.py:352` | Отменить открытое голосование (ошибочно открытое): голоса не учитываются. |
+| `vote.cast` | `h_cast` | `—` | `deep_vote.py:288` | Голос участника по пункту: до закрытия меняет выбор, после — отклоняется. |
+| `vote.catalog` | `h_catalog` | `—` | `deep_vote.py:205` | Каталог режимов голосования: выборы, кворум, большинство, пределы. |
+| `vote.close` | `h_close` | `—` | `deep_vote.py:319` | Закрыть голосование и подсчитать решения: кворум, доли, принятые пункты. |
+| `vote.list` | `h_list` | `—` | `deep_vote.py:216` | Голосования совещания: видны участникам; анонимность скрывает имена голосовавших. |
+| `vote.open` | `h_open` | `—` | `deep_vote.py:230` | Открыть голосование по пунктам совещания (решения протокола или свои формулировки). |
+| `vote.result` | `h_result` | `—` | `deep_vote.py:375` | Итоги голосования: кворум, доли и принятые решения (доступно участникам). |

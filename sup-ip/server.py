@@ -41,7 +41,7 @@ except ImportError:
     docgen = None
 
 APP_NAME = "СУП-ИП"
-VERSION = "1.32.0"
+VERSION = "1.35.0"
 BASE_DIR = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 STATIC_DIR = os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))), "static")
 MAX_USERS_ONLINE = 10
@@ -11381,6 +11381,11 @@ def main():
     ap.add_argument("--config", help="путь к supip.ini (по умолчанию рядом с EXE/скриптом)")
     ap.add_argument("--no-seed", action="store_true", help="не заполнять демо-данные при пустой БД")
     ap.add_argument("--install", action="store_true", help="мастер установки и настройки (ТЗ §7.3)")
+    ap.add_argument("--preflight", action="store_true",
+                    help="проверки совместимости площадки установки (ТЗ §7.2) и выход")
+    ap.add_argument("--preflight-json", action="store_true", help="то же в машиночитаемом виде")
+    ap.add_argument("--allow-legacy-win10", action="store_true",
+                    help="разрешить Windows 10 старше 22H2 при проверке совместимости")
     ap.add_argument("--install-auto", metavar="INI", help="автоматическая установка по параметрам из INI (для установщика)")
     ap.add_argument("--service", metavar="ACTION", help="служба Windows: install|remove|start|stop|restart|status|run")
     ap.add_argument("--migrate", action="store_true", help="применить миграции БД и выйти")
@@ -11400,6 +11405,9 @@ def main():
     if args.selftest:
         sys.exit(selftest())
     if args.config: CONFIG_PATH = os.path.abspath(args.config)
+    if args.preflight or args.preflight_json:
+        p = load_config() if not args.port else {"port": args.port}
+        sys.exit(run_preflight_cli(args, p))
     if args.install or args.install_auto:
         sys.exit(run_install(args.install_auto))
     if args.service:
@@ -11471,9 +11479,22 @@ def main():
         else:
             print("Сервер: НЕ ОТВЕЧАЕТ %s://%s:%s (%s)" % (scheme, probe_host, port, info.get("error", "нет ответа")))
         print(port_status_line(port, socket_bind_probe(host, port), ready))
+        # ТЗ §7.4: состояние службы и последние ошибки журнала — часть диагностики,
+        # а не только приглашение «запустите службу».
+        st = service_state()
+        print("Служба Windows: %s" % service_state_text(st))
+        if st is not None:
+            print("Автозапуск службы: %s" % ("настроен (SERVICE_AUTO_START)" if st in (1, 4)
+                                              else "проверьте: sc qc %s" % SVC_NAME))
+        errs = recent_log_errors(5)
+        if errs:
+            print("Последние ошибки журнала:")
+            for line in errs:
+                print("  " + line)
+        else:
+            print("Ошибки в журнале: нет")
         rc = health_exit_code(ok, ok, ready)
         if rc == 4:
-            print("Служба Windows: %s" % service_state_text(service_state()))
             print("Подсказка: запустите службу командой SUP-IP.exe --service start (или sc start SUP-IP).")
             print("Разбор: %s и %s" % (os.path.join(LOG_DIR, "setup.log"), os.path.join(LOG_DIR, "supip.log")))
         LOG.info("Проверка работоспособности: БД=%s, хранилище=%s, сервер=%s → код %d",
@@ -11818,6 +11839,74 @@ def ensure_initial_admin(db, password):
         conn.rollback(); raise
     finally: db.put(conn)
 
+def load_preflight():
+    """Загрузить проверки совместимости из installer/preflight.py (без установки пакета).
+
+    Модуль лежит в поставке рядом с server.py, поэтому одинаково доступен и в
+    скриптовом запуске, и внутри единого EXE (installer/ входит в поставку)."""
+    import importlib.util
+    path = os.path.join(BASE_DIR, "installer", "preflight.py")
+    if not os.path.isfile(path):
+        return None
+    try:
+        spec = importlib.util.spec_from_file_location("supip_preflight", path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+    except Exception as e:
+        LOG.warning("Проверки совместимости не загружены: %s", e)
+        return None
+
+def preflight_run(opts):
+    """(проверки, сводка) по правилам ТЗ §7.2. Без модуля — одна проверка-предупреждение."""
+    pf = load_preflight()
+    if pf is None:
+        chk = [{"id": "preflight", "title": "Проверки совместимости", "level": "warn",
+                "detail": "модуль installer/preflight.py отсутствует в поставке",
+                "blocking": False}]
+        return chk, {"total": 1, "ok": 0, "warn": 1, "error": 0, "blocking": 0,
+                     "blocking_ids": [], "passed": True}
+    checks = pf.collect(opts)
+    return checks, pf.summarize(checks)
+
+def preflight_lines(checks):
+    pf = load_preflight()
+    if pf is None:
+        return ["[ПРЕДУПРЕЖДЕНИЕ] Проверки совместимости: модуль не найден"]
+    return pf.format_lines(checks)
+
+def run_preflight_cli(args, cfg):
+    """Команда --preflight: отчёт по площадке установки (ТЗ §7.2) и код возврата."""
+    opts = {"root": BASE_DIR, "target": BASE_DIR,
+            "port": args.port or int(cfg.get("port") or 8443),
+            "bind": args.host or cfg.get("host") or "0.0.0.0",
+            "dsn": args.dsn or cfg.get("dsn") or "",
+            "cert": args.cert or cfg.get("cert") or "",
+            "key": args.key or cfg.get("key") or "",
+            "allow_legacy_win10": bool(getattr(args, "allow_legacy_win10", False))}
+    checks, summary = preflight_run(opts)
+    if getattr(args, "preflight_json", False):
+        print(json.dumps({"version": VERSION, "checks": checks, "summary": summary},
+                         ensure_ascii=False, indent=1))
+    else:
+        print("%s v%s — проверки совместимости площадки установки (ТЗ §7.2)" % (APP_NAME, VERSION))
+        print("\n".join(preflight_lines(checks)))
+        print("\nИтог: проверок %(total)d · OK %(ok)d · предупреждений %(warn)d · ошибок %(error)d"
+              % summary)
+        if not summary["passed"]:
+            print("Установку продолжать нельзя: " + ", ".join(summary["blocking_ids"]))
+        print("Журнал: %s" % os.path.join(LOG_DIR, "supip.log"))
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        with open(os.path.join(DATA_DIR, "preflight.txt"), "w", encoding="utf-8") as f:
+            f.write("СУП-ИП v%s — проверки совместимости (%s)\n\n" % (VERSION, datetime.datetime.now().strftime("%d.%m.%Y %H:%M:%S")))
+            f.write("\n".join(preflight_lines(checks)) + "\n")
+            f.write("\nИтог: %(total)d проверок, ошибок %(error)d, предупреждений %(warn)d\n" % summary)
+    except Exception as e:
+        LOG.warning("Отчёт предварительных проверок не сохранён: %s", e)
+    LOG.info("Проверки совместимости: %(total)d · OK %(ok)d · предупреждений %(warn)d · ошибок %(error)d" % summary)
+    return 0 if summary["passed"] else 2
+
 def run_install(auto_path=None):
     """Мастер установки/настройки (ТЗ §7.3). Интерактивный или автоматический (--install-auto ini).
        Каждая строка отчёта сразу пишется в data/logs/setup.log — журнал сохраняется и при сбое."""
@@ -11862,6 +11951,21 @@ def run_install(auto_path=None):
     port = ask("port", "Порт веб-сервера", "8443" if sys.platform == "win32" else "8000")
     bind = ask("host", "Адрес прослушивания (0.0.0.0 — вся ЛВС)", "0.0.0.0")
     https = True  # рабочий профиль не допускает HTTP
+    # 2а. Проверки совместимости площадки (ТЗ §7.2): версия и разрядность ОС, права,
+    # возможность создания служб, компоненты, свободное место, порт, состав поставки.
+    # Блокирующие расхождения останавливают мастер до любых изменений в БД.
+    checks, pf = preflight_run({"root": BASE_DIR, "target": BASE_DIR, "port": port, "bind": bind,
+                                "dsn": "", "allow_legacy_win10": bool(auto and auto.get("allow_legacy_win10") == "1")})
+    report.append(" ")
+    report.append("Проверки совместимости площадки установки (ТЗ §7.2):")
+    for line in preflight_lines(checks):
+        report.append("  " + line)
+    report.append("Итог проверок: %(total)d · OK %(ok)d · предупреждений %(warn)d · ошибок %(error)d" % pf)
+    if not pf["passed"]:
+        report.append("ОШИБКА: установку продолжать нельзя (нет условий: %s)" % ", ".join(pf["blocking_ids"]))
+        report.append("Отчёт: %s" % install_report_write(report))
+        print("\n".join(report))
+        return 2
     admin_pass = ask("admin_pass", "Пароль администратора приложения (логин admin)", "")
     try: password_policy(admin_pass)
     except RpcError as e: print("ОШИБКА: %s" % e); return 2
@@ -12001,6 +12105,24 @@ def run_install(auto_path=None):
     else:
         SETUP_LOG.info("=== Установка завершена успешно ===")
     return rc
+
+def recent_log_errors(limit=5):
+    """Последние строки ERROR/CRITICAL из файлового журнала (ТЗ §7.4: журналирование ошибок)."""
+    import glob
+    out = []
+    try:
+        files = sorted(glob.glob(os.path.join(LOG_DIR, "supip.log*")))
+        for path in files[-2:]:
+            try:
+                with open(path, "r", encoding="utf-8", errors="replace") as f:
+                    for line in f:
+                        if " ERROR " in line or " CRITICAL " in line:
+                            out.append(line.strip()[:200])
+            except OSError:
+                continue
+    except Exception:
+        return []
+    return out[-limit:]
 
 def server_health_probe(scheme, host, port, timeout=3):
     """Проверка фактического ответа сервера (/api/health). Самоподписанный сертификат мастера

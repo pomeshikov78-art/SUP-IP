@@ -1,9 +1,9 @@
 {
  "app": "СУП-ИП",
- "version": "1.20.0",
+ "version": "1.35.0",
  "schema": 1,
  "baseline": {
-  "commit": "0aa7fe0e687c4213bb2f53a14654063022940cd6",
+  "commit": "ca7526b2f682c75d54e20862f35f9d61893bc43a",
   "source": "uploads/ТТ-2.docx",
   "criteria": 943
  },
@@ -22352,7 +22352,8 @@
    "view": "analytics",
    "verify": "E2E (интерфейс) + API-испытание",
    "checks": [
-    "M11: отображается время последнего обновления данных"
+    "M11: отображается время последнего обновления данных",
+    "M11: сценарий доступен наблюдателю только для чтения и не требует права изменения"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
@@ -22420,7 +22421,8 @@
    "view": "analytics",
    "verify": "API-испытание",
    "checks": [
-    "M11: формируется аналитика отдельного проекта"
+    "M11: формируется аналитика отдельного проекта",
+    "M11: реестр освоенного объёма содержит индексы, прогноз и вердикт по проекту"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
@@ -22517,16 +22519,25 @@
     "projects"
    ],
    "tests": [
-    "deep_analytics_test.py"
+    "deep_analytics_test.py",
+    "deep_ui_test.js"
    ],
    "view": "analytics",
    "verify": "E2E (интерфейс) + API-испытание",
    "checks": [
-    "M11: отображается отклонение от базового плана"
+    "M11: отображается отклонение от базового плана",
+    "M11: освоенный объём считается по плану, готовности и списанию часов",
+    "M11: индекс SPI равен отношению EV/PV, а CPI — EV/AC",
+    "M11: руководителю выдаётся словесный вывод по индексам, а не только числа",
+    "диаграммы аналитики строятся штатным движком без внешних библиотек",
+    "индикатор индекса меняет цвет по порогу: недобор, норма, перевыполнение",
+    "экран освоенного объёма: SPI, CPI и вердикт по графику",
+    "сценарий сопоставляет индексы «сейчас» и «после» двумя индикаторами"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "deep_analytics_test.py"
+    "deep_analytics_test.py",
+    "deep_ui_test.js"
    ],
    "tests_planned": [],
    "release": "",
@@ -22929,16 +22940,23 @@
     "projects"
    ],
    "tests": [
-    "acceptance_gaps_test.py"
+    "acceptance_gaps_test.py",
+    "deep_analytics_test.py",
+    "deep_ui_test.js"
    ],
    "view": "analytics",
    "verify": "API-испытание",
    "checks": [
-    "AC-M11-19 базовый план не меняется при правке задачи"
+    "AC-M11-19 базовый план не меняется при правке задачи",
+    "M11: сценарий не меняет актуальный и базовый план в БД",
+    "растущая задержка увеличивает сдвиг завершения на экране",
+    "сценарий не подменяет экран освоенного объёма и не пишет в план"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "acceptance_gaps_test.py"
+    "acceptance_gaps_test.py",
+    "deep_analytics_test.py",
+    "deep_ui_test.js"
    ],
    "tests_planned": [],
    "release": "",
@@ -22971,11 +22989,16 @@
    "verify": "API-испытание",
    "checks": [
     "M11: прогнозные значения отделены от фактических",
+    "M11: прогноз завершения (EAC) рассчитывается отдельно от факта",
+    "M11: сценарий без изменений совпадает с базовым прогнозом (прогноз не подменяет факт)",
+    "M11: задержка незавершённых работ сдвигает прогноз завершения и меняет SPI",
+    "M11: рост мощности сокращает срок, снижение — удлиняет; освоенный объём не пересчитывается",
     "M11: прогноз = факт + остаток плана × ставка",
     "M11: сводка по портфелю суммирует план, факт и прогноз",
     "M11: стоимость проектов доступна в снимке состояния",
     "стоимость проектов (план/факт/прогноз) показана в аналитике",
-    "блок стоимости выводится на экране аналитики M11 (вкладка «Обзор»)"
+    "блок стоимости выводится на экране аналитики M11 (вкладка «Обзор»)",
+    "экран сценария показывает параметры: задержку, мощность и область"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
@@ -23006,17 +23029,24 @@
     "projects"
    ],
    "tests": [
-    "builder_test.py"
+    "builder_test.py",
+    "deep_analytics_test.py",
+    "deep_ui_test.js"
    ],
    "view": "analytics",
    "verify": "API-испытание",
    "checks": [
     "preview returns data",
-    "project filter applied"
+    "project filter applied",
+    "drill-down: готовность проектов и переход в карточку",
+    "таблица «было → станет» ведёт в карточку проекта",
+    "M11: реестр сценария содержит ссылку на проект, базовый и сценарный сроки"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "builder_test.py"
+    "builder_test.py",
+    "deep_ui_test.js",
+    "deep_analytics_test.py"
    ],
    "tests_planned": [],
    "release": "",
@@ -23041,17 +23071,20 @@
     "projects"
    ],
    "tests": [
-    "builder_test.py"
+    "builder_test.py",
+    "deep_analytics_test.py"
    ],
    "view": "analytics",
    "verify": "API-испытание",
    "checks": [
     "project filter applied",
-    "ACL saved"
+    "ACL saved",
+    "M11: фильтры аналитики применяются к расчёту освоенного объёма"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "builder_test.py"
+    "builder_test.py",
+    "deep_analytics_test.py"
    ],
    "tests_planned": [],
    "release": "",
@@ -23113,17 +23146,21 @@
     "projects"
    ],
    "tests": [
-    "builder_test.py"
+    "builder_test.py",
+    "deep_analytics_test.py"
    ],
    "view": "analytics",
    "verify": "API-испытание",
    "checks": [
     "viewer data ACL differs from owner",
-    "no foreign task identifiers in preview"
+    "no foreign task identifiers in preview",
+    "M11: освоенный объём доступен только ролям с правом просмотра аналитики",
+    "M11: сценарий учитывает область доступа и права роли"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "builder_test.py"
+    "builder_test.py",
+    "deep_analytics_test.py"
    ],
    "tests_planned": [],
    "release": "",
@@ -23149,7 +23186,8 @@
    ],
    "tests": [
     "deep_analytics_test.py",
-    "deep_cost_test.py"
+    "deep_cost_test.py",
+    "deep_ui_test.js"
    ],
    "view": "analytics",
    "verify": "API-испытание",
@@ -23164,12 +23202,15 @@
     "M11: черновики не входят в факт и показаны отдельно",
     "M11: сотрудники без ставки перечислены в unrated",
     "M11: справочник отдаёт историю ставок с датами действия",
-    "M11: ставка удаляется из справочника"
+    "M11: ставка удаляется из справочника",
+    "контроль качества данных: критичность, объект и описание замечаний",
+    "замечания разделены на ошибки и предупреждения"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
     "deep_analytics_test.py",
-    "deep_cost_test.py"
+    "deep_cost_test.py",
+    "deep_ui_test.js"
    ],
    "tests_planned": [],
    "release": "",
@@ -23194,17 +23235,20 @@
     "projects"
    ],
    "tests": [
-    "builder_test.py"
+    "builder_test.py",
+    "deep_analytics_test.py"
    ],
    "view": "analytics",
    "verify": "API-испытание",
    "checks": [
     "restore creates draft without deleting v2",
-    "restore preserves published ACL and definition"
+    "restore preserves published ACL and definition",
+    "M11: сценарий не создаёт снимок и не пишет в журнал аналитики"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "builder_test.py"
+    "builder_test.py",
+    "deep_analytics_test.py"
    ],
    "tests_planned": [],
    "release": "",
@@ -23504,16 +23548,20 @@
     "projects"
    ],
    "tests": [
-    "deep_analytics_test.py"
+    "deep_analytics_test.py",
+    "deep_ui_test.js"
    ],
    "view": "analytics",
    "verify": "E2E (интерфейс) + API-испытание",
    "checks": [
-    "M11: KPI главного экрана согласованы с расчётными значениями"
+    "M11: KPI главного экрана согласованы с расчётными значениями",
+    "M11: блок освоенного объёма включён в профиль руководителя",
+    "показатели профиля подписаны по-русски, а не ключами"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "deep_analytics_test.py"
+    "deep_analytics_test.py",
+    "deep_ui_test.js"
    ],
    "tests_planned": [],
    "release": "",
@@ -23574,16 +23622,19 @@
     "projects"
    ],
    "tests": [
-    "deep_analytics_test.py"
+    "deep_analytics_test.py",
+    "deep_ui_test.js"
    ],
    "view": "analytics",
    "verify": "API-испытание",
    "checks": [
-    "M11: график статусов задач строится по фактическим данным"
+    "M11: график статусов задач строится по фактическим данным",
+    "график статусов портфеля и категории проектов отображаются"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "deep_analytics_test.py"
+    "deep_analytics_test.py",
+    "deep_ui_test.js"
    ],
    "tests_planned": [],
    "release": "",
@@ -23608,16 +23659,20 @@
     "projects"
    ],
    "tests": [
-    "deep_analytics_test.py"
+    "deep_analytics_test.py",
+    "deep_ui_test.js"
    ],
    "view": "analytics",
    "verify": "API-испытание",
    "checks": [
-    "M11: график динамики строится по неделям"
+    "M11: график динамики строится по неделям",
+    "M11: S-кривая строится по неделям нарастающим итогом",
+    "S-кривая план/факт строится по неделям нарастающим итогом"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "deep_analytics_test.py"
+    "deep_analytics_test.py",
+    "deep_ui_test.js"
    ],
    "tests_planned": [],
    "release": "",
@@ -23647,7 +23702,8 @@
    "view": "analytics",
    "verify": "API-испытание",
    "checks": [
-    "M11: анализ сроков показывает план, факт и отклонение по задачам"
+    "M11: анализ сроков показывает план, факт и отклонение по задачам",
+    "M11: сценарий по проекту с незавершёнными работами показывает сдвиг срока и индекс"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
@@ -24018,17 +24074,24 @@
     "projects"
    ],
    "tests": [
-    "builder_test.py"
+    "builder_test.py",
+    "deep_analytics_test.py",
+    "deep_ui_test.js"
    ],
    "view": "analytics",
    "verify": "API-испытание",
    "checks": [
     "empty sample is null, not zero",
-    "division by zero explicit"
+    "division by zero explicit",
+    "M11: без плановой трудоёмкости расчёт не делит на ноль и объясняет причину",
+    "M11: некорректная величина задержки отклоняется проверкой параметров",
+    "при нулевой задержке сценарий совпадает с планом без отрицательных значений"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "builder_test.py"
+    "builder_test.py",
+    "deep_analytics_test.py",
+    "deep_ui_test.js"
    ],
    "tests_planned": [],
    "release": "",
@@ -24053,16 +24116,19 @@
     "projects"
    ],
    "tests": [
-    "deep_analytics_test.py"
+    "deep_analytics_test.py",
+    "deep_ui_test.js"
    ],
    "view": "analytics",
    "verify": "E2E (интерфейс) + API-испытание",
    "checks": [
-    "M11: отображается время последнего обновления данных"
+    "M11: отображается время последнего обновления данных",
+    "на экране показателей видна дата актуальности данных"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "deep_analytics_test.py"
+    "deep_analytics_test.py",
+    "deep_ui_test.js"
    ],
    "tests_planned": [],
    "release": "",
@@ -24094,6 +24160,7 @@
    "verify": "API-испытание",
    "checks": [
     "M11: план и факт разделены в аналитике трудозатрат",
+    "M11: план к дате (PV), освоено (EV) и списано (AC) показаны раздельно",
     "M11: план оценивается по ставке на дату начала работ (до персональной ставки)",
     "M11: ролевая ставка применяется, если персональной ещё нет",
     "M11: персональная ставка приоритетнее ролевой для работ после её даты",
@@ -24129,18 +24196,24 @@
    ],
    "tests": [
     "deep_analytics_test.py",
-    "deep_cost_test.py"
+    "deep_cost_test.py",
+    "deep_ui_test.js"
    ],
    "view": "analytics",
    "verify": "E2E (интерфейс) + API-испытание",
    "checks": [
     "M11: прогноз отображается с расчётом срока завершения",
-    "M11: факт считается по ставке на дату работы — персональной"
+    "M11: сценарий возвращает дату актуальности, допущения и вывод по индексам",
+    "M11: факт считается по ставке на дату работы — персональной",
+    "прогноз завершения показан отдельно от факта (EAC и дата)",
+    "вкладка «Сценарии» присутствует в аналитическом центре M11",
+    "цена решения видна числами: сдвиг завершения, SPI, EAC и дата"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
     "deep_analytics_test.py",
-    "deep_cost_test.py"
+    "deep_cost_test.py",
+    "deep_ui_test.js"
    ],
    "tests_planned": [],
    "release": "",
@@ -24165,16 +24238,20 @@
     "projects"
    ],
    "tests": [
-    "deep_analytics_test.py"
+    "deep_analytics_test.py",
+    "deep_ui_test.js"
    ],
    "view": "analytics",
    "verify": "API-испытание",
    "checks": [
-    "M11: достоверность прогноза оценивается по объёму наблюдений"
+    "M11: достоверность прогноза оценивается по объёму наблюдений",
+    "M11: ускорение работ приближает прогноз завершения, а не только увеличивает индексы",
+    "допущения расчёта перечислены рядом с результатом"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "deep_analytics_test.py"
+    "deep_analytics_test.py",
+    "deep_ui_test.js"
    ],
    "tests_planned": [],
    "release": "",
@@ -24199,17 +24276,20 @@
     "projects"
    ],
    "tests": [
-    "builder_test.py"
+    "builder_test.py",
+    "deep_ui_test.js"
    ],
    "view": "analytics",
    "verify": "API-испытание",
    "checks": [
     "preview returns data",
-    "project filter applied"
+    "project filter applied",
+    "из реестра освоенного объёма открывается карточка проекта"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "builder_test.py"
+    "builder_test.py",
+    "deep_ui_test.js"
    ],
    "tests_planned": [],
    "release": "",
@@ -33930,14 +34010,22 @@
    "expect": "Установка выполняется без Интернета",
    "src_line": 1189,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [],
    "tables": [],
-   "tests": [],
+   "tests": [
+    "install_preflight_test.py"
+   ],
    "view": "",
    "verify": "Системное испытание по ПМИ",
+   "checks": [
+    "встроенные PostgreSQL и Python отмечаются в отчёте"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "install_preflight_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -33952,14 +34040,22 @@
    "expect": "Все необходимые компоненты разворачиваются автоматически",
    "src_line": 1192,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [],
    "tables": [],
-   "tests": [],
+   "tests": [
+    "install_preflight_test.py"
+   ],
    "view": "",
    "verify": "Системное испытание по ПМИ",
+   "checks": [
+    "офлайн-пакеты Python попадают в отчёт"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "install_preflight_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -34004,14 +34100,23 @@
    "expect": "Службы регистрируются в Windows",
    "src_line": 1198,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [],
    "tables": [],
-   "tests": [],
+   "tests": [
+    "install_preflight_test.py"
+   ],
    "view": "",
    "verify": "Системное испытание по ПМИ",
+   "checks": [
+    "недоступный диспетчер служб блокирует установку",
+    "служба ставится с автозапуском"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "install_preflight_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -34026,14 +34131,23 @@
    "expect": "После перезагрузки сервер запускается автоматически",
    "src_line": 1201,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [],
    "tables": [],
-   "tests": [],
+   "tests": [
+    "install_preflight_test.py"
+   ],
    "view": "",
    "verify": "Расчётный эталон + API-испытание",
+   "checks": [
+    "служба ставится с автозапуском",
+    "настроено восстановление после сбоя (перезапуск)"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "install_preflight_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -34108,14 +34222,23 @@
    "expect": "Установщик формирует итоговый отчёт",
    "src_line": 1210,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [],
    "tables": [],
-   "tests": [],
+   "tests": [
+    "install_preflight_test.py"
+   ],
    "view": "",
    "verify": "Системное испытание по ПМИ",
+   "checks": [
+    "диагностика --health проверяет БД, файловое хранилище и ответ сервера",
+    "журнал установки и отчёт пишутся в data/logs и data/install-report.txt"
+   ],
+   "protocol": "acceptance-latest.json",
+   "evidence": [
+    "install_preflight_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
    "release": "",
    "note": ""
   },
@@ -37385,9 +37508,9 @@
   },
   "SYS": {
    "total": 83,
-   "done": 77,
+   "done": 82,
    "partial": 1,
-   "open": 5,
+   "open": 0,
    "defect": 0,
    "absent": 0
   },
@@ -37402,7 +37525,7 @@
  },
  "totals": {
   "requirements": 992,
-  "confirmed": 986,
+  "confirmed": 991,
   "acceptance_done": 1,
   "defects": 16,
   "defects_open": 0,

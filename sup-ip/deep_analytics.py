@@ -23,21 +23,21 @@ C.register("analyticMetric", "analytic_metrics", "analytics", "ПМ", "ametric",
 
 PROFILES = [
     {"id": "head", "name": "Руководитель предприятия", "roles": ["admin", "head"],
-     "blocks": ["portfolio", "schedule", "risks", "load", "results", "nioKR"]},
+     "blocks": ["portfolio", "evm", "schedule", "risks", "load", "results", "nioKR"]},
     {"id": "pm", "name": "Руководитель проекта", "roles": ["pm"],
      "blocks": ["project", "tasks", "schedule", "labor", "docs", "calcs"]},
     {"id": "exec", "name": "Исполнитель", "roles": ["exec"],
      "blocks": ["tasks", "labor", "directives"]},
     {"id": "analyst", "name": "Аналитик", "roles": ["admin", "head", "pm", "observer"],
-     "blocks": ["portfolio", "tasks", "labor", "load", "risks", "docs", "calcs", "quality"]},
+     "blocks": ["portfolio", "evm", "tasks", "labor", "load", "risks", "docs", "calcs", "quality", "forecast"]},
 ]
-BLOCKS = ["portfolio", "project", "tasks", "schedule", "labor", "load", "risks", "docs", "calcs",
+BLOCKS = ["portfolio", "evm", "project", "tasks", "schedule", "labor", "load", "risks", "docs", "calcs",
           "directives", "nioKR", "results", "forecast", "quality"]
 NIOKR_STAGES = ["Аванпроект", "Эскизное проектирование", "Техническое проектирование",
                 "Разработка КД", "Испытания и доводка"]
 CONFIDENCE = ["низкая", "средняя", "высокая"]
 
-READS = ["an.profiles", "an.overview", "an.portfolio", "an.project", "an.tasks", "an.schedule",
+READS = ["an.profiles", "an.overview", "an.portfolio", "an.evm", "an.whatif", "an.project", "an.tasks", "an.schedule",
          "an.labor", "an.load", "an.risks", "an.docs", "an.calcs", "an.directives", "an.nioKR",
          "an.results", "an.forecast", "an.quality", "an.dynamic", "an.metric.catalog",
          "an.metric.list", "an.metric.evaluate"]
@@ -199,6 +199,195 @@ def in_period(t, s):
     return (not a or a <= s["to"]) and (not b or b >= s["from"])
 
 
+# ---------------------------------------------------------------- метод освоенного объёма
+# EVM считается в часах: валюта не нужна, чтобы ответить «идём ли по графику» и «тратим ли
+# больше плана». Метрики стандартные: PV (план к дате), EV (освоено по готовности),
+# AC (списано), SPI = EV/PV, CPI = EV/AC, EAC = AC + (BAC − EV), VAC = BAC − EAC.
+DAY = datetime.timedelta(days=1)
+
+
+def _num(x, default=0.0):
+    try:
+        return float(x)
+    except (TypeError, ValueError):
+        return default
+
+
+def task_pv(task, day):
+    """Плановая стоимость к дате: доля плановых часов, которая должна быть выполнена."""
+    plan = _num(task.get("planHours"))
+    if plan <= 0:
+        return 0.0
+    if str(task.get("status")) in ("Принята", "Закрыта") or _num(task.get("progress")) >= 100:
+        return plan
+    start, end = task.get("start"), task.get("end")
+    if not start or not end or end < start:
+        return 0.0
+    if day <= start:
+        return 0.0
+    if day >= end:
+        return plan
+    total = max(1, (parseD(end) - parseD(start)).days)
+    done = max(0, (parseD(day) - parseD(start)).days)
+    return plan * min(1.0, done / total)
+
+
+def task_ev(task):
+    """Освоенный объём задачи: план × готовность (закрытая задача освоена полностью)."""
+    plan = _num(task.get("planHours"))
+    if str(task.get("status")) in ("Принята", "Закрыта"):
+        return plan
+    return plan * max(0.0, min(100.0, _num(task.get("progress")))) / 100.0
+
+
+def _ratio(a, b):
+    if not b:
+        return None
+    return round(a / b, 3)
+
+
+def _verdict(spi, cpi, bac, progress):
+    """Словесный вывод по индексам: он и есть «ответ руководителю», а не только числа."""
+    if bac <= 0:
+        return {"tone": "info", "text": "Нет плановых часов — оценка невозможна"}
+    if spi is None:
+        return {"tone": "info", "text": "План к дате не наступил — оценивать нечего"}
+    if spi < 0.85:
+        text = "Существенное отставание от графика"
+        tone = "err"
+    elif spi < 0.98:
+        text = "Небольшое отставание от графика"
+        tone = "warn"
+    elif spi > 1.1:
+        text = "Опережение графика (проверьте готовность задач)"
+        tone = "info"
+    else:
+        text = "Идём по графику"
+        tone = "ok"
+    if cpi is not None and cpi < 0.85:
+        text += "; перерасход трудозатрат"
+        tone = "err"
+    elif cpi is not None and cpi < 0.98:
+        text += "; трудозатраты выше плана"
+        tone = "err" if tone == "ok" else tone
+    return {"tone": tone, "text": text}
+
+
+def evm_calc(tasks, entries, day):
+    """Освоенный объём набора работ: план, освоено, списано, индексы и прогноз завершения."""
+    bac = sum(_num(t.get("planHours")) for t in tasks)
+    pv = sum(task_pv(t, day) for t in tasks)
+    ev = sum(task_ev(t) for t in tasks)
+    hours = [_num(e.get("hours")) for e in entries]
+    ac = sum(hours)
+    approved = sum(_num(e.get("hours")) for e in entries if e.get("status") == "Утверждена")
+    spi, cpi = _ratio(ev, pv), _ratio(ev, ac)
+    etc = max(0.0, bac - ev)
+    eac = ac + etc
+    vac = bac - eac
+    dates = sorted(str(e.get("date")) for e in entries if e.get("date"))
+    forecast, velocity, need_days = None, 0.0, None
+    if dates and etc > 0:
+        span = max(1, (parseD(day) - parseD(dates[0])).days + 1)
+        velocity = ac / span
+        if velocity > 0:
+            need_days = int(math.ceil(etc / velocity))
+            forecast = dISO(parseD(day) + datetime.timedelta(days=need_days))
+    progress = round(100.0 * ev / bac, 1) if bac else 0.0
+    warnings = []
+    if ac > 0 and ev > 0 and (ev / ac) > 2.0:
+        warnings.append("Списано часов существенно меньше освоенного объёма: вероятно, "
+                        "трудозатраты внесены не полностью — CPI и прогноз завышены")
+    if pv == 0 and bac > 0:
+        warnings.append("План к дате равен нулю: работы ещё не начались по календарю")
+    if bac == 0:
+        warnings.append("У работ нет плановой трудоёмкости — освоенный объём не рассчитывается")
+    return {"bac": round(bac, 2), "pv": round(pv, 2), "ev": round(ev, 2), "ac": round(ac, 2),
+            "approved": round(approved, 2), "etc": round(etc, 2), "eac": round(eac, 2),
+            "vac": round(vac, 2), "spi": spi, "cpi": cpi, "progress": progress,
+            "velocity": round(velocity, 2), "daysToComplete": need_days, "forecastDate": forecast,
+            "verdict": _verdict(spi, cpi, bac, progress), "warnings": warnings}
+
+
+def weekly_curve(tasks, entries, frm, to, week_cap=52):
+    """S-кривая: плановые часы по неделям (линейно по длительности) и факт списания.
+
+    Нужна, чтобы отставание было видно на графике, а не только в индексе SPI: красная
+    линия ниже серой означает отставание, независимо от готовности отдельных задач.
+    """
+    day = parseD(frm)
+    end = parseD(to)
+    if end < day:
+        day, end = end, day
+    weeks, cur = [], dISO(day - datetime.timedelta(days=day.weekday()))
+    while parseD(cur) <= end and len(weeks) < week_cap:
+        weeks.append(cur)
+        cur = dISO(parseD(cur) + datetime.timedelta(days=7))
+    if not weeks:
+        weeks = [dISO(day)]
+    plan_week = [0.0] * len(weeks)
+    for t in tasks:
+        plan = _num(t.get("planHours"))
+        a, b = t.get("start"), t.get("end")
+        if plan <= 0 or not a or not b or b < a:
+            continue
+        span_days = max(1, (parseD(b) - parseD(a)).days + 1)
+        per_day = plan / span_days
+        d = parseD(a)
+        while d <= parseD(b):
+            wi = int((d - parseD(weeks[0])).days // 7)
+            if 0 <= wi < len(weeks):
+                plan_week[wi] += per_day
+            d = d + DAY
+    fact_week = [0.0] * len(weeks)
+    for e in entries:
+        d = str(e.get("date") or "")
+        if not d:
+            continue
+        wi = int((parseD(d) - parseD(weeks[0])).days // 7)
+        if 0 <= wi < len(weeks):
+            fact_week[wi] += _num(e.get("hours"))
+    plan_cum, fact_cum, sp, sf = [], [], 0.0, 0.0
+    for i in range(len(weeks)):
+        sp += plan_week[i]
+        sf += fact_week[i]
+        plan_cum.append(round(sp, 2))
+        fact_cum.append(round(sf, 2))
+    return {"weeks": weeks, "plan": plan_cum, "fact": fact_cum,
+            "planWeek": [round(x, 2) for x in plan_week], "factWeek": [round(x, 2) for x in fact_week]}
+
+
+def shift_date(iso, days):
+    """Дата + N дней (сценарий «задержка на N дней»); пустая дата остаётся пустой."""
+    if not iso or not days:
+        return iso
+    try:
+        return dISO(parseD(iso) + datetime.timedelta(days=int(days)))
+    except Exception:
+        return iso
+
+
+def scenario_projection(metrics, day, capacity_pct):
+    """Прогноз при изменённой мощности: скорость списания масштабируется, EAC не меняется.
+
+    Мощность влияет только на срок: при тех же освоенных часах больше исполнителей —
+    короче остаток. Поэтому EAC остаётся расчётным, а дата пересчитывается.
+    """
+    out = dict(metrics)
+    v = float(out.get("velocity") or 0) * (1.0 + (capacity_pct or 0) / 100.0)
+    out["velocity"] = round(v, 2)
+    if v > 0 and (out.get("etc") or 0) > 0:
+        days = int(math.ceil(out["etc"] / v))
+        out["daysToComplete"] = days
+        out["forecastDate"] = dISO(parseD(day) + datetime.timedelta(days=days))
+    elif (out.get("etc") or 0) <= 0:
+        out["daysToComplete"] = 0
+    else:
+        out["daysToComplete"] = None
+        out["forecastDate"] = None
+    return out
+
+
 def base_metrics(db, cur, u, p):
     """Показатели аналитики: единый справочник для KPI, формул и отчётов M13."""
     s = scope(db, cur, u, p)
@@ -282,6 +471,8 @@ VAR_NAMES = {
     "calcs.accepted": "Принятых расчётов", "directives.total": "Поручений всего",
     "directives.done": "Поручений исполнено", "directives.donePct": "Исполнение поручений, %",
     "schedule.deviationDays": "Среднее отклонение сроков, дн", "schedule.lateTasks": "Задач с отклонением срока",
+    "evm.spi": "Индекс соблюдения сроков SPI", "evm.cpi": "Индекс эффективности затрат CPI",
+    "evm.eac": "Прогноз трудоёмкости при завершении EAC, ч",
 }
 
 
@@ -564,6 +755,159 @@ def init(g):
                                  "levels": CONFIDENCE},
                     separated=True), None
 
+    @reg("an.evm")
+    def h(db, cur, u, p):
+        """Освоенный объём портфеля: план к дате, освоено, списано, SPI/CPI, прогноз и S-кривая.
+
+        Ответ отвечает на три вопроса руководителя: идём ли по графику (SPI), укладываемся
+        ли в трудозатраты (CPI) и когда завершимся при текущей скорости (EAC и дата прогноза).
+        """
+        C.guard(db, cur, u, "analytics", "view")
+        s = scope(db, cur, u, p)
+        day = today()
+        pol = s["pol"]
+        # Для освоенного объёма нужны все факты по портфелю, а не только за период отчёта:
+        # иначе AC обнулялся бы в начале месяца и CPI «прыгал».
+        entries_all = [e for e in core_visible(db, cur, u, "time", pol) if e.get("projectId") in s["pids"]]
+        tasks_all = s["tasks"]
+        cur.execute("SELECT id, name FROM users")
+        users = {r["id"]: dict(r) for r in cur.fetchall()}
+        done_st = C.G["DONE_ST"]
+        rows = []
+        for pr in s["projects"]:
+            ptasks = [t for t in tasks_all if t.get("projectId") == pr["id"]]
+            pentries = [e for e in entries_all if e.get("projectId") == pr["id"]]
+            m = evm_calc(ptasks, pentries, day)
+            late = len([t for t in ptasks if t.get("status") not in done_st and (t.get("end") or "") < day])
+            rows.append(dict(m, projectId=pr["id"], code=pr.get("code"), name=pr.get("name"),
+                             status=pr.get("status"), pm=pr.get("pm"),
+                             pmName=(users.get(pr.get("pm")) or {}).get("name", ""),
+                             start=pr.get("start"), end=pr.get("end"),
+                             due=(pr.get("end") or "") < day and pr.get("status") not in ("Завершён", "Архивный"),
+                             tasks=len(ptasks), lateTasks=late,
+                             budgetHours=_num(pr.get("budgetHours"))))
+        rows.sort(key=lambda x: (x["status"] in ("Завершён", "Архивный", "Отменён"), -(x["bac"] or 0)))
+        portfolio = evm_calc(tasks_all, entries_all, day)
+        portfolio["projects"] = len(rows)
+        portfolio["lateProjects"] = len([r for r in rows if r["due"]])
+        dates = [t.get("start") for t in tasks_all if t.get("start")] + [e.get("date") for e in entries_all if e.get("date")]
+        ends = [t.get("end") for t in tasks_all if t.get("end")]
+        frm = min(dates) if dates else dISO(parseD(day) - DAY * 30)
+        to = max(ends + [day]) if ends else day
+        curve = weekly_curve(tasks_all, entries_all, frm, to)
+        return dict(stamp(s, [("M01", len(s["projects"])), ("M02", len(tasks_all)), ("M06", len(entries_all))]),
+                    portfolio=portfolio, projects=rows, curve=curve,
+                    ranges={"spi": {"good": 1.0, "warn": 0.9}, "cpi": {"good": 1.0, "warn": 0.9},
+                            "tone": {"ok": "#16a34a", "warn": "#d97706", "err": "#dc2626", "info": "#2563eb"}},
+                    method={"unit": "часы", "pv": "план × доля срока, истёкшая к дате",
+                            "ev": "план × готовность задачи", "ac": "все списанные часы M06",
+                            "spi": "EV / PV", "cpi": "EV / AC", "eac": "AC + (BAC − EV)",
+                            "forecast": "остаток / среднесуточное списание"},
+                    metrics={"evm.spi": portfolio["spi"], "evm.cpi": portfolio["cpi"],
+                             "evm.eac": portfolio["eac"]}), None
+
+    @reg("an.whatif")
+    def h(db, cur, u, p):
+        """Сценарий «что если»: задержка и изменение мощности — без записи в БД.
+
+        Ответ содержит базовый прогноз, сценарный прогноз и цену решения (сдвиг завершения,
+        изменение SPI/EAC). Ничего не сохраняется: сценарий — расчёт, а не изменение плана;
+        применение решения выполняется штатными операциями M02/M04/M05 с записью в журнал.
+        """
+        C.guard(db, cur, u, "analytics", "view")
+        s = scope(db, cur, u, p)
+        if p.get("projectId") and p["projectId"] not in s["pids"]:
+            E("Проект недоступен вашей роли", "FORBIDDEN", 403)
+        day = today()
+        delay = C.i(p, "delayDays", 0, lo=-60, hi=365, label="Задержка, дней") or 0
+        capacity = C.n(p, "capacityPct", 0, lo=-80, hi=200, label="Изменение мощности, %") or 0
+        done_st = C.G["DONE_ST"]
+        closed_st = ("Завершён", "Архивный", "Отменён")
+        pol = s["pol"]
+        entries_all = [e for e in core_visible(db, cur, u, "time", pol) if e.get("projectId") in s["pids"]]
+        tasks_all = s["tasks"]
+
+        def shift_tasks(tasks):
+            """Сдвиг сроков незавершённых работ: закрытые и прошедшие не двигаются."""
+            if not delay:
+                return tasks
+            out = []
+            for t in tasks:
+                if t.get("status") in done_st or not t.get("end") or t["end"] < day:
+                    out.append(t)
+                else:
+                    moved = shift_date(t["end"], delay) or t["end"]
+                    out.append(dict(t, end=max(day, moved)))
+            return out
+
+        def finish_of(m, pr):
+            """Дата завершения по сценарию: задержка сдвигает, мощность масштабирует остаток.
+
+            Базовая дата берётся из прогноза по фактической скорости, иначе из планового
+            окончания. Сдвиг и мощность применяются к оставшемуся сроку от сегодняшнего дня,
+            поэтому прогноз не пересчитывается дважды, а закрытые проекты не двигаются.
+            """
+            fin = (m.get("forecastDate") or pr.get("end") or "")
+            if not fin or pr.get("status") in closed_st:
+                return fin
+            left = diffD(fin, day)
+            if left <= 0:
+                return fin
+            left = max(0, left + delay)
+            if capacity:
+                left = int(round(left / (1.0 + capacity / 100.0)))
+            return dISO(parseD(day) + datetime.timedelta(days=left))
+
+        def plain_finish(m, pr):
+            """Базовая дата без сценария — для колонки «было»."""
+            fin = (m.get("forecastDate") or pr.get("end") or "")
+            if not fin or pr.get("status") in closed_st:
+                return fin
+            left = max(0, diffD(fin, day))
+            return dISO(parseD(day) + datetime.timedelta(days=left))
+
+        rows = []
+        for pr in s["projects"]:
+            ptasks = [t for t in tasks_all if t.get("projectId") == pr["id"]]
+            pentries = [e for e in entries_all if e.get("projectId") == pr["id"]]
+            base_m = evm_calc(ptasks, pentries, day)
+            base = scenario_projection(base_m, day, 0)
+            scen = scenario_projection(evm_calc(shift_tasks(ptasks), pentries, day), day, capacity)
+            b_fin = plain_finish(base_m, pr)
+            s_fin = finish_of(base_m, pr)
+            rows.append({"projectId": pr["id"], "code": pr.get("code"), "name": pr.get("name"),
+                         "status": pr.get("status"), "bac": scen["bac"], "pv": scen["pv"],
+                         "spi": scen["spi"], "eac": scen["eac"], "progress": scen["progress"],
+                         "baseFinish": b_fin, "scenarioFinish": s_fin,
+                         "baseSpi": base["spi"], "baseEac": base["eac"],
+                         "finishShiftDays": diffD(s_fin, b_fin) if (s_fin and b_fin) else 0,
+                         "spiDelta": round((scen["spi"] or 0) - (base["spi"] or 0), 3)})
+        rows.sort(key=lambda x: -abs(x["finishShiftDays"]))
+        base_p = scenario_projection(evm_calc(tasks_all, entries_all, day), day, 0)
+        scen_p = scenario_projection(evm_calc(shift_tasks(tasks_all), entries_all, day), day, capacity)
+        base_fin = max([r["baseFinish"] for r in rows if r["baseFinish"]] or [""])
+        scen_fin = max([r["scenarioFinish"] for r in rows if r["scenarioFinish"]] or [""])
+        impact = {
+            "finishShiftDays": diffD(scen_fin, base_fin) if (scen_fin and base_fin) else 0,
+            "spiDelta": round((scen_p["spi"] or 0) - (base_p["spi"] or 0), 3),
+            "eacDelta": round(scen_p["eac"] - base_p["eac"], 2),
+            "pvDelta": round(scen_p["pv"] - base_p["pv"], 2),
+        }
+        return dict(stamp(s, [("M01", len(s["projects"])), ("M02", len(tasks_all)), ("M06", len(entries_all))]),
+                    scenario={"delayDays": delay, "capacityPct": capacity, "projectId": s["filters"].get("projectId")},
+                    baseline={"spi": base_p["spi"], "cpi": base_p["cpi"], "eac": base_p["eac"],
+                              "pv": base_p["pv"], "ev": base_p["ev"], "progress": base_p["progress"],
+                              "finishDate": base_fin, "verdict": base_p["verdict"]},
+                    projected={"spi": scen_p["spi"], "cpi": scen_p["cpi"], "eac": scen_p["eac"],
+                               "pv": scen_p["pv"], "ev": scen_p["ev"], "progress": scen_p["progress"],
+                               "finishDate": scen_fin, "verdict": scen_p["verdict"]},
+                    impact=impact, projects=rows[:12], assumptions=[
+                        "Сдвигаются только незавершённые работы с окончанием не раньше сегодня",
+                        "Дата завершения: прогноз по фактической скорости, иначе плановая дата с поправкой мощности",
+                        "Мощность меняет скорость работ, но не освоенный объём и не EAC",
+                        "Сценарий не сохраняется в БД; план меняется только штатными операциями"],
+                    currentDate=day), None
+
     @reg("an.quality")
     def h(db, cur, u, p):
         """Контроль качества данных: пропуски и противоречия (AC-M11-25)."""
@@ -632,7 +976,7 @@ def init(g):
         C.guard(db, cur, u, "analytics", "view")
         prof = profile_of(u, p)
         s, v = base_metrics(db, cur, u, p)
-        block_names = {"portfolio": "an.portfolio", "project": "an.tasks", "tasks": "an.tasks",
+        block_names = {"portfolio": "an.portfolio", "evm": "an.evm", "project": "an.tasks", "tasks": "an.tasks",
                        "schedule": "an.schedule", "labor": "an.labor", "load": "an.load",
                        "risks": "an.risks", "docs": "an.docs", "calcs": "an.calcs",
                        "directives": "an.directives", "nioKR": "an.nioKR", "results": "an.results",
@@ -642,7 +986,8 @@ def init(g):
             if b == "project" and not p.get("projectId"):
                 continue
             blocks.append({"key": b, "action": block_names[b],
-                           "title": {"portfolio": "Портфель проектов", "project": "Показатели проекта",
+                           "title": {"portfolio": "Портфель проектов", "evm": "Освоенный объём (EVM)",
+                                     "project": "Показатели проекта",
                                      "tasks": "Исполнение задач", "schedule": "Сроки и отклонения",
                                      "labor": "Трудозатраты", "load": "Загрузка ресурсов",
                                      "risks": "Риски", "docs": "Документы", "calcs": "Инженерные расчёты",
