@@ -224,6 +224,24 @@ def main():
         print("== D. Инициализация НОВОЙ базы ==")
         db = srv.DB(tmp_dsn)
         check("новая база: метка версии схемы", str(scalar(db, "SELECT v FROM meta WHERE k='schema'")) == str(srv.SCHEMA_VERSION))
+        # Настройки по умолчанию обязаны появляться вместе со схемой: пустой settings
+        # означал пустую матрицу полномочий и отказ guard даже администратору
+        # (резервное копирование на свежей рабочей установке падало с PermError).
+        check("новая база: настройки по умолчанию созданы миграцией",
+              scalar(db, "SELECT COUNT(*) FROM settings WHERE id=1") == 1)
+        check("новая база: матрица полномочий администратора заполнена",
+              scalar(db, "SELECT COUNT(*) FROM settings WHERE id=1 AND data->'perms' ? 'admin'") == 1)
+        _admin = {"id": "u1", "login": "admin", "name": "Администратор", "role": "admin", "custom_role": None}
+        conn = db.get()
+        try:
+            # курсор словарный: db.settings() читает data по имени колонки, как в обработчиках RPC
+            with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+                srv.guard(db, cur, _admin, "admin", "export"); exported = True
+        except Exception:
+            exported = False
+        finally:
+            db.put(conn)
+        check("новая база: администратор вправе экспортировать (M14)", exported)
         check("новая база: миграции не требуются", srv.migrate(db) == [])
         mc = cols_of(db, "meetings")
         for c in ("requisites", "protocol_draft", "participants", "actual_composition", "protocol", "materials"):

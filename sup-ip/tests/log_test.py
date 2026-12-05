@@ -144,7 +144,9 @@ def main():
     check("без сессии → 401", c == 401, c)
 
     print("== Журнал мастера настройки и самотестирования ==")
-    env = dict(os.environ, SUPIP_DSN="host=127.0.0.1 port=5432 dbname=supip user=supip password=supip")
+    # Строка подключения к тестовой БД: в CI это 5432, на локальном стенде — SUPIP_DSN.
+    test_dsn = os.environ.get("SUPIP_DSN") or "host=127.0.0.1 port=5432 dbname=supip user=supip password=supip"
+    env = dict(os.environ, SUPIP_DSN=test_dsn)
     p = subprocess.run([sys.executable, SERVER, "--selftest"], capture_output=True, text=True, env=env, timeout=120)
     check("самотестирование выполняется", p.returncode == 0, p.stdout[-200:])
     check("в выводе указан путь журнала", "setup.log" in p.stdout, p.stdout[-200:])

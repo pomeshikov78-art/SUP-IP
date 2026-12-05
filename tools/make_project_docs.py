@@ -15,6 +15,15 @@
 
 Запуск: python3 tools/make_project_docs.py
 """
+# Консоль Windows по умолчанию cp1251/cp1252: без переключения на UTF-8 русский вывод
+# падает с UnicodeEncodeError (сборка документации в Windows-приёмке CI).
+import sys
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
+
 import re
 from pathlib import Path
 
@@ -28,7 +37,7 @@ MIGR = re.findall(r'CREATE TABLE IF NOT EXISTS\s+(\w+)', SERVER)
 # Серверные файлы в порядке подключения (server.py → dashboards.py → deep_*).
 DEEP_ORDER = ['deepcore', 'deep_plan', 'deep_res', 'deep_ctrl', 'deep_labor', 'deep_docs',
               'deep_reports', 'deep_cal', 'deep_files', 'deep_calc', 'deep_analytics',
-              'deep_sync', 'deep_sys']
+              'deep_sync', 'deep_sys', 'deep_search', 'deep_rules', 'deep_vote', 'deep_cost']
 SOURCES = ['server.py', 'dashboards.py'] + [f + '.py' for f in DEEP_ORDER]
 TEXT = {f: (APP / f).read_text(encoding='utf-8') for f in SOURCES if (APP / f).is_file()}
 
@@ -38,7 +47,7 @@ CAN = re.compile(r'(?:C\.)?m?can\(\s*db\s*,\s*cur\s*,\s*u\s*,\s*[\'"](\w+)[\'"]\
 
 # Модуль ТТ-2 → файлы углубления, префиксы операций, данные, наборы испытаний.
 MODULES_DEEP = {
-    'M00': (['dashboards.py', 'static/dashboards.js', 'static/deep.js'], ['dashboard', 'metric', 'dash'],
+    'M00': (['dashboards.py', 'static/dashboards.js', 'static/deep.js', 'static/services.js', 'deep_search.py'], ['dashboard', 'metric', 'dash', 'search'],
             'dashboards, metrics, ui_prefs, settings.widgets, sessions',
             ['builder_test.py', 'deep_ui_test.js', 'e2e.js']),
     'M01': (['deep_plan.py'], ['proj', 'ptpl'],
@@ -71,24 +80,24 @@ MODULES_DEEP = {
     'M10': (['deep_docs.py', 'deep_calc.py'], ['model', 'ds', 'calc'],
             'calcs, calc_models, calc_datasets',
             ['deep_docs_test.py']),
-    'M11': (['deep_analytics.py'], ['an'],
-            'analytic_metrics, dashboards, metrics, snapshots',
-            ['deep_analytics_test.py']),
+    'M11': (['deep_analytics.py', 'deep_cost.py'], ['an', 'cost'],
+            'analytic_metrics, dashboards, metrics, snapshots, cost_rates',
+            ['deep_analytics_test.py', 'deep_cost_test.py']),
     'M12': (['deep_cal.py', 'deep_res.py'], ['cal'],
             'cal_events, reminders, res_calendars',
             ['deep_res_test.py', 'deep_ui_test.js']),
     'M13': (['deep_reports.py'], ['rpt', 'rtpl', 'rsched'],
             'reports, report_templates, report_schedules, notifications',
             ['deep_reports_test.py']),
-    'M14': (['deep_sys.py', 'deep_sync.py', 'deployment.py'], ['sys', 'admin', 'sync', 'net'],
-            'users, settings, sessions, sync_ops, sys_protocols, резервные комплекты',
-            ['deep_sys_test.py', 'deep_sync_test.py', 'acceptance_m14_m15_test.py', 'deployment_test.py']),
+    'M14': (['deep_sys.py', 'deep_sync.py', 'deep_rules.py', 'deployment.py'], ['sys', 'admin', 'sync', 'net', 'rule'],
+            'users, settings, sessions, sync_ops, sys_protocols, automation_rules, rule_runs, резервные комплекты',
+            ['deep_sys_test.py', 'deep_sync_test.py', 'deep_rules_test.py', 'acceptance_m14_m15_test.py', 'deployment_test.py']),
     'M15': (['deep_sys.py'], ['audit', 'client', 'sys'],
             'events (SHA-256 цепочка), audit_archives, sys_protocols',
             ['deep_sys_test.py', 'audit_test.py', 'log_test.py']),
-    'M16': (['static/deep.js'], ['meeting', 'directive'],
-            'meetings, meeting_tasks, templates',
-            ['deep_ui_test.js', 'e2e.js']),
+    'M16': (['static/deep.js', 'deep_vote.py'], ['meeting', 'directive', 'vote'],
+            'meetings, meeting_tasks, templates, meeting_votes',
+            ['deep_ui_test.js', 'deep_vote_test.py', 'e2e.js']),
     'M17': (['dashboards.py', 'static/dashboards.js'], ['dashboard', 'metric', 'protocol'],
             'dashboards, metrics',
             ['builder_test.py', 'builder_e2e.js']),

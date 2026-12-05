@@ -55,8 +55,11 @@ def main():
     server = read(os.path.join(APP, "server.py"))
     ui = read(os.path.join(APP, "static", "index.html"))
     actions = set(re.findall(r'@reg\("([^"]+)"\)', server))
-    dash_src = read(os.path.join(APP, "dashboards.py")) if os.path.isfile(os.path.join(APP, "dashboards.py")) else ""
-    actions |= set(re.findall(r"@reg\(['\"]([^'\"]+)['\"]\)", dash_src))
+    # Операции объявляются не только в ядре: dashboards.py — конструктор M17,
+    # deep_*.py — слой углубления и сквозных сервисов (поиск, правила).
+    for extra in sorted(os.listdir(APP)):
+        if extra.endswith(".py") and (extra == "dashboards.py" or extra.startswith("deep_")):
+            actions |= set(re.findall(r"@reg\(['\"]([^'\"]+)['\"]\)", read(os.path.join(APP, extra))))
     tables = set(re.findall(r"CREATE TABLE IF NOT EXISTS ([a-z_]+)", server))
     views = set(re.findall(r"Views\.([a-z]+)\s*=\s*function", ui))
     dash_js = read(os.path.join(APP, "static", "dashboards.js")) if os.path.isfile(os.path.join(APP, "static", "dashboards.js")) else ""

@@ -1,6 +1,6 @@
 # СУП-ИП — система управления проектами инженерного подразделения
 
-**Версия 1.30.0 · клиент-серверная реализация по ТТ-2 (редакция ТЗ 3.0)**
+**Версия 1.32.0 · клиент-серверная реализация по ТТ-2 (редакция ТЗ 3.0)**
 
 Автономная многопользовательская система для локальной сети: сервер на Python 3 + **PostgreSQL**,
 веб-клиенты в браузере без установки. Все 18 модулей M00–M17, серверная проверка прав на каждую
@@ -18,6 +18,7 @@
 |---|---|---|
 | **[SUP-IP-Setup-full.exe](https://github.com/pomeshikov78-art/SUP-IP/releases/latest/download/SUP-IP-Setup-full.exe)** | **Полный установщик «всё в одном»**: PostgreSQL 16 внутри — интернет на целевом ПК не нужен. Рекомендуется, если СУБД ещё не установлена | ≈360 МБ |
 | [SUP-IP-Setup.exe](https://github.com/pomeshikov78-art/SUP-IP/releases/latest/download/SUP-IP-Setup.exe) | Компактный установщик: PostgreSQL ставится автоматически (загрузка ~350 МБ), из вашего офлайн-файла или используется уже установленный сервер | ≈16 МБ |
+| **[SUP-IP-Setup-full-Arena.exe](https://github.com/pomeshikov78-art/SUP-IP/releases/latest/download/SUP-IP-Setup-full-Arena.exe)** | **Единый установщик «всё в одном» (артефакт автосборки)**: сервер, веб-клиент, статические ресурсы, документация, наборы испытаний, средства сопровождения и сценарии установки/удаления в одном файле; офлайн-сценарий PostgreSQL | ≈15 МБ |
 | [SUP-IP.exe](https://github.com/pomeshikov78-art/SUP-IP/releases/latest/download/SUP-IP.exe) | Автономный сервер (Python и веб-клиент внутри), режимы `--install`, `--service`, `--health` | ≈16 МБ |
 | [SUP-IP_server.zip](https://github.com/pomeshikov78-art/SUP-IP/releases/latest/download/SUP-IP_server.zip) | Исходники поставки (сервер, клиент, генератор документов, тесты, сценарий установщика) | ≈1 МБ |
 | [Руководство_пользователя.docx](https://github.com/pomeshikov78-art/SUP-IP/releases/latest/download/SUP-IP_User_Manual.docx) · [.doc](https://github.com/pomeshikov78-art/SUP-IP/releases/latest/download/SUP-IP_User_Manual.doc) | Запуск программы, работа по вкладкам M00–M17, возможности, сценарии, протокол и шаблоны | ≈25 / 55 КБ |
@@ -49,10 +50,24 @@ PostgreSQL, порт веб-сервера, пароль администрат�
 шаги, команды, их коды возврата и вывод; при любой ошибке путь к журналу показывается в
 сообщении — эти файлы достаточны для разбора причины сбоя.
 
+**Единый установщик «всё в одном».** `SUP-IP-Setup-full-Arena.exe` собирается скриптом
+`tools/build_full_installer.py` (кросс-компилятор Zig, без NSIS) и содержит всё содержимое
+поставки: сервер, веб-клиент, документацию, средства сборки и наборы испытаний. Оболочка
+распаковывает пакет в `%ProgramFiles%\SUP-IP` (или `/D=<каталог>`), проверяет сигнатуру и
+размеры, затем запускает `installer\setup_full.ps1`: Python 3.10+ (включая встроенный
+`runtime\python`), зависимости из `installer\wheels` офлайн, тихая установка PostgreSQL из
+`installer\postgresql-setup.exe`, штатный мастер `server.py --install-auto` (роль, БД, схема,
+HTTPS, служба Windows, брандмауэр), ярлыки и запись «Программы и компоненты». Тихая установка —
+`SUP-IP-Setup-full-Arena.exe /S`; удаление — `installer\uninstall.ps1 [-KeepData]`.
+Сборка: `python3 tools/build_full_installer.py` → `dist/SUP-IP-Setup-full-Arena.exe`,
+проверка: `python3 tools/build_full_installer.py --check` (разбор файла и сверка SHA-256
+с описью `.manifest.json`). Подробности — `docs/ОТЧЕТ-СЕРВИСЫ-v1.31.0.md`.
+
 **Проверено автосборкой** ([Actions](https://github.com/pomeshikov78-art/SUP-IP/actions)):
-испытания 2895 проверок на PostgreSQL 15 → сборка `SUP-IP.exe` (PyInstaller) → самотестирование
+испытания 3826 проверок (42 набора) на PostgreSQL 15 → сборка `SUP-IP.exe` (PyInstaller) → самотестирование
 EXE на Windows (`веб-клиент OK, psycopg2 OK, cryptography OK, win32serviceutil OK,
-docgen OK, форматы DOCX/XLSX/CSV/HTML/PDF`) → сборка установщика NSIS → публикация в Releases.
+docgen OK, форматы DOCX/XLSX/CSV/HTML/PDF`) → сборка установщика NSIS и единого
+`SUP-IP-Setup-full-Arena.exe` (Zig) → публикация в Releases.
 
 ---
 
@@ -1945,12 +1960,76 @@ python3 sup-ip/tests/traceability_test.py     # 269 проверок целос�
 
 Подробный отчёт по углублению — `docs/ОТЧЕТ-УГЛУБЛЕНИЕ-M00-M15.md`.
 
+## 7ш. Сквозной поиск и правила автоматизации (v1.31.0)
+
+Выпуск 1.31.0 закрывает два сквозных пробела: поиск был локальным фильтром браузера
+(не находил вложенные сущности, не учитывал права, не сохранял историю), а автоматизация
+ограничивалась напоминаниями планировщика. Обе возможности — серверные: права проверяются
+ядром, отказы приходят кодами, все действия попадают в журнал M15.
+
+### Поиск (`deep_search.py`, 11 операций)
+
+| Операция | Назначение |
+|---|---|
+| `search.catalog` | группы поиска, доступные операции, пределы, форматы выгрузки |
+| `search.query` | поиск с группировкой: `{total, groups[{kind,title,items}], counts, tookMs, truncated}` |
+| `search.quick` | быстрый поиск из шапки — плоский `{items[≤8], total, tookMs}` |
+| `search.saved`, `search.saved.save`, `search.saved.delete` | личные сохранённые запросы |
+| `search.history`, `search.history.add`, `search.history.clear` | история запросов |
+| `search.stats` | частые запросы и попадания по группам |
+| `search.export` | выгрузка результата в CSV/JSON/HTML/DOCX |
+
+Группы — сущности реестра `deepcore.KINDS`: проекты, задачи, риски, документы, расчёты,
+совещания, поручения, контрольные точки, отклонения, ресурсы, отчёты, события. Выдача
+строится только из **видимых** пользователю объектов, поэтому поиск не может стать каналом
+утечки: недоступная запись не попадает ни в список, ни в счётчики. Чужой сохранённый запрос — 403,
+короткий запрос — `QUERY_TOO_SHORT`, неизвестная группа — `BAD_KIND`.
+
+### Правила автоматизации (`deep_rules.py`, 10 операций)
+
+Правило = триггер + до 6 условий (2 уровня вложенности) + до 5 действий.
+
+* **Триггеры:** `task.created`, `task.changed`, `task.overdue`, `risk.changed`, `doc.approved`,
+  `calendar.today`, `schedule.daily`.
+* **Действия:** уведомление, комментарий, смена статуса (с основанием), назначение исполнителя,
+  создание задачи.
+* **Пределы:** 50 правил на проект, `cooldownMin` ≤ 1440, `maxPerDay` 1…500 — проверяются
+  сервером при сохранении, а не формой.
+* **Без повторов:** `rule_runs` с `UNIQUE(rule_id, signature)`; порядок проверок — суточный
+  предел → дедупликация → cooldown. Пропуск по пределу виден в журнале («Пропущено»,
+  `error=LIMIT_EXCEEDED`), «тихих» отказов нет.
+* **Пробный прогон** `rule.test {id, objectId}` → `{matched, checks[], applied:false}`:
+  показывает, какое условие не выполнено, и **никогда** не выполняет действия.
+* **Планировщик:** `notification_worker` раз в минуту запускает календарные триггеры;
+  ручной тик — `rule.tick` (только администратор).
+
+### Клиент (`static/services.js`)
+
+Палитра поиска в шапке (`Ctrl+K`, задержка 250 мс, группировка по модулям, переход в карточку),
+панель результатов с сохранением запроса, историей и выгрузкой; конструктор правил со списком,
+формой условий и действий, пробным прогоном и журналом срабатываний. Состояния экрана —
+загрузка/пусто/ошибка/нет прав; ошибка поиска не ломает остальные экраны.
+
+### Конструктор панелей M17
+
+Источники `automation` и `search`, типы виджетов `ruleRuns` и `searchResults`, фильтры
+`query/kinds/trigger/result/savedSearch`. Каталог: **48 типов виджетов, 9 категорий,
+23 шаблона, 19 источников**.
+
+### Схема и установщик
+
+Схема БД — **19** (таблицы `search_saves`, `automation_rules`, `rule_runs`), API —
+**542 операции**. Итоговая сборка записывается в единый установщик
+**`SUP-IP-Setup-full-Arena.exe`**: оболочка PE x64 + встроенная поставка (210 файлов) +
+след с сигнатурой; сборщик после записи разбирает файл обратно и сверяет SHA-256 каждого
+файла с описью. Подробности — `docs/ОТЧЕТ-СЕРВИСЫ-v1.31.0.md`.
+
 ## 8. Тесты
 
 ```bash
 # автономно, без сервера и БД — генератор документов и реестр требований:
 python3 tests/docgen_test.py                               # 47 проверок DOCX/XLSX/PDF/CSV/HTML
-python3 tests/traceability_test.py                         # 265 проверок трассируемости ТТ-2 (этап 0)
+python3 tests/traceability_test.py                         # 269 проверок трассируемости ТТ-2 (этап 0)
 
 # при работающем сервере (тесты создают данные и в конце сбрасывают их к эталону):
 python3 tests/api_test.py --base http://127.0.0.1:8000     # 92 проверки API
@@ -1971,18 +2050,22 @@ python3 tests/materials_test.py --base http://127.0.0.1:8000 # 150 провер�
 python3 tests/conduct_test.py --base http://127.0.0.1:8000  # 136 проверок рабочей формы проведения (§11, MTG-08)
 python3 tests/decisions_test.py --base http://127.0.0.1:8000 # 186 проверок реестра решений и карточки (§14–15, MTG-11/MTG-12)
 python3 tests/meeting_rights_test.py --base http://127.0.0.1:8000 # 162 проверки событий и прав M16 (§2.13–2.14)
+python3 tests/deep_search_test.py --base http://127.0.0.1:8000   # 53 проверки сквозного поиска (v1.31.0)
+python3 tests/deep_rules_test.py --base http://127.0.0.1:8000    # 60 проверок правил автоматизации (v1.31.0)
+node tests/deep_services_ui_test.js                             # 19 проверок палитры поиска и конструктора правил
+python3 tests/installer_full_test.py                            # 62 проверки единого установщика «всё в одном»
 python3 tests/setup_test.py --base http://127.0.0.1:8000   # 178 проверок установки, запуска, журналов и публикации
 python3 tests/setup_test.py --base http://127.0.0.1:8000 --nsis  # +5: сборка установщика makensis
 
 # схема БД и инициализация НОВОЙ базы (нужен доступ к PostgreSQL, не к серверу):
-python3 tests/schema_test.py --dsn "host=127.0.0.1 port=5432 dbname=supip user=supip password=supip"  # 332 проверки
+python3 tests/schema_test.py --dsn "host=127.0.0.1 port=5432 dbname=supip user=supip password=supip"  # 647 проверок
 python3 tests/schema_test.py --no-live                     # только статические проверки полноты схемы
 
 # браузерные E2E (нужен Node.js):
 npm i puppeteer
 node tests/e2e.js                                          # 506 проверок UI против живого сервера
 ```
-Всего автоматических проверок: **3336** (47 + 265 + 92 + 99 + 67 + 41 + 100 + 80 + 213 + 84 + 135 + 181 + 156 + 176 + 159 + 297 + 150 + 136 + 186 + 162 + 178 + 332)
+Всего автоматических проверок: **3826** в 42 наборах — сводный протокол `docs/protocols/acceptance-latest.json` (обновляется командой `python3 tools/run_acceptance.py --out docs/protocols/acceptance-latest.json`).
 плюс 5 проверок сборки установщика (`--nsis`, только при наличии `makensis`) и **506** браузерных E2E —
 итого **3842** проверки (3847 с `--nsis`). В автосборке GitHub Actions выполняется 3341 проверка
 (3336 + 5 сборки NSIS, без браузерных E2E) и формируются эксплуатационные руководства.

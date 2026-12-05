@@ -43,6 +43,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: Node.js 22 для модельных UI-наборов
+        # Наборы M16/M00–M15 исполняют клиентский код в VM на том же Node, что и браузерные
+        # E2E. Версия фиксируется до запусков, иначе результат зависит от Node образа раннера.
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - name: Зависимости
         run: python -m pip install --upgrade pip psycopg2-binary
       - name: Запуск сервера
@@ -169,7 +175,16 @@ jobs:
         run: python tests/deployment_test.py
       - name: Испытания дельта-синхронизации (этап 4, PERF-01)
         working-directory: sup-ip
-        run: python tests/delta_test.py --base http://127.0.0.1:8000
+        run: |
+          set +e
+          python tests/delta_test.py --base http://127.0.0.1:8000 > /tmp/delta.log 2>&1
+          rc=$?
+          grep -E "FAIL|ok /|Traceback|Error" /tmp/delta.log | tail -12
+          if [ $rc -ne 0 ]; then
+            detail=$(grep -E -A6 "FAIL|Traceback|Error" /tmp/delta.log | head -14 | tr '\n' ' ' | cut -c1-1000)
+            echo "::error title=delta_test упал (rc=${rc})::${detail}"
+          fi
+          exit $rc
       - name: Нагрузочные испытания ТТ-2 §9.1 (этап 4, PERF-01)
         working-directory: sup-ip
         run: python tests/load_test.py --base http://127.0.0.1:8000 --users 10 --rounds 6 --seed --dsn "host=127.0.0.1 port=5432 dbname=supip user=supip password=supip" --out load-report.json
@@ -184,31 +199,135 @@ jobs:
         working-directory: sup-ip
         env:
           SUPIP_DSN: host=127.0.0.1 port=5432 dbname=supip user=supip password=supip
+        # Наборы запускаются по отдельности: сбой одного не скрывает результаты остальных,
+        # а причина попадает в аннотацию прогона (::error) — журнал шага для этого не нужен.
         run: |
+          set +e
+          fail=0
           for t in deep_plan deep_res deep_ctrl deep_labor deep_docs deep_analytics deep_reports deep_sync deep_sys notif_cycle; do
             echo "=== $t"
-            python tests/${t}_test.py --base http://127.0.0.1:8000
+            python tests/${t}_test.py --base http://127.0.0.1:8000 > "/tmp/${t}.log" 2>&1
+            rc=$?
+            grep -E "FAIL|ИТОГ|ИТОГО|Traceback|Error|ошибка|Ошибка" "/tmp/${t}.log" | tail -12
+            if [ $rc -ne 0 ]; then
+              fail=1
+              detail=$(grep -E -A8 "FAIL|Traceback|Error|Ошибка" "/tmp/${t}.log" | head -14 | tr '\n' ' ' | cut -c1-900)
+              echo "::error title=Набор ${t} упал (rc=${rc})::${detail}"
+            fi
           done
-          node tests/deep_ui_test.js
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
+          echo "=== deep_ui_test.js"
+          node tests/deep_ui_test.js > /tmp/deep_ui.log 2>&1
+          rc=$?
+          grep -E "FAIL|ИТОГ|Error" /tmp/deep_ui.log | tail -8
+          if [ $rc -ne 0 ]; then
+            fail=1
+            detail=$(grep -E -A10 "FAIL|Error|assert" /tmp/deep_ui.log | head -21 | tr '\n' ' ' | cut -c1-1400)
+            echo "::error title=deep_ui_test.js упал (rc=${rc})::${detail}"
+          fi
+          exit $fail
+      - name: Единый установщик «всё в одном» (формат поставки, сценарии установки)
+        working-directory: sup-ip
+        run: python3 tests/installer_full_test.py
+
+      - name: Сквозные сервисы v1.31.0 — поиск и правила автоматизации
+        working-directory: sup-ip
+        # По отдельности: причина сбоя попадает в аннотацию прогона (::error), а не только
+        # в журнал шага, и один набор не скрывает результаты остальных.
+        run: |
+          set +e
+          fail=0
+          run_suite() {
+            name="$1"; shift
+            echo "=== ${name}"
+            "$@" > "/tmp/${name}.log" 2>&1
+            rc=$?
+            grep -E "FAIL|ИТОГ|ИТОГО|Traceback|Error|Ошибка" "/tmp/${name}.log" | tail -12
+            if [ $rc -ne 0 ]; then
+              fail=1
+              detail=$(grep -E -A8 "FAIL|Traceback|Error|Ошибка" "/tmp/${name}.log" | head -14 | tr '\n' ' ' | cut -c1-900)
+              echo "::error title=Набор ${name} упал (rc=${rc})::${detail}"
+            fi
+          }
+          run_suite deep_search python tests/deep_search_test.py --base http://127.0.0.1:8000
+          run_suite deep_rules python tests/deep_rules_test.py --base http://127.0.0.1:8000
+          run_suite deep_services_ui node tests/deep_services_ui_test.js
+          exit $fail
+      - name: Голосование M16 и стоимостная модель M11 (v1.32.0)
+        working-directory: sup-ip
+        run: |
+          set +e
+          fail=0
+          run_suite() {
+            name="$1"; shift
+            echo "=== ${name}"
+            "$@" > "/tmp/${name}.log" 2>&1
+            rc=$?
+            grep -E "FAIL|ИТОГ|ИТОГО|Traceback|Error|Ошибка" "/tmp/${name}.log" | tail -12
+            if [ $rc -ne 0 ]; then
+              fail=1
+              detail=$(grep -E -A8 "FAIL|Traceback|Error|Ошибка" "/tmp/${name}.log" | head -14 | tr '\n' ' ' | cut -c1-900)
+              echo "::error title=Набор ${name} упал (rc=${rc})::${detail}"
+            fi
+          }
+          run_suite deep_vote python tests/deep_vote_test.py --base http://127.0.0.1:8000
+          run_suite deep_cost python tests/deep_cost_test.py --base http://127.0.0.1:8000
+          exit $fail
       - name: Браузерные E2E-испытания (этап 3, BUG-015)
         working-directory: sup-ip
         env:
           E2E_SHOTS: '0'
+        # Каждый E2E-набор запускается отдельно: причина сбоя попадает в аннотацию прогона
+        # (::error), а сбой одного набора не скрывает результаты остальных.
         run: |
-          npm ci
-          node tests/e2e.js
-          node tests/builder_e2e.js
-          node tests/acceptance_ui_test.js
+          set +e
+          fail=0
+          if ! npm ci > /tmp/npm.log 2>&1; then
+            echo "::error title=npm ci упал::$(tail -6 /tmp/npm.log | tr '\n' ' ' | cut -c1-600)"
+            exit 1
+          fi
+          run_e2e() {
+            name="$1"; shift
+            echo "=== ${name}"
+            node "$@" > "/tmp/${name}.log" 2>&1
+            rc=$?
+            grep -E "FAIL|ИТОГ|Error|error" "/tmp/${name}.log" | tail -10
+            if [ $rc -ne 0 ]; then
+              fail=1
+              detail=$(grep -E -A6 "FAIL|Error|error" "/tmp/${name}.log" | head -12 | tr '\n' ' ' | cut -c1-900)
+              echo "::error title=${name} упал (rc=${rc})::${detail}"
+            fi
+          }
+          run_e2e e2e tests/e2e.js
+          run_e2e builder_e2e tests/builder_e2e.js
+          run_e2e acceptance_ui tests/acceptance_ui_test.js
+          exit $fail
       - name: Формирование эксплуатационных руководств (DOCX/DOC)
         run: python tools/make_docs.py
+      - name: Установка NSIS
+        # Отдельным шагом: сбой установки пакета не должен выглядеть как сбой испытаний,
+        # а причина видна в аннотации прогона.
+        run: |
+          if ! sudo apt-get update -qq; then
+            echo "::error title=apt-get update упал::повторная попытка через зеркала Ubuntu"
+            sudo apt-get update || exit 1
+          fi
+          if ! sudo apt-get install -y --no-install-recommends nsis > /tmp/nsis.log 2>&1; then
+            echo "::error title=NSIS не установлен::$(tail -6 /tmp/nsis.log | tr '\n' ' ' | cut -c1-600)"
+            exit 1
+          fi
+          makensis -VERSION
       - name: Испытания установки, запуска и журналов (со сборкой сценария NSIS)
         working-directory: sup-ip
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends nsis
-          python tests/setup_test.py --base http://127.0.0.1:8000 --nsis
+          set +e
+          python tests/setup_test.py --base http://127.0.0.1:8000 --nsis > /tmp/setup_test.log 2>&1
+          rc=$?
+          grep -E "FAIL|ИТОГ|makensis|Error|Ошибка" /tmp/setup_test.log | tail -15
+          if [ $rc -ne 0 ]; then
+            detail=$(grep -E -A6 "FAIL|Error|Ошибка" /tmp/setup_test.log | head -14 | tr '\n' ' ' | cut -c1-1000)
+            echo "::error title=setup_test упал (rc=${rc})::${detail}"
+          fi
+          exit $rc
       - name: Журнал сервера (при сбое)
         if: failure()
         run: cat sup-ip/server.log
@@ -250,6 +369,36 @@ jobs:
         with:
           name: SUP-IP-exe
           path: sup-ip/dist/SUP-IP.exe
+          if-no-files-found: error
+
+  full-installer:
+    name: Единый установщик SUP-IP-Setup-full-Arena.exe (всё в одном)
+    # Собирается из исходников независимо от набора испытаний: артефакт нужен и при
+    # разборе неудачных прогонов, а состав поставки не зависит от результатов тестов.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Кросс-компилятор Zig (Windows x64 из Linux)
+        run: |
+          curl -L --retry 3 --connect-timeout 30 -o zig.tar.xz \
+            https://ziglang.org/download/0.13.0/zig-linux-x86_64-0.13.0.tar.xz
+          tar -xf zig.tar.xz
+          mv zig-linux-x86_64-0.13.0 zig
+          ./zig/zig version
+      - name: Сборка установщика «всё в одном»
+        env:
+          ZIG: ${{ github.workspace }}/zig/zig
+        run: python3 tools/build_full_installer.py
+      - name: Проверка целостности и состава поставки
+        run: python3 tools/build_full_installer.py --check
+      - name: Артефакт SUP-IP-Setup-full-Arena.exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: SUP-IP-Setup-full-Arena
+          path: |
+            dist/SUP-IP-Setup-full-Arena.exe
+            dist/SUP-IP-Setup-full-Arena.exe.sha256
+            dist/SUP-IP-Setup-full-Arena.exe.manifest.json
           if-no-files-found: error
 
   installer:
@@ -354,15 +503,95 @@ jobs:
     needs: installer
     steps:
       - uses: actions/checkout@v4
-      - name: PostgreSQL 16
-        uses: ankane/setup-postgres@v1
+      - uses: actions/setup-python@v5
         with:
-          postgres-version: 16
+          python-version: '3.11'
+      - name: PostgreSQL 16
+        shell: pwsh
+        timeout-minutes: 12
+        # На образе windows-latest СУБД бывает установлена, но неработоспособна (служба не
+        # поднимается). Поэтому: пробуем службу образа, а если сервер не отвечает —
+        # разворачиваем собственный кластер initdb и регистрируем его службой (SCM запускает
+        # процесс отдельно от канала вывода шага, прямой pg_ctl start подвешивал шаг).
+        run: |
+          $ErrorActionPreference = 'Stop'
+          try {
+            $all = @(Get-Service -Name 'postgresql*' -ErrorAction SilentlyContinue)
+            Write-Host ("Службы postgresql*: " + (($all | ForEach-Object { "$($_.Name)=$($_.Status)" }) -join ', '))
+            $svc = $all | Where-Object { $_.Name -notlike '*pgagent*' -and $_.Status -eq 'Running' } | Select-Object -First 1
+            $bin = $null
+            $inst = Get-ItemProperty 'HKLM:\SOFTWARE\PostgreSQL\Installations\*' -ErrorAction SilentlyContinue
+            if ($inst) { $bin = @($inst)[0].BaseDirectory }
+            if (-not $bin) { $bin = 'C:\Program Files\PostgreSQL\16' }
+            $pgbin = Join-Path $bin 'bin'
+            if (-not (Test-Path (Join-Path $pgbin 'psql.exe'))) {
+              $cand = Get-ChildItem 'C:\Program Files\PostgreSQL' -Directory -ErrorAction SilentlyContinue |
+                      Sort-Object Name -Descending | Select-Object -First 1
+              if ($cand) { $pgbin = Join-Path $cand.FullName 'bin' }
+            }
+            if (-not (Test-Path (Join-Path $pgbin 'psql.exe'))) { throw "psql.exe не найден в $pgbin" }
+            $env:Path = "$pgbin;$env:Path"
+            $env:PGPASSWORD = 'postgres'
+
+            function Test-Pg {
+              $a = Get-NetTCPConnection -LocalPort 5432 -State Listen -ErrorAction SilentlyContinue
+              if (-not $a) { return $false }
+              & pg_isready -h 127.0.0.1 -p 5432 | Out-Host
+              return ($LASTEXITCODE -eq 0)
+            }
+
+            $ok = Test-Pg
+            if (-not $ok) {
+              Write-Host 'Сервер образа не отвечает — разворачивается собственный кластер'
+              $data = Join-Path $env:RUNNER_TEMP 'pgdata'
+              if (-not (Test-Path (Join-Path $data 'PG_VERSION'))) {
+                & initdb -D $data -U postgres --auth=trust --encoding=UTF8 --no-locale 2>&1 | Out-Host
+                if ($LASTEXITCODE -ne 0) { throw "initdb завершился с кодом $LASTEXITCODE" }
+              }
+              $name = 'supip-postgres'
+              $exists = Get-Service -Name $name -ErrorAction SilentlyContinue
+              if (-not $exists) {
+                & pg_ctl register -N $name -D $data -o '-p 5432 -c listen_addresses=127.0.0.1' 2>&1 | Out-Host
+                if ($LASTEXITCODE -ne 0) { throw "pg_ctl register завершился с кодом $LASTEXITCODE" }
+                Start-Sleep -Seconds 2
+              }
+              try { Start-Service $name } catch { Write-Host ("Start-Service " + $name + ": " + $_.Exception.Message) }
+              for ($i = 0; $i -lt 30; $i++) {
+                Start-Sleep -Seconds 2
+                if (Test-Pg) { $ok = $true; break }
+              }
+              if (-not $ok) {
+                $log = Join-Path $data 'log'
+                $tail = if (Test-Path $log) { (Get-Content $log -Tail 12) -join ' | ' } else { 'журнала нет' }
+                throw ("кластер не поднялся: " + $tail)
+              }
+            }
+            Write-Host ("PostgreSQL готов: " + $pgbin)
+            $pgbin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          } catch {
+            Write-Host ("::error title=PostgreSQL не подготовлен::" + ($_ | Out-String))
+            exit 1
+          }
       - name: Роль и БД supip
         shell: pwsh
         run: |
-          psql -U postgres -c "CREATE ROLE supip LOGIN PASSWORD 'supip' CREATEDB;"
-          psql -U postgres -c "CREATE DATABASE supip OWNER supip;"
+          $ErrorActionPreference = 'Stop'
+          $env:PGPASSWORD = 'postgres'
+          # Сервер может подниматься после установки: ждём готовности, а не падаем сразу.
+          $ready = $false
+          for ($i = 0; $i -lt 15; $i++) {
+            pg_isready -h 127.0.0.1 -p 5432 | Out-Host
+            if ($LASTEXITCODE -eq 0) { $ready = $true; break }
+            Start-Sleep -Seconds 2
+          }
+          if (-not $ready) { Write-Host '::error title=PostgreSQL не отвечает::порт 5432 закрыт'; exit 1 }
+          # Пароль роли нестандартный: рабочий профиль отвергает password=supip/demo/password.
+          $role = psql -U postgres -h 127.0.0.1 -tAc "SELECT 1 FROM pg_roles WHERE rolname='supip'"
+          if (-not $role) { psql -U postgres -h 127.0.0.1 -c "CREATE ROLE supip LOGIN PASSWORD 'SupipAccept2026' CREATEDB;" }
+          else { psql -U postgres -h 127.0.0.1 -c "ALTER ROLE supip PASSWORD 'SupipAccept2026';" }
+          $db = psql -U postgres -h 127.0.0.1 -tAc "SELECT 1 FROM pg_database WHERE datname='supip'"
+          if (-not $db) { psql -U postgres -h 127.0.0.1 -c "CREATE DATABASE supip OWNER supip;" }
+          psql -U postgres -h 127.0.0.1 -c "SELECT version();"
       - name: Получение SUP-IP.exe
         uses: actions/download-artifact@v4
         with:
@@ -370,9 +599,22 @@ jobs:
           path: sup-ip/dist
       - name: Windows-приёмка
         shell: pwsh
+        timeout-minutes: 25
         working-directory: sup-ip
+        # Вывод сценария идёт и в журнал шага, и в файл: из файла берётся причина
+        # сбоя для аннотации (журнал job через API недоступен).
         run: |
-          .	ests\windows_acceptance.ps1 -Exe .\dist\SUP-IP.exe -Dsn "host=127.0.0.1 port=5432 dbname=supip user=supip password=supip"
+          $log = Join-Path $env:RUNNER_TEMP "acceptance.log"
+          & .\tests\windows_acceptance.ps1 -Exe .\dist\SUP-IP.exe -Dsn "host=127.0.0.1 port=5432 dbname=supip user=supip password=SupipAccept2026" *>&1 |
+            ForEach-Object { $_ | Out-Host; "$_" | Add-Content -Path $log }
+          $rc = $LASTEXITCODE
+          if ($rc -ne 0) {
+            $lines = if (Test-Path $log) { Get-Content $log -Tail 25 } else { @("журнала нет") }
+            $flat = ($lines -join " | ")
+            if ($flat.Length -gt 1400) { $flat = $flat.Substring(0, 1400) }
+            Write-Host ("::error title=Windows-приёмка упала (rc=$rc)::" + $flat)
+          }
+          exit $rc
       - name: Протокол Windows-приёмки
         if: always()
         shell: pwsh

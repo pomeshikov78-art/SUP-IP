@@ -41,7 +41,7 @@ except ImportError:
     docgen = None
 
 APP_NAME = "СУП-ИП"
-VERSION = "1.30.0"
+VERSION = "1.32.0"
 BASE_DIR = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 STATIC_DIR = os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))), "static")
 MAX_USERS_ONLINE = 10
@@ -135,6 +135,17 @@ MEET_ROLE_MAP = {"admin": "admin", "head": "head", "pm": "chairman", "exec": "pa
 # Пользовательская роль наследует ПОВЕДЕНИЕ базовой роли (pm/exec/observer) — объектные проверки
 # и область доступа остаются прежними; матрица полномочий модулей настраивается независимо.
 # Привилегированные поведения (admin/head) пользовательским ролям не выдаются.
+# Настройки по умолчанию: матрица полномочий BASE_PERMS, справочники и пределы.
+# Нужны чистой базе рабочего профиля: без них settings пуст, и guard отказывает даже
+# администратору (так падало резервное копирование на свежей установке).
+def default_settings():
+    return {"wip": 8, "sessionMin": 30, "loadWarn": 85, "loadOver": 100,
+            "dirControl": json.loads(json.dumps(DIR_CONTROL_DEF)),
+            "dicts": json.loads(json.dumps(DEFAULT_DICTS)),
+            "perms": json.loads(json.dumps(BASE_PERMS)),
+            "widgets": {},
+            "seq": {"proj": 1, "task": 1, "risk": 1, "doc": 1, "calc": 1, "report": 1, "meet": 1}}
+
 CUSTOM_ROLE_BASES = ("pm", "exec", "observer")
 def custom_roles_of(db, cur):
     return (db.settings(cur) or {}).get("customRoles", {}) or {}
@@ -707,12 +718,47 @@ CREATE TABLE IF NOT EXISTS sys_protocols(
   data JSONB NOT NULL DEFAULT '{}', created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL,
   revision BIGINT NOT NULL DEFAULT 1);
 CREATE INDEX IF NOT EXISTS ix_sys_protocols_status ON sys_protocols(status);
+CREATE TABLE IF NOT EXISTS search_saves(
+  id TEXT PRIMARY KEY, owner TEXT, name TEXT NOT NULL DEFAULT '', query TEXT NOT NULL DEFAULT '',
+  kinds JSONB NOT NULL DEFAULT '[]', filters JSONB NOT NULL DEFAULT '{}', shared BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL);
+CREATE INDEX IF NOT EXISTS ix_search_saves_owner ON search_saves(owner);
+CREATE INDEX IF NOT EXISTS ix_search_saves_shared ON search_saves(shared) WHERE shared;
+CREATE TABLE IF NOT EXISTS automation_rules(
+  id TEXT PRIMARY KEY, code TEXT NOT NULL DEFAULT '', name TEXT NOT NULL DEFAULT '',
+  project_id TEXT, owner TEXT, status TEXT NOT NULL DEFAULT '',
+  data JSONB NOT NULL DEFAULT '{}', created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL,
+  revision BIGINT NOT NULL DEFAULT 1);
+CREATE INDEX IF NOT EXISTS ix_automation_rules_status ON automation_rules(status);
+CREATE INDEX IF NOT EXISTS ix_automation_rules_owner ON automation_rules(owner);
+CREATE TABLE IF NOT EXISTS rule_runs(
+  id TEXT PRIMARY KEY, rule_id TEXT NOT NULL REFERENCES automation_rules(id) ON DELETE CASCADE,
+  signature TEXT NOT NULL DEFAULT '', ts BIGINT NOT NULL, entity TEXT NOT NULL DEFAULT '',
+  object_id TEXT NOT NULL DEFAULT '', trigger TEXT NOT NULL DEFAULT '', result TEXT NOT NULL DEFAULT '',
+  actions JSONB NOT NULL DEFAULT '[]', error TEXT NOT NULL DEFAULT '', user_id TEXT,
+  duration_ms INT NOT NULL DEFAULT 0, UNIQUE(rule_id, signature));
+CREATE INDEX IF NOT EXISTS ix_rule_runs_rule ON rule_runs(rule_id, ts DESC);
+CREATE INDEX IF NOT EXISTS ix_rule_runs_ts ON rule_runs(ts DESC);
+CREATE TABLE IF NOT EXISTS meeting_votes(
+  id TEXT PRIMARY KEY, meeting_id TEXT NOT NULL, title TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT '', opened_by TEXT, opened_at BIGINT NOT NULL,
+  closed_at BIGINT, data JSONB NOT NULL DEFAULT '{}',
+  revision BIGINT NOT NULL DEFAULT 1, updated_at BIGINT NOT NULL);
+CREATE INDEX IF NOT EXISTS ix_meeting_votes_meeting ON meeting_votes(meeting_id, opened_at DESC);
+CREATE INDEX IF NOT EXISTS ix_meeting_votes_status ON meeting_votes(status);
+CREATE TABLE IF NOT EXISTS cost_rates(
+  id TEXT PRIMARY KEY, scope TEXT NOT NULL DEFAULT '', ref TEXT NOT NULL DEFAULT '',
+  rate NUMERIC NOT NULL DEFAULT 0, from_date TEXT NOT NULL DEFAULT '',
+  currency TEXT NOT NULL DEFAULT 'RUB', created_at BIGINT NOT NULL, created_by TEXT,
+  revision BIGINT NOT NULL DEFAULT 1, updated_at BIGINT NOT NULL);
+CREATE INDEX IF NOT EXISTS ix_cost_rates_scope ON cost_rates(scope, ref, from_date DESC);
 """
 SCHEMA += DEEP_SCHEMA
 DEEP_TABLES = ["project_templates", "boards", "resources", "res_calendars", "assignments", "res_scenarios",
                "control_points", "deviations", "corr_actions", "timesheets", "calc_models", "calc_datasets",
                "report_templates", "report_schedules", "ui_prefs", "doc_kits", "analytic_metrics",
-               "sync_ops", "sys_protocols"]
+               "sync_ops", "sys_protocols", "search_saves", "automation_rules", "rule_runs",
+               "meeting_votes", "cost_rates"]
 # kind -> (table, [(jsKey, column, type)])  type: t=text i=int f=real j=jsonb b=bool
 ENT = {
  "project": ("projects", [("id","id","t"),("code","code","t"),("name","name","t"),("cat","cat","t"),("status","status","t"),
@@ -878,6 +924,10 @@ class DB:
                             cur.execute(sql)
                 cur.execute("INSERT INTO meta(k,v) VALUES('rev','1') ON CONFLICT DO NOTHING")
                 cur.execute("INSERT INTO meta(k,v) VALUES('schema',%s) ON CONFLICT DO NOTHING", (str(SCHEMA_VERSION),))
+                # Настройки по умолчанию — часть схемы: без них матрица полномочий пуста и
+                # guard отказывает даже администратору (свежая рабочая установка).
+                cur.execute("INSERT INTO settings(id,data) VALUES(1,%s) ON CONFLICT (id) DO NOTHING",
+                            (psycopg2.extras.Json(default_settings()),))
             conn.commit()
         finally: self.put(conn)
     def invalidate_state_cache(self):
@@ -1509,10 +1559,8 @@ def seed(db):
             db.save_ent(cur,"time",dict(id="te%d"%ti,userId="u3",taskId="t27",projectId="p1",date=D(-7),hours=2,act="Совещания",comment="Еженедельное планирование",status="Утверждена",approvedBy="u2"))
             db.save_ent(cur,"calEvent",dict(id="ce1",title="Согласование ТЗ АКИ-12 с заказчиком",date=D(4),time="15:00",type="Событие",participants=["u4","u2"],note="В переговорной №2"))
             db.save_ent(cur,"calEvent",dict(id="ce2",title="Инвентаризация измерительной лаборатории",date=D(12),time="09:00",type="Событие",participants=["u7","u1"],note=""))
-            settings={"wip":8,"sessionMin":30,"loadWarn":85,"loadOver":100,
-                      "dirControl":json.loads(json.dumps(DIR_CONTROL_DEF)),
-                      "dicts":json.loads(json.dumps(DEFAULT_DICTS)),"perms":json.loads(json.dumps(BASE_PERMS)),
-                      "widgets":{},"seq":{"proj":6,"task":28,"risk":8,"doc":9,"calc":20,"report":20,"meet":43}}
+            settings=default_settings()
+            settings["seq"]={"proj":6,"task":28,"risk":8,"doc":9,"calc":20,"report":20,"meet":43}
             db.save_settings(cur,settings)
             # демонстрационный утверждённый протокол (ТЗ §2.9): отдельная редакция с файлами DOCX+PDF
             m1 = next(m for m in meetings if m["id"]=="m1")
@@ -10089,11 +10137,16 @@ def trim_memory():
         pass
 
 def notification_worker(db, period=30):
-    """Фоновый планировщик уведомлений (автономно, без внешних служб)."""
+    """Фоновый планировщик уведомлений и календарных триггеров правил (M00–M15)."""
     LOG.info("Планировщик уведомлений запущен (интервал %d с)", period)
+    cycle = 0
     while True:
         try: notification_cycle(db)
         except Exception as e: LOG.error("Планировщик: необработанная ошибка: %s", e)
+        cycle += 1
+        if RULES_TICK is not None and cycle % 10 == 0:
+            try: RULES_TICK(db)
+            except Exception as e: LOG.error("Правила автоматизации: ошибка календарных триггеров: %s", e)
         trim_memory()
         time.sleep(period)
 
@@ -10816,7 +10869,7 @@ def _insert_backup_rows(cur, tables):
         ph = ", ".join(["%s"] * len(row))
         cur.execute("INSERT INTO %s(%s) VALUES(%s)" % (t, cols, ph), list(row.values()))
     # Явный порядок зависимостей: определения и связи удаляются до владельцев.
-    for t in ["sync_ops","sys_protocols","doc_kits","analytic_metrics",
+    for t in ["meeting_votes","cost_rates","rule_runs","automation_rules","search_saves","sync_ops","sys_protocols","doc_kits","analytic_metrics",
               "project_templates","boards","resources","res_calendars","assignments","res_scenarios","control_points","deviations","corr_actions","timesheets","calc_models","calc_datasets","report_templates","report_schedules","ui_prefs",
               "sessions","dashboards","metrics","meeting_tasks","doc_versions","notifications","reminders","audit_archives",
               "calcs","time_entries","docs","tasks","risks","cal_events","reports","events","templates","meetings","projects","users","settings"]:
@@ -10827,7 +10880,7 @@ def _insert_backup_rows(cur, tables):
     # Отложенные FK допускают любой порядок строк и взаимные ссылки parent/meeting/risk.
     # Целостность всего набора проверяется PostgreSQL при COMMIT, без отключения проверок.
     for row in tables["tasks"]: ins("tasks", row)
-    for t in ["docs","meeting_tasks","doc_versions","calcs","time_entries","cal_events","reports","events","settings","reminders","notifications","templates","metrics","dashboards","audit_archives","project_templates","boards","resources","res_calendars","assignments","res_scenarios","control_points","deviations","corr_actions","timesheets","calc_models","calc_datasets","report_templates","report_schedules","ui_prefs","doc_kits","analytic_metrics","sync_ops","sys_protocols"]:
+    for t in ["docs","meeting_tasks","doc_versions","calcs","time_entries","cal_events","reports","events","settings","reminders","notifications","templates","metrics","dashboards","audit_archives","project_templates","boards","resources","res_calendars","assignments","res_scenarios","control_points","deviations","corr_actions","timesheets","calc_models","calc_datasets","report_templates","report_schedules","ui_prefs","doc_kits","analytic_metrics","sync_ops","sys_protocols","search_saves","automation_rules","rule_runs","meeting_votes","cost_rates"]:
         for row in tables.get(t,[]): ins(t, row)
     # setval нeтранзакционен: не понижаем счётчик ниже текущего last_value,
     # иначе откат восстановления оставил бы коллизии seq для новых событий.
@@ -11298,7 +11351,13 @@ class App(http.server.BaseHTTPRequestHandler):
         if path in ("/", ""): path = "/index.html"
         rel = os.path.normpath(urllib.parse.unquote(path)).lstrip("/\\")
         full = os.path.abspath(os.path.join(STATIC_DIR, rel))
-        if os.path.commonpath([full, os.path.abspath(STATIC_DIR)]) != os.path.abspath(STATIC_DIR) or not os.path.isfile(full):
+        # Путь на другом диске даёт ValueError в commonpath — это заведомо выход за каталог
+        # статики, отвечаем 404 (обход каталога закрыт).
+        try:
+            inside = os.path.commonpath([full, os.path.abspath(STATIC_DIR)]) == os.path.abspath(STATIC_DIR)
+        except ValueError:
+            inside = False
+        if not inside or not os.path.isfile(full):
             body = "404 · Не найдено".encode("utf-8")
             return self._headers(404, "text/plain; charset=utf-8", len(body)) or self.wfile.write(body)
         ctype = MIME.get(os.path.splitext(full)[1].lower(), "application/octet-stream")
@@ -11473,7 +11532,7 @@ def main():
 
 # ================= Установка и настройка через EXE (ТЗ §7) =================
 CONFIG_PATH = os.path.join(BASE_DIR, "supip.ini")
-SCHEMA_VERSION = 18   # 18 — очередь синхронизации и протоколы испытаний (v1.30.0); 17 — комплекты документов M09 и показатели M11 (v1.30.0); 16 — углубление M00–M13 (v1.30.0); 15 — корреляция/цепочка/архив M15; 2 — уведомления (v1.4.0), 3 — маршрут протокола (v1.5.0), 4 — поручения (v1.6.0), 5 — планирование совещаний (v1.10.0), 6 — участники совещания (v1.13.0), 7 — шаблоны протокола (v1.14.0), 8 — ход проведения (v1.15.0), 9 — права участия M16 (v1.17.0)
+SCHEMA_VERSION = 20   # 20 — голосование по решениям M16 и ставки стоимости M11 (v1.32.0); 19 — сохранённые поиски и правила автоматизации (v1.31.0); 18 — очередь синхронизации и протоколы испытаний (v1.30.0); 17 — комплекты документов M09 и показатели M11 (v1.30.0); 16 — углубление M00–M13 (v1.30.0); 15 — корреляция/цепочка/архив M15; 2 — уведомления (v1.4.0), 3 — маршрут протокола (v1.5.0), 4 — поручения (v1.6.0), 5 — планирование совещаний (v1.10.0), 6 — участники совещания (v1.13.0), 7 — шаблоны протокола (v1.14.0), 8 — ход проведения (v1.15.0), 9 — права участия M16 (v1.17.0)
 MIGRATIONS = {   # {версия: [SQL, ...]} — применяется по порядку при старте/обновлении
     2: [  # v1.4.0: центр уведомлений и напоминаний
         """CREATE TABLE IF NOT EXISTS notifications(
@@ -11589,9 +11648,15 @@ MIGRATIONS[15] = [
 # DDL идемпотентен и совпадает с базовой схемой символ в символ (проверяется tests/schema_test.py).
 _M17 = ('doc_kits', 'analytic_metrics')
 _M18 = ('sync_ops', 'sys_protocols')
-MIGRATIONS[16] = [x.strip() for x in DEEP_SCHEMA.split(';') if x.strip() and not any(t in x for t in _M17 + _M18)]
+_M19 = ('search_saves', 'automation_rules', 'rule_runs')
+_M20 = ('meeting_votes', 'cost_rates')
+MIGRATIONS[16] = [x.strip() for x in DEEP_SCHEMA.split(';') if x.strip() and not any(t in x for t in _M17 + _M18 + _M19 + _M20)]
 MIGRATIONS[17] = [x.strip() for x in DEEP_SCHEMA.split(';') if x.strip() and any(t in x for t in _M17)]
 MIGRATIONS[18] = [x.strip() for x in DEEP_SCHEMA.split(';') if x.strip() and any(t in x for t in _M18)]
+# v1.31.0: сквозной поиск (сохранённые поиски) и правила автоматизации с журналом срабатываний.
+MIGRATIONS[19] = [x.strip() for x in DEEP_SCHEMA.split(';') if x.strip() and any(t in x for t in _M19)]
+# v1.32.0: кворум и голосование по решениям совещаний (M16) и стоимостная модель (M11).
+MIGRATIONS[20] = [x.strip() for x in DEEP_SCHEMA.split(';') if x.strip() and any(t in x for t in _M20)]
 
 def migrate(db):
     """Миграции схемы БД (ТЗ §7.6: обновление выполняет миграции)."""
@@ -11608,6 +11673,10 @@ def migrate(db):
                     applied.append(ver)
             n_chain = db.audit_backfill(cur)
             if n_chain: LOG.info("M15: построена цепочка целостности для %d прежних событий", n_chain)
+            cur.execute("INSERT INTO settings(id,data) VALUES(1,%s) ON CONFLICT (id) DO NOTHING",
+                        (psycopg2.extras.Json(default_settings()),))
+            if cur.rowcount:
+                LOG.info("БД: созданы настройки по умолчанию (матрица полномочий, справочники, пределы)")
             if applied:
                 db.audit(cur, "TECH", "info", "system", "admin", "Миграции БД применены: %s" % applied, "БД", "", {"schema": max(applied), "auditBackfill": n_chain})
             conn.commit()
@@ -11634,6 +11703,17 @@ def load_config(path=None):
                 if cp.has_option("logs", opt): cfg[k] = cp.get("logs", opt)
     return cfg
 
+# Стандартные пароли СУБД запрещены в рабочем профиле (ТЗ §7.4): проверка общая для
+# запуска службы и мастера установки, чтобы ошибка выявлялась до изменения базы.
+WEAK_DB_SECRETS = ("supip", "demo", "password")
+
+def check_dsn_secret(dsn):
+    for bad in WEAK_DB_SECRETS:
+        if re.search(r"password=['\"]?%s['\"]?(\s|$)" % bad, dsn or ""):
+            raise RpcError("Стандартный пароль PostgreSQL запрещён в рабочем профиле",
+                           "Конфигурация", 500, "DEFAULT_SECRET")
+    return True
+
 def validate_runtime(cfg, host, cert, key):
     profile = cfg.get("profile", "production")
     if profile not in ("production", "demo"): raise RpcError("Профиль сервера: production или demo", "Конфигурация", 500, "BAD_PROFILE")
@@ -11641,8 +11721,7 @@ def validate_runtime(cfg, host, cert, key):
         if not cert or not key: raise RpcError("Рабочий профиль требует --cert и --key (HTTPS)", "Конфигурация", 500, "HTTPS_REQUIRED")
         if not os.path.isfile(cert) or not os.path.isfile(key): raise RpcError("Сертификат или ключ HTTPS не найден", "Конфигурация", 500, "TLS_FILES")
         if cfg.get("seed") == "1": raise RpcError("Демо-данные запрещены в рабочем профиле", "Конфигурация", 500, "DEMO_SEED")
-        dsn = cfg.get("dsn", "")
-        if re.search(r"password=['\"]?(supip|demo|password)['\"]?(\s|$)", dsn): raise RpcError("Стандартный пароль PostgreSQL запрещён в рабочем профиле", "Конфигурация", 500, "DEFAULT_SECRET")
+        check_dsn_secret(cfg.get("dsn", ""))
     elif host not in ("127.0.0.1", "::1", "localhost"):
         LOG.warning("Демо-профиль опубликован на %s: использовать только в изолированном испытательном контуре", host)
     return profile
@@ -11786,6 +11865,12 @@ def run_install(auto_path=None):
     admin_pass = ask("admin_pass", "Пароль администратора приложения (логин admin)", "")
     try: password_policy(admin_pass)
     except RpcError as e: print("ОШИБКА: %s" % e); return 2
+    try:
+        check_dsn_secret("host=%s port=%s dbname=%s user=%s password=%s" % (pg_host, pg_port, app_db, app_user, app_pass))
+    except RpcError as e:
+        report.append("ОШИБКА конфигурации: %s" % e)
+        report.append("Задайте пароль роли приложения (app_pass), отличный от стандартного")
+        print("\n".join(report)); install_report_write(report); return 2
     # 3. Роль и БД
     dsn_super = "host=%s port=%s dbname=postgres user=%s password=%s" % (pg_host, pg_port, pg_super, pg_super_pass)
     try:
@@ -11828,6 +11913,18 @@ def run_install(auto_path=None):
             report.append("HTTPS: использован существующий сертификат")
     else:
         report.append("HTTPS: отключён мастером (включите: --cert/--key или supip.ini)")
+    # 7a. Проверка итоговой конфигурации теми же правилами, что применяет служба при запуске:
+    # слабый пароль БД или отсутствие TLS должны выявляться мастером, а не аварийным
+    # завершением службы уже после «успешной» установки.
+    try:
+        validate_runtime({"profile": "production", "seed": "0", "dsn": dsn}, bind, cert, key)
+        report.append("Проверка конфигурации: рабочий профиль допустим (TLS, пароль БД)")
+    except RpcError as e:
+        report.append("ОШИБКА конфигурации: %s" % e)
+        report.append("Исправьте параметры (app_pass — не стандартный пароль) и повторите установку")
+        print("\n".join(report))
+        install_report_write(report)
+        return 2
     # 8. Конфигурация
     cfg = {"host": bind, "port": str(port), "dsn": dsn, "cert": cert, "key": key, "seed": "0", "profile": "production",
            "log_level": LOG_STATE["level"], "log_dir": LOG_DIR}
@@ -12176,6 +12273,10 @@ def service_command(action, cfg=None):
                 if self._srv: threading.Thread(target=self._srv.shutdown, daemon=True).start()
             def SvcDoRun(self):
                 self._srv = None
+                # Диспетчер служб останавливает процесс, если запуск не подтверждён за 30 с:
+                # сообщаем о работе сразу, тяжёлую инициализацию выполняем следом.
+                try: self.ReportServiceStatus(win32service.SERVICE_RUNNING)
+                except Exception: pass
                 log_init(cfg.get("log_level"), cfg.get("log_dir"),
                          float(cfg.get("log_max_mb") or 10), int(cfg.get("log_keep") or 5))
                 LOG.info("Служба Windows: запуск сервера СУП-ИП v%s", VERSION)
@@ -12209,9 +12310,11 @@ if BASE_DIR not in sys.path: sys.path.insert(0, BASE_DIR)
 import dashboards
 dashboards.init(globals())
 # Углубление функциональных модулей M01–M13 (ТТ-2): общий слой + модульные расширения
+RULES_TICK = None
 import deepcore, deep_plan, deep_res, deep_ctrl, deep_labor, deep_docs, deep_reports, deep_cal, deep_files, deep_calc, deep_analytics, deep_sync, deep_sys
+import deep_search, deep_rules, deep_vote, deep_cost
 deepcore.init(globals())
-for _deep in (deep_plan, deep_res, deep_ctrl, deep_labor, deep_docs, deep_reports, deep_cal, deep_files, deep_calc, deep_analytics, deep_sync, deep_sys):
+for _deep in (deep_plan, deep_res, deep_ctrl, deep_labor, deep_docs, deep_reports, deep_cal, deep_files, deep_calc, deep_analytics, deep_sync, deep_sys, deep_search, deep_rules, deep_vote, deep_cost):
     _deep.init(globals())
     READ_ACTIONS.update(_deep.READS)
 STATE_EXTENSIONS.append(deepcore.state_collections)

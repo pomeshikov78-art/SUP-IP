@@ -630,7 +630,7 @@ def main():
     check("реквизиты восстановлены значениями по умолчанию", d["requisites"]["number"].startswith("П-"), d["requisites"])
     check("черновик восстановлен по шаблону", len(d["sections"]) >= 10, len(d["sections"]))
     check("библиотека шаблонов воссоздана", len(tpls(adm)) >= 6, len(tpls(adm)))
-    check("версия схемы БД — 18 (последняя миграция)", srv.SCHEMA_VERSION == max(srv.MIGRATIONS) == 18,
+    check("версия схемы БД совпадает с последней миграцией", srv.SCHEMA_VERSION == max(srv.MIGRATIONS) >= 19,
           (srv.SCHEMA_VERSION, max(srv.MIGRATIONS)))
     check("миграция 9 добавляет права участия M16",
           any("meet_roles" in s for s in srv.MIGRATIONS[9]) and any("meet_rights" in s for s in srv.MIGRATIONS[9]))

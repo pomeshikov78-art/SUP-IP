@@ -42,9 +42,22 @@ def verify(root, manifest_path=None):
         if os.path.getsize(f) != meta['size'] or sha(f) != meta['sha256']: errors.append(rel + ': checksum/size mismatch')
     return errors
 
+def outside_install(install, out, pathmod=None):
+    """Каталог отката обязан быть вне каталога установки.
+
+    os.path.commonpath на Windows бросает ValueError для путей на разных дисках
+    (установка на D:, временный каталог на C:) — такие пути заведомо вне установки,
+    поэтому проверка не должна падать (BUS-02: снимок перед обновлением).
+    """
+    pm = pathmod or os.path
+    try:
+        return pm.commonpath([pm.abspath(install), pm.abspath(out)]) != pm.abspath(install)
+    except ValueError:
+        return True
+
 def snapshot(install, out, schema=None):
     install, out = os.path.abspath(install), os.path.abspath(out)
-    if os.path.commonpath([install, out]) == install: raise ValueError('Rollback directory must be outside install directory')
+    if not outside_install(install, out): raise ValueError('Rollback directory must be outside install directory')
     os.makedirs(out, exist_ok=True)
     copied = []
     for n in PROGRAM_FILES:
@@ -59,6 +72,8 @@ def snapshot(install, out, schema=None):
     return meta
 
 def rollback(install, snap, current_schema=None):
+    if isinstance(snap, dict):
+        raise TypeError('rollback(install, snap_dir): нужен каталог снимка, а не метаданные snapshot()')
     with open(os.path.join(snap, 'rollback.json'), encoding='utf-8') as f: meta = json.load(f)
     if meta.get('format') != 'supip-program-rollback': raise ValueError('Unknown rollback format')
     if meta.get('schema') is not None and current_schema is not None and meta['schema'] != current_schema:

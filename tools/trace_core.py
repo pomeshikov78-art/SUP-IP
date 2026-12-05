@@ -15,8 +15,11 @@
 # tables — таблицы схемы PostgreSQL
 # tests  — наборы испытаний, подтверждающие модуль
 MODULES = {
-    "M00": dict(name="Главный дашборд", view="dash", api=["dashboard.preview", "dashboard.refresh"], tables=["settings", "dashboards"],
-                tests=["api_test.py", "e2e.js", "builder_test.py", "builder_e2e.js"]),
+    "M00": dict(name="Главный дашборд", view="dash",
+                api=["search.query", "search.quick", "search.catalog", "dashboard.preview", "dashboard.refresh"],
+                tables=["settings", "dashboards", "search_saves"],
+                tests=["api_test.py", "e2e.js", "builder_test.py", "builder_e2e.js", "deep_search_test.py",
+                       "deep_services_ui_test.js"]),
     "M01": dict(name="Портфель проектов", view="portfolio",
                 api=["project.create", "project.update", "project.status", "project.baseline", "project.delete", "project.unarchive"],
                 tables=["projects"], tests=["api_test.py", "integrity_test.py", "e2e.js"]),
@@ -53,10 +56,11 @@ MODULES = {
     "M13": dict(name="Отчёты", view="reports", api=["report.save", "report.approve"], tables=["reports"],
                 tests=["export_test.py", "docgen_test.py", "e2e.js"]),
     "M14": dict(name="Администрирование", view="admin",
-                api=["admin.user.create", "admin.user.role", "admin.user.block", "admin.user.password",
-                     "admin.user.profile", "admin.perm", "admin.dict.add", "admin.dict.remove",
+                api=["rule.save", "rule.list", "rule.test", "rule.log", "admin.user.create", "admin.user.role",
+                     "admin.user.block", "admin.user.password", "admin.perm", "admin.dict.add", "admin.dict.remove",
                      "admin.sys", "admin.logs", "admin.diag", "admin.reset", "auth.password"],
-                tables=["users", "sessions", "settings"], tests=["api_test.py", "setup_test.py", "schema_test.py", "e2e.js"]),
+                tables=["users", "sessions", "settings", "automation_rules", "rule_runs"],
+                tests=["api_test.py", "setup_test.py", "schema_test.py", "deep_rules_test.py", "e2e.js"]),
     "M15": dict(name="Журнал событий", view="journal", api=["admin.logs", "client.log"], tables=["events"],
                 tests=["log_test.py", "api_test.py", "e2e.js"]),
     "M16": dict(name="Совещания", view="meetings",

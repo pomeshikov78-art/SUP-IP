@@ -37,6 +37,47 @@ function cov(ids, name, cond, extra) {
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
+/* HTTP-клиент на node:http без keep-alive: undici (встроенный fetch) под нагрузкой
+ * падает с ERR_ASSERTION в парсере (assert(!this.paused)) при закрытии соединения
+ * сервером, из-за чего набор случайно падал в CI. Ответ всегда вычитывается целиком,
+ * интерфейс совместим с используемым подмножеством fetch. */
+const http = require('http');
+function httpFetch(url, opts) {
+  const o = opts || {};
+  return new Promise((resolve, reject) => {
+    const target = String(url).startsWith('http') ? String(url) : BASE + String(url);
+    const u = new URL(target);
+    const headers = Object.assign({}, o.headers || {});
+    const body = o.body == null ? null : String(o.body);
+    if (body != null) headers['Content-Length'] = Buffer.byteLength(body);
+    const req = http.request({
+      hostname: u.hostname, port: u.port || 80, path: u.pathname + u.search,
+      method: String(o.method || 'GET').toUpperCase(), headers, agent: false
+    }, res => {
+      const chunks = [];
+      res.on('data', c => chunks.push(c));
+      res.on('end', () => {
+        const text = Buffer.concat(chunks).toString('utf8');
+        const pick = n => {
+          const v = res.headers[String(n).toLowerCase()];
+          return Array.isArray(v) ? v.join('; ') : (v || '');
+        };
+        resolve({
+          ok: res.statusCode >= 200 && res.statusCode < 300,
+          status: res.statusCode,
+          headers: { get: pick },
+          text: async () => text,
+          json: async () => JSON.parse(text)
+        });
+      });
+      res.on('error', reject);
+    });
+    req.on('error', reject);
+    if (body != null) req.write(body);
+    req.end();
+  });
+}
+
 /* ------------------------------------------------------------------ модель DOM */
 function makeDom() {
   const byId = new Map();
@@ -159,13 +200,13 @@ function makeDom() {
 
 /* ------------------------------------------------------------------ запуск клиента */
 async function main() {
-  const login = await fetch(BASE + '/api/login', {
+  const login = await httpFetch(BASE + '/api/login', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ login: 'admin', password: 'demo' })
   });
   const cookie = (login.headers.get('set-cookie') || '').split(';')[0];
   if (!cookie) throw new Error('не выполнен вход admin/demo на ' + BASE);
-  await fetch(BASE + '/api/rpc', {
+  await httpFetch(BASE + '/api/rpc', {
     method: 'POST', headers: { 'Content-Type': 'application/json', cookie },
     body: JSON.stringify({ action: 'admin.reset', payload: {} })
   });
@@ -200,7 +241,7 @@ async function main() {
       const u = String(url).startsWith('http') ? String(url) : BASE + String(url);
       const o = Object.assign({}, opts || {});
       o.headers = Object.assign({}, (opts && opts.headers) || {}, { cookie });
-      return fetch(u, o);
+      return httpFetch(u, o);
     }
   };
   sandbox.window = sandbox;
@@ -270,9 +311,9 @@ async function main() {
   cov('TP-VIS-17', 'дашборд показывает данные модулей-источников',
     has('kpi', screens.dash || '') && run("Object.keys(WIDGETS).length>=10"));
   const aclOk = await (async () => {
-    const r = await fetch(BASE + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ login: 'orlov', password: 'demo' }) });
+    const r = await httpFetch(BASE + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ login: 'orlov', password: 'demo' }) });
     const ck = (r.headers.get('set-cookie') || '').split(';')[0];
-    const st = await (await fetch(BASE + '/api/state', { headers: { cookie: ck } })).json();
+    const st = await (await httpFetch(BASE + '/api/state', { headers: { cookie: ck } })).json();
     const projects = (st.state || {}).projects || [];
     const adminProjects = run('DB.projects.length');
     return projects.length < adminProjects;
@@ -350,7 +391,25 @@ async function main() {
   cov('TP-M04-03', 'таблица и диаграмма графика прокручиваются синхронно',
     has('gantt-chart', ganttHtml) && has('Deep.syncScroll', ganttHtml) && syncScroll === true, syncScroll);
 
-  await fetch(BASE + '/api/rpc', { method: 'POST', headers: { 'Content-Type': 'application/json', cookie }, body: JSON.stringify({ action: 'admin.reset', payload: {} }) });
+  /* --- v1.32.0: стоимостная модель M11 и голосование M16 --- */
+  // Views.analytics обёрнут слоем Deep (вкладки экранов), поэтому блок стоимости
+  // проверяется напрямую и отдельно — его включение в основной экран аналитики.
+  const costView = String(run("costBlock()"));
+  cov('AC-M11-20', 'стоимость проектов (план/факт/прогноз) показана в аналитике',
+    has('Стоимость проектов', costView) && has('Прогноз', costView)
+    && (has('cost-rates', costView) || has('Ставки стоимости', costView)), costView.slice(0, 240));
+  run("nav('analytics');Deep.go('analytics','base')"); await settle();
+  cov('AC-M11-20', 'блок стоимости выводится на экране аналитики M11 (вкладка «Обзор»)',
+    has('Стоимость проектов', viewHtml()), viewHtml().slice(0, 200));
+  run("openMeeting('" + mid + "')"); await sleep(200);
+  run("App.f.meetTab='vote';openMeeting('" + mid + "')"); await sleep(700);
+  const voteHtml = String(run("document.getElementById('drawer-root')?document.getElementById('drawer-root').innerHTML:''"));
+  cov('MTG-08', 'вкладка «Голосование» карточки совещания открывается и загружает голосования',
+    has('Голосование и кворум', voteHtml) && (has('Открыть голосование', voteHtml) || has('Голосований нет', voteHtml)),
+    voteHtml.slice(0, 160));
+  run("App.f.meetTab='info';App.closeDrawer ? App.closeDrawer() : App.closeModal(true)");
+
+  await httpFetch(BASE + '/api/rpc', { method: 'POST', headers: { 'Content-Type': 'application/json', cookie }, body: JSON.stringify({ action: 'admin.reset', payload: {} }) });
   fs.mkdirSync(path.join(HERE, 'coverage'), { recursive: true });
   fs.writeFileSync(path.join(HERE, 'coverage', SUITE + '.json'), JSON.stringify(COVER, null, 1));
   console.log('\nИТОГ: %d ok, %d FAIL', PASS, FAIL);

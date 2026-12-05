@@ -557,9 +557,17 @@
     if (!t || !c) return false;
     var s = (state && state.scroll) || Deep.f[group + '.scroll'] || null;
     if (!s) {
-      Deep.net.restoreView(group + ':scroll').then(function (v) {
-        if (v && v.scroll) { Deep.f[group + '.scroll'] = v.scroll; c.scrollTop = v.scroll.top || 0; c.scrollLeft = v.scroll.left || 0; t.scrollTop = c.scrollTop; }
-      });
+      /* Запрос сохранённой прокрутки — однократный на экран: rpc() перерисовывает вид,
+         и при отсутствии метки «уже спросили» получался цикл вид → rpc → вид (нагрузка
+         на сервер и вечная заглушка загрузки вместо содержимого). */
+      var asked = Deep._scrollAsked || (Deep._scrollAsked = {});
+      if (!asked[group]) {
+        asked[group] = 1;
+        Deep.net.restoreView(group + ':scroll').then(function (v) {
+          Deep.f[group + '.scroll'] = (v && v.scroll) || { top: 0, left: 0 };
+          if (v && v.scroll) { c.scrollTop = v.scroll.top || 0; c.scrollLeft = v.scroll.left || 0; t.scrollTop = c.scrollTop; }
+        });
+      }
       return true;
     }
     c.scrollTop = s.top || 0; c.scrollLeft = s.left || 0; t.scrollTop = c.scrollTop;

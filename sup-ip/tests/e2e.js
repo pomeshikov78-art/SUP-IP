@@ -1,6 +1,46 @@
 const puppeteer = require('puppeteer');
 const fs = require('fs');
 const BASE = 'http://127.0.0.1:8000';
+// HTTP-клиент на node:http без keep-alive. Встроенный fetch (undici) под нагрузкой
+// падает с ERR_ASSERTION в парсере (assert(!this.paused)), когда сервер закрывает
+// соединение: набор случайно падал в CI. Ответ вычитывается целиком, интерфейс
+// совместим с используемым подмножеством fetch (json/text/headers.get/ok/status).
+const http = require('http');
+function httpFetch(url, opts) {
+  const o = opts || {};
+  return new Promise((resolve, reject) => {
+    const target = String(url).startsWith('http') ? String(url) : BASE + String(url);
+    const u = new URL(target);
+    const headers = Object.assign({}, o.headers || {});
+    const body = o.body == null ? null : String(o.body);
+    if (body != null) headers['Content-Length'] = Buffer.byteLength(body);
+    const req = http.request({
+      hostname: u.hostname, port: u.port || 80, path: u.pathname + u.search,
+      method: String(o.method || 'GET').toUpperCase(), headers, agent: false
+    }, res => {
+      const chunks = [];
+      res.on('data', c => chunks.push(c));
+      res.on('end', () => {
+        const text = Buffer.concat(chunks).toString('utf8');
+        const pick = n => {
+          const v = res.headers[String(n).toLowerCase()];
+          return Array.isArray(v) ? v.join('; ') : (v || '');
+        };
+        resolve({
+          ok: res.statusCode >= 200 && res.statusCode < 300,
+          status: res.statusCode,
+          headers: { get: pick },
+          text: async () => text,
+          json: async () => JSON.parse(text)
+        });
+      });
+      res.on('error', reject);
+    });
+    req.on('error', reject);
+    if (body != null) req.write(body);
+    req.end();
+  });
+}
 // заготовки для загрузки файлов: сценарий не зависит от наличия файлов в /tmp
 try{
  fs.mkdirSync('/tmp/e2e',{recursive:true});
@@ -81,11 +121,11 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
 
  // эталонный набор до и после испытаний: UI-тесты не зависят от прежнего состояния БД
  const rpcAs = async (cookie,action,payload)=>{
-  const r = await fetch(BASE+'/api/rpc',{method:'POST',headers:{'Content-Type':'application/json',cookie},
+  const r = await httpFetch(BASE+'/api/rpc',{method:'POST',headers:{'Content-Type':'application/json',cookie},
    body:JSON.stringify({action,payload:payload||{}})});
   return r.json();
  };
- const admSess = await fetch(BASE+'/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({login:'admin',password:'demo'})});
+ const admSess = await httpFetch(BASE+'/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({login:'admin',password:'demo'})});
  const admCookie = (admSess.headers.get('set-cookie')||'').split(';')[0];
  await rpcAs(admCookie,'admin.reset');
 
@@ -137,9 +177,28 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  ok('задача создана', !!tid);
  await page.evaluate(()=>nav('kanban'));
  await sleep(300);
- await page.evaluate(t=>App.kbApply(t,KB_COLS.find(c=>c.key==='work'),['В работе']),tid);
+ // WIP-лимит «В работе» проверяется ядром: если колонка заполнена эталонным набором,
+ // перемещение отклоняется, и проверка UI зависела бы от числа демо-задач. Освобождаем
+ // место заранее (переносим одну карточку в «Готово»), затем проверяем перемещение.
+ const wipInfo = await page.evaluate(()=>{
+   const busy=()=>DB.tasks.filter(t=>t.status==='В работе');
+   const wip=DB.settings&&DB.settings.wip||8;
+   let freed=0;
+   while(busy().length>=wip && busy().length && freed<3){
+     const other=busy()[0];
+     App.kbApply(other.id,KB_COLS.find(c=>c.key==='done'),['Готово']);
+     freed++;
+   }
+   return {wip, busy:busy().length, freed};
+ });
  await sleep(600);
- ok('канбан: карточка В работе', (await page.evaluate(t=>T_(t).status,tid))==='В работе');
+ await page.evaluate(t=>App.kbApply(t,KB_COLS.find(c=>c.key==='work'),['В работе']),tid);
+ const kbMoved = await waitFor(async()=>{
+   const st = await page.evaluate(t=>{const x=T_(t);return x?x.status:null;},tid);
+   return st==='В работе';
+ }, 6000, 250);
+ ok('канбан: карточка В работе', kbMoved,
+    JSON.stringify(Object.assign({status:await page.evaluate(t=>(T_(t)||{}).status,tid)},wipInfo)));
  await shot('shot_kanban.png');
  await page.evaluate(()=>nav('gantt'));
  await sleep(300);
@@ -253,16 +312,16 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await page.evaluate(()=>{document.getElementById('rem-meeting-10080').checked=true;});
  await page.evaluate(m=>App.reminderSave('meeting',m),mid);
  await sleep(700);
- const remM = await (async()=>{const r=await fetch(BASE+'/api/state',{headers:{cookie:admCookie}});const j=await r.json();const m=mid;return j.state.reminders.filter(x=>x.owner_id===m).map(x=>x.offset_min);})();
+ const remM = await (async()=>{const r=await httpFetch(BASE+'/api/state',{headers:{cookie:admCookie}});const j=await r.json();const m=mid;return j.state.reminders.filter(x=>x.owner_id===m).map(x=>x.offset_min);})();
  ok('напоминания пересчитаны сервером (3 интервала × 4 участника)', remM.length===12, remM.length);
  ok('новый интервал сохранён', [...new Set(remM)].sort((a,b)=>a-b).join(',')==='60,1440,10080');
  // перенос совещания другим пользователем: оповещение участников и пересчёт напоминаний
- const fireBefore = await (async()=>{const r=await fetch(BASE+'/api/state',{headers:{cookie:admCookie}});const j=await r.json();const m=mid;return j.state.reminders.filter(x=>x.owner_id===m).map(x=>x.fire_at).sort().join(',');})();
+ const fireBefore = await (async()=>{const r=await httpFetch(BASE+'/api/state',{headers:{cookie:admCookie}});const j=await r.json();const m=mid;return j.state.reminders.filter(x=>x.owner_id===m).map(x=>x.fire_at).sort().join(',');})();
  await rpcAs(admCookie,'meeting.update',{id:mid,date:new Date(Date.now()+3*864e5).toISOString().slice(0,10),time:'12:30'});
  await page.evaluate(()=>pollState());
  await sleep(400);
  ok('участник оповещён о переносе', await page.evaluate(()=>DB.notifications.some(n=>n.title.includes('Совещание перенесено'))));
- const fireAfter = await (async()=>{const r=await fetch(BASE+'/api/state',{headers:{cookie:admCookie}});const j=await r.json();const m=mid;return j.state.reminders.filter(x=>x.owner_id===m).map(x=>x.fire_at).sort().join(',');})();
+ const fireAfter = await (async()=>{const r=await httpFetch(BASE+'/api/state',{headers:{cookie:admCookie}});const j=await r.json();const m=mid;return j.state.reminders.filter(x=>x.owner_id===m).map(x=>x.fire_at).sort().join(',');})();
  ok('напоминания пересчитаны от новой даты', fireBefore!==fireAfter && fireAfter.split(',').length===12);
 
  await page.evaluate(()=>{App.closeDrawer&&App.closeDrawer(true);App.calEventModal(D(2));});
@@ -850,7 +909,7 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await gcNow(); console.log('== M16 §2.9: маршрут согласования и версии протокола ==');
  // совещание готовит администратор, секретарь — текущий пользователь браузера (volkova, u3)
  const sessOf = async login => {
-  const r = await fetch(BASE+'/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({login,password:'demo'})});
+  const r = await httpFetch(BASE+'/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({login,password:'demo'})});
   return (r.headers.get('set-cookie')||'').split(';')[0];
  };
  const chairCookie = await sessOf('morozov');
