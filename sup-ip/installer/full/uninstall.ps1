@@ -1,4 +1,4 @@
-# СУП-ИП · удаление установки, созданной единым установщиком (v1.31.0)
+# СУП-ИП · удаление установки, созданной единым установщиком (v1.31.1)
 #   powershell -NoProfile -ExecutionPolicy Bypass -File installer\uninstall.ps1 -Root "C:\Program Files\SUP-IP" [-KeepData]
 param(
   [Parameter(Mandatory = $true)][string]$Root,

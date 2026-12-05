@@ -4,7 +4,7 @@ TR: SYS-02  # SYS-03 требует отдельного Windows-протоко�
 Run: python3 tests/deployment_test.py [--nsis]
 Linux checks are portable file-level simulations; they do NOT prove Windows service/registry behaviour.
 """
-import argparse, json, os, shutil, subprocess, sys, tempfile
+import argparse, io, json, os, shutil, subprocess, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import deployment as D
 PASS=FAIL=0
@@ -37,6 +37,24 @@ def main():
   open(os.path.join(bundle,'static','index.html'),'w').write('<html>offline</html>')
   check('restored bundle verifies',D.verify(bundle)==[])
   os.remove(os.path.join(bundle,'SUP-IP.exe'));check('missing file rejected',len(D.verify(bundle))==1)
+ # 7a. Мастер установки обязан проверять итоговую конфигурацию теми же правилами, что и служба:
+ # иначе «успешная» установка заканчивается аварийным завершением службы (BUS-01, Windows-приёмка).
+ root=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ import server as srv
+ with tempfile.TemporaryDirectory() as t3:
+  cert=os.path.join(t3,'cert.pem'); key=os.path.join(t3,'key.pem')
+  open(cert,'w').write('cert'); open(key,'w').write('key')
+  weak={'profile':'production','seed':'0',
+        'dsn':'host=127.0.0.1 port=5432 dbname=supip user=supip password=supip'}
+  try:
+   srv.validate_runtime(weak,'0.0.0.0',cert,key); check('мастер отвергает стандартный пароль БД',False)
+  except srv.RpcError: check('мастер отвергает стандартный пароль БД',True)
+  strong=dict(weak,dsn='host=127.0.0.1 port=5432 dbname=supip user=supip password=SupipAccept2026')
+  check('мастер принимает рабочий профиль',srv.validate_runtime(strong,'0.0.0.0',cert,key)=='production')
+ src=io.open(os.path.join(root,'server.py'),encoding='utf-8').read()
+ check('проверка конфигурации выполняется до сохранения',
+       '# 7a. Проверка итоговой конфигурации' in src and
+       src.index('# 7a. Проверка итоговой конфигурации')<src.index('# 8. Конфигурация'))
  nsi=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),'installer','setup.nsi');s=open(nsi,encoding='utf-8').read()
  check('NSIS aborts when upgrade backup fails','резервная копия обязательна' in s and 'Abort' in s)
  check('NSIS keeps program rollback copy','rollback\\SUP-IP.exe' in s)

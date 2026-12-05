@@ -38,7 +38,21 @@ admin_pass = $AdminPassword
 "@
 Set-Content -Path install.ini -Value $ini -Encoding UTF8
 
+function Show-Diagnostics {
+  # Журнал сервера и состояние службы — единственный источник причины отказа в CI,
+  # где журнал job недоступен: вывод попадает в аннотацию прогона.
+  foreach ($f in @("dist\data\logs\supip.log", "dist\data\logs\setup.log")) {
+    if (Test-Path $f) { Write-Host "--- $f"; Get-Content $f -Tail 40 | ForEach-Object { Write-Host $_ } }
+  }
+  Write-Host "--- sc qc / queryex SUP-IP"
+  sc.exe qc SUP-IP | ForEach-Object { Write-Host $_ }
+  sc.exe queryex SUP-IP | ForEach-Object { Write-Host $_ }
+  Write-Host "--- install report"
+  if (Test-Path "dist\data\install-report.txt") { Get-Content "dist\data\install-report.txt" -Tail 20 | ForEach-Object { Write-Host $_ } }
+}
+
 & $Exe --install-auto install.ini
+if ($LASTEXITCODE -ne 0) { Show-Diagnostics }
 Ok "install-auto exit 0" ($LASTEXITCODE -eq 0)
 
 # Мастер поднимает службу и включает HTTPS (самоподписанный сертификат): ждём ответа,
@@ -57,6 +71,7 @@ for ($i = 0; $i -lt 30; $i++) {
     Start-Sleep -Seconds 2
   }
 }
+if ($null -eq $h) { Show-Diagnostics }
 Ok "health отвечает" ($null -ne $h)
 Ok "health ok" ($h.ok -eq $true)
 Ok "health PostgreSQL" ($h.db -eq "PostgreSQL")

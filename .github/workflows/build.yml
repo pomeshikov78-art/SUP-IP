@@ -556,8 +556,10 @@ jobs:
             Start-Sleep -Seconds 2
           }
           if (-not $ready) { Write-Host '::error title=PostgreSQL не отвечает::порт 5432 закрыт'; exit 1 }
+          # Пароль роли нестандартный: рабочий профиль отвергает password=supip/demo/password.
           $role = psql -U postgres -h 127.0.0.1 -tAc "SELECT 1 FROM pg_roles WHERE rolname='supip'"
-          if (-not $role) { psql -U postgres -h 127.0.0.1 -c "CREATE ROLE supip LOGIN PASSWORD 'supip' CREATEDB;" }
+          if (-not $role) { psql -U postgres -h 127.0.0.1 -c "CREATE ROLE supip LOGIN PASSWORD 'SupipAccept2026' CREATEDB;" }
+          else { psql -U postgres -h 127.0.0.1 -c "ALTER ROLE supip PASSWORD 'SupipAccept2026';" }
           $db = psql -U postgres -h 127.0.0.1 -tAc "SELECT 1 FROM pg_database WHERE datname='supip'"
           if (-not $db) { psql -U postgres -h 127.0.0.1 -c "CREATE DATABASE supip OWNER supip;" }
           psql -U postgres -h 127.0.0.1 -c "SELECT version();"
@@ -574,7 +576,7 @@ jobs:
         # сбоя для аннотации (журнал job через API недоступен).
         run: |
           $log = Join-Path $env:RUNNER_TEMP "acceptance.log"
-          & .\tests\windows_acceptance.ps1 -Exe .\dist\SUP-IP.exe -Dsn "host=127.0.0.1 port=5432 dbname=supip user=supip password=supip" *>&1 |
+          & .\tests\windows_acceptance.ps1 -Exe .\dist\SUP-IP.exe -Dsn "host=127.0.0.1 port=5432 dbname=supip user=supip password=SupipAccept2026" *>&1 |
             ForEach-Object { $_ | Out-Host; "$_" | Add-Content -Path $log }
           $rc = $LASTEXITCODE
           if ($rc -ne 0) {

@@ -41,7 +41,7 @@ except ImportError:
     docgen = None
 
 APP_NAME = "СУП-ИП"
-VERSION = "1.31.0"
+VERSION = "1.31.1"
 BASE_DIR = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 STATIC_DIR = os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))), "static")
 MAX_USERS_ONLINE = 10
@@ -11663,6 +11663,17 @@ def load_config(path=None):
                 if cp.has_option("logs", opt): cfg[k] = cp.get("logs", opt)
     return cfg
 
+# Стандартные пароли СУБД запрещены в рабочем профиле (ТЗ §7.4): проверка общая для
+# запуска службы и мастера установки, чтобы ошибка выявлялась до изменения базы.
+WEAK_DB_SECRETS = ("supip", "demo", "password")
+
+def check_dsn_secret(dsn):
+    for bad in WEAK_DB_SECRETS:
+        if re.search(r"password=['\"]?%s['\"]?(\s|$)" % bad, dsn or ""):
+            raise RpcError("Стандартный пароль PostgreSQL запрещён в рабочем профиле",
+                           "Конфигурация", 500, "DEFAULT_SECRET")
+    return True
+
 def validate_runtime(cfg, host, cert, key):
     profile = cfg.get("profile", "production")
     if profile not in ("production", "demo"): raise RpcError("Профиль сервера: production или demo", "Конфигурация", 500, "BAD_PROFILE")
@@ -11670,8 +11681,7 @@ def validate_runtime(cfg, host, cert, key):
         if not cert or not key: raise RpcError("Рабочий профиль требует --cert и --key (HTTPS)", "Конфигурация", 500, "HTTPS_REQUIRED")
         if not os.path.isfile(cert) or not os.path.isfile(key): raise RpcError("Сертификат или ключ HTTPS не найден", "Конфигурация", 500, "TLS_FILES")
         if cfg.get("seed") == "1": raise RpcError("Демо-данные запрещены в рабочем профиле", "Конфигурация", 500, "DEMO_SEED")
-        dsn = cfg.get("dsn", "")
-        if re.search(r"password=['\"]?(supip|demo|password)['\"]?(\s|$)", dsn): raise RpcError("Стандартный пароль PostgreSQL запрещён в рабочем профиле", "Конфигурация", 500, "DEFAULT_SECRET")
+        check_dsn_secret(cfg.get("dsn", ""))
     elif host not in ("127.0.0.1", "::1", "localhost"):
         LOG.warning("Демо-профиль опубликован на %s: использовать только в изолированном испытательном контуре", host)
     return profile
@@ -11815,6 +11825,12 @@ def run_install(auto_path=None):
     admin_pass = ask("admin_pass", "Пароль администратора приложения (логин admin)", "")
     try: password_policy(admin_pass)
     except RpcError as e: print("ОШИБКА: %s" % e); return 2
+    try:
+        check_dsn_secret("host=%s port=%s dbname=%s user=%s password=%s" % (pg_host, pg_port, app_db, app_user, app_pass))
+    except RpcError as e:
+        report.append("ОШИБКА конфигурации: %s" % e)
+        report.append("Задайте пароль роли приложения (app_pass), отличный от стандартного")
+        print("\n".join(report)); install_report_write(report); return 2
     # 3. Роль и БД
     dsn_super = "host=%s port=%s dbname=postgres user=%s password=%s" % (pg_host, pg_port, pg_super, pg_super_pass)
     try:
@@ -11857,6 +11873,18 @@ def run_install(auto_path=None):
             report.append("HTTPS: использован существующий сертификат")
     else:
         report.append("HTTPS: отключён мастером (включите: --cert/--key или supip.ini)")
+    # 7a. Проверка итоговой конфигурации теми же правилами, что применяет служба при запуске:
+    # слабый пароль БД или отсутствие TLS должны выявляться мастером, а не аварийным
+    # завершением службы уже после «успешной» установки.
+    try:
+        validate_runtime({"profile": "production", "seed": "0", "dsn": dsn}, bind, cert, key)
+        report.append("Проверка конфигурации: рабочий профиль допустим (TLS, пароль БД)")
+    except RpcError as e:
+        report.append("ОШИБКА конфигурации: %s" % e)
+        report.append("Исправьте параметры (app_pass — не стандартный пароль) и повторите установку")
+        print("\n".join(report))
+        install_report_write(report)
+        return 2
     # 8. Конфигурация
     cfg = {"host": bind, "port": str(port), "dsn": dsn, "cert": cert, "key": key, "seed": "0", "profile": "production",
            "log_level": LOG_STATE["level"], "log_dir": LOG_DIR}
@@ -12205,6 +12233,10 @@ def service_command(action, cfg=None):
                 if self._srv: threading.Thread(target=self._srv.shutdown, daemon=True).start()
             def SvcDoRun(self):
                 self._srv = None
+                # Диспетчер служб останавливает процесс, если запуск не подтверждён за 30 с:
+                # сообщаем о работе сразу, тяжёлую инициализацию выполняем следом.
+                try: self.ReportServiceStatus(win32service.SERVICE_RUNNING)
+                except Exception: pass
                 log_init(cfg.get("log_level"), cfg.get("log_dir"),
                          float(cfg.get("log_max_mb") or 10), int(cfg.get("log_keep") or 5))
                 LOG.info("Служба Windows: запуск сервера СУП-ИП v%s", VERSION)
