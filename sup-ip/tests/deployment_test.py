@@ -51,6 +51,9 @@ def main():
   except srv.RpcError: check('мастер отвергает стандартный пароль БД',True)
   strong=dict(weak,dsn='host=127.0.0.1 port=5432 dbname=supip user=supip password=SupipAccept2026')
   check('мастер принимает рабочий профиль',srv.validate_runtime(strong,'0.0.0.0',cert,key)=='production')
+ try:
+  D.rollback(inst, meta); check('rollback отвергает метаданные вместо каталога снимка', False)
+ except TypeError: check('rollback отвергает метаданные вместо каталога снимка', True)
  # BUS-02: снимок перед обновлением на Windows, где установка на D:, а временный каталог на C:.
  import ntpath
  check('снимок допускает каталог отката на другом диске',

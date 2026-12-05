@@ -82,7 +82,9 @@ Ok "service status exit 0" ($LASTEXITCODE -eq 0)
 Ok "backup exit 0" ($LASTEXITCODE -eq 0)
 python ..\tools\make_project_docs.py
 Ok "project docs generated" ($LASTEXITCODE -eq 0)
-python -c "import deployment, json, tempfile, os; d=tempfile.mkdtemp(); s=deployment.snapshot('.', d); deployment.rollback(s, '.'); print('rollback ok')"
+# rollback(install, snap): первым идёт каталог установки, вторым — каталог снимка
+# (snapshot возвращает метаданные, а не каталог).
+python -c "import deployment, tempfile; d=tempfile.mkdtemp(); m=deployment.snapshot('.', d); f=deployment.rollback('.', d); assert f, 'пустой снимок'; print('rollback ok: ' + ', '.join(f))"
 Ok "program snapshot/rollback" ($LASTEXITCODE -eq 0)
 & $Exe --service stop
 Ok "service stop" ($LASTEXITCODE -eq 0)

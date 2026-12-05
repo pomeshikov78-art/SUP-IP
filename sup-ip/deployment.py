@@ -72,6 +72,8 @@ def snapshot(install, out, schema=None):
     return meta
 
 def rollback(install, snap, current_schema=None):
+    if isinstance(snap, dict):
+        raise TypeError('rollback(install, snap_dir): нужен каталог снимка, а не метаданные snapshot()')
     with open(os.path.join(snap, 'rollback.json'), encoding='utf-8') as f: meta = json.load(f)
     if meta.get('format') != 'supip-program-rollback': raise ValueError('Unknown rollback format')
     if meta.get('schema') is not None and current_schema is not None and meta['schema'] != current_schema:
