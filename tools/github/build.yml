@@ -565,9 +565,22 @@ jobs:
           path: sup-ip/dist
       - name: Windows-приёмка
         shell: pwsh
+        timeout-minutes: 25
         working-directory: sup-ip
+        # Вывод сценария идёт и в журнал шага, и в файл: из файла берётся причина
+        # сбоя для аннотации (журнал job через API недоступен).
         run: |
-          .	ests\windows_acceptance.ps1 -Exe .\dist\SUP-IP.exe -Dsn "host=127.0.0.1 port=5432 dbname=supip user=supip password=supip"
+          $log = Join-Path $env:RUNNER_TEMP "acceptance.log"
+          & .\tests\windows_acceptance.ps1 -Exe .\dist\SUP-IP.exe -Dsn "host=127.0.0.1 port=5432 dbname=supip user=supip password=supip" *>&1 |
+            ForEach-Object { $_ | Out-Host; "$_" | Add-Content -Path $log }
+          $rc = $LASTEXITCODE
+          if ($rc -ne 0) {
+            $lines = if (Test-Path $log) { Get-Content $log -Tail 25 } else { @("журнала нет") }
+            $flat = ($lines -join " | ")
+            if ($flat.Length -gt 1400) { $flat = $flat.Substring(0, 1400) }
+            Write-Host ("::error title=Windows-приёмка упала (rc=$rc)::" + $flat)
+          }
+          exit $rc
       - name: Протокол Windows-приёмки
         if: always()
         shell: pwsh
