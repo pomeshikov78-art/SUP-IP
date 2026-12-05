@@ -33,12 +33,16 @@ def check(name,cond):
     if cond: ok+=1; print("ok  ",name)
     else: fail+=1; print("FAIL",name)
 ckA,DB=login("admin"); rev=DB["rev"]
+# Задача для проверки — первая доступная администратору: жёсткая привязка к «t1»
+# делала набор зависимым от демо-набора и от правок предыдущих наборов в конвейере.
+TID=(DB.get("tasks") or [{"id":None}])[0]["id"] if DB.get("tasks") else None
+assert TID, "в состоянии администратора нет ни одной задачи"
 # safe write -> delta
-st,j,ckA,h=req("POST","/api/rpc",{"action":"task.comment","payload":{"id":"t1","text":"delta-check","_delta":True,"_rev":rev}},ckA)
+st,j,ckA,h=req("POST","/api/rpc",{"action":"task.comment","payload":{"id":TID,"text":"delta-check","_delta":True,"_rev":rev}},ckA)
 check("safe write 200",st==200 and j.get("ok"))
 check("safe write delta", "delta" in j and "state" not in j)
 d=j.get("delta",{})
-check("delta changed t1", any(o["id"]=="t1" for o in d.get("changed",{}).get("tasks",[])))
+check("delta changed task", any(o["id"]==TID for o in d.get("changed",{}).get("tasks",[])))
 check("delta collections", all(k in d.get("collections",{}) for k in ("users","events","settings","meetperms","notifications","reminders","access","server","me","v")))
 check("rev header", h.get("X-SUP-IP-Rev")==str(d.get("rev")))
 merged=apply(DB,d)
@@ -49,7 +53,7 @@ st,j,ckA,h=req("GET","/api/state?rev="+str(rev),cookie=ckA,headers={"X-SUP-IP-Sy
 check("GET delta", st==200 and "delta" in j)
 check("GET delta == full", apply(DB,j["delta"])==full["state"])
 # unsafe write -> full fallback
-t1=next(o for o in full["state"]["tasks"] if o["id"]=="t1")
+t1=next(o for o in full["state"]["tasks"] if o["id"]==TID)
 orig_title=t1.get("title")
 pl=dict(t1); pl["title"]="Delta fallback probe"; pl["_delta"]=True; pl["_rev"]=full["state"]["rev"]
 st,j,ckA,h=req("POST","/api/rpc",{"action":"task.update","payload":pl},ckA)
@@ -59,10 +63,10 @@ st,j,ckA,h=req("GET","/api/state?rev=1",cookie=ckA,headers={"X-SUP-IP-Sync":"del
 check("stale rev full fallback", st==200 and "state" in j and "delta" not in j)
 # exec visibility: u5 sees delta only for visible task
 ckE,DBE=login("novikov")
-st,j,ckA,h=req("POST","/api/rpc",{"action":"task.comment","payload":{"id":"t1","text":"delta-exec","_delta":True,"_rev":DB["rev"]}},ckA)
+st,j,ckA,h=req("POST","/api/rpc",{"action":"task.comment","payload":{"id":TID,"text":"delta-exec","_delta":True,"_rev":DB["rev"]}},ckA)
 # admin DB rev stale after fallback; use header rev from full fallback
 revA=int(h.get("X-SUP-IP-Rev"))
-st,j,ckA,h=req("POST","/api/rpc",{"action":"task.comment","payload":{"id":"t1","text":"delta-exec2","_delta":True,"_rev":revA}},ckA)
+st,j,ckA,h=req("POST","/api/rpc",{"action":"task.comment","payload":{"id":TID,"text":"delta-exec2","_delta":True,"_rev":revA}},ckA)
 dA=j.get("delta",{})
 st,jE,ckE,hE=req("GET","/api/state?rev="+str(DBE["rev"]),cookie=ckE,headers={"X-SUP-IP-Sync":"delta"})
 check("exec GET ok",st==200)
@@ -75,27 +79,27 @@ else:
 # Проекция углублённых полей (PERF-01): пустые не передаются, непустые передаются
 # одинаково в снимке и в дельте — иначе слияние дельты не воспроизводит снимок.
 st, full0, ckA, h = req("GET", "/api/state", cookie=ckA)
-t1s = next(o for o in full0["state"]["tasks"] if o["id"] == "t1")
+t1s = next(o for o in full0["state"]["tasks"] if o["id"] == TID)
 check("пустые поля углубления не передаются в снимке", "attrs" not in t1s or t1s["attrs"])
 st, j, ckA, h = req("POST", "/api/rpc", {"action": "task.attrs", "payload": {
-    "id": "t1", "section": 1, "data": {"shortDesc": "Проверка проекции"},
+    "id": TID, "section": 1, "data": {"shortDesc": "Проверка проекции"},
     "_delta": True, "_rev": full0["state"]["rev"]}}, ckA)
 check("task.attrs сохраняет поле карточки", st == 200 and j.get("ok"))
 revP = int(h.get("X-SUP-IP-Rev"))
 st, j2, ckA, h = req("POST", "/api/rpc", {"action": "task.comment", "payload": {
-    "id": "t1", "text": "проекция", "_delta": True, "_rev": revP}}, ckA)
+    "id": TID, "text": "проекция", "_delta": True, "_rev": revP}}, ckA)
 dt = (j2.get("delta") or {}).get("changed", {}).get("tasks", [])
-check("непустое поле углубления приходит дельтой", any(o["id"] == "t1" and o.get("attrs") for o in dt))
+check("непустое поле углубления приходит дельтой", any(o["id"] == TID and o.get("attrs") for o in dt))
 st, full1, ckA, h = req("GET", "/api/state", cookie=ckA)
-t1f = next(o for o in full1["state"]["tasks"] if o["id"] == "t1")
+t1f = next(o for o in full1["state"]["tasks"] if o["id"] == TID)
 check("непустое поле углубления есть в снимке", bool(t1f.get("attrs")))
 check("дельта с полем углубления совпадает со снимком",
       apply(dict(full0["state"], rev=full0["state"]["rev"]), j2["delta"])["tasks"] == full1["state"]["tasks"])
-req("POST", "/api/rpc", {"action": "task.attrs", "payload": {"id": "t1", "section": 1, "data": {"shortDesc": ""}}}, ckA)
+req("POST", "/api/rpc", {"action": "task.attrs", "payload": {"id": TID, "section": 1, "data": {"shortDesc": ""}}}, ckA)
 
 # восстановление исходного заголовка, чтобы тест не влиял на соседние наборы
 st,fullNow,ckA,h=req("GET","/api/state",cookie=ckA)
-t1now=next(o for o in fullNow["state"]["tasks"] if o["id"]=="t1")
+t1now=next(o for o in fullNow["state"]["tasks"] if o["id"]==TID)
 pl=dict(t1now); pl["title"]=orig_title; pl["_delta"]=True; pl["_rev"]=fullNow["state"]["rev"]
 req("POST","/api/rpc",{"action":"task.update","payload":pl},ckA)
 print("\n%d ok / %d fail"%(ok,fail)); sys.exit(1 if fail else 0)

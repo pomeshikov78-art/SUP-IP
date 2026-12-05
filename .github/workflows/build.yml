@@ -175,7 +175,16 @@ jobs:
         run: python tests/deployment_test.py
       - name: Испытания дельта-синхронизации (этап 4, PERF-01)
         working-directory: sup-ip
-        run: python tests/delta_test.py --base http://127.0.0.1:8000
+        run: |
+          set +e
+          python tests/delta_test.py --base http://127.0.0.1:8000 > /tmp/delta.log 2>&1
+          rc=$?
+          grep -E "FAIL|ok /|Traceback|Error" /tmp/delta.log | tail -12
+          if [ $rc -ne 0 ]; then
+            detail=$(grep -E -A6 "FAIL|Traceback|Error" /tmp/delta.log | head -14 | tr '\n' ' ' | cut -c1-1000)
+            echo "::error title=delta_test упал (rc=${rc})::${detail}"
+          fi
+          exit $rc
       - name: Нагрузочные испытания ТТ-2 §9.1 (этап 4, PERF-01)
         working-directory: sup-ip
         run: python tests/load_test.py --base http://127.0.0.1:8000 --users 10 --rounds 6 --seed --dsn "host=127.0.0.1 port=5432 dbname=supip user=supip password=supip" --out load-report.json
