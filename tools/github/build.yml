@@ -225,6 +225,9 @@ jobs:
             echo "::error title=deep_ui_test.js упал (rc=${rc})::${detail}"
           fi
           exit $fail
+      - name: Проверки площадки установки и служба (ТЗ §7.1–7.4)
+        working-directory: sup-ip
+        run: python3 tests/install_preflight_test.py
       - name: Единый установщик «всё в одном» (формат поставки, сценарии установки)
         working-directory: sup-ip
         run: python3 tests/installer_full_test.py

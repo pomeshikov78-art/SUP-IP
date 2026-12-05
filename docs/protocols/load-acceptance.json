@@ -5,7 +5,7 @@
  "seeded": true,
  "projects": 106,
  "tasks": 10028,
- "wall_s": 6.43,
+ "wall_s": 645.92,
  "environment": {
   "platform": "Linux-6.1.158+-x86_64-with-glibc2.36",
   "cpu_count": 2,
@@ -24,59 +24,110 @@
  "classes": {
   "page": {
    "n": 60,
-   "p50_s": 0.094,
-   "p95_s": 0.15,
-   "max_s": 0.182,
+   "p50_s": 3.202,
+   "p95_s": 120.1,
+   "max_s": 120.103,
    "limit_s": 2.0,
-   "ok": true
+   "ok": false
   },
   "card": {
    "n": 60,
-   "p50_s": 0.064,
-   "p95_s": 0.093,
-   "max_s": 0.106,
+   "p50_s": 2.275,
+   "p95_s": 5.419,
+   "max_s": 9.217,
    "limit_s": 2.0,
-   "ok": true
+   "ok": false
   },
   "save": {
    "n": 60,
-   "p50_s": 0.118,
-   "p95_s": 0.159,
-   "max_s": 0.231,
+   "p50_s": 2.775,
+   "p95_s": 120.1,
+   "max_s": 120.102,
    "limit_s": 2.0,
-   "ok": true
+   "ok": false
   },
   "search": {
    "n": 120,
-   "p50_s": 0.062,
-   "p95_s": 0.104,
-   "max_s": 1.087,
+   "p50_s": 2.226,
+   "p95_s": 4.975,
+   "max_s": 8.968,
    "limit_s": 3.0,
-   "ok": true
+   "ok": false
   },
   "gantt": {
    "n": 60,
-   "p50_s": 0.101,
-   "p95_s": 0.149,
-   "max_s": 0.161,
+   "p50_s": 2.609,
+   "p95_s": 21.567,
+   "max_s": 28.577,
    "limit_s": 5.0,
-   "ok": true
+   "ok": false
   },
   "report": {
    "n": 60,
-   "p50_s": 0.134,
-   "p95_s": 0.211,
-   "max_s": 0.239,
+   "p50_s": 2.416,
+   "p95_s": 120.1,
+   "max_s": 120.101,
    "limit_s": 10.0,
-   "ok": true
+   "ok": false
   }
  },
- "errors": [],
- "verdict": "OK",
+ "errors": [
+  "page: timed out",
+  "page: неуспешный ответ (120.10s)",
+  "page: timed out",
+  "page: неуспешный ответ (120.10s)",
+  "page: timed out",
+  "page: неуспешный ответ (120.10s)",
+  "page: timed out",
+  "page: неуспешный ответ (120.10s)",
+  "page: timed out",
+  "page: неуспешный ответ (120.10s)",
+  "page: timed out",
+  "page: неуспешный ответ (120.10s)",
+  "save: timed out",
+  "save: неуспешный ответ (120.10s)",
+  "save: timed out",
+  "save: неуспешный ответ (120.10s)",
+  "save: timed out",
+  "save: неуспешный ответ (120.10s)",
+  "save: timed out",
+  "save: неуспешный ответ (120.10s)",
+  "report: timed out",
+  "report: неуспешный ответ (120.10s)",
+  "report: timed out",
+  "report: неуспешный ответ (120.10s)",
+  "report: timed out",
+  "report: неуспешный ответ (120.10s)",
+  "report: timed out",
+  "report: неуспешный ответ (120.10s)",
+  "report: timed out",
+  "report: неуспешный ответ (120.10s)",
+  "report: timed out",
+  "report: неуспешный ответ (120.10s)",
+  "page: timed out",
+  "page: неуспешный ответ (120.10s)",
+  "page: timed out",
+  "page: неуспешный ответ (120.10s)",
+  "page: timed out",
+  "page: неуспешный ответ (120.10s)",
+  "card: неуспешный ответ (0.62s)",
+  "search: неуспешный ответ (0.81s)",
+  "search: неуспешный ответ (0.38s)",
+  "gantt: неуспешный ответ (0.43s)",
+  "report: неуспешный ответ (0.39s)",
+  "save: неуспешный ответ (0.27s)",
+  "page: неуспешный ответ (0.43s)",
+  "search: неуспешный ответ (0.25s)",
+  "gantt: неуспешный ответ (0.98s)",
+  "save: timed out",
+  "save: неуспешный ответ (120.10s)",
+  "save: timed out"
+ ],
+ "verdict": "FAIL",
  "cold_start": {
   "n": 10,
-  "max_s": 0.245,
-  "wall_s": 0.247,
+  "max_s": 71.572,
+  "wall_s": 71.58,
   "note": "полный снимок при открытии страницы после массового импорта; вне профиля §9.1"
  }
 }

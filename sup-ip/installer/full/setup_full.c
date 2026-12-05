@@ -1,4 +1,4 @@
-/* СУП-ИП · единый установщик «всё в одном» для Windows x64 (v1.32.0).
+/* СУП-ИП · единый установщик «всё в одном» для Windows x64 (v1.35.0).
  *
  * Это нативная оболочка установщика: она не содержит логики продукта, а распаковывает
  * встроенную поставку (сервер, веб-клиент, документация, наборы испытаний, средства
@@ -18,6 +18,9 @@
  * Код возврата: 0 — успех, 2 — повреждён встроенный пакет, иное — код сценария настройки.
  */
 #define WIN32_LEAN_AND_MEAN
+#ifndef _WIN32_WINNT
+#define _WIN32_WINNT 0x0601
+#endif
 #include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -29,6 +32,101 @@ static const char MAGIC[16] = { 'S','U','P','-','I','P','-','F','U','L','L','-',
 static void fail(const wchar_t *text) {
     MessageBoxW(NULL, text, L"СУП-ИП — установка", MB_ICONERROR | MB_OK);
     wprintf(L"ОШИБКА: %s\n", text);
+}
+
+/* ---------------------------------------------------------------- проверки ТЗ 7.2
+ * Нативная оболочка проверяет площадку до распаковки: незачем писать 200 файлов на
+ * диск, если система 32-разрядная, места нет или установщик запущен без прав
+ * администратора. Полный набор проверок (службы, порт, компоненты, СУБД) выполняет
+ * мастер настройки — installer\preflight.py, те же правила использует server.py
+ * --preflight. */
+
+static BOOL is_admin(void) {
+    BOOL ok = FALSE;
+    PSID group = NULL;
+    SID_IDENTIFIER_AUTHORITY nt = { { 0, 0, 0, 0, 0, 5 } };
+    if (!AllocateAndInitializeSid(&nt, 2, SECURITY_BUILTIN_DOMAIN_RID,
+                                  DOMAIN_ALIAS_RID_ADMINS, 0, 0, 0, 0, 0, 0, &group))
+        return FALSE;
+    if (!CheckTokenMembership(NULL, group, &ok)) ok = FALSE;
+    FreeSid(group);
+    return ok;
+}
+
+static BOOL is_64bit(void) {
+    SYSTEM_INFO si;
+    GetNativeSystemInfo(&si);
+    return si.wProcessorArchitecture == PROCESSOR_ARCHITECTURE_AMD64;
+}
+
+/* Сборка Windows: RtlGetVersion отдаёт фактические значения и не зависит от манифеста. */
+static DWORD win_build(DWORD *major) {
+    typedef LONG (WINAPI *rtl_get_version)(PRTL_OSVERSIONINFOW);
+    RTL_OSVERSIONINFOW vi;
+    ZeroMemory(&vi, sizeof(vi));
+    vi.dwOSVersionInfoSize = sizeof(vi);
+    HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
+    rtl_get_version fn = ntdll ? (rtl_get_version)GetProcAddress(ntdll, "RtlGetVersion") : NULL;
+    if (!fn || fn(&vi) != 0) {
+        if (major) *major = 0;
+        return 0;
+    }
+    if (major) *major = vi.dwMajorVersion;
+    return vi.dwBuildNumber;
+}
+
+static unsigned long long free_mb_at(const wchar_t *path) {
+    wchar_t drive[MAX_PATH];
+    if (!path || wcslen(path) < 2) return 0;
+    drive[0] = path[0]; drive[1] = path[1]; drive[2] = L'\\'; drive[3] = L'\0';
+    ULARGE_INTEGER free_bytes;
+    if (!GetDiskFreeSpaceExW(drive, &free_bytes, NULL, NULL)) return 0;
+    return free_bytes.QuadPart / (1024ull * 1024ull);
+}
+
+static BOOL native_preflight(const wchar_t *root, BOOL silent) {
+    wchar_t msg[1024];
+    DWORD major = 0;
+    DWORD build = win_build(&major);
+    wprintf(L"Проверка площадки: Windows %s (сборка %lu)\n",
+            build >= 22000 ? L"11" : L"10", (unsigned long)build);
+    if (major < 10 || build < 19045) {
+        if (build >= 22000) {
+            wprintf(L"  Windows 11 — поддерживается\n");
+        } else {
+            _snwprintf(msg, 1024,
+                       L"Требуется Windows 10 22H2 (сборка 19045+) или Windows 11 x64.\n"
+                       L"Обнаружено: Windows %lu (сборка %lu).\n\n"
+                       L"Windows 10 старше 22H2 допускается только как отдельно согласованная "
+                       L"конфигурация: обновите систему или обратитесь к поставщику.",
+                       (unsigned long)major, (unsigned long)build);
+            fail(msg);
+            return FALSE;
+        }
+    }
+    if (!is_64bit()) {
+        fail(L"Требуется 64-разрядная Windows: 32-разрядная система не поддерживается.");
+        return FALSE;
+    }
+    unsigned long long free_mb = free_mb_at(root);
+    if (!free_mb) free_mb = free_mb_at(L"C:\\");
+    wprintf(L"  разрядность: x64 · свободно на диске: %llu МБ\n", free_mb);
+    if (free_mb && free_mb < 1024) {
+        _snwprintf(msg, 1024,
+                   L"Недостаточно места на диске: нужно не менее 1024 МБ, свободно %llu МБ.\n"
+                   L"Освободите место или выберите другой диск параметром /D=.", free_mb);
+        fail(msg);
+        return FALSE;
+    }
+    if (!is_admin()) {
+        fail(L"Установка выполняется только от имени администратора: создаются служба Windows, "
+             L"правило брандмауэра и запись в «Программах и компонентах».\n\n"
+             L"Запустите установщик командой «Запуск от имени администратора».");
+        return FALSE;
+    }
+    wprintf(L"  права установки: администратор\n");
+    (void)silent;
+    return TRUE;
 }
 
 static BOOL read_at(HANDLE h, unsigned long long off, void *buf, DWORD len) {
@@ -101,7 +199,7 @@ static BOOL launch_setup(const wchar_t *root, BOOL silent) {
 }
 
 int wmain(int argc, wchar_t **argv) {
-    wprintf(L"СУП-ИП · единый установщик «всё в одном» (СУП-ИП 1.32.0)\n");
+    wprintf(L"СУП-ИП · единый установщик «всё в одном» (СУП-ИП 1.35.0)\n");
 
     wchar_t root[MAX_PATH * 2];
     wchar_t self[MAX_PATH * 2];
@@ -113,6 +211,9 @@ int wmain(int argc, wchar_t **argv) {
         else if (wcsncmp(argv[i], L"/D=", 3) == 0) wcscpy(root, argv[i] + 3);
     }
     if (!GetModuleFileNameW(NULL, self, MAX_PATH * 2)) { fail(L"Не удалось определить файл установщика."); return 2; }
+
+    /* ТЗ 7.2: совместимость проверяется до распаковки поставки. */
+    if (!native_preflight(root, silent)) return 3;
 
     HANDLE h = CreateFileW(self, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
     if (h == INVALID_HANDLE_VALUE) { fail(L"Не удалось открыть файл установщика."); return 2; }

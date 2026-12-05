@@ -1,4 +1,4 @@
-# СУП-ИП · настройка после распаковки единого установщика (v1.32.0)
+# СУП-ИП · настройка после распаковки единого установщика (v1.35.0)
 #
 # Сценарий вызывается из SUP-IP-Setup-full-Arena.exe после распаковки поставки:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File installer\setup_full.ps1 -Root "<каталог>" [-Silent] [-Demo]
@@ -90,6 +90,24 @@ if ((Py @("-c", "import psycopg2")) -ne 0) {
   if ((Py @("-c", "import psycopg2")) -ne 0) { Fail "Зависимость psycopg2 недоступна после установки." }
 }
 Log "Зависимости в порядке"
+
+# ------------------------------------------------------------------ 2б. Проверки площадки (ТЗ §7.2)
+# Полный набор правил — installer\preflight.py: версия и редакция Windows, разрядность,
+# права администратора, возможность создания служб, компоненты, свободное место, порт,
+# состав поставки. Блокирующие расхождения останавливают установку до изменений в БД.
+Step "Проверки совместимости площадки установки (ТЗ §7.2)"
+# СУБД на этом шаге ещё не установлена, поэтому доступность базы не проверяется —
+# она проверяется при настройке приложения (шаг 4) и командой --health (шаг 14).
+$pfArgs = @((Join-Path $Root "installer\preflight.py"), "--root", $Root, "--target", $Root, "--port", $Port)
+$pfText = & $py.exe @($py.prefix + $pfArgs) 2>&1 | Out-String
+$pfRc = $LASTEXITCODE
+foreach ($line in ($pfText -split "`r?`n")) { if ($line.Trim()) { Log ("  " + $line) } }
+Log ("Проверки площадки: код " + $pfRc)
+if ($pfRc -eq 2) {
+  Fail ("Площадка не готова к установке (код 2). Отчёт: " + (Join-Path $Root "data\preflight.txt") +
+        "; журнал: " + $logFile)
+}
+
 
 # ------------------------------------------------------------------ 3. PostgreSQL
 $pgInstaller = Join-Path $Root "installer\postgresql-setup.exe"
@@ -201,7 +219,7 @@ foreach ($dir in $dirs) {
 }
 try {
   $verLine = Select-String -Path (Join-Path $Root "server.py") -Pattern '^VERSION\s*=\s*"([^"]+)"' | Select-Object -First 1
-  $ver = if ($verLine) { $verLine.Matches[0].Groups[1].Value } else { "1.32.0" }
+  $ver = if ($verLine) { $verLine.Matches[0].Groups[1].Value } else { "1.35.0" }
   $key = "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\SUP-IP"
   New-Item -Path $key -Force | Out-Null
   Set-ItemProperty -Path $key -Name DisplayName -Value ("СУП-ИП — управление проектами " + $ver)
@@ -227,5 +245,6 @@ Log ("=== Настройка завершена: " + $Root + " ===")
 Write-Host ""
 Write-Host ("СУП-ИП установлен в " + $Root) -ForegroundColor Green
 Write-Host ("Клиент: " + $(if ($Demo) { "http" } else { "https" }) + "://127.0.0.1:" + $Port + "/")
+Write-Host "Отчёт о проверках площадки: data\preflight.txt"
 Write-Host "Журналы: data\logs\setup.log и data\logs\install-report.txt"
 exit 0

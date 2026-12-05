@@ -207,4 +207,107 @@ cov("TP-M11-02", "M11: профиль исполнителя ограничив�
 check("M11: аналитика недоступна без права просмотра модуля",
       obs.ok("an.overview") is not None)
 
+print("== M11: освоенный объём (EVM), S-кривая и прогноз завершения ==")
+evm = adm.ok("an.evm", projectId=PID)
+p = evm["portfolio"]
+cov("AC-M11-07", "M11: освоенный объём считается по плану, готовности и списанию часов",
+    0 < p["bac"] and 0 <= p["ev"] <= p["bac"] + 0.01 and 0 <= p["pv"] <= p["bac"] + 0.01 and p["ac"] >= 0)
+cov("TP-M11-24", "M11: план к дате (PV), освоено (EV) и списано (AC) показаны раздельно",
+    p["pv"] != p["ac"] and p["ev"] != p["ac"] and {"pv", "ev", "ac", "bac"} <= set(p))
+cov("AC-M11-07", "M11: индекс SPI равен отношению EV/PV, а CPI — EV/AC",
+    (p["spi"] is None or abs(p["spi"] - round(p["ev"] / p["pv"], 3)) < 0.002)
+    and (p["cpi"] is None or abs(p["cpi"] - round(p["ev"] / p["ac"], 3)) < 0.002))
+cov("AC-M11-20", "M11: прогноз завершения (EAC) рассчитывается отдельно от факта",
+    abs(p["etc"] - max(0.0, round(p["bac"] - p["ev"], 2))) < 0.05
+    and abs(p["eac"] - round(p["ac"] + p["etc"], 2)) < 0.05 and "forecastDate" in p)
+cov("AC-M11-07", "M11: руководителю выдаётся словесный вывод по индексам, а не только числа",
+    p["verdict"]["text"] and p["verdict"]["tone"] in ("ok", "warn", "err", "info"))
+curve = evm["curve"]
+cov("TP-M11-10", "M11: S-кривая строится по неделям нарастающим итогом",
+    len(curve["weeks"]) >= 2 and len(curve["plan"]) == len(curve["fact"]) == len(curve["weeks"])
+    and all(b >= a for a, b in zip(curve["plan"], curve["plan"][1:]))
+    and all(b >= a for a, b in zip(curve["fact"], curve["fact"][1:])))
+row = next(r for r in evm["projects"] if r["projectId"] == PID)
+cov("AC-M11-04", "M11: реестр освоенного объёма содержит индексы, прогноз и вердикт по проекту",
+    {"bac", "pv", "ev", "ac", "spi", "cpi", "eac", "forecastDate", "verdict"} <= set(row)
+    and row["code"] and row["taskCount" if "taskCount" in row else "tasks"] >= 1)
+cov("AC-M11-22", "M11: фильтры аналитики применяются к расчёту освоенного объёма",
+    all(pr["pm"] == "u3" for pr in adm.ok("an.evm", pm="u3")["projects"])
+    and len(adm.ok("an.evm", pm="u3")["projects"]) >= 1)
+np = adm.ok("project.create", name=MARK + " проект без плана", cat="НИОКР", pm="u3",
+            start=D(-10), end=D(10), budgetHours=10, team=["u3"])
+np_evm = adm.ok("an.evm", projectId=np["id"])["portfolio"]
+cov("TP-M11-22", "M11: без плановой трудоёмкости расчёт не делит на ноль и объясняет причину",
+    np_evm["bac"] == 0 and np_evm["spi"] is None and np_evm["progress"] == 0
+    and any("плановой трудоёмкости" in w for w in np_evm["warnings"]))
+BadPeriod = adm.err("an.evm", **{"from": D(10), "to": D(1)})
+_OBS = obs.rpc("an.evm")
+cov("AC-M11-24", "M11: освоенный объём доступен только ролям с правом просмотра аналитики",
+    _OBS[0] == 200 and BadPeriod[0] == 400 and BadPeriod[1] != "FORBIDDEN")
+cov("TP-M11-07", "M11: блок освоенного объёма включён в профиль руководителя",
+    "evm" in [b["key"] for b in adm.ok("an.overview")["blocks"]])
+
+print("== M11: сценарии «что если» — задержка и мощность без изменения плана ==")
+def _tasks_of(ids):
+    out = {}
+    for tid in ids:
+        c = adm.ok("task.card", id=tid)
+        out[tid] = (c["planning"]["start"], c["planning"]["end"], c["general"]["status"], c.get("revision"))
+    return out
+
+SNAP_IDS = [STAGE["id"], T_LATE["id"], T_WORK["id"], T_NOPLAN["id"]]
+BASE_SNAP = _tasks_of(SNAP_IDS)
+AUDIT_BEFORE = len(adm.ok("audit.search", module="analytics", limit=200)["items"])
+wa0 = adm.ok("an.whatif", delayDays=0, capacityPct=0)
+cov("AC-M11-20", "M11: сценарий без изменений совпадает с базовым прогнозом (прогноз не подменяет факт)",
+    wa0["impact"] == {"finishShiftDays": 0, "spiDelta": 0.0, "eacDelta": 0.0, "pvDelta": 0.0}
+    and wa0["projected"]["spi"] == wa0["baseline"]["spi"]
+    and wa0["projected"]["eac"] == wa0["baseline"]["eac"]
+    and wa0["projected"]["finishDate"] == wa0["baseline"]["finishDate"])
+cov("TP-M11-25", "M11: сценарий возвращает дату актуальности, допущения и вывод по индексам",
+    wa0["currentDate"] and len(wa0["assumptions"]) >= 3
+    and wa0["baseline"]["verdict"]["text"] and wa0["projected"]["verdict"]["tone"] in ("ok", "warn", "err", "info"))
+wa_pos = adm.ok("an.whatif", delayDays=30, capacityPct=0)
+cov("AC-M11-20", "M11: задержка незавершённых работ сдвигает прогноз завершения и меняет SPI",
+    wa_pos["impact"]["finishShiftDays"] > 0
+    and wa_pos["projected"]["finishDate"] > wa_pos["baseline"]["finishDate"]
+    and wa_pos["projected"]["spi"] > wa_pos["baseline"]["spi"]
+    and wa_pos["impact"]["eacDelta"] == 0.0)
+wa_neg = adm.ok("an.whatif", delayDays=-10)
+cov("TP-M11-26", "M11: ускорение работ приближает прогноз завершения, а не только увеличивает индексы",
+    wa_neg["impact"]["finishShiftDays"] < 0
+    and wa_neg["projected"]["finishDate"] < wa_neg["baseline"]["finishDate"])
+wa_cap = adm.ok("an.whatif", delayDays=0, capacityPct=50)
+wa_low = adm.ok("an.whatif", delayDays=0, capacityPct=-40)
+cov("AC-M11-20", "M11: рост мощности сокращает срок, снижение — удлиняет; освоенный объём не пересчитывается",
+    wa_cap["impact"]["finishShiftDays"] < 0 and wa_low["impact"]["finishShiftDays"] > 0
+    and wa_cap["projected"]["ev"] == wa_cap["baseline"]["ev"]
+    and wa_cap["projected"]["eac"] == wa_cap["baseline"]["eac"])
+cov("AC-M11-19", "M11: сценарий не меняет актуальный и базовый план в БД",
+    _tasks_of(SNAP_IDS) == BASE_SNAP)
+cov("AC-M11-26", "M11: сценарий не создаёт снимок и не пишет в журнал аналитики",
+    len(adm.ok("audit.search", module="analytics", limit=200)["items"]) == AUDIT_BEFORE)
+rows_wa = adm.ok("an.whatif", delayDays=20)["projects"]
+cov("AC-M11-21", "M11: реестр сценария содержит ссылку на проект, базовый и сценарный сроки",
+    len(rows_wa) >= 1 and all(r["projectId"] and r["code"] and r["baseFinish"] and r["scenarioFinish"]
+                              for r in rows_wa) and len(rows_wa) <= 12)
+me_row = adm.ok("an.whatif", delayDays=20, projectId=PID)["projects"][0]
+cov("TP-M11-11", "M11: сценарий по проекту с незавершёнными работами показывает сдвиг срока и индекс",
+    me_row["scenarioFinish"] > me_row["baseFinish"] and me_row["finishShiftDays"] >= 20
+    and me_row["spi"] >= me_row["baseSpi"])
+# границы и валидация
+cov("TP-M11-22", "M11: некорректная величина задержки отклоняется проверкой параметров",
+    adm.err("an.whatif", delayDays=1000)[0] == 400
+    and adm.err("an.whatif", capacityPct=-500)[0] == 400)
+# права: РП видит только свой портфель, чужой проект — отказ
+pm_wa = pm.ok("an.whatif", delayDays=5)
+pm_ids = {r["projectId"] for r in pm_wa["projects"]}
+foreign = next(r["projectId"] for r in adm.ok("an.whatif")["projects"] if r["projectId"] not in pm_ids)
+cov("AC-M11-24", "M11: сценарий учитывает область доступа и права роли",
+    pm_ids and not (pm_ids & {foreign}) and pm.err("an.whatif", projectId=foreign)[0] == 403)
+obs_wa = obs.rpc("an.whatif", delayDays=10)
+cov("AC-M11-02", "M11: сценарий доступен наблюдателю только для чтения и не требует права изменения",
+    obs_wa[0] == 200 and "projected" in (obs_wa[1] or {}).get("result", {}))
+
+
 finish(adm)

@@ -409,6 +409,74 @@ async function main() {
     voteHtml.slice(0, 160));
   run("App.f.meetTab='info';App.closeDrawer ? App.closeDrawer() : App.closeModal(true)");
 
+  /* --- v1.34.0: аналитический центр M11 — освоенный объём, портфель, качество --- */
+  cov('AC-M11-07', 'диаграммы аналитики строятся штатным движком без внешних библиотек',
+    run("(function(){var l=Deep.chart.line({series:[{name:'План',points:[1,2,3]},{name:'Факт',points:[1,1,2]}],labels:['01-01','01-08','01-15'],unit:'ч'});" +
+      "var g=Deep.chart.gauge(0.93,{label:'SPI'});var d=Deep.chart.donut([{label:'В работе',value:2,color:'#2563eb'},{label:'Завершён',value:1,color:'#16a34a'}],{unit:'проектов'});" +
+      "var b=Deep.chart.bars([{label:'ИТ',value:5}]);return l.indexOf('<polyline')>0&&l.indexOf('<title>')>0&&g.indexOf('0,93')>0&&d.indexOf('<path')>0&&b.indexOf('<rect')>0;})()"));
+  cov('AC-M11-07', 'индикатор индекса меняет цвет по порогу: недобор, норма, перевыполнение',
+    run("Deep.chart.gauge(0.7,{label:'x'}).indexOf('#dc2626')>0 && Deep.chart.gauge(1.05,{label:'x'}).indexOf('#16a34a')>0 && Deep.chart.gauge(0.93,{label:'x'}).indexOf('#d97706')>0"));
+  run("nav('analytics');Deep.go('analytics','evm')"); await sleep(700);
+  const evmHtml = viewHtml();
+  cov('AC-M11-07', 'экран освоенного объёма: SPI, CPI и вердикт по графику',
+    has('Освоенный объём (EVM)', evmHtml) && has('SPI', evmHtml) && has('CPI', evmHtml) && has('deep-gauge', evmHtml),
+    evmHtml.slice(0, 400));
+  cov('TP-M11-25', 'прогноз завершения показан отдельно от факта (EAC и дата)',
+    has('EAC', evmHtml) && has('Прогноз даты завершения', evmHtml), evmHtml.slice(0, 300));
+  cov('TP-M11-10', 'S-кривая план/факт строится по неделям нарастающим итогом',
+    has('S-кривая', evmHtml) && has('<polyline', evmHtml) && has('нарастающим итогом', evmHtml));
+  cov('TP-M11-27', 'из реестра освоенного объёма открывается карточка проекта',
+    has('openProject(', evmHtml) && has('Проекты: индексы, прогноз и вердикт', evmHtml));
+  run("nav('analytics');Deep.go('analytics','portfolio')"); await sleep(700);
+  const pfHtml = viewHtml();
+  cov('TP-M11-09', 'график статусов портфеля и категории проектов отображаются',
+    has('Портфель по статусам', pfHtml) && has('Категории проектов', pfHtml) && has('deep-donut', pfHtml), pfHtml.slice(0, 300));
+  cov('AC-M11-21', 'drill-down: готовность проектов и переход в карточку',
+    has('Готовность', pfHtml) && has('openProject(', pfHtml));
+  run("nav('analytics');Deep.go('analytics','quality')"); await sleep(700);
+  const qHtml = viewHtml();
+  cov('AC-M11-25', 'контроль качества данных: критичность, объект и описание замечаний',
+    has('Качество исходных данных', qHtml) || has('Противоречий в данных нет', qHtml), qHtml.slice(0, 300));
+  cov('AC-M11-25', 'замечания разделены на ошибки и предупреждения',
+    has('Ошибки (искажают расчёт)', qHtml) && has('Предупреждения (неполные данные)', qHtml));
+  run("nav('analytics');Deep.go('analytics','overview')"); await sleep(900);
+  const ovHtml = viewHtml();
+  cov('TP-M11-07', 'показатели профиля подписаны по-русски, а не ключами',
+    has('Показатели профиля', ovHtml) && has('Проектов в выборке', ovHtml) && !has('projects.total', ovHtml), ovHtml.slice(0, 300));
+  cov('TP-M11-23', 'на экране показателей видна дата актуальности данных',
+    has('источники: M01', ovHtml) && has('обновлено', ovHtml));
+
+  /* --- v1.35.0: сценарии «что если» — цена решения до изменения плана --- */
+  cov('TP-M11-25', 'вкладка «Сценарии» присутствует в аналитическом центре M11',
+    run("Deep.TABS.analytics.some(function(t){return t[0]==='whatif' && t[1]==='Сценарии'})"));
+  run("nav('analytics');Deep.go('analytics','whatif');Deep.whatifSet('delay', 30)"); await settle();
+  run("Deep.go('analytics','whatif')"); await sleep(700);
+  const wiHtml = viewHtml();
+  cov('AC-M11-20', 'экран сценария показывает параметры: задержку, мощность и область',
+    has('Параметры сценария', wiHtml) && has('Задержка незавершённых работ', wiHtml)
+    && has('Изменение мощности', wiHtml) && has('Весь портфель', wiHtml)
+    && has('type="range"', wiHtml), wiHtml.slice(0, 300));
+  cov('TP-M11-25', 'цена решения видна числами: сдвиг завершения, SPI, EAC и дата',
+    has('Сдвиг завершения портфеля', wiHtml) && has('Изменение SPI', wiHtml)
+    && has('Изменение EAC', wiHtml) && has('Сценарная дата завершения', wiHtml), wiHtml.slice(0, 400));
+  cov('AC-M11-07', 'сценарий сопоставляет индексы «сейчас» и «после» двумя индикаторами',
+    has('SPI · сейчас', wiHtml) && has('SPI · сценарий', wiHtml) && has('deep-gauge', wiHtml));
+  cov('AC-M11-21', 'таблица «было → станет» ведёт в карточку проекта',
+    has('Что меняется в проектах', wiHtml) && has('Станет', wiHtml) && has('Было', wiHtml)
+    && has('openProject(', wiHtml));
+  cov('TP-M11-26', 'допущения расчёта перечислены рядом с результатом',
+    has('Допущения расчёта', wiHtml) && has('не изменяет план', wiHtml)
+    && has('сценарий не сохраняется', wiHtml.toLowerCase()));
+  cov('AC-M11-19', 'растущая задержка увеличивает сдвиг завершения на экране',
+    has('+30 дн', wiHtml) && has('Сдвиг завершения портфеля', wiHtml), wiHtml.slice(0, 200));
+  run("Deep.whatifSet('delay', 0);Deep.go('analytics','whatif')"); await sleep(700);
+  const wiZero = viewHtml();
+  cov('TP-M11-22', 'при нулевой задержке сценарий совпадает с планом без отрицательных значений',
+    has('Сдвиг завершения портфеля', wiZero) && !has('+30 дн', wiZero) && has('0 дн', wiZero), wiZero.slice(0, 200));
+  run("Deep.whatifSet('delay', 10);nav('analytics');Deep.go('analytics','evm')"); await sleep(600);
+  cov('AC-M11-19', 'сценарий не подменяет экран освоенного объёма и не пишет в план',
+    has('Освоенный объём (EVM)', viewHtml()) && !has('Сценарий', viewHtml()));
+
   await httpFetch(BASE + '/api/rpc', { method: 'POST', headers: { 'Content-Type': 'application/json', cookie }, body: JSON.stringify({ action: 'admin.reset', payload: {} }) });
   fs.mkdirSync(path.join(HERE, 'coverage'), { recursive: true });
   fs.writeFileSync(path.join(HERE, 'coverage', SUITE + '.json'), JSON.stringify(COVER, null, 1));

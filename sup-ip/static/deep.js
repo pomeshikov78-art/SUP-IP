@@ -373,6 +373,176 @@
   };
   Deep.active = function (mod) { return (typeof App !== 'undefined' && App.f[mod] && App.f[mod].deep) || 'base'; };
 
+  /* ---------------------------------------------------------------- диаграммы
+   * Единый набор визуализаций для экранов аналитики (M11) и панелей руководителя.
+   * Диаграммы строятся строкой SVG без внешних библиотек: контур сборки не имеет
+   * графического браузера, а экранные испытания проверяют разметку, поэтому каждая
+   * диаграмма обязана быть читаемой и в отсутствие CSS (метки, подписи, значения).
+   * TP-VIS-11: цвета статусов и «хорошо/плохо» берутся из одной палитры.
+   */
+  Deep.chart = (function () {
+    var C = { good: '#16a34a', warn: '#d97706', err: '#dc2626', info: '#2563eb', mut: '#94a3b8', line: '#e2e8f0' };
+    function fmt(v, d) {
+      if (v == null || v === '' || isNaN(Number(v))) return '—';
+      var n = Number(v);
+      var s = d == null ? (Math.abs(n) >= 100 ? n.toFixed(0) : n.toFixed(1)) : n.toFixed(d);
+      return s.replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+    }
+    function nice(max) {
+      if (!(max > 0)) return 1;
+      var pow = Math.pow(10, Math.floor(Math.log(max) / Math.LN10));
+      var f = max / pow;
+      var m = f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10;
+      return m * pow;
+    }
+    function axis(w, h, pad, max, unit) {
+      var out = '';
+      for (var i = 0; i <= 4; i++) {
+        var y = h - pad.b - (h - pad.t - pad.b) * i / 4;
+        var v = max * i / 4;
+        out += '<line x1="' + pad.l + '" y1="' + y.toFixed(1) + '" x2="' + (w - pad.r) + '" y2="' + y.toFixed(1) +
+          '" stroke="' + C.line + '" stroke-width="1"/>' +
+          '<text x="' + (pad.l - 6) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-size="10" fill="#64748b">' +
+          fmt(v, v >= 10 ? 0 : 1) + '</text>';
+      }
+      if (unit) out += '<text x="' + pad.l + '" y="' + (pad.t - 2) + '" font-size="10" fill="#64748b">' + Deep.esc(unit) + '</text>';
+      return out;
+    }
+    /* Линейный график: series [{name,color,points[],dashed}] */
+    function line(o) {
+      o = o || {};
+      var w = o.w || 680, h = o.h || 230, pad = { l: 46, r: 14, t: 22, b: 30 };
+      var series = (o.series || []).filter(function (s) { return s && s.points; });
+      var labels = o.labels || [];
+      var n = Math.max.apply(null, [labels.length].concat(series.map(function (s) { return s.points.length; })));
+      if (!n) return '<div class="small mut">Нет данных для графика</div>';
+      var max = 0;
+      series.forEach(function (s) { s.points.forEach(function (v) { max = Math.max(max, Number(v) || 0); }); });
+      max = nice(max);
+      var X = function (i) { return pad.l + (w - pad.l - pad.r) * (n > 1 ? i / (n - 1) : 0.5); };
+      var Y = function (v) { return h - pad.b - (h - pad.t - pad.b) * (Number(v) || 0) / max; };
+      var svg = '<svg class="deep-chart" viewBox="0 0 ' + w + ' ' + h + '" role="img" width="100%" height="' + h + '">' +
+        axis(w, h, pad, max, o.unit);
+      var step = Math.max(1, Math.ceil(n / 8));
+      for (var i = 0; i < n; i += step) {
+        svg += '<text x="' + X(i).toFixed(1) + '" y="' + (h - pad.b + 14) + '" text-anchor="middle" font-size="10" fill="#64748b">' +
+          Deep.esc(labels[i] || ('#' + (i + 1))) + '</text>';
+      }
+      series.forEach(function (sr) {
+        var pts = sr.points.map(function (v, i) { return X(i).toFixed(1) + ',' + Y(v).toFixed(1); }).join(' ');
+        svg += '<polyline fill="none" stroke="' + (sr.color || C.info) + '" stroke-width="' + (sr.width || 2.2) +
+          '"' + (sr.dashed ? ' stroke-dasharray="5 4"' : '') + ' points="' + pts + '"/>';
+        sr.points.forEach(function (v, i) {
+          svg += '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(v).toFixed(1) + '" r="' + (sr.dots === false ? 0 : 2.6) +
+            '" fill="#fff" stroke="' + (sr.color || C.info) + '" stroke-width="1.6"><title>' +
+            Deep.esc((sr.name || '') + ': ' + fmt(v, 1) + ' ' + (o.unit || '')) + '</title></circle>';
+        });
+      });
+      return svg + '</svg>';
+    }
+    /* Столбики по категориям: items [{label,value,color}] */
+    function bars(items, o) {
+      o = o || {};
+      items = (items || []).filter(function (x) { return x; });
+      if (!items.length) return '<div class="small mut">Нет данных</div>';
+      var w = o.w || 680, rowH = o.rowH || 26, labelW = o.labelW || 190, h = items.length * rowH + 10;
+      var max = nice(Math.max.apply(null, items.map(function (x) { return Number(x.value) || 0; })));
+      var bw = w - labelW - 70;
+      return '<svg class="deep-bars" viewBox="0 0 ' + w + ' ' + h + '" width="100%" height="' + h + '" role="img">' +
+        items.map(function (x, i) {
+          var y = i * rowH + 4, len = max ? Math.max(0, Math.min(1, (Number(x.value) || 0) / max)) * bw : 0;
+          return '<text x="0" y="' + (y + 14) + '" font-size="11.5" fill="#334155">' + Deep.esc(String(x.label).slice(0, 34)) + '</text>' +
+            '<rect x="' + labelW + '" y="' + (y + 4) + '" width="' + bw + '" height="' + (rowH - 12) + '" rx="4" fill="#f1f5f9"/>' +
+            '<rect x="' + labelW + '" y="' + (y + 4) + '" width="' + len.toFixed(1) + '" height="' + (rowH - 12) + '" rx="4" fill="' +
+            (x.color || C.info) + '"><title>' + Deep.esc(x.label + ': ' + fmt(x.value, 0) + ' ' + (o.unit || '')) + '</title></rect>' +
+            '<text x="' + (labelW + bw + 6) + '" y="' + (y + 14) + '" font-size="11" fill="#475569">' + fmt(x.value, 0) +
+            (o.unit ? ' ' + Deep.esc(o.unit) : '') + '</text>';
+        }).join('') + '</svg>';
+    }
+    /* Кольцевая диаграмма: items [{label,value,color}] */
+    function donut(items, o) {
+      o = o || {};
+      items = (items || []).filter(function (x) { return x && Number(x.value) > 0; });
+      var total = items.reduce(function (a, x) { return a + Number(x.value); }, 0);
+      var size = o.size || 168, r = size / 2 - 12, cx = size / 2, cy = size / 2, sw = o.ring || 20;
+      if (!total) return '<div class="small mut">Нет данных</div>';
+      var a0 = -Math.PI / 2, out = '';
+      items.forEach(function (x) {
+        var frac = Number(x.value) / total, a1 = a0 + frac * Math.PI * 2, big = frac > 0.5 ? 1 : 0;
+        var x0 = cx + r * Math.cos(a0), y0 = cy + r * Math.sin(a0), x1 = cx + r * Math.cos(a1), y1 = cy + r * Math.sin(a1);
+        if (frac > 0.9999) {
+          out += '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="' + (x.color || C.info) + '" stroke-width="' + sw + '"/>';
+        } else {
+          out += '<path d="M' + x0.toFixed(1) + ' ' + y0.toFixed(1) + ' A' + r + ' ' + r + ' 0 ' + big + ' 1 ' +
+            x1.toFixed(1) + ' ' + y1.toFixed(1) + '" fill="none" stroke="' + (x.color || C.info) + '" stroke-width="' + sw + '">' +
+            '<title>' + Deep.esc(x.label + ': ' + fmt(x.value, 0)) + '</title></path>';
+        }
+        a0 = a1;
+      });
+      return '<svg class="deep-donut" viewBox="0 0 ' + size + ' ' + size + '" width="' + size + '" height="' + size + '" role="img">' +
+        out + '<text x="' + cx + '" y="' + (cy - 2) + '" text-anchor="middle" font-size="20" font-weight="700" fill="#0f172a">' + fmt(total, 0) + '</text>' +
+        '<text x="' + cx + '" y="' + (cy + 16) + '" text-anchor="middle" font-size="10" fill="#64748b">' + Deep.esc(o.unit || '') + '</text></svg>' +
+        '<div class="legend" style="margin-top:8px">' + items.map(function (x) {
+          return '<span class="li"><span class="sw" style="background:' + (x.color || C.info) + '"></span>' +
+            Deep.esc(x.label) + ' · ' + fmt(x.value, 0) + '</span>';
+        }).join('') + '</div>';
+    }
+    /* Индикатор индекса: 1.0 — норма; ниже — отставание, выше — опережение. */
+    function gauge(value, o) {
+      o = o || {};
+      var w = o.w || 220, h = o.h || 132, cx = w / 2, cy = h - 18, r = Math.min(w, h * 2) / 2 - 18;
+      var lo = o.min == null ? 0.5 : o.min, hi = o.max == null ? 1.5 : o.max;
+      var v = Number(value), has = value != null && !isNaN(v);
+      var frac = has ? Math.max(0, Math.min(1, (v - lo) / (hi - lo))) : 0;
+      var color = !has ? C.mut : v < (o.warn || 0.9) ? C.err : v < (o.good || 1.0) ? C.warn : C.good;
+      function pt(f, rr) {
+        var a = Math.PI + Math.PI * f;
+        return [(cx + rr * Math.cos(a)).toFixed(1), (cy + rr * Math.sin(a)).toFixed(1)];
+      }
+      function arc(f0, f1, stroke, width) {
+        var p0 = pt(f0, r), p1 = pt(f1, r);
+        var large = (f1 - f0) > 0.5 ? 1 : 0;
+        return '<path d="M' + p0[0] + ' ' + p0[1] + ' A' + r + ' ' + r + ' 0 ' + large + ' 1 ' + p1[0] + ' ' + p1[1] +
+          '" fill="none" stroke="' + stroke + '" stroke-width="' + (width || 14) + '" stroke-linecap="round"/>';
+      }
+      return '<svg class="deep-gauge" viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '" role="img">' +
+        arc(0, 1, '#f1f5f9', 14) + (has ? arc(0, frac, color, 14) : '') +
+        '<text x="' + cx + '" y="' + (cy - 4) + '" text-anchor="middle" font-size="26" font-weight="700" fill="' + color + '">' +
+        (has ? fmt(v, 2) : '—') + '</text>' +
+        '<text x="' + cx + '" y="' + (cy + 16) + '" text-anchor="middle" font-size="11" fill="#64748b">' + Deep.esc(o.label || '') + '</text>' +
+        '<text x="' + (cx - r) + '" y="' + (cy + 14) + '" text-anchor="middle" font-size="9" fill="#94a3b8">' + fmt(lo, 1) + '</text>' +
+        '<text x="' + (cx + r) + '" y="' + (cy + 14) + '" text-anchor="middle" font-size="9" fill="#94a3b8">' + fmt(hi, 1) + '</text>' +
+        '</svg>';
+    }
+    /* Тепловая карта: rows [{label, cells:[{value, label, id}]}], шкала 0…over */
+    function heat(rows, o) {
+      o = o || {};
+      rows = rows || [];
+      if (!rows.length) return '<div class="small mut">Нет данных для тепловой карты</div>';
+      var cols = o.cols || [];
+      var max = o.max || 110;
+      function tone(v) {
+        if (v == null) return '#f8fafc';
+        if (v > 100) return '#dc2626';
+        if (v > 85) return '#f59e0b';
+        if (v > 60) return '#84cc16';
+        return '#16a34a';
+      }
+      return '<div class="tbl-wrap"><table class="tbl deep-heat"><thead><tr><th>' + Deep.esc(o.rowTitle || 'Ресурс') + '</th>' +
+        cols.map(function (c) { return '<th class="num">' + Deep.esc(c) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+        rows.map(function (r) {
+          return '<tr><td class="small">' + Deep.esc(r.label) + '</td>' + (r.cells || []).map(function (c) {
+            var v = c && c.value != null ? Number(c.value) : null;
+            var bg = tone(v);
+            return '<td class="num" style="background:' + bg + ';color:' + (v == null ? '#94a3b8' : '#fff') + '">' +
+              (v == null ? '—' : fmt(v, 0) + '%') + '</td>';
+          }).join('') + '</tr>';
+        }).join('') + '</tbody></table></div>' +
+        '<div class="small mut mt8">Шкала: до 60 % — резерв, 60–85 % — рабочий диапазон, 85–100 % — риск перегрузки, свыше 100 % — перегрузка</div>';
+    }
+    return { line: line, bars: bars, donut: donut, gauge: gauge, heat: heat, fmt: fmt, colors: C };
+  })();
+
   /* ---------------------------------------------------------------- экраны модулей */
   Deep.views = {};
 
@@ -387,7 +557,20 @@
         var pct = Math.max.apply(null, [0].concat((r.cells || []).map(function (c) { return c.pct || 0; })));
         return { id: r.resourceId, name: r.name || r.resourceId, planTotal: r.planTotal, capacityTotal: r.capacityTotal, freeTotal: r.freeTotal, overloads: r.overloads, pct: pct, status: pct > d.thresholds.over ? 'Высокий' : pct > d.thresholds.warn ? 'Средний' : 'Низкий' };
       });
-      return '<div class="card"><div class="ch">Ресурсная матрица · ' + (d.days || []).length + ' дней</div><div class="cb">' +
+      /* Тепловая карта: перегрузка видна цветом, а не только числом в таблице. */
+      var heatRows = (d.rows || []).map(function (r) {
+        return { label: r.name || r.resourceId, id: r.resourceId, cells: (r.cells || []).map(function (c) { return { value: c.pct }; }) };
+      });
+      var heat = heatRows.length ? Deep.chart.heat(heatRows, { cols: (d.days || []).map(function (x) { return String(x).slice(5); }),
+        rowTitle: 'Ресурс', max: d.thresholds.over || 100 }) : '';
+      var overload = rows.filter(function (r) { return (r.pct || 0) > (d.thresholds.over || 100); }).length;
+      return '<div class="grid g4 mb14">' +
+        Deep.kpi((d.rows || []).length, 'Ресурсов в матрице', 'info') +
+        Deep.kpi((d.days || []).length, 'Дней горизонта', 'info') +
+        Deep.kpi(overload, 'С перегрузкой', overload ? 'err' : 'ok') +
+        Deep.kpi((d.thresholds.warn || 85) + ' / ' + (d.thresholds.over || 100) + ' %', 'Пороги внимания и перегрузки', 'mut') + '</div>' +
+        (heat ? '<div class="card mb14"><div class="ch">Тепловая карта загрузки, % от нормы</div><div class="cb">' + heat + '</div></div>' : '') +
+        '<div class="card"><div class="ch">Ресурсная матрица · ' + (d.days || []).length + ' дней</div><div class="cb">' +
         Deep.table('resmatrix', cols, rows, { onclick: "Deep.openResource('{id}')" }) + '</div></div>';
     });
     if (tab === 'conflicts') return Deep.screen('res.conflicts', 'res.conflicts', {}, function (d) {
@@ -432,10 +615,15 @@
     });
     return Deep.screen('ctl.panel', 'ctl.panel', {}, function (d) {
       var k = d.kpi || d.totals || {};
-      return '<div class="card"><div class="ch">Панель руководителя</div><div class="cb"><div class="grid g4">' +
+      var sev = d.bySeverity || d.byLevel || {};
+      var items = Object.keys(sev).map(function (x) { var c = Deep.color(x); return { label: x, value: sev[x], color: c[0] }; });
+      return '<div class="card mb14"><div class="ch">Панель руководителя: контроль исполнения</div><div class="cb">' +
+        '<div class="grid g4">' +
         Object.keys(k).slice(0, 8).map(function (key) {
-          return '<div class="kpi tone-info"><span class="kv">' + Deep.esc(k[key]) + '</span><span class="kl">' + Deep.esc(key) + '</span></div>';
-        }).join('') + '</div></div></div>';
+          return Deep.kpi(k[key], key, 'info');
+        }).join('') + '</div></div></div>' +
+        (items.length ? '<div class="card"><div class="ch">Отклонения по критичности</div><div class="cb">' +
+          Deep.chart.bars(items, { unit: 'шт', labelW: 160 }) + '</div></div>' : '');
     });
   };
 
@@ -469,27 +657,311 @@
     });
   };
 
-  /* M11 — показатели и конструктор формул. */
+  /* M11 — аналитика: освоенный объём, портфель, качество данных, конструктор показателей.
+   *
+   * Экран отвечает на вопросы руководителя, а не перечисляет поля: «идём ли по графику»
+   * (SPI), «укладываемся ли в трудозатраты» (CPI), «когда завершимся» (EAC и дата
+   * прогноза), «где данные недостоверны» (качество). Все расчёты — серверные
+   * (an.evm / an.portfolio / an.quality); клиент только рисует и не пересчитывает
+   * показатели по своей копии состояния.
+   */
+  Deep.kpi = function (value, label, tone, hint) {
+    var T = { ok: ['#16a34a', '#dcfce7'], warn: ['#d97706', '#fef3c7'], err: ['#dc2626', '#fee2e2'],
+      info: ['#2563eb', '#dbeafe'], mut: ['#64748b', '#f1f5f9'] };
+    var c = T[tone] || T.info;
+    return '<div class="kpi tone-' + (tone || 'info') + '"><span class="kv" style="color:' + c[0] + '">' +
+      Deep.esc(value == null || value === '' ? '—' : String(value)) + '</span><span class="kl">' + Deep.esc(label) + '</span>' +
+      (hint ? '<span class="small mut">' + Deep.esc(hint) + '</span>' : '') + '</div>';
+  };
+  Deep.num = function (v, d) { return Deep.chart.fmt(v, d); };
+  Deep.spiTone = function (v) { return v == null ? 'mut' : v < 0.9 ? 'err' : v < 1.0 ? 'warn' : v > 1.1 ? 'info' : 'ok'; };
+  Deep.verdict = function (v) {
+    var tone = (v && v.tone) || 'info';
+    var T = { ok: ['#16a34a', '#dcfce7'], warn: ['#d97706', '#fef3c7'], err: ['#dc2626', '#fee2e2'], info: ['#2563eb', '#dbeafe'] };
+    var c = T[tone] || T.info;
+    return '<span class="badge" style="color:' + c[0] + ';background:' + c[1] + '">' + Deep.esc((v && v.text) || '—') + '</span>';
+  };
+
   Deep.views.analytics = function (tab) {
-    if (tab === 'metrics') return Deep.screen('an.metrics', 'an.metric.list', {}, function (d) {
-      var items = d.items || [];
-      return '<div class="card"><div class="ch">Показатели пользователя</div><div class="cb">' +
-        Deep.table('anm', [{ key: 'code', title: 'Код' }, { key: 'name', title: 'Показатель' },
-        { key: 'formula', title: 'Формула' }, { key: 'unit', title: 'Ед.' }], items) + '</div></div>';
-    });
-    if (tab === 'quality') return Deep.screen('an.quality', 'an.quality', {}, function (d) {
-      if (!d.issues || !d.issues.length) return Deep.stateBlock('empty', { title: 'Противоречий в данных нет', icon: 'check' });
-      return '<div class="card"><div class="ch">Качество исходных данных</div><div class="cb">' +
-        Deep.table('anq', [{ key: 'kind', title: 'Вид' }, { key: 'object', title: 'Объект' }, { key: 'message', title: 'Описание' }],
-          d.issues.map(function (x, i) { return Object.assign({ id: String(i) }, x); })) + '</div></div>';
-    });
+    if (tab === 'evm') return Deep.views.evm();
+    if (tab === 'whatif') return Deep.views.analyticsWhatIf();
+    if (tab === 'portfolio') return Deep.views.analyticsPortfolio();
+    if (tab === 'quality') return Deep.views.analyticsQuality();
+    if (tab === 'metrics') return Deep.views.analyticsMetrics();
+    return Deep.views.analyticsOverview();
+  };
+
+  /* Показатели: KPI профиля, индекс освоенного объёма и переходы к подробным экранам. */
+  Deep.views.analyticsOverview = function () {
     return Deep.screen('an.overview', 'an.overview', {}, function (d) {
-      var m = d.metrics || {};
-      return '<div class="card"><div class="ch">Аналитика · профиль ' + Deep.esc(d.profile || '') + '</div><div class="cb"><div class="grid g4">' +
-        Object.keys(m).slice(0, 12).map(function (k) {
-          var v = m[k]; var val = (v && typeof v === 'object') ? (v.value == null ? '—' : v.value) : v;
-          return '<div class="kpi tone-info"><span class="kv">' + Deep.esc(val) + '</span><span class="kl">' + Deep.esc(k) + '</span></div>';
-        }).join('') + '</div><div class="small mut mt8">Актуальность: ' + Deep.esc(d.actualAt || d.ts || '') + '</div></div></div>';
+      var kpi = d.kpi || [];
+      var metrics = d.metrics || {};
+      var spi = metrics['evm.spi'], cpi = metrics['evm.cpi'];
+      return '<div class="card mb14"><div class="ch">Показатели профиля «' +
+        Deep.esc((d.profile && d.profile.name) || 'Аналитик') + '»' +
+        '<span class="r small mut">источники: M01 · M02 · M04 · M06 · M08 · M13 · обновлено ' +
+        Deep.esc(String(d.actualAt || d.ts || '').slice(0, 16)) + '</span></div><div class="cb">' +
+        '<div class="grid g4">' + kpi.slice(0, 12).map(function (k) {
+          return Deep.kpi(k.value == null ? '—' : (k.unit ? Deep.num(k.value, 0) + ' ' + k.unit : Deep.num(k.value, 1)),
+            k.name, k.warning ? 'warn' : 'info', k.warning || '');
+        }).join('') + '</div></div></div>' +
+        Deep.screen('an.evm.strip', 'an.evm', {}, function (e) {
+          var p = e.portfolio || {};
+          var curve = e.curve || { weeks: [], plan: [], fact: [] };
+          return '<div class="grid g23 mb14">' +
+            '<div class="card"><div class="ch">Освоенный объём' +
+            '<span class="r small mut">' + Deep.esc((p.verdict && p.verdict.text) || '') + '</span></div><div class="cb flex" style="gap:18px;flex-wrap:wrap">' +
+            Deep.chart.gauge(p.spi, { label: 'SPI · соблюдение сроков', good: 1, warn: 0.9 }) +
+            Deep.chart.gauge(p.cpi, { label: 'CPI · эффективность', good: 1, warn: 0.9 }) +
+            '<div style="flex:1;min-width:220px"><div class="small mut">План к дате: <b>' + Deep.num(p.pv, 0) + ' ч</b><br>' +
+            'Освоено: <b>' + Deep.num(p.ev, 0) + ' ч</b> · списано: <b>' + Deep.num(p.ac, 0) + ' ч</b><br>' +
+            'Прогноз завершения: <b>' + Deep.esc(p.forecastDate || '—') + '</b></div>' +
+            '<button class="btn sm mt8" onclick="Deep.go(\'analytics\',\'evm\')">Открыть освоенный объём</button></div></div></div>' +
+            '<div class="card"><div class="ch">S-кривая: план и факт, ч</div><div class="cb">' +
+            Deep.chart.line({ series: [{ name: 'План', color: '#94a3b8', points: curve.plan || [] },
+              { name: 'Факт', color: '#2563eb', points: curve.fact || [] }],
+              labels: (curve.weeks || []).map(function (w) { return String(w).slice(5); }),
+              unit: 'ч', w: 560, h: 210 }) + '</div></div></div>' +
+            Deep.screen('an.portfolio.chart', 'an.portfolio', {}, function (pf) {
+              var by = pf.byStatus || {};
+              var items = Object.keys(by).map(function (k) { return { label: k, value: by[k], color: Deep.color(k)[0] }; });
+              items.sort(function (a, b) { return b.value - a.value; });
+              return '<div class="grid g2">' +
+                '<div class="card"><div class="ch">Портфель по статусам</div><div class="cb" style="text-align:center">' +
+                Deep.chart.donut(items, { unit: 'проектов' }) +
+                '<button class="btn sm mt8" onclick="Deep.go(\'analytics\',\'portfolio\')">Разобрать портфель</button></div></div>' +
+                '<div class="card"><div class="ch">Блоки аналитики профиля</div><div class="cb"><div class="list-rows">' +
+                (d.blocks || []).map(function (b) {
+                  var tab = { evm: 'evm', portfolio: 'portfolio', quality: 'quality' }[b.key];
+                  return '<div class="lr"' + (tab ? ' onclick="Deep.go(\'analytics\',\'' + tab + '\')" style="cursor:pointer"' : '') +
+                    '><div class="lt"><b>' + Deep.esc(b.title) + '</b><small>' + Deep.esc(b.action) + '</small></div>' +
+                    (tab ? '<span class="small" style="color:var(--acc)">открыть</span>' : '') + '</div>';
+                }).join('') + '</div></div></div></div>';
+            });
+        });
+    });
+  };
+
+  /* Освоенный объём: SPI/CPI, прогноз, S-кривая и реестр проектов с вердиктом. */
+  Deep.views.evm = function () {
+    return Deep.screen('an.evm', 'an.evm', {}, function (d) {
+      var p = d.portfolio || {}, rows = d.projects || [], curve = d.curve || {};
+      var R = d.ranges || {};
+      var bad = rows.filter(function (r) { return r.verdict && (r.verdict.tone === 'err' || r.verdict.tone === 'warn'); });
+      return '<div class="page-head"><div><h2>Освоенный объём (EVM)</h2><div class="desc">' +
+        'Метод: PV — план к дате, EV — план × готовность, AC — списанные часы M06, SPI = EV/PV, CPI = EV/AC, ' +
+        'EAC = AC + (BAC − EV). Отставание видно и в индексе, и на S-кривой.</div></div>' +
+        '<div class="acts"><button class="btn" onclick="Deep.reload(\'an.evm\');Deep.reload(\'an.overview\')">' +
+        '<span class="ic"></span> Пересчитать</button></div></div>' +
+        '<div class="card mb14"><div class="ch">Портфель: индексы и прогноз' +
+        '<span class="r small mut">проектов в выборке: ' + rows.length + ' · проблемных: ' + bad.length + '</span></div>' +
+        '<div class="cb"><div class="flex" style="gap:18px;flex-wrap:wrap;align-items:flex-start">' +
+        Deep.chart.gauge(p.spi, { label: 'SPI · соблюдение сроков', good: R.spi ? R.spi.good : 1, warn: R.spi ? R.spi.warn : 0.9 }) +
+        Deep.chart.gauge(p.cpi, { label: 'CPI · эффективность', good: R.cpi ? R.cpi.good : 1, warn: R.cpi ? R.cpi.warn : 0.9 }) +
+        '<div class="grid g4" style="flex:1;min-width:420px">' +
+        Deep.kpi(Deep.num(p.bac, 0) + ' ч', 'BAC · плановая трудоёмкость', 'info') +
+        Deep.kpi(Deep.num(p.ev, 0) + ' ч', 'EV · освоено', 'ok', 'готовность ' + Deep.num(p.progress, 1) + ' %') +
+        Deep.kpi(Deep.num(p.ac, 0) + ' ч', 'AC · списано', 'info', 'утверждено ' + Deep.num(p.approved, 0) + ' ч') +
+        Deep.kpi(Deep.num(p.eac, 0) + ' ч', 'EAC · прогноз при завершении', p.vac < 0 ? 'err' : 'ok',
+          'отклонение ' + (p.vac >= 0 ? '+' : '') + Deep.num(p.vac, 0) + ' ч') +
+        Deep.kpi(Deep.esc(p.forecastDate || '—'), 'Прогноз даты завершения', 'info',
+          p.daysToComplete ? 'осталось дней: ' + p.daysToComplete : 'недостаточно факта') +
+        Deep.kpi(Deep.num(p.velocity, 1) + ' ч/день', 'Среднесуточное списание', 'info') +
+        '</div></div>' +
+        '<div class="mt8">' + Deep.verdict(p.verdict) + '</div>' +
+        ((p.warnings || []).length ? '<div class="small mt8" style="color:#b45309">' + (p.warnings || []).map(function (w) {
+          return '⚠ ' + Deep.esc(w);
+        }).join('<br>') + '</div>' : '') +
+        '</div></div>' +
+        '<div class="card mb14"><div class="ch">S-кривая: плановые и фактические часы нарастающим итогом' +
+        '<span class="r small mut">недели: ' + (curve.weeks || []).length + '</span></div><div class="cb">' +
+        Deep.chart.line({ series: [{ name: 'План', color: '#94a3b8', points: curve.plan || [], dashed: true },
+          { name: 'Факт', color: '#2563eb', points: curve.fact || [] }],
+          labels: (curve.weeks || []).map(function (w) { return String(w).slice(5); }),
+          unit: 'ч', w: 900, h: 260 }) +
+        '<div class="legend mt8"><span class="li"><span class="sw" style="background:#94a3b8"></span>План (из сроков M02/M04)</span>' +
+        '<span class="li"><span class="sw" style="background:#2563eb"></span>Факт (трудозатраты M06)</span></div>' +
+        '<div class="small mut mt8">Красный разрыв между линиями — отставание: факт ниже плана на ту же дату.</div></div></div>' +
+        '<div class="card"><div class="ch">Проекты: индексы, прогноз и вердикт' +
+        '<span class="r small mut">щелчок по строке открывает карточку проекта</span></div><div class="cb">' +
+        (rows.length ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Проект</th><th>Статус</th>' +
+          '<th class="num">BAC, ч</th><th class="num">PV</th><th class="num">EV</th><th class="num">AC</th>' +
+          '<th class="num">SPI</th><th class="num">CPI</th><th class="num">Прогноз</th><th>Вывод</th></tr></thead><tbody>' +
+          rows.map(function (r) {
+            return '<tr onclick="openProject(\'' + Deep.esc(r.projectId) + '\')" style="cursor:pointer">' +
+              '<td class="small"><b>' + Deep.esc(r.code) + '</b> ' + Deep.esc(String(r.name || '').slice(0, 30)) +
+              (r.lateTasks ? ' <span class="overdue">просрочено: ' + r.lateTasks + '</span>' : '') + '</td>' +
+              '<td>' + Deep.badge(r.status) + '</td>' +
+              '<td class="num">' + Deep.num(r.bac, 0) + '</td><td class="num">' + Deep.num(r.pv, 0) + '</td>' +
+              '<td class="num">' + Deep.num(r.ev, 0) + '</td><td class="num">' + Deep.num(r.ac, 0) + '</td>' +
+              '<td class="num"><b style="color:' + Deep.chart.colors[Deep.spiTone(r.spi) === 'ok' ? 'good' : Deep.spiTone(r.spi) === 'warn' ? 'warn' : Deep.spiTone(r.spi) === 'err' ? 'err' : 'mut'] + '">' +
+              (r.spi == null ? '—' : Deep.num(r.spi, 2)) + '</b></td>' +
+              '<td class="num">' + (r.cpi == null ? '—' : Deep.num(r.cpi, 2)) + '</td>' +
+              '<td class="num small">' + Deep.esc(r.forecastDate || '—') + '</td>' +
+              '<td>' + Deep.verdict(r.verdict) + '</td></tr>';
+          }).join('') + '</tbody></table></div>'
+          : Deep.stateBlock('empty', { title: 'Проектов в выборке нет', hint: 'Измените период или фильтр портфеля' })) +
+        '</div></div>';
+    });
+  };
+
+  /* Сценарии «что если»: задержка и мощность без изменения плана.
+   *
+   * Сценарий — это расчёт (an.whatif), а не запись: руководитель видит цену решения
+   * до того, как менять сроки в M02/M04 или ресурсы в M05. Все числа серверные.
+   */
+  Deep.whatIfState = function () {
+    Deep.f.whatif = Deep.f.whatif || { delay: 10, capacity: 0, projectId: '' };
+    return Deep.f.whatif;
+  };
+  Deep.whatifSet = function (key, value) {
+    var f = Deep.whatIfState();
+    f[key] = value;
+    if (typeof renderView === 'function') renderView();
+  };
+  Deep.views.analyticsWhatIf = function () {
+    var f = Deep.whatIfState();
+    var projects = (typeof DB !== 'undefined' && DB && DB.projects) || [];
+    var key = 'an.whatif:' + f.delay + ':' + f.capacity + ':' + (f.projectId || '');
+    var form = '<div class="card mb14"><div class="ch">Параметры сценария' +
+      '<span class="r small mut">сценарий не изменяет план — это расчёт цены решения</span></div><div class="cb">' +
+      '<div class="row3">' +
+      Deep.field('Задержка незавершённых работ, дней', '<input type="range" min="-30" max="90" step="5" value="' + f.delay +
+        '" oninput="Deep.whatifSet(\'delay\', +this.value)" style="width:100%"><b>' + f.delay + ' дн</b>') +
+      Deep.field('Изменение мощности, %', '<input type="range" min="-50" max="100" step="10" value="' + f.capacity +
+        '" oninput="Deep.whatifSet(\'capacity\', +this.value)" style="width:100%"><b>' + (f.capacity > 0 ? '+' : '') + f.capacity + ' %</b>') +
+      Deep.field('Область', '<select onchange="Deep.whatifSet(\'projectId\', this.value)">' +
+        '<option value="">Весь портфель</option>' + projects.map(function (p) {
+          return '<option value="' + Deep.esc(p.id) + '"' + (f.projectId === p.id ? ' selected' : '') + '>' +
+            Deep.esc(p.code + ' · ' + String(p.name || '').slice(0, 30)) + '</option>';
+        }).join('') + '</select>') +
+      '</div></div></div>';
+    return form + Deep.screen(key, 'an.whatif', { delayDays: +f.delay, capacityPct: +f.capacity, projectId: f.projectId || undefined },
+      function (d) {
+        var b = d.baseline || {}, s2 = d.projected || {}, im = d.impact || {}, rows = d.projects || [];
+        var shift = im.finishShiftDays || 0;
+        var tone = shift > 30 ? 'err' : shift > 7 ? 'warn' : shift < 0 ? 'ok' : 'info';
+        var bars = rows.slice(0, 8).map(function (r) {
+          return { label: r.code, value: Math.abs(r.finishShiftDays || 0), color: (r.finishShiftDays || 0) > 0 ? '#dc2626' : '#16a34a' };
+        });
+        return '<div class="grid g4 mb14">' +
+          Deep.kpi((shift > 0 ? '+' : '') + shift + ' дн', 'Сдвиг завершения портфеля', tone) +
+          Deep.kpi((im.spiDelta > 0 ? '+' : '') + Deep.num(im.spiDelta, 2), 'Изменение SPI', im.spiDelta < 0 ? 'err' : 'ok',
+            'базовый ' + Deep.num(b.spi, 2) + ' → сценарный ' + Deep.num(s2.spi, 2)) +
+          Deep.kpi((im.eacDelta > 0 ? '+' : '') + Deep.num(im.eacDelta, 0) + ' ч', 'Изменение EAC', im.eacDelta > 0 ? 'warn' : 'ok') +
+          Deep.kpi(Deep.esc(s2.finishDate || '—'), 'Сценарная дата завершения', tone,
+            'было ' + Deep.esc(b.finishDate || '—')) +
+          '</div>' +
+          '<div class="grid g2 mb14">' +
+          '<div class="card"><div class="ch">Индексы: базовый и сценарный' +
+          '<span class="r small mut">' + Deep.esc((s2.verdict && s2.verdict.text) || '') + '</span></div>' +
+          '<div class="cb flex" style="gap:16px;flex-wrap:wrap">' +
+          Deep.chart.gauge(b.spi, { label: 'SPI · сейчас', good: 1, warn: 0.9 }) +
+          Deep.chart.gauge(s2.spi, { label: 'SPI · сценарий', good: 1, warn: 0.9 }) + '</div></div>' +
+          '<div class="card"><div class="ch">Цена решения по проектам, дней сдвига</div><div class="cb">' +
+          (bars.length ? Deep.chart.bars(bars, { unit: 'дн', labelW: 120 }) : Deep.stateBlock('empty', { title: 'Нет проектов в выборке' })) +
+          '</div></div></div>' +
+          '<div class="card"><div class="ch">Что меняется в проектах' +
+          '<span class="r small mut">показаны первые 12 проектов по величине сдвига</span></div><div class="cb">' +
+          (rows.length ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Проект</th><th class="num">SPI сейчас</th>' +
+            '<th class="num">SPI сценарий</th><th>Было</th><th>Станет</th><th class="num">Сдвиг, дн</th><th class="num">EAC, ч</th></tr></thead><tbody>' +
+            rows.map(function (r) {
+              return '<tr onclick="openProject(\'' + Deep.esc(r.projectId) + '\')" style="cursor:pointer">' +
+                '<td class="small"><b>' + Deep.esc(r.code) + '</b> ' + Deep.esc(String(r.name || '').slice(0, 28)) + '</td>' +
+                '<td class="num">' + (r.baseSpi == null ? '—' : Deep.num(r.baseSpi, 2)) + '</td>' +
+                '<td class="num"><b>' + (r.spi == null ? '—' : Deep.num(r.spi, 2)) + '</b></td>' +
+                '<td class="small">' + Deep.esc(r.baseFinish || '—') + '</td>' +
+                '<td class="small">' + Deep.esc(r.scenarioFinish || '—') + '</td>' +
+                '<td class="num" style="color:' + ((r.finishShiftDays || 0) > 0 ? '#dc2626' : '#16a34a') + '">' +
+                ((r.finishShiftDays > 0 ? '+' : '') + (r.finishShiftDays || 0)) + '</td>' +
+                '<td class="num">' + Deep.num(r.eac, 0) + '</td></tr>';
+            }).join('') + '</tbody></table></div>'
+            : Deep.stateBlock('empty', { title: 'Проектов нет', hint: 'Выберите другую область сценария' })) +
+          '</div></div>' +
+          '<div class="card mt14"><div class="ch">Допущения расчёта</div><div class="cb"><div class="small mut">' +
+          (d.assumptions || []).map(function (x) { return '• ' + Deep.esc(x); }).join('<br>') + '</div></div></div>';
+      });
+  };
+
+  /* Портфель: статусы, категории и таблица проектов с готовностью. */
+  Deep.views.analyticsPortfolio = function () {
+    return Deep.screen('an.portfolio', 'an.portfolio', {}, function (d) {
+      var by = d.byStatus || {}, rows = d.rows || [], cats = d.byCategory || {};
+      var items = Object.keys(by).map(function (k) { return { label: k, value: by[k], color: Deep.color(k)[0] }; })
+        .sort(function (a, b) { return b.value - a.value; });
+      var catItems = Object.keys(cats).map(function (k) { return { label: k, value: cats[k], color: '#2563eb' }; });
+      return '<div class="grid g23 mb14">' +
+        '<div class="card"><div class="ch">Портфель по статусам</div><div class="cb" style="text-align:center">' +
+        Deep.chart.donut(items, { unit: 'проектов' }) + '</div></div>' +
+        '<div class="card"><div class="ch">Категории проектов</div><div class="cb">' +
+        Deep.chart.bars(catItems, { unit: 'проектов', labelW: 160 }) + '</div></div></div>' +
+        '<div class="card"><div class="ch">Проекты: готовность и трудоёмкость</div><div class="cb">' +
+        (rows.length ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Проект</th><th>Статус</th><th>РП</th>' +
+          '<th class="num">Задач</th><th>Готовность</th><th class="num">Бюджет, ч</th></tr></thead><tbody>' +
+          rows.map(function (r) {
+            var pct = Math.round(Number(r.progress) || 0);
+            return '<tr onclick="openProject(\'' + Deep.esc(r.id) + '\')" style="cursor:pointer">' +
+              '<td class="small"><b>' + Deep.esc(r.code) + '</b> ' + Deep.esc(String(r.name || '').slice(0, 34)) + '</td>' +
+              '<td>' + Deep.badge(r.status) + '</td><td class="small">' + Deep.esc(r.pm || '—') + '</td>' +
+              '<td class="num">' + Deep.num(r.tasks, 0) + '</td>' +
+              '<td style="min-width:130px">' + (typeof progressBar === 'function'
+                ? progressBar(pct, pct >= 100 ? 'ok' : '')
+                : '<b>' + pct + ' %</b>') + '</td>' +
+              '<td class="num">' + Deep.num(r.budgetHours, 0) + '</td></tr>';
+          }).join('') + '</tbody></table></div>'
+          : Deep.stateBlock('empty', { title: 'Проектов нет', hint: 'В выборке нет доступных проектов' })) +
+        '</div></div>';
+    });
+  };
+
+  /* Качество данных: где показатель построен на неполных исходных данных. */
+  Deep.views.analyticsQuality = function () {
+    return Deep.screen('an.quality', 'an.quality', {}, function (d) {
+      var issues = d.issues || [];
+      var errors = issues.filter(function (x) { return x.severity === 'error'; });
+      var warns = issues.filter(function (x) { return x.severity !== 'error'; });
+      var kindName = { missing: 'Пропуск', contradiction: 'Противоречие' };
+      var objName = { task: 'Задача', project: 'Проект', time: 'Трудозатраты', risk: 'Риск', doc: 'Документ', calc: 'Расчёт' };
+      if (!issues.length) return Deep.stateBlock('empty', { title: 'Противоречий в данных нет',
+        hint: 'Все обязательные поля заполнены', icon: 'check' });
+      return '<div class="grid g3 mb14">' +
+        Deep.kpi(issues.length, 'Замечаний всего', 'info') +
+        Deep.kpi(errors.length, 'Ошибки (искажают расчёт)', errors.length ? 'err' : 'ok') +
+        Deep.kpi(warns.length, 'Предупреждения (неполные данные)', warns.length ? 'warn' : 'ok') + '</div>' +
+        '<div class="card"><div class="ch">Качество исходных данных' +
+        '<span class="r small mut">показатели M11 считаются по этим данным — устраните замечания</span></div><div class="cb">' +
+        '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Критичность</th><th>Вид</th><th>Объект</th><th>Код</th><th>Описание</th></tr></thead><tbody>' +
+        issues.map(function (x) {
+          var sev = x.severity === 'error' ? ['#dc2626', '#fee2e2', 'Ошибка'] : ['#d97706', '#fef3c7', 'Предупреждение'];
+          var obj = { task: 'task', project: 'project', risk: 'risk', doc: 'docs', calc: 'calcs' }[x.object];
+          return '<tr><td><span class="badge" style="color:' + sev[0] + ';background:' + sev[1] + '">' + sev[2] + '</span></td>' +
+            '<td class="small">' + Deep.esc(kindName[x.kind] || x.kind) + '</td>' +
+            '<td class="small">' + Deep.esc(objName[x.object] || x.object) + '</td>' +
+            '<td class="small"><b>' + Deep.esc(x.id || '') + '</b></td>' +
+            '<td class="small">' + Deep.esc(x.message) + '</td></tr>';
+        }).join('') + '</tbody></table></div></div></div>';
+    });
+  };
+
+  /* Конструктор показателей пользователя. */
+  Deep.views.analyticsMetrics = function () {
+    return Deep.screen('an.metrics', 'an.metric.list', {}, function (d) {
+      var items = d.items || [];
+      return '<div class="card mb14"><div class="ch">Показатели пользователя' +
+        '<span class="r small mut">формула разбирается сервером: + − × ÷ и переменные справочника</span></div><div class="cb">' +
+        (items.length ? Deep.table('anm', [{ key: 'code', title: 'Код' }, { key: 'name', title: 'Показатель' },
+          { key: 'formula', title: 'Формула' }, { key: 'unit', title: 'Ед.' }], items)
+          : Deep.stateBlock('empty', { title: 'Своих показателей нет', hint: 'Показатель = арифметическая формула над справочником M11', icon: 'chart' })) +
+        '</div></div>' +
+        Deep.screen('an.metric.vars', 'an.metric.catalog', {}, function (c) {
+          var vars = (c.variables || []);
+          return '<div class="card"><div class="ch">Доступные переменные для формул' +
+            '<span class="r small mut">пример: ' + Deep.esc(c.example || '') + '</span></div>' +
+            '<div class="cb"><div class="grid g3">' + vars.map(function (v) {
+              return '<div class="small">• <b>' + Deep.esc(v.key) + '</b> — ' + Deep.esc(v.name) + '</div>';
+            }).join('') + '</div>' +
+            '<div class="small mut mt8">' + Deep.esc(c.note || '') + '</div></div></div>';
+        });
     });
   };
 
@@ -631,7 +1103,8 @@
     resources: [['base', 'Загрузка'], ['matrix', 'Ресурсная матрица'], ['conflicts', 'Конфликты'], ['scenarios', 'Сценарии'], ['forecast', 'Прогноз']],
     control: [['base', 'Контрольные точки'], ['deviations', 'Отклонения'], ['actions', 'Корректирующие мероприятия'], ['panel', 'Панель руководителя']],
     reports: [['base', 'Формирование'], ['registry', 'Реестр отчётов'], ['catalog', 'Каталог'], ['schedule', 'Периодические'], ['quality', 'Качество данных']],
-    analytics: [['base', 'Обзор'], ['overview', 'Показатели'], ['metrics', 'Конструктор'], ['quality', 'Качество данных']],
+    analytics: [['base', 'Обзор'], ['overview', 'Показатели'], ['evm', 'Освоенный объём'],
+      ['whatif', 'Сценарии'], ['portfolio', 'Портфель'], ['quality', 'Качество данных'], ['metrics', 'Конструктор']],
     calendar: [['base', 'Календарь'], ['feed', 'Единая лента']],
     gantt: [['base', 'Диаграмма'], ['deep', 'Критический путь и факт']],
     meetings: [['base', 'Совещания'], ['archive', 'Архив'], ['analytics', 'Аналитика']],
@@ -641,7 +1114,7 @@
     if (mod === 'calendar') return Deep.views.calendar();
     if (mod === 'gantt') return Deep.views.gantt();
     if (mod === 'tasks') return Deep.views.tasks();
-    if (mod === 'analytics' && tab === 'overview') return Deep.views.analytics('overview');
+    if (mod === 'analytics') return Deep.views.analytics(tab);
     var fn = Deep.views[mod];
     return fn ? fn(tab) : Deep.stateBlock('empty', { title: 'Экран не найден' });
   };

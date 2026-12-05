@@ -1,0 +1,35 @@
+{
+ "ST-3-01": {
+  "checks": [
+   "встроенные PostgreSQL и Python отмечаются в отчёте"
+  ],
+  "suite": "install_preflight_test.py"
+ },
+ "ST-3-02": {
+  "checks": [
+   "офлайн-пакеты Python попадают в отчёт"
+  ],
+  "suite": "install_preflight_test.py"
+ },
+ "ST-3-04": {
+  "checks": [
+   "недоступный диспетчер служб блокирует установку",
+   "служба ставится с автозапуском"
+  ],
+  "suite": "install_preflight_test.py"
+ },
+ "ST-3-05": {
+  "checks": [
+   "служба ставится с автозапуском",
+   "настроено восстановление после сбоя (перезапуск)"
+  ],
+  "suite": "install_preflight_test.py"
+ },
+ "ST-3-08": {
+  "checks": [
+   "диагностика --health проверяет БД, файловое хранилище и ответ сервера",
+   "журнал установки и отчёт пишутся в data/logs и data/install-report.txt"
+  ],
+  "suite": "install_preflight_test.py"
+ }
+}
