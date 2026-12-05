@@ -135,6 +135,17 @@ MEET_ROLE_MAP = {"admin": "admin", "head": "head", "pm": "chairman", "exec": "pa
 # Пользовательская роль наследует ПОВЕДЕНИЕ базовой роли (pm/exec/observer) — объектные проверки
 # и область доступа остаются прежними; матрица полномочий модулей настраивается независимо.
 # Привилегированные поведения (admin/head) пользовательским ролям не выдаются.
+# Настройки по умолчанию: матрица полномочий BASE_PERMS, справочники и пределы.
+# Нужны чистой базе рабочего профиля: без них settings пуст, и guard отказывает даже
+# администратору (так падало резервное копирование на свежей установке).
+def default_settings():
+    return {"wip": 8, "sessionMin": 30, "loadWarn": 85, "loadOver": 100,
+            "dirControl": json.loads(json.dumps(DIR_CONTROL_DEF)),
+            "dicts": json.loads(json.dumps(DEFAULT_DICTS)),
+            "perms": json.loads(json.dumps(BASE_PERMS)),
+            "widgets": {},
+            "seq": {"proj": 1, "task": 1, "risk": 1, "doc": 1, "calc": 1, "report": 1, "meet": 1}}
+
 CUSTOM_ROLE_BASES = ("pm", "exec", "observer")
 def custom_roles_of(db, cur):
     return (db.settings(cur) or {}).get("customRoles", {}) or {}
@@ -899,6 +910,10 @@ class DB:
                             cur.execute(sql)
                 cur.execute("INSERT INTO meta(k,v) VALUES('rev','1') ON CONFLICT DO NOTHING")
                 cur.execute("INSERT INTO meta(k,v) VALUES('schema',%s) ON CONFLICT DO NOTHING", (str(SCHEMA_VERSION),))
+                # Настройки по умолчанию — часть схемы: без них матрица полномочий пуста и
+                # guard отказывает даже администратору (свежая рабочая установка).
+                cur.execute("INSERT INTO settings(id,data) VALUES(1,%s) ON CONFLICT (id) DO NOTHING",
+                            (psycopg2.extras.Json(default_settings()),))
             conn.commit()
         finally: self.put(conn)
     def invalidate_state_cache(self):
@@ -1530,10 +1545,8 @@ def seed(db):
             db.save_ent(cur,"time",dict(id="te%d"%ti,userId="u3",taskId="t27",projectId="p1",date=D(-7),hours=2,act="Совещания",comment="Еженедельное планирование",status="Утверждена",approvedBy="u2"))
             db.save_ent(cur,"calEvent",dict(id="ce1",title="Согласование ТЗ АКИ-12 с заказчиком",date=D(4),time="15:00",type="Событие",participants=["u4","u2"],note="В переговорной №2"))
             db.save_ent(cur,"calEvent",dict(id="ce2",title="Инвентаризация измерительной лаборатории",date=D(12),time="09:00",type="Событие",participants=["u7","u1"],note=""))
-            settings={"wip":8,"sessionMin":30,"loadWarn":85,"loadOver":100,
-                      "dirControl":json.loads(json.dumps(DIR_CONTROL_DEF)),
-                      "dicts":json.loads(json.dumps(DEFAULT_DICTS)),"perms":json.loads(json.dumps(BASE_PERMS)),
-                      "widgets":{},"seq":{"proj":6,"task":28,"risk":8,"doc":9,"calc":20,"report":20,"meet":43}}
+            settings=default_settings()
+            settings["seq"]={"proj":6,"task":28,"risk":8,"doc":9,"calc":20,"report":20,"meet":43}
             db.save_settings(cur,settings)
             # демонстрационный утверждённый протокол (ТЗ §2.9): отдельная редакция с файлами DOCX+PDF
             m1 = next(m for m in meetings if m["id"]=="m1")
@@ -11637,6 +11650,10 @@ def migrate(db):
                     applied.append(ver)
             n_chain = db.audit_backfill(cur)
             if n_chain: LOG.info("M15: построена цепочка целостности для %d прежних событий", n_chain)
+            cur.execute("INSERT INTO settings(id,data) VALUES(1,%s) ON CONFLICT (id) DO NOTHING",
+                        (psycopg2.extras.Json(default_settings()),))
+            if cur.rowcount:
+                LOG.info("БД: созданы настройки по умолчанию (матрица полномочий, справочники, пределы)")
             if applied:
                 db.audit(cur, "TECH", "info", "system", "admin", "Миграции БД применены: %s" % applied, "БД", "", {"schema": max(applied), "auditBackfill": n_chain})
             conn.commit()
