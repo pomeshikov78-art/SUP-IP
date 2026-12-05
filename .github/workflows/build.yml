@@ -476,39 +476,68 @@ jobs:
       - uses: actions/checkout@v4
       - name: PostgreSQL 16
         shell: pwsh
-        # Устанавливаем СУБД тем же способом, что описан в руководстве администратора:
-        # тихий установщик EDB. Сторонние actions для windows-latest ненадёжны (падали на
-        # шаге установки), а уже установленный на образе сервер переиспользуется.
+        # СУБД ставится тем же тихим установщиком EDB, что описан в руководстве администратора.
+        # Сторонние actions для windows-latest ненадёжны, а на образе СУБД может быть
+        # установлена, но остановлена — тогда она просто запускается.
         run: |
           $ErrorActionPreference = 'Stop'
-          $svc = Get-Service -Name 'postgresql*' -ErrorAction SilentlyContinue | Select-Object -First 1
-          if (-not $svc) {
-            $installer = Join-Path $env:RUNNER_TEMP 'postgresql-16.4-1-windows-x64.exe'
-            Invoke-WebRequest -Uri 'https://get.enterprisedb.com/postgresql/postgresql-16.4-1-windows-x64.exe' -OutFile $installer -UseBasicParsing
-            Start-Process -FilePath $installer -Wait -ArgumentList @(
-              '--mode', 'unattended', '--unattendedmodeui', 'minimal',
-              '--superpassword', 'postgres', '--serverport', '5432')
-            $svc = Get-Service -Name 'postgresql*' -ErrorAction SilentlyContinue | Select-Object -First 1
+          try {
+            $all = @(Get-Service -Name 'postgresql*' -ErrorAction SilentlyContinue)
+            Write-Host ("Службы postgresql*: " + (($all | ForEach-Object { "$($_.Name)=$($_.Status)" }) -join ', '))
+            $svc = $all | Where-Object { $_.Name -notlike '*pgagent*' } | Select-Object -First 1
+            if (-not $svc) {
+              $installer = Join-Path $env:RUNNER_TEMP 'postgresql-16.4-1-windows-x64.exe'
+              Write-Host 'Загрузка установщика PostgreSQL 16 (EDB)…'
+              Invoke-WebRequest -Uri 'https://get.enterprisedb.com/postgresql/postgresql-16.4-1-windows-x64.exe' -OutFile $installer -UseBasicParsing
+              Write-Host ("Загружено байт: " + (Get-Item $installer).Length)
+              $p = Start-Process -FilePath $installer -Wait -PassThru -ArgumentList @(
+                '--mode', 'unattended', '--unattendedmodeui', 'minimal',
+                '--superpassword', 'postgres', '--serverport', '5432')
+              Write-Host ("Код установщика PostgreSQL: " + $p.ExitCode)
+              $svc = Get-Service -Name 'postgresql*' -ErrorAction SilentlyContinue | Select-Object -First 1
+            }
+            if (-not $svc) { throw 'служба postgresql* не найдена после установки' }
+            if ($svc.Status -ne 'Running') {
+              try { Start-Service $svc.Name } catch { Write-Host ("Start-Service: " + $_.Exception.Message) }
+              Start-Sleep -Seconds 3
+              $svc.Refresh()
+            }
+            Write-Host ("Служба СУБД: " + $svc.Name + " / " + $svc.Status)
+            $bin = $null
+            $inst = Get-ItemProperty 'HKLM:\SOFTWARE\PostgreSQL\Installations\*' -ErrorAction SilentlyContinue
+            if ($inst) { $bin = @($inst)[0].BaseDirectory }
+            if (-not $bin) { $bin = 'C:\Program Files\PostgreSQL\16' }
+            $pgbin = Join-Path $bin 'bin'
+            if (-not (Test-Path (Join-Path $pgbin 'psql.exe'))) {
+              $cand = Get-ChildItem 'C:\Program Files\PostgreSQL' -Directory -ErrorAction SilentlyContinue |
+                      Sort-Object Name -Descending | Select-Object -First 1
+              if ($cand) { $pgbin = Join-Path $cand.FullName 'bin' }
+            }
+            if (-not (Test-Path (Join-Path $pgbin 'psql.exe'))) { throw "psql.exe не найден в $pgbin" }
+            $pgbin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+            Write-Host ("PostgreSQL готов: " + $pgbin)
+          } catch {
+            Write-Host ("::error title=PostgreSQL не подготовлен::" + ($_ | Out-String))
+            exit 1
           }
-          if (-not $svc) { throw 'PostgreSQL не установлен: служба postgresql* не найдена' }
-          if ($svc.Status -ne 'Running') { Start-Service $svc.Name }
-          $bin = (Get-ItemProperty "HKLM:\SOFTWARE\PostgreSQL\Installations\*" -ErrorAction SilentlyContinue |
-                  Select-Object -First 1).BaseDirectory
-          if ($bin) { $bin = Join-Path $bin 'bin' } else { $bin = 'C:\Program Files\PostgreSQL\16\bin' }
-          if (-not (Test-Path (Join-Path $bin 'psql.exe'))) { throw "psql.exe не найден: $bin" }
-          $bin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-          Write-Host "PostgreSQL: $($svc.Name), $($svc.Status), bin=$bin"
       - name: Роль и БД supip
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $env:PGPASSWORD = 'postgres'
-          # Повторный запуск не должен падать на существующей роли/базе.
-          $role = psql -U postgres -tAc "SELECT 1 FROM pg_roles WHERE rolname='supip'"
-          if (-not $role) { psql -U postgres -c "CREATE ROLE supip LOGIN PASSWORD 'supip' CREATEDB;" }
-          $db = psql -U postgres -tAc "SELECT 1 FROM pg_database WHERE datname='supip'"
-          if (-not $db) { psql -U postgres -c "CREATE DATABASE supip OWNER supip;" }
-          psql -U postgres -c "\l"
+          # Сервер может подниматься после установки: ждём готовности, а не падаем сразу.
+          $ready = $false
+          for ($i = 0; $i -lt 15; $i++) {
+            pg_isready -h 127.0.0.1 -p 5432 | Out-Host
+            if ($LASTEXITCODE -eq 0) { $ready = $true; break }
+            Start-Sleep -Seconds 2
+          }
+          if (-not $ready) { Write-Host '::error title=PostgreSQL не отвечает::порт 5432 закрыт'; exit 1 }
+          $role = psql -U postgres -h 127.0.0.1 -tAc "SELECT 1 FROM pg_roles WHERE rolname='supip'"
+          if (-not $role) { psql -U postgres -h 127.0.0.1 -c "CREATE ROLE supip LOGIN PASSWORD 'supip' CREATEDB;" }
+          $db = psql -U postgres -h 127.0.0.1 -tAc "SELECT 1 FROM pg_database WHERE datname='supip'"
+          if (-not $db) { psql -U postgres -h 127.0.0.1 -c "CREATE DATABASE supip OWNER supip;" }
+          psql -U postgres -h 127.0.0.1 -c "SELECT version();"
       - name: Получение SUP-IP.exe
         uses: actions/download-artifact@v4
         with:
