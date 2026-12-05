@@ -432,14 +432,40 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: PostgreSQL 16
-        uses: ankane/setup-postgres@v1
-        with:
-          postgres-version: 16
+        shell: pwsh
+        # Устанавливаем СУБД тем же способом, что описан в руководстве администратора:
+        # тихий установщик EDB. Сторонние actions для windows-latest ненадёжны (падали на
+        # шаге установки), а уже установленный на образе сервер переиспользуется.
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $svc = Get-Service -Name 'postgresql*' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $svc) {
+            $installer = Join-Path $env:RUNNER_TEMP 'postgresql-16.4-1-windows-x64.exe'
+            Invoke-WebRequest -Uri 'https://get.enterprisedb.com/postgresql/postgresql-16.4-1-windows-x64.exe' -OutFile $installer -UseBasicParsing
+            Start-Process -FilePath $installer -Wait -ArgumentList @(
+              '--mode', 'unattended', '--unattendedmodeui', 'minimal',
+              '--superpassword', 'postgres', '--serverport', '5432')
+            $svc = Get-Service -Name 'postgresql*' -ErrorAction SilentlyContinue | Select-Object -First 1
+          }
+          if (-not $svc) { throw 'PostgreSQL не установлен: служба postgresql* не найдена' }
+          if ($svc.Status -ne 'Running') { Start-Service $svc.Name }
+          $bin = (Get-ItemProperty "HKLM:\SOFTWARE\PostgreSQL\Installations\*" -ErrorAction SilentlyContinue |
+                  Select-Object -First 1).BaseDirectory
+          if ($bin) { $bin = Join-Path $bin 'bin' } else { $bin = 'C:\Program Files\PostgreSQL\16\bin' }
+          if (-not (Test-Path (Join-Path $bin 'psql.exe'))) { throw "psql.exe не найден: $bin" }
+          $bin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          Write-Host "PostgreSQL: $($svc.Name), $($svc.Status), bin=$bin"
       - name: Роль и БД supip
         shell: pwsh
         run: |
-          psql -U postgres -c "CREATE ROLE supip LOGIN PASSWORD 'supip' CREATEDB;"
-          psql -U postgres -c "CREATE DATABASE supip OWNER supip;"
+          $ErrorActionPreference = 'Stop'
+          $env:PGPASSWORD = 'postgres'
+          # Повторный запуск не должен падать на существующей роли/базе.
+          $role = psql -U postgres -tAc "SELECT 1 FROM pg_roles WHERE rolname='supip'"
+          if (-not $role) { psql -U postgres -c "CREATE ROLE supip LOGIN PASSWORD 'supip' CREATEDB;" }
+          $db = psql -U postgres -tAc "SELECT 1 FROM pg_database WHERE datname='supip'"
+          if (-not $db) { psql -U postgres -c "CREATE DATABASE supip OWNER supip;" }
+          psql -U postgres -c "\l"
       - name: Получение SUP-IP.exe
         uses: actions/download-artifact@v4
         with:
