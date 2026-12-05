@@ -9034,6 +9034,10 @@ def store_material_file(db, user, mid, mat_id, v, name, body):
                 if len(body) > MAX_FILE: raise RpcError("Файл больше 25 МБ", "Файл", 413, "FILE_TOO_BIG")
                 if not body: raise RpcError("Пустой файл не загружается")
                 sha = hashlib.sha256(body).hexdigest()
+                # Материал лежит внутри сущности совещания: без сброса кэша строк ответ на
+                # загрузку возвращал прежний материал (stored=false, size=0), а клиент,
+                # опрашивающий состояние по ревизии, не видел файл до следующей записи.
+                db.invalidate_state_cache()
                 x["fileName"] = (name or x["fileName"] or "material.bin")[:200]
                 x["size"] = len(body); x["stored"] = True; x["status"] = "Актуален"; x["sha256"] = sha
                 if not x.get("name"): x["name"] = x["fileName"]
@@ -9043,6 +9047,7 @@ def store_material_file(db, user, mid, mat_id, v, name, body):
                          "Совещание", m["id"], {"code": m["code"], "materialId": x["id"], "name": x["fileName"],
                                                 "size": len(body), "v": x["v"],
                                                 "event": "MEETING_MATERIAL_FILE_UPLOADED"})
+                db.bump(cur)
                 atomic_publish_file(file_path(x["id"], x["v"]), body, conn.commit)
                 return db.state_json(cur, user)
         except Exception:
