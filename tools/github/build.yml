@@ -274,11 +274,31 @@ jobs:
           exit $fail
       - name: Формирование эксплуатационных руководств (DOCX/DOC)
         run: python tools/make_docs.py
+      - name: Установка NSIS
+        # Отдельным шагом: сбой установки пакета не должен выглядеть как сбой испытаний,
+        # а причина видна в аннотации прогона.
+        run: |
+          if ! sudo apt-get update -qq; then
+            echo "::error title=apt-get update упал::повторная попытка через зеркала Ubuntu"
+            sudo apt-get update || exit 1
+          fi
+          if ! sudo apt-get install -y --no-install-recommends nsis > /tmp/nsis.log 2>&1; then
+            echo "::error title=NSIS не установлен::$(tail -6 /tmp/nsis.log | tr '\n' ' ' | cut -c1-600)"
+            exit 1
+          fi
+          makensis -VERSION
       - name: Испытания установки, запуска и журналов (со сборкой сценария NSIS)
         working-directory: sup-ip
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends nsis
-          python tests/setup_test.py --base http://127.0.0.1:8000 --nsis
+          set +e
+          python tests/setup_test.py --base http://127.0.0.1:8000 --nsis > /tmp/setup_test.log 2>&1
+          rc=$?
+          grep -E "FAIL|ИТОГ|makensis|Error|Ошибка" /tmp/setup_test.log | tail -15
+          if [ $rc -ne 0 ]; then
+            detail=$(grep -E -A6 "FAIL|Error|Ошибка" /tmp/setup_test.log | head -14 | tr '\n' ' ' | cut -c1-1000)
+            echo "::error title=setup_test упал (rc=${rc})::${detail}"
+          fi
+          exit $rc
       - name: Журнал сервера (при сбое)
         if: failure()
         run: cat sup-ip/server.log

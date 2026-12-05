@@ -465,7 +465,10 @@ def main():
     wfp = os.path.join(os.path.dirname(ROOT), ".github", "workflows", "build.yml")
     if os.path.isfile(wfp):
         w = io.open(wfp, encoding="utf-8").read()
-        check("CI: браузерные E2E входят в конвейер", "node tests/e2e.js" in w)
+        # Наборы E2E запускаются через обёртку (пофайловый запуск с аннотацией причины сбоя),
+        # поэтому проверяется наличие самого набора, а не буквальная команда.
+        check("CI: браузерные E2E входят в конвейер",
+              "tests/e2e.js" in w and "node " in w and "tests/builder_e2e.js" in w)
         check("CI: E2E используют фиксированные зависимости (npm ci)", "npm ci" in w)
         check("CI: нагрузочные испытания входят в конвейер", "tests/load_test.py" in w)
         check("CI: нагрузка с целевым набором (--seed)", "--seed" in w)
