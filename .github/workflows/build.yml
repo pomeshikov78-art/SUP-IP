@@ -43,6 +43,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: Node.js 22 для модельных UI-наборов
+        # Наборы M16/M00–M15 исполняют клиентский код в VM на том же Node, что и браузерные
+        # E2E. Версия фиксируется до запусков, иначе результат зависит от Node образа раннера.
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - name: Зависимости
         run: python -m pip install --upgrade pip psycopg2-binary
       - name: Запуск сервера
@@ -196,7 +202,7 @@ jobs:
             grep -E "FAIL|ИТОГ|ИТОГО|Traceback|Error|ошибка|Ошибка" "/tmp/${t}.log" | tail -12
             if [ $rc -ne 0 ]; then
               fail=1
-              detail=$(grep -E "FAIL|Traceback|Error|Ошибка" "/tmp/${t}.log" | head -4 | tr '\n' ' ' | cut -c1-420)
+              detail=$(grep -E -A8 "FAIL|Traceback|Error|Ошибка" "/tmp/${t}.log" | head -14 | tr '\n' ' ' | cut -c1-900)
               echo "::error title=Набор ${t} упал (rc=${rc})::${detail}"
             fi
           done
@@ -206,7 +212,7 @@ jobs:
           grep -E "FAIL|ИТОГ|Error" /tmp/deep_ui.log | tail -8
           if [ $rc -ne 0 ]; then
             fail=1
-            detail=$(grep -E "FAIL|Error" /tmp/deep_ui.log | head -4 | tr '\n' ' ' | cut -c1-420)
+            detail=$(grep -E -A10 "FAIL|Error|assert" /tmp/deep_ui.log | head -21 | tr '\n' ' ' | cut -c1-1400)
             echo "::error title=deep_ui_test.js упал (rc=${rc})::${detail}"
           fi
           exit $fail
@@ -229,7 +235,7 @@ jobs:
             grep -E "FAIL|ИТОГ|ИТОГО|Traceback|Error|Ошибка" "/tmp/${name}.log" | tail -12
             if [ $rc -ne 0 ]; then
               fail=1
-              detail=$(grep -E "FAIL|Traceback|Error|Ошибка" "/tmp/${name}.log" | head -4 | tr '\n' ' ' | cut -c1-420)
+              detail=$(grep -E -A8 "FAIL|Traceback|Error|Ошибка" "/tmp/${name}.log" | head -14 | tr '\n' ' ' | cut -c1-900)
               echo "::error title=Набор ${name} упал (rc=${rc})::${detail}"
             fi
           }
@@ -237,9 +243,6 @@ jobs:
           run_suite deep_rules python tests/deep_rules_test.py --base http://127.0.0.1:8000
           run_suite deep_services_ui node tests/deep_services_ui_test.js
           exit $fail
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
       - name: Браузерные E2E-испытания (этап 3, BUG-015)
         working-directory: sup-ip
         env:
