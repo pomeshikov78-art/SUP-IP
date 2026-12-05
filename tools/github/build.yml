@@ -247,11 +247,31 @@ jobs:
         working-directory: sup-ip
         env:
           E2E_SHOTS: '0'
+        # Каждый E2E-набор запускается отдельно: причина сбоя попадает в аннотацию прогона
+        # (::error), а сбой одного набора не скрывает результаты остальных.
         run: |
-          npm ci
-          node tests/e2e.js
-          node tests/builder_e2e.js
-          node tests/acceptance_ui_test.js
+          set +e
+          fail=0
+          if ! npm ci > /tmp/npm.log 2>&1; then
+            echo "::error title=npm ci упал::$(tail -6 /tmp/npm.log | tr '\n' ' ' | cut -c1-600)"
+            exit 1
+          fi
+          run_e2e() {
+            name="$1"; shift
+            echo "=== ${name}"
+            node "$@" > "/tmp/${name}.log" 2>&1
+            rc=$?
+            grep -E "FAIL|ИТОГ|Error|error" "/tmp/${name}.log" | tail -10
+            if [ $rc -ne 0 ]; then
+              fail=1
+              detail=$(grep -E -A6 "FAIL|Error|error" "/tmp/${name}.log" | head -12 | tr '\n' ' ' | cut -c1-900)
+              echo "::error title=${name} упал (rc=${rc})::${detail}"
+            fi
+          }
+          run_e2e e2e tests/e2e.js
+          run_e2e builder_e2e tests/builder_e2e.js
+          run_e2e acceptance_ui tests/acceptance_ui_test.js
+          exit $fail
       - name: Формирование эксплуатационных руководств (DOCX/DOC)
         run: python tools/make_docs.py
       - name: Испытания установки, запуска и журналов (со сборкой сценария NSIS)
