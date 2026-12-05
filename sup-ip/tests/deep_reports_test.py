@@ -236,4 +236,41 @@ cov("AC-M13-30", "M13: формирование и выгрузка отчёто
 check("M13: реестр отчётов доступен по правам",
       len(adm.ok("rpt.list")) >= 5 and 1 <= len(pm.ok("rpt.list")) <= len(adm.ok("rpt.list")))
 
+RPT_N_BEFORE = len(adm.ok("rpt.list"))
+print("== M13: сравнение периодов — «стало ли лучше» ==")
+cmp_month = adm.ok("rpt.compare", period="month", mode="prev")
+cov("TP-M13-07", "M13: сравнение периодов доступно за месяц, квартал и год",
+    all(adm.ok("rpt.compare", period=k)["periods"]["current"]["from"] for k in ("month", "quarter", "year")))
+cov("TP-M13-07", "M13: база сравнения — предыдущий период или тот же период год назад",
+    cmp_month["periods"]["mode"] == "prev"
+    and adm.ok("rpt.compare", period="month", mode="year")["periods"]["base"]["from"][:4]
+        == str(int(cmp_month["periods"]["current"]["from"][:4]) - 1))
+cov("AC-M13-03", "M13: границы сравниваемых периодов не пересекаются и упорядочены",
+    cmp_month["periods"]["base"]["to"] < cmp_month["periods"]["current"]["from"])
+kpi_by = {k["key"]: k for k in cmp_month["kpi"]}
+cov("AC-M13-03", "M13: показатели периода содержат текущее значение, базу и разницу",
+    {"tasks.total", "labor.fact", "risks.opened"} <= set(kpi_by)
+    and all({"current", "base", "delta", "tone"} <= set(k) for k in cmp_month["kpi"])
+    and kpi_by["tasks.total"]["delta"] == round(kpi_by["tasks.total"]["current"] - kpi_by["tasks.total"]["base"], 2))
+cov("AC-M13-03", "M13: направление «лучше/хуже» учитывает смысл показателя",
+    kpi_by["tasks.overdue"]["better"] == "down" and kpi_by["tasks.done"]["better"] == "up")
+cov("AC-M13-10", "M13: сравнение отдаёт недельный ряд план/факт для графиков",
+    len(cmp_month["series"]["labels"]) >= 2
+    and len(cmp_month["series"]["plan"]) == len(cmp_month["series"]["fact"]) == len(cmp_month["series"]["labels"])
+    and len(cmp_month["series"]["baseFact"]) == len(cmp_month["series"]["labels"]))
+sec_by = {x["key"]: x for x in cmp_month["sections"]}
+cov("TP-M13-20", "M13: разделы отчётов сопоставлены по наполнению периодов",
+    "tasks" in sec_by and "risks" in sec_by
+    and sec_by["tasks"]["current"] >= 1 and sec_by["tasks"]["base"] >= 1
+    and sec_by["tasks"]["delta"] == sec_by["tasks"]["current"] - sec_by["tasks"]["base"])
+cov("TP-M13-20", "M13: сводка сравнения объясняет динамику словами",
+    cmp_month["summary"]["verdict"] in ("Динамика положительная", "Динамика отрицательная",
+                                        "Существенных изменений нет"))
+cov("AC-M13-06", "M13: сравнение учитывает права — проект вне области доступа отклоняется",
+    pm.err("rpt.compare", period="month", projectId="p2")[0] in (403, 404))
+cov("AC-M13-26", "M13: сравнение периодов не создаёт отчёт и не меняет журнал",
+    len(adm.ok("rpt.list")) == RPT_N_BEFORE
+    and adm.err("rpt.compare", period="year", mode="weird")[0] == 400)
+
+
 finish(adm)

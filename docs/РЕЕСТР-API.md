@@ -1,4 +1,4 @@
-# Реестр API СУП-ИП 1.35.0
+# Реестр API СУП-ИП 1.36.0
 
 Источник: декораторы `@reg` в серверном контуре — `sup-ip/server.py`,
 `sup-ip/dashboards.py`, `sup-ip/deep_*.py` (слой углубления M00–M15).
@@ -7,7 +7,7 @@
 Колонка «Право» — первая проверка `guard`/`can` в обработчике (модуль/действие);
 «—» означает проверку внутри вызываемых функций модуля.
 
-Всего операций: **557**.
+Всего операций: **560**.
 
 | Файл | Операций |
 |---|---:|
@@ -15,11 +15,11 @@
 | `dashboards.py` | 25 |
 | `deepcore.py` | 0 |
 | `deep_plan.py` | 44 |
-| `deep_res.py` | 33 |
-| `deep_ctrl.py` | 43 |
+| `deep_res.py` | 34 |
+| `deep_ctrl.py` | 44 |
 | `deep_labor.py` | 20 |
 | `deep_docs.py` | 25 |
-| `deep_reports.py` | 27 |
+| `deep_reports.py` | 28 |
 | `deep_cal.py` | 8 |
 | `deep_files.py` | 23 |
 | `deep_calc.py` | 15 |
@@ -112,17 +112,17 @@
 | `ca.save` | `h` | `control/create` | `deep_ctrl.py:601` | — |
 | `ca.verify` | `h` | `—` | `deep_ctrl.py:664` | — |
 | `cal.cancel` | `h` | `calendar/edit` | `deep_cal.py:400` | Отмена события: запись и история сохраняются (ТЗ M12 §8). |
-| `cal.conflicts` | `h` | `calendar/view` | `deep_res.py:1021` | — |
-| `cal.export` | `h` | `calendar/view` | `deep_res.py:1108` | — |
+| `cal.conflicts` | `h` | `calendar/view` | `deep_res.py:1108` | — |
+| `cal.export` | `h` | `calendar/view` | `deep_res.py:1195` | — |
 | `cal.feed` | `h` | `calendar/view` | `deep_cal.py:194` | Единая лента: пользовательские и системные события, режимы и фильтры. |
 | `cal.ics` | `h` | `calendar/export` | `deep_cal.py:439` | — |
-| `cal.import` | `h` | `calendar/create` | `deep_res.py:1070` | — |
+| `cal.import` | `h` | `calendar/create` | `deep_res.py:1157` | — |
 | `cal.importIcs` | `h` | `calendar/create` | `deep_cal.py:450` | Импорт ICS: разбор VEVENT, протокол ошибок, пакет импорта для отката. |
 | `cal.item` | `h` | `calendar/view` | `deep_cal.py:281` | Карточка события календаря с указанием первичного объекта для перехода. |
-| `cal.list` | `h` | `calendar/view` | `deep_res.py:943` | — |
-| `cal.move` | `h` | `calendar/edit` | `deep_res.py:1028` | — |
-| `cal.resource` | `h` | `calendar/view` | `deep_res.py:1056` | Ресурсный календарь: доступность, назначения и события в едином горизонте. |
-| `cal.save` | `h` | `calendar/edit` | `deep_res.py:954` | — |
+| `cal.list` | `h` | `calendar/view` | `deep_res.py:1030` | — |
+| `cal.move` | `h` | `calendar/edit` | `deep_res.py:1115` | — |
+| `cal.resource` | `h` | `calendar/view` | `deep_res.py:1143` | Ресурсный календарь: доступность, назначения и события в едином горизонте. |
+| `cal.save` | `h` | `calendar/edit` | `deep_res.py:1041` | — |
 | `cal.series` | `h` | `calendar/create` | `deep_cal.py:308` | Создание серии повторяющихся событий (правило, число повторов или дата окончания). |
 | `cal.series.edit` | `h` | `calendar/edit` | `deep_cal.py:351` | Три режима изменения серии: один экземпляр, вся серия, начиная с экземпляра. |
 | `cal.series.list` | `h` | `calendar/view` | `deep_cal.py:339` | — |
@@ -164,12 +164,12 @@
 | `cp.submit` | `h` | `control/view` | `deep_ctrl.py:284` | — |
 | `cp.verify` | `h` | `control/edit` | `deep_ctrl.py:311` | — |
 | `ctl.docs` | `h` | `control/view` | `deep_ctrl.py:717` | Контроль документов M09: актуальность, версии, просроченные согласования. |
-| `ctl.integrity` | `h` | `control/view` | `deep_ctrl.py:1157` | Целостность связей M07: объект отклонения, мероприятие, документы КТ (TP-M07-36). |
+| `ctl.integrity` | `h` | `control/view` | `deep_ctrl.py:1244` | Целостность связей M07: объект отклонения, мероприятие, документы КТ (TP-M07-36). |
 | `ctl.panel` | `h` | `control/view` | `deep_ctrl.py:742` | — |
 | `ctl.report` | `h` | `control/view` | `deep_ctrl.py:774` | — |
 | `ctl.stages` | `h` | `control/view` | `deep_ctrl.py:692` | Контроль этапов НИОКР: план/факт, готовность, документы и отклонения по этапу. |
-| `dash.personal` | `h` | `dash/view` | `deep_reports.py:880` | Главный дашборд пользователя: роль → состав, персональные настройки поверх роли. |
-| `dash.personal.set` | `h` | `—` | `deep_reports.py:898` | — |
+| `dash.personal` | `h` | `dash/view` | `deep_reports.py:1127` | Главный дашборд пользователя: роль → состав, персональные настройки поверх роли. |
+| `dash.personal.set` | `h` | `—` | `deep_reports.py:1145` | — |
 | `dashboard.access` | `h` | `—` | `dashboards.py:375` | — |
 | `dashboard.archive` | `h` | `—` | `dashboards.py:345` | — |
 | `dashboard.cancel` | `h` | `—` | `dashboards.py:346` | — |
@@ -417,70 +417,73 @@
 | `report.save` | `h_report_save` | `reports/create` | `server.py:5923` | — |
 | `res.card` | `h` | `—` | `deep_res.py:400` | — |
 | `res.competence` | `h` | `—` | `deep_res.py:421` | — |
-| `res.competenceMatrix` | `h` | `resources/view` | `deep_res.py:654` | — |
-| `res.conflicts` | `h` | `resources/view` | `deep_res.py:694` | — |
+| `res.competenceMatrix` | `h` | `resources/view` | `deep_res.py:741` | — |
+| `res.conflicts` | `h` | `resources/view` | `deep_res.py:781` | — |
 | `res.deactivate` | `h` | `—` | `deep_res.py:445` | — |
 | `res.delete` | `h` | `—` | `deep_res.py:465` | — |
-| `res.forecast` | `h` | `resources/view` | `deep_res.py:703` | — |
+| `res.forecast` | `h` | `resources/view` | `deep_res.py:790` | — |
 | `res.list` | `h` | `resources/view` | `deep_res.py:376` | — |
-| `res.match` | `h` | `resources/view` | `deep_res.py:668` | Подбор исполнителя: компетенции, доступность, загрузка (AC-M05-12/13). |
+| `res.match` | `h` | `resources/view` | `deep_res.py:755` | Подбор исполнителя: компетенции, доступность, загрузка (AC-M05-12/13). |
 | `res.matrix` | `h` | `resources/view` | `deep_res.py:641` | — |
-| `res.report` | `h` | `resources/view` | `deep_res.py:713` | — |
-| `res.risks` | `h` | `resources/view` | `deep_res.py:726` | Передача ресурсных конфликтов в реестр рисков M08 (AC-M05-24). |
+| `res.report` | `h` | `resources/view` | `deep_res.py:800` | — |
+| `res.risks` | `h` | `resources/view` | `deep_res.py:813` | Передача ресурсных конфликтов в реестр рисков M08 (AC-M05-24). |
 | `res.save` | `h` | `resources/edit` | `deep_res.py:383` | — |
+| `res.whatif` | `h` | `resources/view` | `deep_res.py:654` | Сценарий перераспределения загрузки на общей модели «что если». |
 | `resource.update` | `h_resource_update` | `resources/edit` | `server.py:5965` | — |
-| `risk.accept` | `h` | `risks/approve` | `deep_ctrl.py:868` | Приёмка закрытия риска: мероприятия выполнены, остаточный риск оценён. |
-| `risk.archive` | `h` | `risks/approve` | `deep_ctrl.py:1031` | Архивирование риска: запись и история сохраняются (AC-M08-23). |
+| `risk.accept` | `h` | `risks/approve` | `deep_ctrl.py:955` | Приёмка закрытия риска: мероприятия выполнены, остаточный риск оценён. |
+| `risk.archive` | `h` | `risks/approve` | `deep_ctrl.py:1118` | Архивирование риска: запись и история сохраняются (AC-M08-23). |
 | `risk.attrs` | `h` | `risks/edit` | `deep_ctrl.py:815` | — |
 | `risk.card` | `h` | `risks/view` | `deep_ctrl.py:801` | — |
-| `risk.catalog` | `h` | `risks/view` | `deep_ctrl.py:928` | — |
-| `risk.compare` | `h` | `risks/view` | `deep_ctrl.py:1055` | Сравнение исходной, текущей и остаточной оценок (TP-M08-17/18). |
+| `risk.catalog` | `h` | `risks/view` | `deep_ctrl.py:1015` | — |
+| `risk.compare` | `h` | `risks/view` | `deep_ctrl.py:1142` | Сравнение исходной, текущей и остаточной оценок (TP-M08-17/18). |
 | `risk.create` | `h_risk_create` | `risks/create` | `server.py:2393` | — |
 | `risk.delete` | `h_risk_delete` | `risks/delete` | `server.py:2476` | — |
-| `risk.duplicates` | `h` | `risks/view` | `deep_ctrl.py:1074` | Поиск вероятных дублей по проекту, категории и нормализованному наименованию. |
+| `risk.duplicates` | `h` | `risks/view` | `deep_ctrl.py:1161` | Поиск вероятных дублей по проекту, категории и нормализованному наименованию. |
 | `risk.event.add` | `h_risk_event_add` | `risks/edit` | `server.py:2448` | — |
-| `risk.history` | `h` | `risks/view` | `deep_ctrl.py:1047` | — |
-| `risk.integrity` | `h` | `risks/view` | `deep_ctrl.py:1121` | Проверка целостности связей риска (TP-M08-29). |
-| `risk.links` | `h` | `risks/edit` | `deep_ctrl.py:891` | — |
-| `risk.list` | `h` | `risks/view` | `deep_ctrl.py:963` | — |
+| `risk.heat` | `h` | `risks/view` | `deep_ctrl.py:860` | Тепловая карта рисков: ячейки P×I, зоны, бюджет риска и динамика. |
+| `risk.history` | `h` | `risks/view` | `deep_ctrl.py:1134` | — |
+| `risk.integrity` | `h` | `risks/view` | `deep_ctrl.py:1208` | Проверка целостности связей риска (TP-M08-29). |
+| `risk.links` | `h` | `risks/edit` | `deep_ctrl.py:978` | — |
+| `risk.list` | `h` | `risks/view` | `deep_ctrl.py:1050` | — |
 | `risk.matrix` | `h` | `risks/view` | `deep_ctrl.py:837` | — |
 | `risk.measure.add` | `h_risk_measure_add` | `risks/edit` | `server.py:2428` | — |
 | `risk.measure.toggle` | `h_risk_measure_toggle` | `risks/edit` | `server.py:2437` | — |
-| `risk.notify` | `h` | `risks/edit` | `deep_ctrl.py:1107` | Уведомления владельцам рисков с просроченным пересмотром (AC-M08-17). |
-| `risk.overdue` | `h` | `risks/view` | `deep_ctrl.py:1090` | — |
+| `risk.notify` | `h` | `risks/edit` | `deep_ctrl.py:1194` | Уведомления владельцам рисков с просроченным пересмотром (AC-M08-17). |
+| `risk.overdue` | `h` | `risks/view` | `deep_ctrl.py:1177` | — |
 | `risk.realize` | `h_risk_realize` | `risks/edit` | `server.py:2457` | — |
-| `risk.reopen` | `h` | `risks/edit` | `deep_ctrl.py:1013` | — |
-| `risk.report` | `h` | `risks/view` | `deep_ctrl.py:1141` | — |
+| `risk.reopen` | `h` | `risks/edit` | `deep_ctrl.py:1100` | — |
+| `risk.report` | `h` | `risks/view` | `deep_ctrl.py:1228` | — |
 | `risk.residual` | `h_risk_residual` | `risks/edit` | `server.py:2466` | — |
-| `risk.rights` | `h` | `risks/view` | `deep_ctrl.py:860` | — |
-| `risk.scales.set` | `h` | `admin/edit` | `deep_ctrl.py:937` | Настройка шкал и порогов зон риска (AC-M08-06). |
-| `risk.status` | `h` | `risks/edit` | `deep_ctrl.py:984` | Смена статуса риска по допустимым переходам (AC-M08-09). |
+| `risk.rights` | `h` | `risks/view` | `deep_ctrl.py:947` | — |
+| `risk.scales.set` | `h` | `admin/edit` | `deep_ctrl.py:1024` | Настройка шкал и порогов зон риска (AC-M08-06). |
+| `risk.status` | `h` | `risks/edit` | `deep_ctrl.py:1071` | Смена статуса риска по допустимым переходам (AC-M08-09). |
 | `risk.update` | `h_risk_update` | `risks/edit` | `server.py:2409` | — |
-| `rpt.batch` | `h` | `reports/create` | `deep_reports.py:468` | Пакетное формирование: по проектам и/или периодам. |
-| `rpt.card` | `h` | `reports/view` | `deep_reports.py:502` | — |
-| `rpt.catalog` | `h` | `reports/view` | `deep_reports.py:389` | — |
-| `rpt.export` | `h` | `reports/export` | `deep_reports.py:610` | Выгрузка из сохранённого снимка (без пересчёта данных). |
-| `rpt.generate` | `h` | `reports/create` | `deep_reports.py:438` | — |
-| `rpt.history` | `h` | `reports/view` | `deep_reports.py:548` | — |
-| `rpt.lineage` | `h` | `reports/view` | `deep_reports.py:510` | Контроль происхождения: источники, объём и контрольная сумма снимка. |
-| `rpt.list` | `h` | `reports/view` | `deep_reports.py:491` | — |
-| `rpt.preview` | `h` | `reports/view` | `deep_reports.py:427` | — |
-| `rpt.quality` | `h` | `reports/view` | `deep_reports.py:522` | Контроль качества: пустые разделы, недоступные источники, пропуски данных (AC-M13-27). |
-| `rpt.review` | `h` | `reports/approve` | `deep_reports.py:576` | — |
-| `rpt.send` | `h` | `reports/edit` | `deep_reports.py:554` | — |
-| `rpt.toDoc` | `h` | `reports/view` | `deep_reports.py:633` | Интеграция с M09: регистрация утверждённого отчёта как документа. |
-| `rpt.wizard` | `h` | `reports/view` | `deep_reports.py:407` | Мастер: проверка состава, источников и прав до формирования. |
-| `rsched.delete` | `h` | `—` | `deep_reports.py:862` | — |
-| `rsched.list` | `h` | `reports/view` | `deep_reports.py:787` | — |
-| `rsched.run` | `h` | `—` | `deep_reports.py:820` | — |
-| `rsched.save` | `h` | `reports/create` | `deep_reports.py:792` | — |
-| `rsched.tick` | `h` | `reports/approve` | `deep_reports.py:849` | Плановый запуск наступивших заданий (вызывается фоновым обработчиком). |
-| `rtpl.delete` | `h` | `—` | `deep_reports.py:773` | — |
-| `rtpl.get` | `h` | `—` | `deep_reports.py:675` | — |
-| `rtpl.list` | `h` | `reports/view` | `deep_reports.py:662` | — |
-| `rtpl.restore` | `h` | `—` | `deep_reports.py:751` | — |
-| `rtpl.save` | `h` | `reports/create` | `deep_reports.py:679` | — |
-| `rtpl.versions` | `h` | `—` | `deep_reports.py:746` | — |
+| `rpt.batch` | `h` | `reports/create` | `deep_reports.py:616` | Пакетное формирование: по проектам и/или периодам. |
+| `rpt.card` | `h` | `reports/view` | `deep_reports.py:650` | — |
+| `rpt.catalog` | `h` | `reports/view` | `deep_reports.py:537` | — |
+| `rpt.compare` | `h` | `reports/view` | `deep_reports.py:670` | Сравнение периодов: что изменилось и стало ли лучше (только чтение). |
+| `rpt.export` | `h` | `reports/export` | `deep_reports.py:857` | Выгрузка из сохранённого снимка (без пересчёта данных). |
+| `rpt.generate` | `h` | `reports/create` | `deep_reports.py:586` | — |
+| `rpt.history` | `h` | `reports/view` | `deep_reports.py:795` | — |
+| `rpt.lineage` | `h` | `reports/view` | `deep_reports.py:658` | Контроль происхождения: источники, объём и контрольная сумма снимка. |
+| `rpt.list` | `h` | `reports/view` | `deep_reports.py:639` | — |
+| `rpt.preview` | `h` | `reports/view` | `deep_reports.py:575` | — |
+| `rpt.quality` | `h` | `reports/view` | `deep_reports.py:769` | Контроль качества: пустые разделы, недоступные источники, пропуски данных (AC-M13-27). |
+| `rpt.review` | `h` | `reports/approve` | `deep_reports.py:823` | — |
+| `rpt.send` | `h` | `reports/edit` | `deep_reports.py:801` | — |
+| `rpt.toDoc` | `h` | `reports/view` | `deep_reports.py:880` | Интеграция с M09: регистрация утверждённого отчёта как документа. |
+| `rpt.wizard` | `h` | `reports/view` | `deep_reports.py:555` | Мастер: проверка состава, источников и прав до формирования. |
+| `rsched.delete` | `h` | `—` | `deep_reports.py:1109` | — |
+| `rsched.list` | `h` | `reports/view` | `deep_reports.py:1034` | — |
+| `rsched.run` | `h` | `—` | `deep_reports.py:1067` | — |
+| `rsched.save` | `h` | `reports/create` | `deep_reports.py:1039` | — |
+| `rsched.tick` | `h` | `reports/approve` | `deep_reports.py:1096` | Плановый запуск наступивших заданий (вызывается фоновым обработчиком). |
+| `rtpl.delete` | `h` | `—` | `deep_reports.py:1020` | — |
+| `rtpl.get` | `h` | `—` | `deep_reports.py:922` | — |
+| `rtpl.list` | `h` | `reports/view` | `deep_reports.py:909` | — |
+| `rtpl.restore` | `h` | `—` | `deep_reports.py:998` | — |
+| `rtpl.save` | `h` | `reports/create` | `deep_reports.py:926` | — |
+| `rtpl.versions` | `h` | `—` | `deep_reports.py:993` | — |
 | `rule.catalog` | `h_catalog` | `—` | `deep_rules.py:680` | — |
 | `rule.delete` | `h_delete` | `—` | `deep_rules.py:773` | — |
 | `rule.get` | `h_get` | `—` | `deep_rules.py:701` | — |
@@ -491,11 +494,11 @@
 | `rule.test` | `h_test` | `—` | `deep_rules.py:789` | Пробный прогон без последствий: условия проверяются, действия не выполняются. |
 | `rule.tick` | `h_tick` | `admin/edit` | `deep_rules.py:849` | Ручной запуск календарных триггеров (диагностика; планировщик делает это сам). |
 | `rule.toggle` | `h_toggle` | `—` | `deep_rules.py:756` | — |
-| `scn.apply` | `h` | `resources/approve` | `deep_res.py:907` | — |
-| `scn.approve` | `h` | `resources/approve` | `deep_res.py:888` | — |
-| `scn.compare` | `h` | `—` | `deep_res.py:872` | — |
-| `scn.list` | `h` | `resources/view` | `deep_res.py:782` | — |
-| `scn.save` | `h` | `resources/edit` | `deep_res.py:787` | Применение изменений сценария к копии назначений (dry) либо к БД. |
+| `scn.apply` | `h` | `resources/approve` | `deep_res.py:994` | — |
+| `scn.approve` | `h` | `resources/approve` | `deep_res.py:975` | — |
+| `scn.compare` | `h` | `—` | `deep_res.py:959` | — |
+| `scn.list` | `h` | `resources/view` | `deep_res.py:869` | — |
+| `scn.save` | `h` | `resources/edit` | `deep_res.py:874` | Применение изменений сценария к копии назначений (dry) либо к БД. |
 | `search.catalog` | `h` | `—` | `deep_search.py:362` | Каталог групп поиска и правил: клиент строит фильтры и подсказки по правам. |
 | `search.export` | `h` | `—` | `deep_search.py:490` | Выгрузка результата поиска через docgen с аудитом M15 (не более 2000 строк). |
 | `search.history` | `h` | `—` | `deep_search.py:470` | — |

@@ -547,7 +547,113 @@
   Deep.views = {};
 
   /* M05 — ресурсная матрица, конфликты, сценарии, прогноз. */
+
+  /* M08 — тепловая карта рисков: ячейки P×I, зоны, бюджет и динамика.
+   *
+   * Карта строится по серверному risk.heat: в ячейке — число рисков, по клику
+   * раскрывается состав (drill-down в карточку риска). Ниже — динамика регистрации
+   * и закрытия, бюджет риска в баллах и остаточная оценка после мероприятий.
+   */
+  Deep.riskHeatState = function () {
+    Deep.f.rheat = Deep.f.rheat || { cell: '', projectId: '' };
+    return Deep.f.rheat;
+  };
+  Deep.riskHeatPick = function (p2, i) {
+    var f = Deep.riskHeatState();
+    f.cell = (f.cell === p2 + 'x' + i) ? '' : p2 + 'x' + i;
+    if (typeof renderView === 'function') renderView();
+  };
+  Deep.riskHeatProject = function (v) {
+    Deep.riskHeatState().projectId = v;
+    if (typeof renderView === 'function') renderView();
+  };
+  Deep.ZONE_COLOR = (function () {
+    var m = { 'Низкий': ['#16a34a', '#dcfce7'], 'Средний': ['#d97706', '#fef3c7'],
+      'Высокий': ['#ea580c', '#ffedd5'], 'Критический': ['#dc2626', '#fee2e2'] };
+    return m;
+  })();
+  Deep.views.risks = function (tab) {
+    if (tab !== 'heat') return typeof Views !== 'undefined' && Views.risks ? Views.risks() : '';
+    var f = Deep.riskHeatState();
+    var projects = (typeof DB !== 'undefined' && DB && DB.projects) || [];
+    var key = 'risk.heat:' + (f.projectId || '');
+    var pick = '<div class="card mb14"><div class="ch">Область карты' +
+      '<span class="r small mut">ячейка P×I: вероятность × влияние; клик по ячейке раскрывает состав</span></div><div class="cb">' +
+      Deep.field('Проект', '<select onchange="Deep.riskHeatProject(this.value)">' +
+        '<option value="">Весь портфель</option>' + projects.map(function (p2) {
+          return '<option value="' + Deep.esc(p2.id) + '"' + (f.projectId === p2.id ? ' selected' : '') + '>' +
+            Deep.esc(p2.code + ' · ' + String(p2.name || '').slice(0, 24)) + '</option>';
+        }).join('') + '</select>') + '</div></div>';
+    return pick + Deep.screen(key, 'risk.heat', { projectId: f.projectId || undefined }, function (d) {
+      var cells = d.cells || [], zones = d.zones || {}, t = d.totals || {}, tr = d.trend || [];
+      var byKey = {};
+      cells.forEach(function (c) { byKey[c.p + 'x' + c.i] = c; });
+      var grid = '<table class="tbl" style="table-layout:fixed;max-width:560px"><thead><tr><th style="width:64px">P \\ I</th>' +
+        [1, 2, 3, 4, 5].map(function (i) { return '<th class="num">I=' + i + '</th>'; }).join('') + '</tr></thead><tbody>';
+      for (var pp = 5; pp >= 1; pp--) {
+        grid += '<tr><td class="b">P=' + pp + '</td>';
+        for (var ii = 1; ii <= 5; ii++) {
+          var c = byKey[pp + 'x' + ii] || { count: 0, zone: 'Низкий', items: [], budget: 0 };
+          var col = Deep.ZONE_COLOR[c.zone] || ['#64748b', '#f1f5f9'];
+          var on = f.cell === pp + 'x' + ii;
+          grid += '<td class="num" style="cursor:pointer;background:' + col[1] + ';color:' + col[0] +
+            ';border:2px solid ' + (on ? col[0] : 'transparent') + ';padding:10px 6px" ' +
+            'onclick="Deep.riskHeatPick(' + pp + ',' + ii + ')" title="P=' + pp + ' · I=' + ii +
+            ' · балл ' + pp * ii + ' · ' + c.zone + ' · рисков: ' + c.count + '">' +
+            '<b style="font-size:15px">' + (c.count || '·') + '</b>' +
+            (c.budget ? '<div class="small" style="opacity:.8">балл ' + c.budget + '</div>' : '') + '</td>';
+        }
+        grid += '</tr>';
+      }
+      grid += '</tbody></table>';
+      var picked = f.cell ? byKey[f.cell] : null;
+      var detail = '';
+      if (picked) {
+        var items = picked.items || [];
+        detail = '<div class="card mt14"><div class="ch">Ячейка ' + Deep.esc(f.cell.replace('x', ' × ')) +
+          ' · ' + Deep.esc(picked.zone) + ' · балл ' + picked.score +
+          '<span class="r"><button class="btn sm ghost" onclick="Deep.riskHeatPick(0,0)">сбросить</button></span></div>' +
+          '<div class="cb"><div class="list-rows">' + (items.length ? items.map(function (r) {
+            return '<div class="lr" onclick="openRisk(\'' + Deep.esc(r.id) + '\')" style="cursor:pointer">' +
+              '<div class="lt"><b>' + Deep.esc(r.code) + ' · ' + Deep.esc(r.title) + '</b>' +
+              '<small>' + Deep.esc(r.status) + ' · мероприятий ' + r.measuresDone + '/' + r.measures +
+              (r.residualScore ? ' · остаточный балл ' + r.residualScore : ' · остаточный не оценён') + '</small></div>' +
+              Deep.badge(r.zone) + (r.reviewLate ? '<span class="overdue">просрочен пересмотр</span>' : '') + '</div>';
+          }).join('') : '<div class="small mut">В ячейке нет рисков</div>') + '</div></div></div>';
+      }
+      var trendSeries = [{ name: 'Открыто', color: '#dc2626', points: tr.map(function (x) { return x.opened; }) },
+        { name: 'Закрыто', color: '#16a34a', points: tr.map(function (x) { return x.closed; }) }];
+      return '<div class="grid g4 mb14">' +
+        Deep.kpi(t.open, 'Открытых рисков', t.open ? 'warn' : 'ok', 'критических: ' + (zones['Критический'] || {}).count) +
+        Deep.kpi(t.budget, 'Бюджет риска, баллов', 'err', 'сумма P×I по открытым') +
+        Deep.kpi(t.residualBudget, 'Остаточная оценка', 'ok', 'после мероприятий · оценено ' + t.measured) +
+        Deep.kpi(t.lateReview, 'Просрочен пересмотр', t.lateReview ? 'warn' : 'ok') +
+        '</div>' +
+        '<div class="grid g2 mb14">' +
+        '<div class="card"><div class="ch">Матрица P × I: количество рисков</div><div class="cb">' + grid +
+        '<div class="small mut mt8">Уровни: низкий · средний · высокий · критический. Балл ячейки — сумма P×I её рисков.</div>' +
+        '</div></div>' +
+        '<div><div class="card mb14"><div class="ch">Риски по зонам</div><div class="cb">' +
+        Deep.chart.bars(['Критический', 'Высокий', 'Средний', 'Низкий'].map(function (z) {
+          var zz = zones[z] || { count: 0 };
+          return { label: z, value: zz.count || 0, color: (Deep.ZONE_COLOR[z] || ['#64748b'])[0] };
+        }), { unit: 'шт', labelW: 130 }) + '</div></div>' +
+        '<div class="card"><div class="ch">Динамика за 6 месяцев</div><div class="cb">' +
+        Deep.chart.line({ series: trendSeries, labels: tr.map(function (x) { return x.month.slice(5); }),
+          unit: 'шт', w: 420, h: 170 }) + '</div></div></div></div>' +
+        detail +
+        '<div class="card mt14"><div class="ch">Самые тяжёлые открытые риски</div><div class="cb">' +
+        Deep.table('rheat', [{ key: 'code', title: 'Код' }, { key: 'title', title: 'Риск' },
+          { key: 'score', title: 'Балл', num: true }, { key: 'residualScore', title: 'Остаточный', num: true,
+            render: function (r) { return r.residualScore == null ? '—' : '<b>' + r.residualScore + '</b>'; } },
+          { key: 'zone', title: 'Зона', render: function (r) { return Deep.badge(r.zone); } },
+          { key: 'review', title: 'Пересмотр' }], (d.top || []), { onclick: "openRisk('{id}')" }) +
+        '</div></div>';
+    });
+  };
+
   Deep.views.resources = function (tab) {
+    if (tab === 'whatif') return Deep.views.resWhatIf();
     if (tab === 'matrix') return Deep.screen('res.matrix', 'res.matrix', {}, function (d) {
       var cols = [{ key: 'name', title: 'Ресурс' }, { key: 'planTotal', title: 'План, ч', num: true },
       { key: 'capacityTotal', title: 'Норма, ч', num: true }, { key: 'freeTotal', title: 'Свободно, ч', num: true },
@@ -593,6 +699,87 @@
         Deep.esc(JSON.stringify(d.totals || d.summary || d, null, 1).slice(0, 4000)) + '</pre></div></div>';
     });
   };
+
+  /* M05 — сценарий перераспределения загрузки на общей модели «что если».
+   *
+   * Отдающий ресурс передаёт часть часов сверх нормы принимающему; сервер (res.whatif)
+   * считает, сколько дней перегрузки снимается и не возникает ли она у принимающего.
+   * Ничего не записывается: применение — назначениями M05 с проверкой версий.
+   */
+  Deep.resWhatIfState = function () {
+    Deep.f.rwhat = Deep.f.rwhat || { from: '', to: '', percent: 50 };
+    return Deep.f.rwhat;
+  };
+  Deep.resWhatIfSet = function (key, value) {
+    var f = Deep.resWhatIfState();
+    f[key] = value;
+    if (typeof renderView === 'function') renderView();
+  };
+  Deep.views.resWhatIf = function () {
+    var f = Deep.resWhatIfState();
+    var key = 'res.whatif:' + (f.from || '') + ':' + (f.to || '') + ':' + f.percent;
+    var form = '<div class="card mb14"><div class="ch">Сценарий перераспределения' +
+      '<span class="r small mut">сценарий не меняет назначения — это расчёт цены решения</span></div><div class="cb">' +
+      Deep.screen('res.pick', 'res.matrix', {}, function (m) {
+        var rows = m.rows || [];
+        if (!rows.length) return Deep.stateBlock('empty', { title: 'Ресурсы не заведены', hint: 'Создайте ресурсы в M05, затем вернитесь к сценарию' });
+        if (!f.from) f.from = rows[0].resourceId;
+        if (!f.to) f.to = (rows[1] || rows[0]).resourceId;
+        var opts = function (sel) {
+          return rows.map(function (r) {
+            return '<option value="' + Deep.esc(r.resourceId) + '"' + (sel === r.resourceId ? ' selected' : '') + '>' +
+              Deep.esc(r.name + ' · перегрузка ' + r.overloads + ' дн') + '</option>';
+          }).join('');
+        };
+        return '<div class="row3">' +
+          Deep.field('Кто отдаёт часы', '<select onchange="Deep.resWhatIfSet(\'from\', this.value)">' + opts(f.from) + '</select>') +
+          Deep.field('Кто принимает', '<select onchange="Deep.resWhatIfSet(\'to\', this.value)">' + opts(f.to) + '</select>') +
+          Deep.field('Доля передаваемой перегрузки, %', '<input type="range" min="10" max="100" step="10" value="' + f.percent +
+            '" oninput="Deep.resWhatIfSet(\'percent\', +this.value)" style="width:100%"><b>' + f.percent + ' %</b>') +
+          '</div>';
+      }) + '</div></div>';
+    return form + Deep.screen(key, 'res.whatif', { fromResourceId: f.from || undefined, toResourceId: f.to || undefined, percent: f.percent },
+      function (d) {
+        var im = d.impact || {}, pairs = d.pairs || [];
+        var bars = pairs.map(function (p2) {
+          return { label: p2.name + ' · было', value: p2.overloadsBefore, color: '#dc2626' };
+        }).concat(pairs.map(function (p2) {
+          return { label: p2.name + ' · станет', value: p2.overloadsAfter, color: '#16a34a' };
+        }));
+        var ok = im.overloadsDelta < 0;
+        return '<div class="grid g4 mb14">' +
+          Deep.kpi(Deep.num(im.movedHours, 1) + ' ч', 'Передаётся часов', 'info',
+            'снято перегрузки ' + Deep.num(im.freedOverloadHours, 1) + ' ч') +
+          Deep.kpi(im.overloadsBefore + ' → ' + im.overloadsAfter, 'Дней перегрузки', ok ? 'ok' : (im.overloadsDelta ? 'err' : 'info'),
+            im.overloadsDelta ? (im.overloadsDelta > 0 ? '+' : '') + im.overloadsDelta + ' дн' : 'без изменений') +
+          Deep.kpi(im.newOverloads, 'Новых перегрузок', im.newOverloads ? 'warn' : 'ok', 'у принимающего') +
+          Deep.kpi(im.solved, 'Снято перегрузок', im.solved ? 'ok' : 'mut') +
+          '</div>' +
+          '<div class="grid g2 mb14">' +
+          '<div class="card"><div class="ch">Перегрузка до и после, дней</div><div class="cb">' +
+          (bars.length ? Deep.chart.bars(bars, { unit: 'дн', labelW: 170 }) : Deep.stateBlock('empty', { title: 'Нет данных' })) +
+          '</div></div>' +
+          '<div class="card"><div class="ch">Перенос по дням, ч</div><div class="cb">' +
+          ((d.days || []).length ? Deep.chart.bars((d.days || []).map(function (x) {
+            return { label: x.date.slice(5), value: x.hours, color: '#2563eb' };
+          }), { unit: 'ч', labelW: 40 }) : Deep.stateBlock('empty', { title: 'Передавать нечего: перегрузки нет' })) +
+          '</div></div></div>' +
+          '<div class="card"><div class="ch">Ресурсы сценария</div><div class="cb">' +
+          Deep.table('rwhat', [{ key: 'name', title: 'Ресурс' }, { key: 'role', title: 'Роль' },
+            { key: 'planBefore', title: 'План было, ч', num: true }, { key: 'planAfter', title: 'План станет, ч', num: true },
+            { key: 'overloadsBefore', title: 'Перегрузка было', num: true },
+            { key: 'overloadsAfter', title: 'Перегрузка станет', num: true, render: function (r) {
+              var c = r.overloadsAfter > r.overloadsBefore ? '#dc2626' : r.overloadsAfter < r.overloadsBefore ? '#16a34a' : '#64748b';
+              return '<b style="color:' + c + '">' + r.overloadsAfter + '</b>';
+            } },
+            { key: 'maxPctBefore', title: 'Пик было, %', num: true },
+            { key: 'maxPctAfter', title: 'Пик станет, %', num: true }],
+            pairs.map(function (p2, i) { return Object.assign({ id: String(i) }, p2); })) + '</div></div>' +
+          '<div class="card mt14"><div class="ch">Допущения расчёта</div><div class="cb"><div class="small mut">' +
+          (d.assumptions || []).map(function (x) { return '• ' + Deep.esc(x); }).join('<br>') + '</div></div></div>';
+      });
+  };
+
   Deep.openResource = function (id) { if (typeof nav === 'function') nav('resources'); };
 
   /* M07 — реестр отклонений, корректирующие мероприятия, панель руководителя. */
@@ -628,7 +815,85 @@
   };
 
   /* M13 — каталог отчётов, мастер, периодические отчёты, качество данных. */
+
+  /* M12 — сравнение периодов: что изменилось и стало ли лучше.
+   *
+   * Сравнение строится сервером (rpt.compare) по видимым объектам: клиент не считает
+   * показатели по своей копии состояния, а рисует готовые значения и разницу. База —
+   * предыдущий период или тот же период год назад; проект выбирается из портфеля.
+   */
+  Deep.cmpState = function () {
+    Deep.f.cmp = Deep.f.cmp || { period: 'month', mode: 'prev', projectId: '' };
+    return Deep.f.cmp;
+  };
+  Deep.cmpSet = function (key, value) {
+    var f = Deep.cmpState();
+    f[key] = value;
+    if (typeof renderView === 'function') renderView();
+  };
+  Deep.views.reportsCompare = function () {
+    var f = Deep.cmpState();
+    var projects = (typeof DB !== 'undefined' && DB && DB.projects) || [];
+    var key = 'rpt.compare:' + f.period + ':' + f.mode + ':' + (f.projectId || '');
+    var form = '<div class="card mb14"><div class="ch">Что и с чем сравниваем' +
+      '<span class="r small mut">сравнение только читает данные — отчёт не формируется</span></div><div class="cb">' +
+      '<div class="row3">' +
+      Deep.field('Период', '<select onchange="Deep.cmpSet(\'period\', this.value)">' +
+        ['month:Месяц', 'quarter:Квартал', 'year:Год', 'week:Неделя'].map(function (x) {
+          var p2 = x.split(':');
+          return '<option value="' + p2[0] + '"' + (f.period === p2[0] ? ' selected' : '') + '>' + p2[1] + '</option>';
+        }).join('') + '</select>') +
+      Deep.field('База сравнения', '<select onchange="Deep.cmpSet(\'mode\', this.value)">' +
+        '<option value="prev"' + (f.mode === 'prev' ? ' selected' : '') + '>Предыдущий период</option>' +
+        '<option value="year"' + (f.mode === 'year' ? ' selected' : '') + '>Тот же период год назад</option></select>') +
+      Deep.field('Проект', '<select onchange="Deep.cmpSet(\'projectId\', this.value)">' +
+        '<option value="">Весь портфель</option>' + projects.map(function (p2) {
+          return '<option value="' + Deep.esc(p2.id) + '"' + (f.projectId === p2.id ? ' selected' : '') + '>' +
+            Deep.esc(p2.code) + '</option>';
+        }).join('') + '</select>') +
+      '</div></div></div>';
+    return form + Deep.screen(key, 'rpt.compare', { period: f.period, mode: f.mode, projectId: f.projectId || undefined },
+      function (d) {
+        var kpi = d.kpi || [], sr = d.series || {}, pr = d.periods || {}, sm = d.summary || {};
+        var cur = pr.current || {}, base = pr.base || {};
+        var items = [{ name: 'План, ч', color: '#94a3b8', points: sr.plan || [] },
+          { name: 'Факт, ч', color: '#2563eb', points: sr.fact || [] },
+          { name: 'Факт базы, ч', color: '#cbd5e1', points: sr.baseFact || [] }];
+        var deltas = kpi.filter(function (k) { return k.delta; }).slice(0, 8).map(function (k) {
+          return { label: k.name, value: Math.abs(k.delta),
+            color: k.tone === 'ok' ? '#16a34a' : k.tone === 'err' ? '#dc2626' : '#d97706' };
+        });
+        return '<div class="card mb14"><div class="ch">' + Deep.esc(cur.label || 'Текущий') + ': ' +
+          Deep.esc(cur.from || '') + ' — ' + Deep.esc(cur.to || '') +
+          '<span class="r small mut">база: ' + Deep.esc(base.from || '') + ' — ' + Deep.esc(base.to || '') +
+          ' · ' + Deep.esc(sm.verdict || '') + '</span></div><div class="cb">' +
+          '<div class="grid g4">' + kpi.map(function (k) {
+            var sign = k.delta > 0 ? '+' : '';
+            var unit = k.unit === '%' ? '%' : ' ' + (k.unit || '');
+            return Deep.kpi((k.current == null ? '—' : Deep.num(k.current, k.unit === 'шт' ? 0 : 1)) + unit,
+              k.name, k.tone,
+              'было ' + Deep.num(k.base, k.unit === 'шт' ? 0 : 1) + ' · ' + sign + Deep.num(k.delta, 1) +
+              (k.deltaPct == null ? '' : ' (' + (k.deltaPct > 0 ? '+' : '') + Deep.num(k.deltaPct, 1) + ' %)'));
+          }).join('') + '</div></div></div>' +
+          '<div class="grid g2 mb14">' +
+          '<div class="card"><div class="ch">План и факт по неделям периода, ч</div><div class="cb">' +
+          Deep.chart.line({ series: items, labels: sr.labels || [], unit: 'ч', w: 560, h: 220 }) + '</div></div>' +
+          '<div class="card"><div class="ch">Где изменения заметнее всего, абсолютная разница</div><div class="cb">' +
+          (deltas.length ? Deep.chart.bars(deltas, { unit: '', labelW: 160 })
+            : Deep.stateBlock('empty', { title: 'Показатели не изменились' })) + '</div></div></div>' +
+          '<div class="card"><div class="ch">Разделы отчётов: наполнение периодов</div><div class="cb">' +
+          Deep.table('cmpsec', [{ key: 'name', title: 'Раздел' }, { key: 'module', title: 'Модуль' },
+            { key: 'base', title: 'Было', num: true }, { key: 'current', title: 'Стало', num: true },
+            { key: 'delta', title: 'Разница', num: true, render: function (r) {
+              var c = r.delta > 0 ? '#16a34a' : r.delta < 0 ? '#dc2626' : '#64748b';
+              return '<b style="color:' + c + '">' + (r.delta > 0 ? '+' : '') + r.delta + '</b>';
+            } }], (d.sections || []).map(function (x) { return Object.assign({ id: x.key }, x); })) +
+          '</div></div>';
+      });
+  };
+
   Deep.views.reports = function (tab) {
+    if (tab === 'compare') return Deep.views.reportsCompare();
     if (tab === 'catalog') return Deep.screen('rpt.catalog', 'rpt.catalog', {}, function (d) {
       var items = d.items || d.catalog || [];
       return '<div class="card"><div class="ch">Каталог стандартных отчётов</div><div class="cb">' +
@@ -1100,15 +1365,18 @@
 
   /* ---------------------------------------------------------------- подключение к SPA */
   Deep.TABS = {
-    resources: [['base', 'Загрузка'], ['matrix', 'Ресурсная матрица'], ['conflicts', 'Конфликты'], ['scenarios', 'Сценарии'], ['forecast', 'Прогноз']],
+    resources: [['base', 'Загрузка'], ['matrix', 'Ресурсная матрица'], ['whatif', 'Перераспределение'],
+      ['conflicts', 'Конфликты'], ['scenarios', 'Сценарии'], ['forecast', 'Прогноз']],
     control: [['base', 'Контрольные точки'], ['deviations', 'Отклонения'], ['actions', 'Корректирующие мероприятия'], ['panel', 'Панель руководителя']],
-    reports: [['base', 'Формирование'], ['registry', 'Реестр отчётов'], ['catalog', 'Каталог'], ['schedule', 'Периодические'], ['quality', 'Качество данных']],
+    reports: [['base', 'Формирование'], ['registry', 'Реестр отчётов'], ['catalog', 'Каталог'],
+      ['compare', 'Сравнение периодов'], ['schedule', 'Периодические'], ['quality', 'Качество данных']],
     analytics: [['base', 'Обзор'], ['overview', 'Показатели'], ['evm', 'Освоенный объём'],
       ['whatif', 'Сценарии'], ['portfolio', 'Портфель'], ['quality', 'Качество данных'], ['metrics', 'Конструктор']],
     calendar: [['base', 'Календарь'], ['feed', 'Единая лента']],
     gantt: [['base', 'Диаграмма'], ['deep', 'Критический путь и факт']],
     meetings: [['base', 'Совещания'], ['archive', 'Архив'], ['analytics', 'Аналитика']],
-    tasks: [['base', 'Реестр'], ['attrs', 'Полный состав карточки']]
+    tasks: [['base', 'Реестр'], ['attrs', 'Полный состав карточки']],
+    risks: [['base', 'Реестр'], ['heat', 'Матрица и динамика']]
   };
   Deep.renderTab = function (mod, tab) {
     if (mod === 'calendar') return Deep.views.calendar();

@@ -1,4 +1,4 @@
-# СУП-ИП · настройка после распаковки единого установщика (v1.35.0)
+# СУП-ИП · настройка после распаковки единого установщика (v1.36.0)
 #
 # Сценарий вызывается из SUP-IP-Setup-full-Arena.exe после распаковки поставки:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File installer\setup_full.ps1 -Root "<каталог>" [-Silent] [-Demo]
@@ -219,7 +219,7 @@ foreach ($dir in $dirs) {
 }
 try {
   $verLine = Select-String -Path (Join-Path $Root "server.py") -Pattern '^VERSION\s*=\s*"([^"]+)"' | Select-Object -First 1
-  $ver = if ($verLine) { $verLine.Matches[0].Groups[1].Value } else { "1.35.0" }
+  $ver = if ($verLine) { $verLine.Matches[0].Groups[1].Value } else { "1.36.0" }
   $key = "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\SUP-IP"
   New-Item -Path $key -Force | Out-Null
   Set-ItemProperty -Path $key -Name DisplayName -Value ("СУП-ИП — управление проектами " + $ver)

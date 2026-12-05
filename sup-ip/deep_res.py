@@ -29,7 +29,7 @@ COMP_LEVELS = [1, 2, 3, 4, 5]
 CAL_KINDS = ["Общий", "Индивидуальный", "Сменный"]
 EVENT_TYPES = ["Событие", "Совещание", "Контрольная точка", "Отсутствие", "Работы", "Праздник"]
 SCENARIO_STATUS = ["Черновик", "Сравнен", "Утверждён", "Применён", "Отклонён"]
-READS = ["res.list", "res.card", "res.matrix", "res.competenceMatrix", "res.match", "res.conflicts",
+READS = ["res.list", "res.card", "res.matrix", "res.whatif", "res.competenceMatrix", "res.match", "res.conflicts",
          "res.forecast", "rcal.list", "rcal.capacity", "asg.list", "scn.list",
          "cal.conflicts", "cal.resource", "cal.list"]
 
@@ -650,6 +650,93 @@ def init(g):
                            "capacity": round(sum(r["capacityTotal"] for r in rows), 2),
                            "fact": round(sum(r["factTotal"] for r in rows), 2),
                            "overloads": sum(r["overloads"] for r in rows)}, "ts": now()}, None
+
+    @reg("res.whatif")
+    def h(db, cur, u, p):
+        """Сценарий перераспределения загрузки на общей модели «что если».
+
+        Часть плановых часов отдающего ресурса (`fromResourceId`) передаётся принимающему
+        (`toResourceId`): видно, сколько дней перегрузки снимается и не возникает ли она
+        у принимающего. Ничего не записывается — применение выполняется назначениями M05
+        с проверкой версий.
+        """
+        C.guard(db, cur, u, "resources", "view")
+        days = period_days(p, 14)
+        src_id = C.s(p, "fromResourceId", required=True, label="Отдающий ресурс")
+        dst_id = C.s(p, "toResourceId", required=True, label="Принимающий ресурс")
+        if src_id == dst_id:
+            E("Отдающий и принимающий ресурсы должны различаться", "SAME_RESOURCE")
+        percent = C.n(p, "percent", default=50, lo=5, hi=100, label="Передаваемая доля перегрузки, %")
+        visible = {r["id"]: r for r in resources_visible(db, cur, u, p)}
+        if src_id not in visible or dst_id not in visible:
+            E("Ресурс недоступен вашей роли", "FORBIDDEN", 403)
+        rows = [load_row(db, cur, u, r, days, with_fact=False) for r in (visible[src_id], visible[dst_id])]
+        src, dst = rows[0], rows[1]
+        th = {"warn": (db.settings(cur) or {}).get("loadWarn", 85),
+              "over": (db.settings(cur) or {}).get("loadOver", 100)}
+        share = percent / 100.0
+
+        def over_hours(row):
+            """Часы сверх нормы: именно их и передаёт сценарий."""
+            return round(sum(max(0.0, c["plan"] - c["capacity"]) for c in row["cells"]), 2)
+
+        moved_by_day = []
+        total_moved = 0.0
+        for cs, cd in zip(src["cells"], dst["cells"]):
+            excess = max(0.0, cs["plan"] - cs["capacity"])
+            move = round(excess * share, 2)
+            if move:
+                moved_by_day.append({"date": cs["date"], "hours": move, "capacity": cd["capacity"],
+                                     "toPlan": round(cd["plan"] + move, 2)})
+                total_moved += move
+
+        def after(row, delta_by_date):
+            cells = []
+            over = 0
+            for c in row["cells"]:
+                plan = round(c["plan"] + delta_by_date.get(c["date"], 0.0), 2)
+                pct = round(100 * plan / c["capacity"]) if c["capacity"] else (999 if plan else 0)
+                is_over = bool(c["capacity"] and pct > th["over"]) or bool(plan and c["capacity"] == 0)
+                over += 1 if is_over else 0
+                cells.append({"date": c["date"], "capacity": c["capacity"], "plan": plan,
+                              "pct": pct, "state": c["state"], "overload": is_over})
+            work = [c for c in cells if c["state"] not in ("absence", "weekend")]
+            return {"cells": cells, "planTotal": round(sum(c["plan"] for c in cells), 2),
+                    "overloads": over,
+                    "avg": round(sum(c["pct"] for c in work) / len(work)) if work else 0}
+
+        subtract = {d["date"]: -d["hours"] for d in moved_by_day}
+        add = {d["date"]: d["hours"] for d in moved_by_day}
+        src_after = after(src, subtract)
+        dst_after = after(dst, add)
+        pairs = [{"resourceId": src["resourceId"], "name": src["name"], "role": "отдаёт",
+                  "planBefore": src["planTotal"], "planAfter": src_after["planTotal"],
+                  "overloadsBefore": src["overloads"], "overloadsAfter": src_after["overloads"],
+                  "maxPctBefore": max([c["pct"] for c in src["cells"]] or [0]),
+                  "maxPctAfter": max([c["pct"] for c in src_after["cells"]] or [0])},
+                 {"resourceId": dst["resourceId"], "name": dst["name"], "role": "принимает",
+                  "planBefore": dst["planTotal"], "planAfter": dst_after["planTotal"],
+                  "overloadsBefore": dst["overloads"], "overloadsAfter": dst_after["overloads"],
+                  "maxPctBefore": max([c["pct"] for c in dst["cells"]] or [0]),
+                  "maxPctAfter": max([c["pct"] for c in dst_after["cells"]] or [0])}]
+        overload_before = src["overloads"] + dst["overloads"]
+        overload_after = src_after["overloads"] + dst_after["overloads"]
+        return {"horizon": {"from": days[0], "to": days[-1], "days": len(days)},
+                "scenario": {"fromResourceId": src_id, "toResourceId": dst_id, "percent": percent},
+                "impact": {"movedHours": round(total_moved, 2), "freedOverloadHours": round(over_hours(src) * share, 2),
+                           "overloadsBefore": overload_before, "overloadsAfter": overload_after,
+                           "overloadsDelta": overload_after - overload_before,
+                           "newOverloads": max(0, overload_after - overload_before),
+                           "solved": max(0, overload_before - overload_after)},
+                "pairs": pairs, "days": moved_by_day,
+                "chart": {"labels": [x["date"][5:] for x in moved_by_day],
+                          "values": [x["hours"] for x in moved_by_day], "unit": "ч"},
+                "thresholds": th,
+                "assumptions": ["Передаются только часы сверх нормы отдающего ресурса",
+                                "Мощность принимающего не увеличивается: сценарий показывает риск новой перегрузки",
+                                "Компетенции и доступность не проверяются — это делает назначение M05",
+                                "Сценарий не сохраняется в БД"],
+                "ts": now()}, None
 
     @reg("res.competenceMatrix")
     def h(db, cur, u, p):
