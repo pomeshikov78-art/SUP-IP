@@ -41,6 +41,10 @@ PostgreSQL (служба образа либо собственный класт
 нестандартным паролем и получает INI мастера в формате `[install]`; при отказе в
 аннотацию попадают журнал сервера, `sc queryex` и отчёт установки.
 
+**Генераторы документации работают в консоли Windows.** `make_project_docs.py` и
+`make_docs.py` переключают поток вывода на UTF-8: под cp1252 русский итог сборки падал
+с `UnicodeEncodeError` и валил шаг приёмки.
+
 **Испытания.** `deployment_test` дополнен проверками `check_dsn_secret` и порядка
 «проверка → сохранение» (19 ok), локально зелены `setup_test` 191, `deep_sys_test` 87,
 `traceability_test` 269, `docs_test` 36, `installer_full_test` 62, `schema_test` 650.

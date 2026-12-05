@@ -15,6 +15,15 @@
 
 Запуск: python3 tools/make_project_docs.py
 """
+# Консоль Windows по умолчанию cp1251/cp1252: без переключения на UTF-8 русский вывод
+# падает с UnicodeEncodeError (сборка документации в Windows-приёмке CI).
+import sys
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
+
 import re
 from pathlib import Path
 

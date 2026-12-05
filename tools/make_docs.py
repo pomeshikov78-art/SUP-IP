@@ -15,6 +15,15 @@
 Запуск:  python3 tools/make_docs.py [--out docs] [--version 1.14.0]
 Только стандартная библиотека Python и модуль docgen из поставки.
 """
+# Консоль Windows по умолчанию cp1251/cp1252: без переключения на UTF-8 русский вывод
+# падает с UnicodeEncodeError (сборка документации в Windows-приёмке CI).
+import sys
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
+
 import argparse, datetime, os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
