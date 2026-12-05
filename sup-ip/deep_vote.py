@@ -200,7 +200,6 @@ def init(g):
     g["NOTIF_TYPES"].update({
         "vote.opened": ("Открыто голосование по решениям совещания", "meetings"),
         "vote.closed": ("Голосование закрыто: решения приняты", "meetings"),
-        "vote.reminder": ("Напоминание: голосование по совещанию", "meetings"),
     })
 
     @reg("vote.catalog")
