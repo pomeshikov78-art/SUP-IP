@@ -177,9 +177,28 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  ok('задача создана', !!tid);
  await page.evaluate(()=>nav('kanban'));
  await sleep(300);
- await page.evaluate(t=>App.kbApply(t,KB_COLS.find(c=>c.key==='work'),['В работе']),tid);
+ // WIP-лимит «В работе» проверяется ядром: если колонка заполнена эталонным набором,
+ // перемещение отклоняется, и проверка UI зависела бы от числа демо-задач. Освобождаем
+ // место заранее (переносим одну карточку в «Готово»), затем проверяем перемещение.
+ const wipInfo = await page.evaluate(()=>{
+   const busy=()=>DB.tasks.filter(t=>t.status==='В работе');
+   const wip=DB.settings&&DB.settings.wip||8;
+   let freed=0;
+   while(busy().length>=wip && busy().length && freed<3){
+     const other=busy()[0];
+     App.kbApply(other.id,KB_COLS.find(c=>c.key==='done'),['Готово']);
+     freed++;
+   }
+   return {wip, busy:busy().length, freed};
+ });
  await sleep(600);
- ok('канбан: карточка В работе', (await page.evaluate(t=>T_(t).status,tid))==='В работе');
+ await page.evaluate(t=>App.kbApply(t,KB_COLS.find(c=>c.key==='work'),['В работе']),tid);
+ const kbMoved = await waitFor(async()=>{
+   const st = await page.evaluate(t=>{const x=T_(t);return x?x.status:null;},tid);
+   return st==='В работе';
+ }, 6000, 250);
+ ok('канбан: карточка В работе', kbMoved,
+    JSON.stringify(Object.assign({status:await page.evaluate(t=>(T_(t)||{}).status,tid)},wipInfo)));
  await shot('shot_kanban.png');
  await page.evaluate(()=>nav('gantt'));
  await sleep(300);
