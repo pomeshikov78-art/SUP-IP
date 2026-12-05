@@ -45,6 +45,17 @@ jobs:
           python-version: '3.11'
       - name: Зависимости
         run: python -m pip install --upgrade pip psycopg2-binary
+      - name: Запуск сервера
+        working-directory: sup-ip
+        env:
+          SUPIP_DSN: host=127.0.0.1 port=5432 dbname=supip user=supip password=supip
+        run: |
+          python server.py --profile demo --host 127.0.0.1 --port 8000 > server.log 2>&1 &
+          for i in $(seq 1 30); do
+            if python -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/api/health',timeout=2)" 2>/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat server.log; exit 1
       - name: Испытания безопасности и области доступа (этап 1)
         working-directory: sup-ip
         run: python tests/security_test.py --base http://127.0.0.1:8000
@@ -61,17 +72,6 @@ jobs:
         env:
           SUPIP_DSN: host=127.0.0.1 port=5432 dbname=supip user=supip password=supip
         run: python tests/schema_test.py
-      - name: Запуск сервера
-        working-directory: sup-ip
-        env:
-          SUPIP_DSN: host=127.0.0.1 port=5432 dbname=supip user=supip password=supip
-        run: |
-          python server.py --profile demo --host 127.0.0.1 --port 8000 > server.log 2>&1 &
-          for i in $(seq 1 30); do
-            if python -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/api/health',timeout=2)" 2>/dev/null; then exit 0; fi
-            sleep 1
-          done
-          cat server.log; exit 1
       - name: Испытания генератора документов (без БД)
         working-directory: sup-ip
         run: python tests/docgen_test.py
@@ -92,7 +92,10 @@ jobs:
         run: python tests/protocol_test.py --base http://127.0.0.1:8000
       - name: Целевые проверки непокрытых критериев (acceptance_gaps)
         working-directory: sup-ip
-        run: python tests/acceptance_gaps_test.py acceptance_m14_m15_test.py --base http://127.0.0.1:8000
+        run: python tests/acceptance_gaps_test.py --base http://127.0.0.1:8000
+      - name: Целевые проверки M14/M15 (acceptance_m14_m15)
+        working-directory: sup-ip
+        run: python tests/acceptance_m14_m15_test.py --base http://127.0.0.1:8000
       - name: Целевые API-проверки связей/workflow/аудита (acceptance_core)
         working-directory: sup-ip
         run: python tests/acceptance_core_test.py --base http://127.0.0.1:8000
@@ -177,6 +180,16 @@ jobs:
           name: load-report
           path: sup-ip/load-report.json
           if-no-files-found: ignore
+      - name: Испытания углубления M00–M15 (v1.30.0) и фонового планировщика
+        working-directory: sup-ip
+        env:
+          SUPIP_DSN: host=127.0.0.1 port=5432 dbname=supip user=supip password=supip
+        run: |
+          for t in deep_plan deep_res deep_ctrl deep_labor deep_docs deep_analytics deep_reports deep_sync deep_sys notif_cycle; do
+            echo "=== $t"
+            python tests/${t}_test.py --base http://127.0.0.1:8000
+          done
+          node tests/deep_ui_test.js
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
@@ -313,8 +326,8 @@ jobs:
             docs/*.pdf
             sup-ip/dist/manifest.json
           if-no-files-found: error
-      - name: Публикация Release (по тегу версии)
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Публикация Release (по тегу версии или ручному запуску с PostgreSQL)
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.bundle_postgres)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -332,7 +345,7 @@ jobs:
             files+=("sup-ip/dist/SUP-IP-Setup-full-$v.exe" "sup-ip/dist/SUP-IP-Setup-full.exe")
           fi
           gh release view "v$v" >/dev/null 2>&1 \
-            || gh release create "v$v" --title "СУП-ИП v$v" --notes-file CHANGELOG.md
+            || gh release create "v$v" --target "$GITHUB_SHA" --title "СУП-ИП v$v" --notes-file CHANGELOG.md
           gh release upload "v$v" "${files[@]}" --clobber
 
   windows-acceptance:

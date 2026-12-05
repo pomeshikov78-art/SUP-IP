@@ -132,6 +132,8 @@ def lock_probe(db, stop, waits):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dsn", default=os.environ.get("SUPIP_DSN", ""))
+    ap.add_argument("--base", default="http://127.0.0.1:8000",
+                    help="принимается для единообразия запуска наборов; набор работает напрямую с БД")
     a = ap.parse_args()
     srv = load_server()
     dsn = a.dsn or srv.load_config().get("dsn", "")

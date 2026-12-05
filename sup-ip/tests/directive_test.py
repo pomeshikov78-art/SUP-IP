@@ -11,7 +11,7 @@
 В начале и в конце испытаний восстанавливается эталонный набор (admin.reset).
 Только стандартная библиотека Python.
 """
-import argparse, datetime, json, sys, urllib.request, urllib.error, http.cookiejar
+import argparse, io, datetime, json, sys, urllib.request, urllib.error, http.cookiejar
 
 BASE = "http://127.0.0.1:8000"
 ok = fail = 0
@@ -74,6 +74,16 @@ def links(st, mid):
 def notifs(cl, type_, obj_id):
     cl.rpc("notif.list")
     return [n for n in cl.state["notifications"] if n["type"] == type_ and n["obj_id"] == obj_id]
+
+def backup_tables_expected():
+    """Ожидаемое число таблиц в резервной копии берётся из объявления сервера, а не
+    фиксируется числом: комплект растёт вместе с модулями (20 базовых + DEEP_TABLES)."""
+    import os, re
+    src = io.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "server.py"), encoding="utf-8").read()
+    base = re.search(r"BACKUP_TABLES = \[(.*?)\] \+ DEEP_TABLES", src, re.S).group(1)
+    deep = re.search(r"DEEP_TABLES = \[(.*?)\]", src, re.S).group(1)
+    return len(re.findall(r'"([a-z_]+)"', base)) + len(re.findall(r'"([a-z_]+)"', deep))
+
 
 def main():
     global BASE
@@ -253,7 +263,9 @@ def main():
     check("сервер работает на PostgreSQL", j.get("db") == "PostgreSQL", j)
     c, backup = adm.req("GET", "/api/backup", raw=True)
     backup = json.loads(backup)
-    check("копия содержит 17 таблиц", len(backup["tables"]) == 17, len(backup["tables"]))
+    _bt = backup_tables_expected()
+    check("копия содержит все таблицы комплекта (%d)" % _bt,
+          len(backup["tables"]) == _bt, len(backup["tables"]))
     check("копия содержит связи решений с поручениями", "meeting_tasks" in backup["tables"] and len(backup["tables"]["meeting_tasks"]) >= 3)
     check("копия хранит блок поручения в задачах", any("directive" in r for r in backup["tables"]["tasks"]))
     c, j = adm.req("POST", "/api/restore", backup)

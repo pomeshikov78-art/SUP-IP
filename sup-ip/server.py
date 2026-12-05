@@ -5293,7 +5293,10 @@ def h_directive_control_config(db, cur, u, p):
     """Настройка контроля: пороги, состав проверок и состав получателей уведомлений (ТЗ §2.11.1)."""
     guard(db, cur, u, "meetings", "view")
     cfg = dir_control_cfg(db, cur)
-    if not p: return cfg, None
+    # Диспетчер добавляет в payload служебный ключ _action, поэтому «пустой запрос»
+    # определяется по отсутствию содержательных полей: иначе чтение настройки требовало
+    # прав администратора и секретарь получал 403 (ТЗ §2.11.1 — чтение доступно по view).
+    if not [k for k in p if not k.startswith("_")]: return cfg, None
     guard(db, cur, u, "admin", "edit")
     s = db.settings(cur)
     c = dict(cfg)
@@ -10605,10 +10608,23 @@ def _sha_file(path):
     return h.hexdigest()
 
 def _stored_file_base(cur):
-    """Базовые имена файлов, на которые ссылается БД (опубликованные версии документов)."""
+    """Базовые имена файлов, на которые ссылается БД.
+
+    Два владельца файлов хранилища: опубликованные версии документов (doc_versions.stored)
+    и загруженные файлы материалов совещаний (meetings.materials[].stored, MTG-07 §10.3).
+    Оба учитываются: иначе файл материала считался осиротевшим, выпадал из резервной копии
+    и удалялся очисткой — после восстановления материал отдавал 404.
+    """
+    def _base(ident, v):
+        return "%s_v%d.bin" % (re.sub(r"[^A-Za-z0-9_\-]", "", str(ident)), int(v))
     cur.execute("SELECT doc_id, v FROM doc_versions WHERE stored")
-    return {"%s_v%d.bin" % (re.sub(r"[^A-Za-z0-9_\-]", "", r["doc_id"]), int(r["v"]))
-            for r in cur.fetchall()}
+    out = {_base(r["doc_id"], r["v"]) for r in cur.fetchall()}
+    cur.execute("SELECT materials FROM meetings")
+    for r in cur.fetchall():
+        for x in (r["materials"] or []):
+            if isinstance(x, dict) and x.get("stored") and x.get("id"):
+                out.add(_base(x["id"], x.get("v", 1)))
+    return out
 
 def _backup_files(cur=None):
     """Опубликованные файлы хранилища (документы, материалы, производные форматы).

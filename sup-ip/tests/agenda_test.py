@@ -262,7 +262,7 @@ def main():
     check("автор и дата добавления записаны", mat["addedBy"] == "u1" and mat["addedAt"] > 0, mat)
     c, msg = adm.err("meeting.agenda.materials.add", {"id": mid, "itemId": aid, "docId": did})
     check("повторное прикрепление того же документа отклонено", c == 400 and "уже прикреплён" in msg, (c, msg))
-    r, c, j = adm.res("doc.version", {"id": did, "fileName": "raschet_v2.pdf", "note": "Обновление расчёта"})
+    r, c, j = adm.res("doc.version", {"id": did, "fileName": "raschet_v2.pdf", "note": "Обновление расчёта", "newVersion": True})
     check("документ M09 обновлён до новой версии", c == 200, (c, j))
     a = next(x for x in items(adm, mid) if x["id"] == aid)
     check("комплект материалов не изменился незаметно", a["materials"][0]["docV"] == did_v, a["materials"][0])
