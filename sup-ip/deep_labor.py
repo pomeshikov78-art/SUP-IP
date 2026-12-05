@@ -378,6 +378,9 @@ def init(g):
         workdays = C.workdays(frm, to)
         plan = plan_hours(db, cur, user_id, frm, to)
         fact = round(sum(e["hours"] for e in approved), 2)
+        # Полнота учёта — только по рабочим дням периода: записи в выходные не поднимают
+        # показатель выше 100 %, а учитываются отдельно (daysOffEntries).
+        filled_workdays = len([d for d in by_day if by_day[d] > 0 and not C.isWk(d)])
         return {"view": view, "period": {"from": frm, "to": to}, "userId": user_id,
                 "entries": rows, "byDay": by_day, "byProject": by_project, "byActivity": by_activity,
                 "totals": {"all": round(sum(e["hours"] for e in rows), 2), "approved": fact,
@@ -386,10 +389,10 @@ def init(g):
                            "rejected": round(sum(e["hours"] for e in rows if e["status"] == "Отклонена"), 2),
                            "nonProject": round(sum(e["hours"] for e in rows if not e.get("projectId")), 2)},
                 "norm": {"perDay": norm, "period": round(norm * workdays, 2), "workdays": workdays},
-                "completeness": {"daysWithEntries": len([d for d in by_day if by_day[d] > 0]),
+                "completeness": {"daysWithEntries": filled_workdays,
+                                 "daysOffEntries": len([d for d in by_day if by_day[d] > 0]) - filled_workdays,
                                  "workdays": workdays,
-                                 "pct": round(100 * len([d for d in by_day if by_day[d] > 0]) / workdays)
-                                        if workdays else 0,
+                                 "pct": round(100 * filled_workdays / workdays) if workdays else 0,
                                  "hoursPct": round(100 * fact / (norm * workdays), 1) if workdays and norm else 0},
                 "planFact": {"plan": plan, "fact": fact, "deviation": round(fact - plan, 2),
                              "deviationPct": round(100 * (fact - plan) / plan, 1) if plan else None,

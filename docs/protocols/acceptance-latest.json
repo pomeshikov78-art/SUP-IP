@@ -1,12 +1,12 @@
 {
-  "started_at": "2026-12-03T09:14:19Z",
+  "started_at": "2026-12-05T11:46:52Z",
   "environment": {
-    "platform": "Linux-5.10.134-013.15.kangaroo.al8.x86_64-x86_64-with-glibc2.36",
+    "platform": "Linux-6.1.158+-x86_64-with-glibc2.36",
     "python": "3.11.2",
-    "node": "v20.20.2",
+    "node": "v22.22.3",
     "cpu_count": 2,
-    "cgroup_memory_max": "1073741824",
-    "cgroup_cpu_max": "-1",
+    "cgroup_memory_max": null,
+    "cgroup_cpu_max": null,
     "cgroup_cpuset": "0-1"
   },
   "suites": {
@@ -18,8 +18,8 @@
       "returncode": 0,
       "passed": 76,
       "failed": 0,
-      "seconds": 8.0,
-      "ran_at": "2026-12-03T09:14:27Z",
+      "seconds": 4.8,
+      "ran_at": "2026-12-05T11:46:57Z",
       "checks": [
         {
           "name": "catalog accessible",
@@ -27,7 +27,7 @@
           "detail": ""
         },
         {
-          "name": "46 widget types / 9 categories",
+          "name": "48 widget types / 9 categories",
           "passed": true,
           "detail": ""
         },
@@ -37,7 +37,7 @@
           "detail": ""
         },
         {
-          "name": "17 source adapters",
+          "name": "19 source adapters",
           "passed": true,
           "detail": ""
         },
@@ -402,7 +402,7 @@
           "detail": ""
         }
       ],
-      "log_tail": "DASH-01/03/05/13: catalog, creation, templates\n  ok  catalog accessible\n  ok  46 widget types / 9 categories\n  ok  23 offline templates\n  ok  17 source adapters\n  ok  create from template\n  ok  owner automatic\n  ok  draft isolated from publication\n  ok  empty name rejected\n  ok  unknown source rejected\n  ok  copy has independent definition\n  ok  favorite personal\nDASH-02/04/06: grid and widget lifecycle\n  ok  add KPI\n  ok  width 3\n  ok  width 4\n  ok  width 6\n  ok  width 8\n  ok  width 12\n  ok  invalid width rejected\n  ok  out of grid rejected\n  ok  copy widget\n  ok  move widget\n  ok  hide widget\n  ok  remove widget\nDASH-07/08: safe metric AST, units, zero and missing data\n  ok  metric passport saved\n  ok  average exact\n  ok  aggregation sum\n  ok  aggregation min\n  ok  aggregation max\n  ok  aggregation count\n  ok  aggregation distinct\n  ok  division by zero explicit\n  ok  incompatible units rejected\n  ok  wrong field type rejected\n  ok  empty sample is null, not zero\n  ok  self dependency rejected\n  ok  weighted average\nDASH-09/10/12: filters, preview isolation, access\n  ok  preview returns data\n  ok  project filter applied\n  ok  ACL saved\n  ok  owner publishes\n  ok  shared viewer sees panel\n  ok  viewer data ACL differs from owner\n  ok  no foreign task identifiers in preview\n  ok  viewer cannot edit\n  ok  named editor can edit draft\n  ok  unrelated private draft hidden\n  ok  system-wide escalation forbidden\nDASH-11/14: immutable published versions and restore\n  ok  version recorded\n  ok  draft changes do not mutate published snapshot\n  ok  second version\n  ok  restore creates draft without deleting v2\n  ok  restore preserves published ACL and definition\nDASH-15/16/17: refresh, export and diagnostics\n  ok  refresh policy 30\n  ok  refresh policy 60\n  ok  refresh policy 300\n  ok  refresh policy 900\n  ok  refresh policy 1800\n  ok  refresh policy 3600\n  ok  refresh policy 0\n  ok  unsupported refresh interval rejected\n  ok  refresh timestamp\n  ok  ACL-isolated cache hit\n  ok  widget diagnostics\n  ok  export pdf\n  ok  export csv\n  ok  export xlsx\n  ok  export html\n  ok  viewer export uses own ACL\n  ok  unpublish explicit\nDASH-11/16: review and export options\n  ok  review status\n  ok  approve status\n  ok  export options\n  ok  unknown export option rejected\nM16 §19.5 and M00 integration\n  ok  impact detector identifies changed decisions section\n  ok  approval card has route/history/initiator\n  ok  M00 shared model available\n\nИТОГ: 76 ok, 0 FAIL\n"
+      "log_tail": "DASH-01/03/05/13: catalog, creation, templates\n  ok  catalog accessible\n  ok  48 widget types / 9 categories\n  ok  23 offline templates\n  ok  19 source adapters\n  ok  create from template\n  ok  owner automatic\n  ok  draft isolated from publication\n  ok  empty name rejected\n  ok  unknown source rejected\n  ok  copy has independent definition\n  ok  favorite personal\nDASH-02/04/06: grid and widget lifecycle\n  ok  add KPI\n  ok  width 3\n  ok  width 4\n  ok  width 6\n  ok  width 8\n  ok  width 12\n  ok  invalid width rejected\n  ok  out of grid rejected\n  ok  copy widget\n  ok  move widget\n  ok  hide widget\n  ok  remove widget\nDASH-07/08: safe metric AST, units, zero and missing data\n  ok  metric passport saved\n  ok  average exact\n  ok  aggregation sum\n  ok  aggregation min\n  ok  aggregation max\n  ok  aggregation count\n  ok  aggregation distinct\n  ok  division by zero explicit\n  ok  incompatible units rejected\n  ok  wrong field type rejected\n  ok  empty sample is null, not zero\n  ok  self dependency rejected\n  ok  weighted average\nDASH-09/10/12: filters, preview isolation, access\n  ok  preview returns data\n  ok  project filter applied\n  ok  ACL saved\n  ok  owner publishes\n  ok  shared viewer sees panel\n  ok  viewer data ACL differs from owner\n  ok  no foreign task identifiers in preview\n  ok  viewer cannot edit\n  ok  named editor can edit draft\n  ok  unrelated private draft hidden\n  ok  system-wide escalation forbidden\nDASH-11/14: immutable published versions and restore\n  ok  version recorded\n  ok  draft changes do not mutate published snapshot\n  ok  second version\n  ok  restore creates draft without deleting v2\n  ok  restore preserves published ACL and definition\nDASH-15/16/17: refresh, export and diagnostics\n  ok  refresh policy 30\n  ok  refresh policy 60\n  ok  refresh policy 300\n  ok  refresh policy 900\n  ok  refresh policy 1800\n  ok  refresh policy 3600\n  ok  refresh policy 0\n  ok  unsupported refresh interval rejected\n  ok  refresh timestamp\n  ok  ACL-isolated cache hit\n  ok  widget diagnostics\n  ok  export pdf\n  ok  export csv\n  ok  export xlsx\n  ok  export html\n  ok  viewer export uses own ACL\n  ok  unpublish explicit\nDASH-11/16: review and export options\n  ok  review status\n  ok  approve status\n  ok  export options\n  ok  unknown export option rejected\nM16 §19.5 and M00 integration\n  ok  impact detector identifies changed decisions section\n  ok  approval card has route/history/initiator\n  ok  M00 shared model available\n\nИТОГ: 76 ok, 0 FAIL\n"
     },
     "builder_e2e.js": {
       "command": [
@@ -412,7 +412,8 @@
       "returncode": 0,
       "passed": 27,
       "failed": 0,
-      "seconds": 12.8,
+      "seconds": 11.1,
+      "ran_at": "2026-12-05T11:47:08Z",
       "checks": [
         {
           "name": "M17 открывается",
@@ -420,7 +421,7 @@
           "detail": ""
         },
         {
-          "name": "46 типов / 9 категорий",
+          "name": "48 типов / 9 категорий",
           "passed": true,
           "detail": ""
         },
@@ -550,7 +551,7 @@
           "detail": ""
         }
       ],
-      "log_tail": "  ok  M17 открывается\n  ok  46 типов / 9 категорий\n  ok  форма создания\n  ok  создание из шаблона\n  ok  сетка 12 колонок\n  ok  нет горизонтальной прокрутки 1366\n  ok  вкладки настройки виджета\n  ok  добавлен виджет 4×3\n  ok  перемещение виджета\n  ok  ACL сохранён через форму\n  ok  публикация через интерфейс\n  ok  история публикаций\n  ok  изменение размера через интерфейс\n  ok  отмена изменения\n  ok  повтор изменения\n  ok  drag/drop обработчик меняет порядок\n  ok  разворот виджета с деталями\n  ok  сравнение версий\n  ok  форма экспорта с выбором виджетов\n  ok  диагностика виджетов\n  ok  экспорт диагностики доступен\n  ok  предпросмотр с данными\n  ok  экспорт CSV\n  ok  M00 использует выбранную панель\n  ok  таймер обновления без pageerror\n  ok  адаптация 1920 без горизонтальной прокрутки\n  ok  нет ошибок JavaScript\n\nИТОГ M17/M00 E2E: 27 ok, 0 FAIL\n"
+      "log_tail": "  ok  M17 открывается\n  ok  48 типов / 9 категорий\n  ok  форма создания\n  ok  создание из шаблона\n  ok  сетка 12 колонок\n  ok  нет горизонтальной прокрутки 1366\n  ok  вкладки настройки виджета\n  ok  добавлен виджет 4×3\n  ok  перемещение виджета\n  ok  ACL сохранён через форму\n  ok  публикация через интерфейс\n  ok  история публикаций\n  ok  изменение размера через интерфейс\n  ok  отмена изменения\n  ok  повтор изменения\n  ok  drag/drop обработчик меняет порядок\n  ok  разворот виджета с деталями\n  ok  сравнение версий\n  ok  форма экспорта с выбором виджетов\n  ok  диагностика виджетов\n  ok  экспорт диагностики доступен\n  ok  предпросмотр с данными\n  ok  экспорт CSV\n  ok  M00 использует выбранную панель\n  ok  таймер обновления без pageerror\n  ok  адаптация 1920 без горизонтальной прокрутки\n  ok  нет ошибок JavaScript\n\nИТОГ M17/M00 E2E: 27 ok, 0 FAIL\n"
     },
     "e2e_flow_test.py": {
       "command": [
@@ -560,8 +561,8 @@
       "returncode": 0,
       "passed": 53,
       "failed": 0,
-      "seconds": 6.1,
-      "ran_at": "2026-12-03T09:14:33Z",
+      "seconds": 3.3,
+      "ran_at": "2026-12-05T11:47:11Z",
       "checks": [
         {
           "name": "создание совещания",
@@ -839,8 +840,8 @@
       "returncode": 0,
       "passed": 100,
       "failed": 0,
-      "seconds": 6.2,
-      "ran_at": "2026-12-03T09:14:39Z",
+      "seconds": 3.3,
+      "ran_at": "2026-12-05T11:47:15Z",
       "checks": [
         {
           "name": "вход администратора",
@@ -1353,8 +1354,8 @@
       "returncode": 0,
       "passed": 17,
       "failed": 0,
-      "seconds": 0.8,
-      "ran_at": "2026-12-03T09:14:40Z",
+      "seconds": 0.5,
+      "ran_at": "2026-12-05T11:47:15Z",
       "checks": [
         {
           "name": "safe write 200",
@@ -1452,8 +1453,8 @@
       "returncode": 0,
       "passed": 96,
       "failed": 0,
-      "seconds": 6.1,
-      "ran_at": "2026-12-03T09:14:46Z",
+      "seconds": 3.7,
+      "ran_at": "2026-12-05T11:47:19Z",
       "checks": [
         {
           "name": "health 200 + PostgreSQL",
@@ -1946,8 +1947,8 @@
       "returncode": 0,
       "passed": 25,
       "failed": 0,
-      "seconds": 6.0,
-      "ran_at": "2026-12-03T09:14:52Z",
+      "seconds": 2.9,
+      "ran_at": "2026-12-05T11:47:22Z",
       "checks": [
         {
           "name": "неверный тип связи отклонён",
@@ -2085,8 +2086,8 @@
       "returncode": 0,
       "passed": 94,
       "failed": 0,
-      "seconds": 3.3,
-      "ran_at": "2026-12-03T09:14:55Z",
+      "seconds": 2.0,
+      "ran_at": "2026-12-05T11:47:24Z",
       "checks": [
         {
           "name": "budgetHours строкой '1500' → 200",
@@ -2569,8 +2570,8 @@
       "returncode": 0,
       "passed": 99,
       "failed": 0,
-      "seconds": 2.6,
-      "ran_at": "2026-12-03T09:14:58Z",
+      "seconds": 1.6,
+      "ran_at": "2026-12-05T11:47:25Z",
       "checks": [
         {
           "name": "вход администратора",
@@ -3078,8 +3079,8 @@
       "returncode": 0,
       "passed": 44,
       "failed": 0,
-      "seconds": 2.6,
-      "ran_at": "2026-12-03T09:15:01Z",
+      "seconds": 1.7,
+      "ran_at": "2026-12-05T11:47:27Z",
       "checks": [
         {
           "name": "audit.catalog → 200",
@@ -3312,8 +3313,8 @@
       "returncode": 0,
       "passed": 41,
       "failed": 0,
-      "seconds": 2.0,
-      "ran_at": "2026-12-03T09:15:03Z",
+      "seconds": 1.3,
+      "ran_at": "2026-12-05T11:47:28Z",
       "checks": [
         {
           "name": "вход администратора",
@@ -3531,8 +3532,8 @@
       "returncode": 0,
       "passed": 66,
       "failed": 0,
-      "seconds": 2.8,
-      "ran_at": "2026-12-03T09:15:05Z",
+      "seconds": 1.5,
+      "ran_at": "2026-12-05T11:47:30Z",
       "checks": [
         {
           "name": "baseline: кэш == БД (admin)",
@@ -3873,10 +3874,10 @@
         "tests/schema_test.py"
       ],
       "returncode": 0,
-      "passed": 626,
+      "passed": 647,
       "failed": 0,
-      "seconds": 1.0,
-      "ran_at": "2026-12-03T09:15:06Z",
+      "seconds": 0.9,
+      "ran_at": "2026-12-05T11:47:31Z",
       "checks": [
         {
           "name": "базовая схема разбирается",
@@ -4020,6 +4021,21 @@
         },
         {
           "name": "схема содержит таблицу sys_protocols (миграция 18)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "схема содержит таблицу search_saves (миграция 19)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "схема содержит таблицу automation_rules (миграция 19)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "схема содержит таблицу rule_runs (миграция 19)",
           "passed": true,
           "detail": ""
         },
@@ -4755,6 +4771,36 @@
         },
         {
           "name": "схема содержит индекс ix_sys_protocols_status (миграция 18)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "схема содержит индекс ix_search_saves_owner (миграция 19)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "схема содержит индекс ix_search_saves_shared (миграция 19)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "схема содержит индекс ix_automation_rules_status (миграция 19)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "схема содержит индекс ix_automation_rules_owner (миграция 19)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "схема содержит индекс ix_rule_runs_rule (миграция 19)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "схема содержит индекс ix_rule_runs_ts (миграция 19)",
           "passed": true,
           "detail": ""
         },
@@ -6199,6 +6245,21 @@
           "detail": ""
         },
         {
+          "name": "копия: таблица search_saves есть в схеме",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "копия: таблица automation_rules есть в схеме",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "копия: таблица rule_runs есть в схеме",
+          "passed": true,
+          "detail": ""
+        },
+        {
           "name": "копия покрывает таблицу analytic_metrics",
           "passed": true,
           "detail": ""
@@ -6210,6 +6271,11 @@
         },
         {
           "name": "копия покрывает таблицу audit_archives",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "копия покрывает таблицу automation_rules",
           "passed": true,
           "detail": ""
         },
@@ -6345,6 +6411,16 @@
         },
         {
           "name": "копия покрывает таблицу risks",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "копия покрывает таблицу rule_runs",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "копия покрывает таблицу search_saves",
           "passed": true,
           "detail": ""
         },
@@ -6589,6 +6665,21 @@
           "detail": ""
         },
         {
+          "name": "восстановление вставляет таблицу search_saves",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "восстановление вставляет таблицу automation_rules",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "восстановление вставляет таблицу rule_runs",
+          "passed": true,
+          "detail": ""
+        },
+        {
           "name": "восстановление: обязательные таблицы — подмножество копии",
           "passed": true,
           "detail": ""
@@ -6650,6 +6741,11 @@
         },
         {
           "name": "новая база: таблица audit_archives создана",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "новая база: таблица automation_rules создана",
           "passed": true,
           "detail": ""
         },
@@ -6790,6 +6886,16 @@
         },
         {
           "name": "новая база: таблица risks создана",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "новая база: таблица rule_runs создана",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "новая база: таблица search_saves создана",
           "passed": true,
           "detail": ""
         },
@@ -7009,7 +7115,7 @@
           "detail": ""
         }
       ],
-      "log_tail": "ings.protocol_draft\n  ok  новая база: meetings.participants\n  ok  новая база: meetings.actual_composition\n  ok  новая база: meetings.protocol\n  ok  новая база: meetings.materials\n  ok  новая база: таблица templates\n  ok  новая база: таблица analytic_metrics создана\n  ok  новая база: таблица assignments создана\n  ok  новая база: таблица audit_archives создана\n  ok  новая база: таблица boards создана\n  ok  новая база: таблица cal_events создана\n  ok  новая база: таблица calc_datasets создана\n  ok  новая база: таблица calc_models создана\n  ok  новая база: таблица calcs создана\n  ok  новая база: таблица control_points создана\n  ok  новая база: таблица corr_actions создана\n  ok  новая база: таблица dashboards создана\n  ok  новая база: таблица deviations создана\n  ok  новая база: таблица doc_kits создана\n  ok  новая база: таблица doc_versions создана\n  ok  новая база: таблица docs создана\n  ok  новая база: таблица events создана\n  ok  новая база: таблица meeting_tasks создана\n  ok  новая база: таблица meetings создана\n  ok  новая база: таблица meta создана\n  ok  новая база: таблица metrics создана\n  ok  новая база: таблица notifications создана\n  ok  новая база: таблица project_templates создана\n  ok  новая база: таблица projects создана\n  ok  новая база: таблица reminders создана\n  ok  новая база: таблица report_schedules создана\n  ok  новая база: таблица report_templates создана\n  ok  новая база: таблица reports создана\n  ok  новая база: таблица res_calendars создана\n  ok  новая база: таблица res_scenarios создана\n  ok  новая база: таблица resources создана\n  ok  новая база: таблица risks создана\n  ok  новая база: таблица sessions создана\n  ok  новая база: таблица settings создана\n  ok  новая база: таблица sync_ops создана\n  ok  новая база: таблица sys_protocols создана\n  ok  новая база: таблица tasks создана\n  ok  новая база: таблица templates создана\n  ok  новая база: таблица time_entries создана\n  ok  новая база: таблица timesheets создана\n  ok  новая база: таблица ui_prefs создана\n  ok  новая база: таблица users создана\n  ok  новая база: эталонный набор заполнен\n  ok  новая база: пользователи\n  ok  новая база: совещания\n  ok  новая база: сохранение совещания с реквизитами\n  ok  новая база: базовые шаблоны §2.8.1\n  ok  новая база: шаблон по умолчанию\n  ok  новая база: повторное заполнение идемпотентно\n  ok  новая база: повторное создание шаблонов идемпотентно\n== E. Сходимость схемы (база с опережающей меткой версии) ==\n  ok  сходимость: meetings.requisites восстановлена\n  ok  сходимость: meetings.protocol_draft восстановлена\n  ok  сходимость: таблица templates восстановлена\n  ok  сходимость: сохранение совещания работает\n  ok  сходимость: эталонный набор не дублируется\n== F. Обновление прежней версии (метка 6 → 9) ==\n  ok  обновление: миграции 7…12 применены по порядку\n  ok  обновление: метка версии схемы обновлена\n  ok  обновление: колонки реквизитов и черновика\n  ok  обновление: колонка хода проведения (миграция 8)\n  ok  обновление: колонки прав участия M16 (миграция 9)\n  ok  обновление: журнал TECH о миграциях\n  ok  обновление: повторный запуск без миграций\n  ok  обновление: данные сохранены\n== G. Обновление с версии 1.14.x (метка 7 → 9) ==\n  ok  обновление: применены миграции 8…12\n  ok  обновление: ход проведения восстановлен\n  ok  обновление: таблица шаблонов протокола не затронута\n  ok  обновление: сохранение хода проведения работает\n  ok  обновление: метка версии схемы — 12\n== H. Обновление с версии 1.16.x (метка 8 → 9): права участия M16 ==\n  ok  обновление 1.16.x: применены миграции 9…12\n  ok  обновление 1.16.x: колонки ролей участия и прав созданы\n  ok  обновление 1.16.x: ход проведения и шаблоны не затронуты\n  ok  обновление 1.16.x: значения по умолчанию — пустой объект\n  ok  обновление 1.16.x: сохранение персональных прав работает\n  ok  обновление 1.16.x: метка версии схемы — 12\n  ok  обновление 1.16.x: повторный запуск без миграций\n  (временная база supip_schema_test_89306 удалена)\n\nИТОГ: 626 ok, 0 FAIL, 0 пропуск\n"
+      "log_tail": "  ok  новая база: meetings.materials\n  ok  новая база: таблица templates\n  ok  новая база: таблица analytic_metrics создана\n  ok  новая база: таблица assignments создана\n  ok  новая база: таблица audit_archives создана\n  ok  новая база: таблица automation_rules создана\n  ok  новая база: таблица boards создана\n  ok  новая база: таблица cal_events создана\n  ok  новая база: таблица calc_datasets создана\n  ok  новая база: таблица calc_models создана\n  ok  новая база: таблица calcs создана\n  ok  новая база: таблица control_points создана\n  ok  новая база: таблица corr_actions создана\n  ok  новая база: таблица dashboards создана\n  ok  новая база: таблица deviations создана\n  ok  новая база: таблица doc_kits создана\n  ok  новая база: таблица doc_versions создана\n  ok  новая база: таблица docs создана\n  ok  новая база: таблица events создана\n  ok  новая база: таблица meeting_tasks создана\n  ok  новая база: таблица meetings создана\n  ok  новая база: таблица meta создана\n  ok  новая база: таблица metrics создана\n  ok  новая база: таблица notifications создана\n  ok  новая база: таблица project_templates создана\n  ok  новая база: таблица projects создана\n  ok  новая база: таблица reminders создана\n  ok  новая база: таблица report_schedules создана\n  ok  новая база: таблица report_templates создана\n  ok  новая база: таблица reports создана\n  ok  новая база: таблица res_calendars создана\n  ok  новая база: таблица res_scenarios создана\n  ok  новая база: таблица resources создана\n  ok  новая база: таблица risks создана\n  ok  новая база: таблица rule_runs создана\n  ok  новая база: таблица search_saves создана\n  ok  новая база: таблица sessions создана\n  ok  новая база: таблица settings создана\n  ok  новая база: таблица sync_ops создана\n  ok  новая база: таблица sys_protocols создана\n  ok  новая база: таблица tasks создана\n  ok  новая база: таблица templates создана\n  ok  новая база: таблица time_entries создана\n  ok  новая база: таблица timesheets создана\n  ok  новая база: таблица ui_prefs создана\n  ok  новая база: таблица users создана\n  ok  новая база: эталонный набор заполнен\n  ok  новая база: пользователи\n  ok  новая база: совещания\n  ok  новая база: сохранение совещания с реквизитами\n  ok  новая база: базовые шаблоны §2.8.1\n  ok  новая база: шаблон по умолчанию\n  ok  новая база: повторное заполнение идемпотентно\n  ok  новая база: повторное создание шаблонов идемпотентно\n== E. Сходимость схемы (база с опережающей меткой версии) ==\n  ok  сходимость: meetings.requisites восстановлена\n  ok  сходимость: meetings.protocol_draft восстановлена\n  ok  сходимость: таблица templates восстановлена\n  ok  сходимость: сохранение совещания работает\n  ok  сходимость: эталонный набор не дублируется\n== F. Обновление прежней версии (метка 6 → 9) ==\n  ok  обновление: миграции 7…12 применены по порядку\n  ok  обновление: метка версии схемы обновлена\n  ok  обновление: колонки реквизитов и черновика\n  ok  обновление: колонка хода проведения (миграция 8)\n  ok  обновление: колонки прав участия M16 (миграция 9)\n  ok  обновление: журнал TECH о миграциях\n  ok  обновление: повторный запуск без миграций\n  ok  обновление: данные сохранены\n== G. Обновление с версии 1.14.x (метка 7 → 9) ==\n  ok  обновление: применены миграции 8…12\n  ok  обновление: ход проведения восстановлен\n  ok  обновление: таблица шаблонов протокола не затронута\n  ok  обновление: сохранение хода проведения работает\n  ok  обновление: метка версии схемы — 12\n== H. Обновление с версии 1.16.x (метка 8 → 9): права участия M16 ==\n  ok  обновление 1.16.x: применены миграции 9…12\n  ok  обновление 1.16.x: колонки ролей участия и прав созданы\n  ok  обновление 1.16.x: ход проведения и шаблоны не затронуты\n  ok  обновление 1.16.x: значения по умолчанию — пустой объект\n  ok  обновление 1.16.x: сохранение персональных прав работает\n  ok  обновление 1.16.x: метка версии схемы — 12\n  ok  обновление 1.16.x: повторный запуск без миграций\n  (временная база supip_schema_test_71250 удалена)\n\nИТОГ: 647 ok, 0 FAIL, 0 пропуск\n"
     },
     "security_test.py": {
       "command": [
@@ -7019,8 +7125,8 @@
       "returncode": 0,
       "passed": 105,
       "failed": 0,
-      "seconds": 5.6,
-      "ran_at": "2026-12-03T09:15:12Z",
+      "seconds": 3.6,
+      "ran_at": "2026-12-05T11:47:34Z",
       "checks": [
         {
           "name": "вход администратора",
@@ -7558,8 +7664,8 @@
       "returncode": 0,
       "passed": 22,
       "failed": 0,
-      "seconds": 4.9,
-      "ran_at": "2026-12-03T09:15:17Z",
+      "seconds": 2.9,
+      "ran_at": "2026-12-05T11:47:37Z",
       "checks": [
         {
           "name": "revision присутствует в state проекта",
@@ -7672,7 +7778,86 @@
           "detail": ""
         }
       ],
-      "log_tail": "== Ревизии записей ==\n  ok  revision присутствует в state проекта\n  ok  revision присутствует в state задачи\n  ok  project.update → 200\n  ok  ревизия выросла после изменения\n  ok  ревизия растёт последовательно\n== Оптимистичная блокировка: expectedRevision ==\n  ok  устаревшая ревизия → 409 CONFLICT\n  ok  конфликт не применил изменение\n  ok  актуальная ревизия → 200\n  ok  без expectedRevision совместимость сохранена\n  ok  комментарий задачи применён\n  ok  task expectedRevision=1 устарел → 409\n  ok  expectedRevision не число → 400\n== Два пользователя: конфликт редактирования ==\n  ok  РП видит проект\n  ok  администратор изменил первым\n  ok  РП со старой ревизией → 409\n  ok  данные администратора не перезаписаны\n== Параллельные чтения не сериализуются ==\n  ok  8 параллельных чтений → 200\n  ok  чтения выполняются параллельно (wall < 0.8×суммы)\n      wall=0.169s sum=1.108s\n== Конкурентные записи: целостность и ревизии ==\n  ok  6 конкурентных мутаций → 200\n  ok  все 6 комментариев сохранены (без потерянных обновлений)\n  ok  ревизия задачи выросла на 6\n== Чтение во время записи: согласованный снимок ==\n  ok  чтения во время записей без ошибок\n\nИТОГ: 22 ok, 0 FAIL\n"
+      "log_tail": "== Ревизии записей ==\n  ok  revision присутствует в state проекта\n  ok  revision присутствует в state задачи\n  ok  project.update → 200\n  ok  ревизия выросла после изменения\n  ok  ревизия растёт последовательно\n== Оптимистичная блокировка: expectedRevision ==\n  ok  устаревшая ревизия → 409 CONFLICT\n  ok  конфликт не применил изменение\n  ok  актуальная ревизия → 200\n  ok  без expectedRevision совместимость сохранена\n  ok  комментарий задачи применён\n  ok  task expectedRevision=1 устарел → 409\n  ok  expectedRevision не число → 400\n== Два пользователя: конфликт редактирования ==\n  ok  РП видит проект\n  ok  администратор изменил первым\n  ok  РП со старой ревизией → 409\n  ok  данные администратора не перезаписаны\n== Параллельные чтения не сериализуются ==\n  ok  8 параллельных чтений → 200\n  ok  чтения выполняются параллельно (wall < 0.8×суммы)\n      wall=0.054s sum=0.371s\n== Конкурентные записи: целостность и ревизии ==\n  ok  6 конкурентных мутаций → 200\n  ok  все 6 комментариев сохранены (без потерянных обновлений)\n  ok  ревизия задачи выросла на 6\n== Чтение во время записи: согласованный снимок ==\n  ok  чтения во время записей без ошибок\n\nИТОГ: 22 ok, 0 FAIL\n"
+    },
+    "notif_cycle_test.py": {
+      "command": [
+        "/usr/bin/python3",
+        "tests/notif_cycle_test.py"
+      ],
+      "returncode": 0,
+      "passed": 13,
+      "failed": 0,
+      "seconds": 0.9,
+      "ran_at": "2026-12-05T11:47:38Z",
+      "checks": [
+        {
+          "name": "стенд создан: 250 просроченных задач",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "доставлены уведомления по всем задачам стенда",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "задачи не теряются на границах страниц (шаг 100)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "ревизия опубликована один раз за цикл",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "повторный цикл не доставляет повторных уведомлений",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "повторный цикл не поднимает ревизию",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "сплошной и постраничный обход дают одинаковый состав",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "интерактивная запись не ждёт конца цикла (ожидание ≤ 0.5 с)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "цикл под нагрузкой доставил все уведомления",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "просроченные задачи дают уведомление task.overdue",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "задача со сроком «завтра» даёт уведомление task.due",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "наступивший срок пересмотра риска даёт уведомление risk.review",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "стенд удалён полностью (задачи и уведомления)",
+          "passed": true,
+          "detail": ""
+        }
+      ],
+      "log_tail": "== A. Постраничный обход задач планировщиком ==\n  ok  стенд создан: 250 просроченных задач\n  ok  доставлены уведомления по всем задачам стенда\n  ok  задачи не теряются на границах страниц (шаг 100)\n  ok  ревизия опубликована один раз за цикл\n\n== B. Дедупликация в запросе эквивалентна ON CONFLICT ==\n  ok  повторный цикл не доставляет повторных уведомлений\n  ok  повторный цикл не поднимает ревизию\n  ok  сплошной и постраничный обход дают одинаковый состав\n\n== C. Блокировка записи удерживается короткими интервалами ==\n  ok  интерактивная запись не ждёт конца цикла (ожидание ≤ 0.5 с)\n  ok  цикл под нагрузкой доставил все уведомления\n\n== D. Типы уведомлений и очистка стенда ==\n  ok  просроченные задачи дают уведомление task.overdue\n  ok  задача со сроком «завтра» даёт уведомление task.due\n  ok  наступивший срок пересмотра риска даёт уведомление risk.review\n  ok  стенд удалён полностью (задачи и уведомления)\n\nИТОГО: 13 ok, 0 FAIL\n"
     },
     "integrity_test.py": {
       "command": [
@@ -7682,8 +7867,8 @@
       "returncode": 0,
       "passed": 44,
       "failed": 0,
-      "seconds": 3.7,
-      "ran_at": "2026-12-03T09:15:22Z",
+      "seconds": 2.7,
+      "ran_at": "2026-12-05T11:47:41Z",
       "checks": [
         {
           "name": "загрузка файла версии 200",
@@ -7906,7 +8091,7 @@
           "detail": ""
         }
       ],
-      "log_tail": "Восстановление ZIP не выполнено: Traceback (most recent call last):\n  File \"/tmp/arena/tenants/71ebd7cc-b365-41c5-863c-79f587b1df1f/sessions/df81c95b-1cfc-524e-abb1-fab74b509a7a/workspace/repo/sup-ip/server.py\", line 10917, in restore_backup_zip\n    _insert_backup_rows(cur, tables)\n  File \"/tmp/arena/tenants/71ebd7cc-b365-41c5-863c-79f587b1df1f/sessions/df81c95b-1cfc-524e-abb1-fab74b509a7a/workspace/repo/sup-ip/tests/integrity_test.py\", line 181, in failing_ins\n    raise RuntimeError(\"inject restore failure\")\nRuntimeError: inject restore failure\n\n== A. Атомарная публикация файла версии (BUG-007) ==\n  ok  загрузка файла версии 200\n  ok  скачанный файл совпадает с загруженным\n  ok  метаданные версии хранят SHA-256\n  ok  atomic_publish: сбой commit поднят\n  ok  atomic_publish: прежний файл сохранён после сбоя commit\n  ok  atomic_publish: временные файлы убраны\n  ok  atomic_publish: успешная публикация\n  ok  повреждённый файл версии → FILE_CORRUPT, не демо-текст\n  ok  отсутствующий файл версии → FILE_MISSING, не демо-текст\n== B. Резервный комплект: БД + файлы + конфигурация + manifest (BUG-005) ==\n  ok  JSON-комплект содержит tables/config/files/manifest\n  ok  manifest фиксирует SHA-256 таблиц и конфигурации\n  ok  файл документа включён в комплект с SHA-256\n  ok  конфигурация комплекта не содержит пароль DSN\n  ok  SHA-256 таблиц совпадает с manifest\n  ok  ZIP-комплект отдаётся как application/zip\n  ok  ZIP содержит tables/config/manifest/files\n  ok  ZIP manifest SHA-256 таблиц совпадает\n  ok  ZIP содержит файл документа с совпадающей суммой\n== C. Проверка комплекта до восстановления и откат (BUG-006) ==\n  ok  повреждённые таблицы JSON отклонены до изменений\n  ok  состояние не изменилось после отклонённого комплекта\n  ok  повреждённый файл ZIP отклонён по SHA-256\n  ok  файл на сервере не заменён повреждённым комплектом\n  ok  неполный ZIP отклонён\n  ok  сбой вставки восстановления поднят\n  ok  БД откачена после сбоя восстановления\n  ok  файлы откачены после сбоя восстановления\n== D. Восстановление комплекта и сверка данных/файлов (BUG-005) ==\n  ok  после сброса тестовый проект отсутствует\n  ok  восстановление ZIP-комплекта 200\n  ok  проект восстановлен из комплекта\n  ok  задача восстановлена из комплекта\n  ok  файл восстановлен побайтно\n  ok  SHA-256 восстановленной версии совпадает\n== E. Архив проекта вместо разрушительного каскада (BUG-011) ==\n  ok  project.delete архивирует, а не удаляет\n  ok  задачи архивного проекта сохранены\n  ok  документы архивного проекта сохранены\n  ok  файл архивного проекта доступен\n  ok  изменение задачи архивного проекта заблокировано\n  ok  изменение архивного проекта заблокировано\n  ok  архивирование зафиксировано в журнале\n  ok  возврат из архива восстанавливает прежний статус\n  ok  после возврата задача снова редактируется\n== E. Хранилище файлов: осиротевшие файлы не накапливаются ==\n  ok  файл версии опубликован\n  ok  сброс демо-набора удаляет осиротевшие файлы\n  ok  в хранилище нет файлов без ссылок в БД\n\nИТОГ: 44 ok, 0 FAIL\n"
+      "log_tail": "Восстановление ZIP не выполнено: Traceback (most recent call last):\n  File \"/home/user/SUP-IP/sup-ip/server.py\", line 10959, in restore_backup_zip\n    _insert_backup_rows(cur, tables)\n  File \"/home/user/SUP-IP/sup-ip/tests/integrity_test.py\", line 181, in failing_ins\n    raise RuntimeError(\"inject restore failure\")\nRuntimeError: inject restore failure\n\n== A. Атомарная публикация файла версии (BUG-007) ==\n  ok  загрузка файла версии 200\n  ok  скачанный файл совпадает с загруженным\n  ok  метаданные версии хранят SHA-256\n  ok  atomic_publish: сбой commit поднят\n  ok  atomic_publish: прежний файл сохранён после сбоя commit\n  ok  atomic_publish: временные файлы убраны\n  ok  atomic_publish: успешная публикация\n  ok  повреждённый файл версии → FILE_CORRUPT, не демо-текст\n  ok  отсутствующий файл версии → FILE_MISSING, не демо-текст\n== B. Резервный комплект: БД + файлы + конфигурация + manifest (BUG-005) ==\n  ok  JSON-комплект содержит tables/config/files/manifest\n  ok  manifest фиксирует SHA-256 таблиц и конфигурации\n  ok  файл документа включён в комплект с SHA-256\n  ok  конфигурация комплекта не содержит пароль DSN\n  ok  SHA-256 таблиц совпадает с manifest\n  ok  ZIP-комплект отдаётся как application/zip\n  ok  ZIP содержит tables/config/manifest/files\n  ok  ZIP manifest SHA-256 таблиц совпадает\n  ok  ZIP содержит файл документа с совпадающей суммой\n== C. Проверка комплекта до восстановления и откат (BUG-006) ==\n  ok  повреждённые таблицы JSON отклонены до изменений\n  ok  состояние не изменилось после отклонённого комплекта\n  ok  повреждённый файл ZIP отклонён по SHA-256\n  ok  файл на сервере не заменён повреждённым комплектом\n  ok  неполный ZIP отклонён\n  ok  сбой вставки восстановления поднят\n  ok  БД откачена после сбоя восстановления\n  ok  файлы откачены после сбоя восстановления\n== D. Восстановление комплекта и сверка данных/файлов (BUG-005) ==\n  ok  после сброса тестовый проект отсутствует\n  ok  восстановление ZIP-комплекта 200\n  ok  проект восстановлен из комплекта\n  ok  задача восстановлена из комплекта\n  ok  файл восстановлен побайтно\n  ok  SHA-256 восстановленной версии совпадает\n== E. Архив проекта вместо разрушительного каскада (BUG-011) ==\n  ok  project.delete архивирует, а не удаляет\n  ok  задачи архивного проекта сохранены\n  ok  документы архивного проекта сохранены\n  ok  файл архивного проекта доступен\n  ok  изменение задачи архивного проекта заблокировано\n  ok  изменение архивного проекта заблокировано\n  ok  архивирование зафиксировано в журнале\n  ok  возврат из архива восстанавливает прежний статус\n  ok  после возврата задача снова редактируется\n== E. Хранилище файлов: осиротевшие файлы не накапливаются ==\n  ok  файл версии опубликован\n  ok  сброс демо-набора удаляет осиротевшие файлы\n  ok  в хранилище нет файлов без ссылок в БД\n\nИТОГ: 44 ok, 0 FAIL\n"
     },
     "docgen_test.py": {
       "command": [
@@ -7916,8 +8101,8 @@
       "returncode": 0,
       "passed": 47,
       "failed": 0,
-      "seconds": 0.2,
-      "ran_at": "2026-12-03T09:15:22Z",
+      "seconds": 0.1,
+      "ran_at": "2026-12-05T11:47:41Z",
       "checks": [
         {
           "name": "шрифты DejaVu в поставке",
@@ -8165,8 +8350,8 @@
       "returncode": 0,
       "passed": 191,
       "failed": 0,
-      "seconds": 3.1,
-      "ran_at": "2026-12-03T09:15:25Z",
+      "seconds": 2.9,
+      "ran_at": "2026-12-05T11:47:44Z",
       "checks": [
         {
           "name": "проба /api/health отвечает",
@@ -9134,8 +9319,8 @@
       "returncode": 0,
       "passed": 16,
       "failed": 0,
-      "seconds": 0.1,
-      "ran_at": "2026-12-03T09:15:25Z",
+      "seconds": 0.0,
+      "ran_at": "2026-12-05T11:47:44Z",
       "checks": [
         {
           "name": "snapshot outside install",
@@ -9228,8 +9413,8 @@
       "returncode": 0,
       "passed": 297,
       "failed": 0,
-      "seconds": 7.3,
-      "ran_at": "2026-12-03T09:15:33Z",
+      "seconds": 4.3,
+      "ran_at": "2026-12-05T11:47:48Z",
       "checks": [
         {
           "name": "вход администратора",
@@ -10697,7 +10882,7 @@
           "detail": ""
         },
         {
-          "name": "версия схемы БД — 18 (последняя миграция)",
+          "name": "версия схемы БД — 19 (последняя миграция)",
           "passed": true,
           "detail": ""
         },
@@ -10717,7 +10902,7 @@
           "detail": ""
         }
       ],
-      "log_tail": " ok  в ответе указаны реквизиты\n  ok  DOCX содержит разделы шаблона\n  ok  DOCX содержит реквизиты организации\n  ok  DOCX содержит номер и дату протокола\n  ok  DOCX содержит место и формат\n  ok  DOCX содержит организатора\n  ok  DOCX содержит изменённый заголовок раздела\n  ok  DOCX содержит обсуждение, замечания и проблемы\n  ok  DOCX содержит соисполнителей и критерий завершения\n  ok  DOCX содержит статус контроля поручений\n  ok  DOCX содержит приложения к протоколу\n  ok  DOCX содержит заключение\n  ok  DOCX содержит ручную правку раздела\n  ok  DOCX содержит подписи председателя и секретаря\n  ok  протокол PDF выгружен\n  ok  недопустимый формат протокола отклонён\n== K. Неизменность выпущенных протоколов при изменении шаблона ==\n  ok  протокол утверждён\n  ok  в версии сохранён снимок шаблона\n  ok  в версии сохранена версия шаблона\n  ok  в версии сохранены реквизиты\n  ok  в версии сохранён состав разделов\n  ok  в версии сохранены приложения\n  ok  в версии сохранена контрольная сумма (64 символа)\n  ok  в версии сохранено заключение\n  ok  шаблон изменён после утверждения протокола\n  ok  снимок утверждённой версии не изменился\n  ok  контрольная сумма утверждённой версии прежняя\n  ok  утверждённый протокол не редактируется\n  ok  реквизиты утверждённого протокола не изменяются\n  ok  раздел в утверждённый протокол не добавляется\n  ok  приложение в утверждённый протокол не добавляется\n  ok  создана новая редакция\n  ok  новая редакция доступна для правки\n  ok  правка новой редакции сохранена\n  ok  история редакций сохранена\n  ok  новая редакция использует новую версию шаблона\n== L. Права доступа (§2.14) ==\n  ok  руководитель проектов видит каталог шаблонов\n  ok  руководитель проектов открывает шаблон\n  ok  руководитель проектов меняет реквизиты\n  ok  руководитель проектов правит черновик\n  ok  РП отказано: template.create\n  ok  РП отказано: template.update\n  ok  РП отказано: template.copy\n  ok  РП отказано: template.default\n  ok  РП отказано: template.archive\n  ok  РП отказано: template.restore\n  ok  РП отказано: template.rollback\n  ok  исполнителю отказано: create\n  ok  исполнителю отказано: requisites\n  ok  исполнителю отказано: save\n  ok  исполнителю отказано: add\n  ok  исполнителю отказано: attach\n  ok  исполнителю отказано: discussion\n  ok  наблюдатель видит каталог шаблонов\n  ok  наблюдатель открывает предпросмотр\n  ok  наблюдателю отказано в правке черновика\n  ok  наблюдателю отказано в создании шаблона\n== M. Аудит, журнал и сохранность данных ==\n  ok  событие M15: Создан шаблон протокола\n  ok  событие M15: Скопирован шаблон протокола\n  ok  событие M15: Изменён шаблон протокола\n  ok  событие M15: Изменён шаблон протокола по умолчанию\n  ok  событие M15: Шаблон протокола переведён в архив\n  ok  событие M15: Шаблон протокола восстановлен из архива\n  ok  событие M15: Восстановлена версия шаблона протокола\n  ok  событие M15: Изменены реквизиты протокола\n  ok  событие M15: Сохранён черновик протокола\n  ok  событие M15: Добавлен раздел протокола\n  ok  событие M15: Удалён раздел протокола\n  ok  событие M15: Добавлено приложение к протоколу\n  ok  событие M15: Удалено приложение протокола\n  ok  событие M15: Зафиксировано обсуждение вопроса\n  ok  в событии указан код шаблона и тип события\n  ok  журнал содержит операции с шаблонами\n  ok  резервная копия содержит таблицу шаблонов\n  ok  в копии 6+ шаблонов\n  ok  в копии сохранены реквизиты совещания\n  ok  в копии сохранён черновик протокола\n  ok  восстановление из копии выполнено\n  ok  после восстановления шаблоны на месте\n  ok  после восстановления реквизиты сохранены\n  ok  после восстановления черновик сохранён\n  ok  копия прежней версии (без шаблонов) восстановлена\n  ok  реквизиты восстановлены значениями по умолчанию\n  ok  черновик восстановлен по шаблону\n  ok  библиотека шаблонов воссоздана\n  ok  версия схемы БД — 18 (последняя миграция)\n  ok  миграция 9 добавляет права участия M16\n  ok  миграция 7 создаёт таблицу шаблонов\n  ok  миграция 7 добавляет реквизиты и черновик\n\nИТОГ: 297 ok, 0 FAIL\n"
+      "log_tail": " ok  в ответе указаны реквизиты\n  ok  DOCX содержит разделы шаблона\n  ok  DOCX содержит реквизиты организации\n  ok  DOCX содержит номер и дату протокола\n  ok  DOCX содержит место и формат\n  ok  DOCX содержит организатора\n  ok  DOCX содержит изменённый заголовок раздела\n  ok  DOCX содержит обсуждение, замечания и проблемы\n  ok  DOCX содержит соисполнителей и критерий завершения\n  ok  DOCX содержит статус контроля поручений\n  ok  DOCX содержит приложения к протоколу\n  ok  DOCX содержит заключение\n  ok  DOCX содержит ручную правку раздела\n  ok  DOCX содержит подписи председателя и секретаря\n  ok  протокол PDF выгружен\n  ok  недопустимый формат протокола отклонён\n== K. Неизменность выпущенных протоколов при изменении шаблона ==\n  ok  протокол утверждён\n  ok  в версии сохранён снимок шаблона\n  ok  в версии сохранена версия шаблона\n  ok  в версии сохранены реквизиты\n  ok  в версии сохранён состав разделов\n  ok  в версии сохранены приложения\n  ok  в версии сохранена контрольная сумма (64 символа)\n  ok  в версии сохранено заключение\n  ok  шаблон изменён после утверждения протокола\n  ok  снимок утверждённой версии не изменился\n  ok  контрольная сумма утверждённой версии прежняя\n  ok  утверждённый протокол не редактируется\n  ok  реквизиты утверждённого протокола не изменяются\n  ok  раздел в утверждённый протокол не добавляется\n  ok  приложение в утверждённый протокол не добавляется\n  ok  создана новая редакция\n  ok  новая редакция доступна для правки\n  ok  правка новой редакции сохранена\n  ok  история редакций сохранена\n  ok  новая редакция использует новую версию шаблона\n== L. Права доступа (§2.14) ==\n  ok  руководитель проектов видит каталог шаблонов\n  ok  руководитель проектов открывает шаблон\n  ok  руководитель проектов меняет реквизиты\n  ok  руководитель проектов правит черновик\n  ok  РП отказано: template.create\n  ok  РП отказано: template.update\n  ok  РП отказано: template.copy\n  ok  РП отказано: template.default\n  ok  РП отказано: template.archive\n  ok  РП отказано: template.restore\n  ok  РП отказано: template.rollback\n  ok  исполнителю отказано: create\n  ok  исполнителю отказано: requisites\n  ok  исполнителю отказано: save\n  ok  исполнителю отказано: add\n  ok  исполнителю отказано: attach\n  ok  исполнителю отказано: discussion\n  ok  наблюдатель видит каталог шаблонов\n  ok  наблюдатель открывает предпросмотр\n  ok  наблюдателю отказано в правке черновика\n  ok  наблюдателю отказано в создании шаблона\n== M. Аудит, журнал и сохранность данных ==\n  ok  событие M15: Создан шаблон протокола\n  ok  событие M15: Скопирован шаблон протокола\n  ok  событие M15: Изменён шаблон протокола\n  ok  событие M15: Изменён шаблон протокола по умолчанию\n  ok  событие M15: Шаблон протокола переведён в архив\n  ok  событие M15: Шаблон протокола восстановлен из архива\n  ok  событие M15: Восстановлена версия шаблона протокола\n  ok  событие M15: Изменены реквизиты протокола\n  ok  событие M15: Сохранён черновик протокола\n  ok  событие M15: Добавлен раздел протокола\n  ok  событие M15: Удалён раздел протокола\n  ok  событие M15: Добавлено приложение к протоколу\n  ok  событие M15: Удалено приложение протокола\n  ok  событие M15: Зафиксировано обсуждение вопроса\n  ok  в событии указан код шаблона и тип события\n  ok  журнал содержит операции с шаблонами\n  ok  резервная копия содержит таблицу шаблонов\n  ok  в копии 6+ шаблонов\n  ok  в копии сохранены реквизиты совещания\n  ok  в копии сохранён черновик протокола\n  ok  восстановление из копии выполнено\n  ok  после восстановления шаблоны на месте\n  ok  после восстановления реквизиты сохранены\n  ok  после восстановления черновик сохранён\n  ok  копия прежней версии (без шаблонов) восстановлена\n  ok  реквизиты восстановлены значениями по умолчанию\n  ok  черновик восстановлен по шаблону\n  ok  библиотека шаблонов воссоздана\n  ok  версия схемы БД — 19 (последняя миграция)\n  ok  миграция 9 добавляет права участия M16\n  ok  миграция 7 создаёт таблицу шаблонов\n  ok  миграция 7 добавляет реквизиты и черновик\n\nИТОГ: 297 ok, 0 FAIL\n"
     },
     "docs_test.py": {
       "command": [
@@ -10727,8 +10912,8 @@
       "returncode": 0,
       "passed": 36,
       "failed": 0,
-      "seconds": 0.1,
-      "ran_at": "2026-12-03T09:15:33Z",
+      "seconds": 0.0,
+      "ran_at": "2026-12-05T11:47:48Z",
       "checks": [
         {
           "name": "документ существует: АРХИТЕКТУРА.md",
@@ -10921,8 +11106,8 @@
       "returncode": 0,
       "passed": 39,
       "failed": 0,
-      "seconds": 2.9,
-      "ran_at": "2026-12-03T09:15:36Z",
+      "seconds": 1.8,
+      "ran_at": "2026-12-05T11:47:50Z",
       "checks": [
         {
           "name": "AC-M01-14 пустое наименование проекта отклонено",
@@ -11130,8 +11315,8 @@
       "returncode": 0,
       "passed": 35,
       "failed": 0,
-      "seconds": 2.9,
-      "ran_at": "2026-12-03T09:15:39Z",
+      "seconds": 1.8,
+      "ran_at": "2026-12-05T11:47:52Z",
       "checks": [
         {
           "name": "AC-M15-01 успешный вход зафиксирован с correlationId",
@@ -11319,8 +11504,8 @@
       "returncode": 0,
       "passed": 63,
       "failed": 0,
-      "seconds": 4.2,
-      "ran_at": "2026-12-03T09:15:43Z",
+      "seconds": 2.6,
+      "ran_at": "2026-12-05T11:47:55Z",
       "checks": [
         {
           "name": "TP-M01-01 проект создан с обязательными полями",
@@ -11648,7 +11833,8 @@
       "returncode": 0,
       "passed": 50,
       "failed": 0,
-      "seconds": 18.9,
+      "seconds": 16.9,
+      "ran_at": "2026-12-05T11:48:12Z",
       "checks": [
         {
           "name": "TP-M00-05 KPI открывает детализированный список",
@@ -11909,45 +12095,45 @@
         "tests/load_test.py",
         "--seed",
         "--dsn",
-        "dbname=supip user=supip password=supip host=127.0.0.1",
+        "host=127.0.0.1 port=55432 dbname=supip user=postgres password=supip_test",
         "--out",
-        "/tmp/arena/tenants/71ebd7cc-b365-41c5-863c-79f587b1df1f/sessions/df81c95b-1cfc-524e-abb1-fab74b509a7a/workspace/repo/docs/protocols/load-acceptance.json"
+        "/home/user/SUP-IP/docs/protocols/load-acceptance.json"
       ],
       "returncode": 0,
       "passed": 7,
       "failed": 0,
-      "seconds": 25.8,
-      "ran_at": "2026-12-03T09:16:09Z",
+      "seconds": 9.1,
+      "ran_at": "2026-12-05T11:48:21Z",
       "checks": [
         {
           "name": "page p95 ≤ 2.0s",
           "passed": true,
-          "detail": "p95=0.567 max=1.322"
+          "detail": "p95=0.160 max=0.171"
         },
         {
           "name": "card p95 ≤ 2.0s",
           "passed": true,
-          "detail": "p95=0.364 max=0.561"
+          "detail": "p95=0.093 max=0.104"
         },
         {
           "name": "save p95 ≤ 2.0s",
           "passed": true,
-          "detail": "p95=1.014 max=1.119"
+          "detail": "p95=0.205 max=0.237"
         },
         {
           "name": "search p95 ≤ 3.0s",
           "passed": true,
-          "detail": "p95=0.399 max=0.595"
+          "detail": "p95=0.090 max=0.106"
         },
         {
           "name": "gantt p95 ≤ 5.0s",
           "passed": true,
-          "detail": "p95=0.531 max=0.609"
+          "detail": "p95=0.179 max=1.110"
         },
         {
           "name": "report p95 ≤ 10.0s",
           "passed": true,
-          "detail": "p95=1.036 max=1.171"
+          "detail": "p95=0.229 max=0.295"
         },
         {
           "name": "verdict OK",
@@ -11955,7 +12141,7 @@
           "detail": ""
         }
       ],
-      "log_tail": "Объём данных: проектов=6 задач=28 пользователей=10 раундов=6\nСоздан целевой набор: 100 проектов, 10000 задач\nОбъём после seed: проектов=106 задач=10028\nХолодное открытие страниц: 10 сессий, max 0.700 с, общее 0.709 с (вне замеров)\nЦелевой набор удалён\n\n== Протокол нагрузки (ТТ-2 §9.1) ==\n  page    n= 60 p50= 0.307 p95= 0.567 max= 1.322  порог= 2.0  OK\n  card    n= 60 p50= 0.202 p95= 0.364 max= 0.561  порог= 2.0  OK\n  save    n= 60 p50= 0.650 p95= 1.014 max= 1.119  порог= 2.0  OK\n  search  n=120 p50= 0.254 p95= 0.399 max= 0.595  порог= 3.0  OK\n  gantt   n= 60 p50= 0.379 p95= 0.531 max= 0.609  порог= 5.0  OK\n  report  n= 60 p50= 0.710 p95= 1.036 max= 1.171  порог=10.0  OK\nВердикт: OK · общее время 22.6 с\nПротокол сохранён: /tmp/arena/tenants/71ebd7cc-b365-41c5-863c-79f587b1df1f/sessions/df81c95b-1cfc-524e-abb1-fab74b509a7a/workspace/repo/docs/protocols/load-acceptance.json\n"
+      "log_tail": "Объём данных: проектов=6 задач=28 пользователей=10 раундов=6\nСоздан целевой набор: 100 проектов, 10000 задач\nОбъём после seed: проектов=106 задач=10028\nХолодное открытие страниц: 10 сессий, max 0.247 с, общее 0.251 с (вне замеров)\nЦелевой набор удалён\n\n== Протокол нагрузки (ТТ-2 §9.1) ==\n  page    n= 60 p50= 0.103 p95= 0.160 max= 0.171  порог= 2.0  OK\n  card    n= 60 p50= 0.063 p95= 0.093 max= 0.104  порог= 2.0  OK\n  save    n= 60 p50= 0.140 p95= 0.205 max= 0.237  порог= 2.0  OK\n  search  n=120 p50= 0.063 p95= 0.090 max= 0.106  порог= 3.0  OK\n  gantt   n= 60 p50= 0.101 p95= 0.179 max= 1.110  порог= 5.0  OK\n  report  n= 60 p50= 0.163 p95= 0.229 max= 0.295  порог=10.0  OK\nВердикт: OK · общее время 6.9 с\nПротокол сохранён: /home/user/SUP-IP/docs/protocols/load-acceptance.json\n"
     },
     "e2e.js": {
       "command": [
@@ -11965,7 +12151,8 @@
       "returncode": 0,
       "passed": 506,
       "failed": 0,
-      "seconds": 252.5,
+      "seconds": 236.2,
+      "ran_at": "2026-12-05T11:52:17Z",
       "checks": [
         {
           "name": "экран входа",
@@ -14508,8 +14695,8 @@
       "returncode": 0,
       "passed": 89,
       "failed": 0,
-      "seconds": 8.6,
-      "ran_at": "2026-12-03T09:16:17Z",
+      "seconds": 4.8,
+      "ran_at": "2026-12-05T11:52:22Z",
       "checks": [
         {
           "name": "M01: каталог шаблонов проектов доступен",
@@ -14967,8 +15154,8 @@
       "returncode": 0,
       "passed": 137,
       "failed": 0,
-      "seconds": 12.8,
-      "ran_at": "2026-12-03T09:16:30Z",
+      "seconds": 7.1,
+      "ran_at": "2026-12-05T11:52:29Z",
       "checks": [
         {
           "name": "M05: рабочий календарь создаётся с заданными параметрами",
@@ -15666,8 +15853,8 @@
       "returncode": 0,
       "passed": 101,
       "failed": 0,
-      "seconds": 11.5,
-      "ran_at": "2026-12-03T09:16:42Z",
+      "seconds": 6.2,
+      "ran_at": "2026-12-05T11:52:35Z",
       "checks": [
         {
           "name": "M07: контрольное мероприятие создаётся с привязкой к проекту",
@@ -16185,8 +16372,8 @@
       "returncode": 0,
       "passed": 71,
       "failed": 0,
-      "seconds": 6.9,
-      "ran_at": "2026-12-03T09:16:48Z",
+      "seconds": 4.2,
+      "ran_at": "2026-12-05T11:52:39Z",
       "checks": [
         {
           "name": "M06: справочник непроектных активностей доступен отдельно от проектных",
@@ -16554,8 +16741,8 @@
       "returncode": 0,
       "passed": 111,
       "failed": 0,
-      "seconds": 7.7,
-      "ran_at": "2026-12-03T09:16:56Z",
+      "seconds": 4.6,
+      "ran_at": "2026-12-05T11:52:44Z",
       "checks": [
         {
           "name": "M09: справочник допустимых форматов и лимит размера опубликованы",
@@ -17123,8 +17310,8 @@
       "returncode": 0,
       "passed": 42,
       "failed": 0,
-      "seconds": 4.6,
-      "ran_at": "2026-12-03T09:17:01Z",
+      "seconds": 2.5,
+      "ran_at": "2026-12-05T11:52:46Z",
       "checks": [
         {
           "name": "M11: аналитические профили доступны и выбираются",
@@ -17347,8 +17534,8 @@
       "returncode": 0,
       "passed": 55,
       "failed": 0,
-      "seconds": 5.5,
-      "ran_at": "2026-12-03T09:17:06Z",
+      "seconds": 3.0,
+      "ran_at": "2026-12-05T11:52:49Z",
       "checks": [
         {
           "name": "M13: каталог стандартных отчётов отображает доступные формы",
@@ -17636,8 +17823,8 @@
       "returncode": 0,
       "passed": 37,
       "failed": 0,
-      "seconds": 3.6,
-      "ran_at": "2026-12-03T09:17:10Z",
+      "seconds": 2.3,
+      "ran_at": "2026-12-05T11:52:52Z",
       "checks": [
         {
           "name": "сервер сообщает состояние связи, версию и курсор ревизии",
@@ -17835,8 +18022,8 @@
       "returncode": 0,
       "passed": 87,
       "failed": 0,
-      "seconds": 14.9,
-      "ran_at": "2026-12-03T09:17:25Z",
+      "seconds": 7.7,
+      "ran_at": "2026-12-05T11:52:59Z",
       "checks": [
         {
           "name": "проект создаётся и сохраняется в БД",
@@ -18284,8 +18471,8 @@
       "returncode": 0,
       "passed": 46,
       "failed": 0,
-      "seconds": 5.9,
-      "ran_at": "2026-12-03T09:17:31Z",
+      "seconds": 5.1,
+      "ran_at": "2026-12-05T11:53:05Z",
       "checks": [
         {
           "name": "клиент загружен: ядро, справочники и слой углубления",
@@ -18520,87 +18707,1033 @@
       ],
       "log_tail": "  ok  клиент загружен: ядро, справочники и слой углубления\n  ok  все 18 модулей в едином навигационном меню\n  ok  для каждого модуля отрисован основной экран\n  ok  поля карточек типизированы (input/select/textarea с типами)\n  ok  обязательные поля визуально отмечены\n  ok  ошибка валидации выводится рядом с полем\n  ok  после исправления поля ошибка снимается\n  ok  справочники и селекторы используют единый механизм\n  ok  таблицы поддерживают сортировку, фильтрацию и поиск\n  ok  поиск по таблице отбирает строки\n  ok  сортировка по столбцу меняет порядок\n  ok  карточки объектов оформлены единообразно\n  ok  связанные объекты открываются переходом, а не дублируются\n  ok  статусы во всех модулях отображаются единообразно\n  ok  просрочка визуально отделена от статуса\n  ok  изменение базового плана требует отдельного подтверждения\n  ok  изменения важных полей отражаются в истории\n  ok  Канбан использует статусы задач M02\n  ok  Гант использует плановые данные M02/M04\n  ok  дашборд показывает данные модулей-источников\n  ok  конструктор и интерфейс не обходят права: исполнитель видит меньше объектов\n  ok  раскладка адаптивна для 1920×1080 и 1366×768\n  ok  при потере соединения видно состояние синхронизации\n  ok  операция при потере связи сохраняется в очереди с постоянным opId\n  ok  очередь и состояние экрана переживают перезагрузку страницы\n  ok  состояние экрана восстанавливается с сервера\n  ok  после восстановления связи очередь применяется сервером\n  ok  все операции изменения подтверждаются сервером (повтор не задваивает)\n  ok  восстановление представления после переподключения (дельта или снимок)\n  ok  критичные операции фиксируются в M15\n  ok  ошибка отдельного экрана не приводит к отказу модуля\n  ok  после ошибки экрана остальные модули работают\n  ok  состояния загрузки, пустого списка, ошибки и отказа прав реализованы\n  ok  ресурсная матрица отображается в интерфейсе\n  ok  реестр отклонений доступен в интерфейсе контроля\n  ok  каталог отчётов M13 отображается\n  ok  единая лента календарей отображается\n  ok  фактические сроки показаны отдельно от плановых\n  ok  выгрузка графика в PNG доступна из интерфейса\n  ok  конструктор показателей M11 отображается\n  ok  главная панель совещаний: KPI и переходы\n  ok  реестр совещаний с фильтрами и статусами\n  ok  карточка совещания: повестка, участники, решения\n  ok  архив совещаний с восстановлением отменённых\n  ok  аналитика совещаний и поручений\n  ok  таблица и диаграмма графика прокручиваются синхронно\n\nИТОГ: 46 ok, 0 FAIL\nКарта покрытия: tests/coverage/deep_ui_test.json (42 требований)\n"
     },
-    "notif_cycle_test.py": {
+    "deep_search_test.py": {
       "command": [
         "/usr/bin/python3",
-        "tests/notif_cycle_test.py"
+        "tests/deep_search_test.py"
       ],
       "returncode": 0,
-      "passed": 13,
+      "passed": 53,
       "failed": 0,
-      "seconds": 1.1,
-      "ran_at": "2026-12-03T09:15:18Z",
+      "seconds": 2.8,
+      "ran_at": "2026-12-05T11:53:07Z",
       "checks": [
         {
-          "name": "стенд создан: 250 просроченных задач",
+          "name": "каталог поиска отдаёт группы с модулями и полями",
           "passed": true,
           "detail": ""
         },
         {
-          "name": "доставлены уведомления по всем задачам стенда",
+          "name": "каталог объявляет ограничения и форматы выгрузки",
           "passed": true,
           "detail": ""
         },
         {
-          "name": "задачи не теряются на границах страниц (шаг 100)",
+          "name": "исполнителю не показываются группы без права просмотра (журнал, администрирование)",
           "passed": true,
           "detail": ""
         },
         {
-          "name": "ревизия опубликована один раз за цикл",
+          "name": "наблюдатель без прав M06 не получает группу трудозатрат",
           "passed": true,
           "detail": ""
         },
         {
-          "name": "повторный цикл не доставляет повторных уведомлений",
+          "name": "поиск по коду задачи находит ровно эту задачу",
           "passed": true,
           "detail": ""
         },
         {
-          "name": "повторный цикл не поднимает ревизию",
+          "name": "ответ содержит счётчики, время и признак усечения",
           "passed": true,
           "detail": ""
         },
         {
-          "name": "сплошной и постраничный обход дают одинаковый состав",
+          "name": "поиск без учёта регистра находит задачу по фрагменту наименования",
           "passed": true,
           "detail": ""
         },
         {
-          "name": "интерактивная запись не ждёт конца цикла (ожидание ≤ 0.5 с)",
+          "name": "ё и е в запросе не различаются",
           "passed": true,
           "detail": ""
         },
         {
-          "name": "цикл под нагрузкой доставил все уведомления",
+          "name": "количество групп в ответе ограничено восемью",
           "passed": true,
           "detail": ""
         },
         {
-          "name": "просроченные задачи дают уведомление task.overdue",
+          "name": "сниппет содержит фрагмент найденного поля",
           "passed": true,
           "detail": ""
         },
         {
-          "name": "задача со сроком «завтра» даёт уведомление task.due",
+          "name": "фильтр групп ограничивает выдачу указанными видами",
           "passed": true,
           "detail": ""
         },
         {
-          "name": "наступивший срок пересмотра риска даёт уведомление risk.review",
+          "name": "неизвестная группа поиска отклоняется",
           "passed": true,
           "detail": ""
         },
         {
-          "name": "стенд удалён полностью (задачи и уведомления)",
+          "name": "несуществующая группа поиска отклоняется",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "группа без права просмотра отклоняется с 403",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "пустой запрос отклоняется",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "слишком короткий запрос отклоняется",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "слишком длинный запрос отклоняется",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "руководитель проекта находит задачу своего проекта",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "исполнитель не получает в поиске задачу чужого проекта",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "закрытый проект не виден исполнителю ни в одной группе",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "поиск не подсказывает существование скрытых объектов через счётчики",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "счётчики областей считаются только по доступным записям",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "фильтр по недоступному проекту отклоняется",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "поиск сотрудников доступен без проектной привязки",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "быстрая подсказка ограничена восемью записями",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "быстрая подсказка возвращает идентификаторы и группы",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "пустая подсказка не падает и возвращает пустой список",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "статистика показывает доступные группы с непустыми счётчиками",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "статистика не раскрывает количество объектов вне области доступа",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "сохранённый поиск создаётся и возвращается в списке",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "сохранённый поиск обновляется без создания дубликата",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "чужой сохранённый поиск не изменяется",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "чужой сохранённый поиск не удаляется",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "общий поиск может сохранить только руководитель или администратор",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "общий поиск виден другому пользователю",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "сохранённый поиск без запроса отклоняется",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "слишком длинное имя поиска отклоняется",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "сохранённый поиск удаляется владельцем",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "история поиска пополняется",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "история ограничена двадцатью последними запросами",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "история очищается владельцем",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "повторяющийся запрос не дублируется в истории",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "история разных пользователей изолирована",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "выгрузка результатов поиска возвращает файл xlsx",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "выгрузка недопустимого формата отклоняется",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "выгрузка пустого результата отклоняется с 404",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "выгрузка без права экспорта модуля отклоняется",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "факт выгрузки фиксируется в журнале M15",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "виджет поиска добавляется в панель M17",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "панель с виджетом поиска публикуется",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "виджет поиска возвращает данные через серверную проекцию прав",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "виджет поиска не раскрывает ошибку доступа при доступном источнике",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "виджет с пустым запросом отдаёт «нет данных», а не ошибку",
           "passed": true,
           "detail": ""
         }
       ],
-      "log_tail": "== A. Постраничный обход задач планировщиком ==\n  ok  стенд создан: 250 просроченных задач\n  ok  доставлены уведомления по всем задачам стенда\n  ok  задачи не теряются на границах страниц (шаг 100)\n  ok  ревизия опубликована один раз за цикл\n\n== B. Дедупликация в запросе эквивалентна ON CONFLICT ==\n  ok  повторный цикл не доставляет повторных уведомлений\n  ok  повторный цикл не поднимает ревизию\n  ok  сплошной и постраничный обход дают одинаковый состав\n\n== C. Блокировка записи удерживается короткими интервалами ==\n  ok  интерактивная запись не ждёт конца цикла (ожидание ≤ 0.5 с)\n  ok  цикл под нагрузкой доставил все уведомления\n\n== D. Типы уведомлений и очистка стенда ==\n  ok  просроченные задачи дают уведомление task.overdue\n  ok  задача со сроком «завтра» даёт уведомление task.due\n  ok  наступивший срок пересмотра риска даёт уведомление risk.review\n  ok  стенд удалён полностью (задачи и уведомления)\n\nИТОГО: 13 ok, 0 FAIL\n"
+      "log_tail": "\n== A. Каталог поиска и права ==\n  ok  каталог поиска отдаёт группы с модулями и полями\n  ok  каталог объявляет ограничения и форматы выгрузки\n  ok  исполнителю не показываются группы без права просмотра (журнал, администрирование)\n  ok  наблюдатель без прав M06 не получает группу трудозатрат\n\n== B. Поиск по данным ==\n  ok  поиск по коду задачи находит ровно эту задачу\n  ok  ответ содержит счётчики, время и признак усечения\n  ok  поиск без учёта регистра находит задачу по фрагменту наименования\n  ok  ё и е в запросе не различаются\n  ok  количество групп в ответе ограничено восемью\n  ok  сниппет содержит фрагмент найденного поля\n  ok  фильтр групп ограничивает выдачу указанными видами\n  ok  неизвестная группа поиска отклоняется\n  ok  несуществующая группа поиска отклоняется\n  ok  группа без права просмотра отклоняется с 403\n  ok  пустой запрос отклоняется\n  ok  слишком короткий запрос отклоняется\n  ok  слишком длинный запрос отклоняется\n\n== C. Область доступа ==\n  ok  руководитель проекта находит задачу своего проекта\n  ok  исполнитель не получает в поиске задачу чужого проекта\n  ok  закрытый проект не виден исполнителю ни в одной группе\n  ok  поиск не подсказывает существование скрытых объектов через счётчики\n  ok  счётчики областей считаются только по доступным записям\n  ok  фильтр по недоступному проекту отклоняется\n  ok  поиск сотрудников доступен без проектной привязки\n\n== D. Быстрые подсказки и статистика ==\n  ok  быстрая подсказка ограничена восемью записями\n  ok  быстрая подсказка возвращает идентификаторы и группы\n      · search.quick → 400 {'code': 'EMPTY_QUERY', 'title': 'Операция отклонена', 'message': 'Введите поисковый запрос: не менее двух символов или цифры'}\n  ok  пустая подсказка не падает и возвращает пустой список\n  ok  статистика показывает доступные группы с непустыми счётчиками\n  ok  статистика не раскрывает количество объектов вне области доступа\n\n== E. Сохранённые поиски и история ==\n  ok  сохранённый поиск создаётся и возвращается в списке\n  ok  сохранённый поиск обновляется без создания дубликата\n  ok  чужой сохранённый поиск не изменяется\n  ok  чужой сохранённый поиск не удаляется\n  ok  общий поиск может сохранить только руководитель или администратор\n  ok  общий поиск виден другому пользователю\n  ok  сохранённый поиск без запроса отклоняется\n  ok  слишком длинное имя поиска отклоняется\n  ok  сохранённый поиск удаляется владельцем\n  ok  история поиска пополняется\n  ok  история ограничена двадцатью последними запросами\n  ok  история очищается владельцем\n  ok  повторяющийся запрос не дублируется в истории\n  ok  история разных пользователей изолирована\n\n== F. Выгрузка результатов ==\n  ok  выгрузка результатов поиска возвращает файл xlsx\n  ok  выгрузка недопустимого формата отклоняется\n  ok  выгрузка пустого результата отклоняется с 404\n  ok  выгрузка без права экспорта модуля отклоняется\n  ok  факт выгрузки фиксируется в журнале M15\n\n== G. Интеграция с M17: виджет сохранённого поиска ==\n  ok  виджет поиска добавляется в панель M17\n  ok  панель с виджетом поиска публикуется\n  ok  виджет поиска возвращает данные через серверную проекцию прав\n  ok  виджет поиска не раскрывает ошибку доступа при доступном источнике\n  ok  виджет с пустым запросом отдаёт «нет данных», а не ошибку\n\nИТОГ: 53 ok, 0 FAIL\nКарта покрытия: tests/coverage/deep_search_test.json (0 требований)\n"
+    },
+    "deep_rules_test.py": {
+      "command": [
+        "/usr/bin/python3",
+        "tests/deep_rules_test.py"
+      ],
+      "returncode": 0,
+      "passed": 60,
+      "failed": 0,
+      "seconds": 2.7,
+      "ran_at": "2026-12-05T11:53:10Z",
+      "checks": [
+        {
+          "name": "каталог правил перечисляет виды объектов и их поля",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "каталог содержит шесть действий автоматизации",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "каталог объявляет операции сравнения и ограничения",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "правило без действий отклоняется",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "неизвестный вид объекта отклоняется",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "неизвестный триггер отклоняется",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "неизвестная операция условия отклоняется",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "поле условия вне вида объекта отклоняется",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "числовое сравнение требует число",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "назначение без сотрудника отклоняется",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "недопустимый приоритет отклоняется",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "действие над документами не применяется к документам",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "календарный триггер недоступен объекту без срока",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "более пяти действий отклоняется",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "более шести условий отклоняется",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "интервал вне диапазона отклоняется",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "суточный предел вне диапазона отклоняется",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "слишком короткое наименование отклоняется",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "исполнитель не настраивает правила документов",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "исполнитель не настраивает правила рисков",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "руководитель проекта не настраивает правило чужого проекта",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "правило создаётся и получает код",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "правило проекта создаётся руководителем проекта",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "правило другого автора не раскрывается",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "правило другого автора не изменяется",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "правило другого автора не отключается",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "правило другого автора не удаляется",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в списке правил нет чужих приватных правил",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "правило срабатывает на изменение задачи",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в журнале указано действие и результат",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "действие правила выполнено штатным обработчиком (комментарий добавлен)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "повторная правка без изменения состояния не порождает второго срабатывания",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "изменение состояния объекта порождает новое срабатывание",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "журнал правил доступен списком",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "срабатывание правила зафиксировано в журнале M15",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "сводка правил считает срабатывания за неделю",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "отключённое правило не срабатывает",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "ограничение интервала сохраняется",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "минимальный интервал блокирует повторное срабатывание",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "суточный предел фиксируется в журнале как пропуск",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "правило назначает исполнителя",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "правило изменяет приоритет",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "правило переводит задачу по workflow",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "запрещённый переход отклоняется и попадает в журнал как пропуск",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "правило отправляет уведомление зарегистрированного типа",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "правило создаёт задачу в проекте",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "созданная задача помечена основанием",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "пробный прогон возвращает результат проверки условий без применения",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "пробный прогон показывает фактические значения полей",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "пробный прогон честно сообщает о несовпадении условий",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "пробный прогон недоступного правила отклоняется",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "виджет срабатываний правил добавляется в панель M17",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "виджет срабатываний отдаёт данные без ошибок",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "календарные триггеры сохраняются",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "планировщик обрабатывает календарные триггеры",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "ручной запуск календарных триггеров доступен только администратору",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "предел числа правил объявлен",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "правило удаляется автором",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "удалённое правило больше не читается",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "удаление правила не удаляет журнал M15",
+          "passed": true,
+          "detail": ""
+        }
+      ],
+      "log_tail": "\n== A. Каталог и описание правил ==\n  ok  каталог правил перечисляет виды объектов и их поля\n  ok  каталог содержит шесть действий автоматизации\n  ok  каталог объявляет операции сравнения и ограничения\n\n== B. Проверка описания правила ==\n  ok  правило без действий отклоняется\n  ok  неизвестный вид объекта отклоняется\n  ok  неизвестный триггер отклоняется\n  ok  неизвестная операция условия отклоняется\n  ok  поле условия вне вида объекта отклоняется\n  ok  числовое сравнение требует число\n  ok  назначение без сотрудника отклоняется\n  ok  недопустимый приоритет отклоняется\n  ok  действие над документами не применяется к документам\n  ok  календарный триггер недоступен объекту без срока\n  ok  более пяти действий отклоняется\n  ok  более шести условий отклоняется\n  ok  интервал вне диапазона отклоняется\n  ok  суточный предел вне диапазона отклоняется\n  ok  слишком короткое наименование отклоняется\n\n== C. Права на управление правилами ==\n  ok  исполнитель не настраивает правила документов\n  ok  исполнитель не настраивает правила рисков\n  ok  руководитель проекта не настраивает правило чужого проекта\n  ok  правило создаётся и получает код\n  ok  правило проекта создаётся руководителем проекта\n  ok  правило другого автора не раскрывается\n  ok  правило другого автора не изменяется\n  ok  правило другого автора не отключается\n  ok  правило другого автора не удаляется\n  ok  в списке правил нет чужих приватных правил\n\n== D. Срабатывание и журнал ==\n  ok  правило срабатывает на изменение задачи\n  ok  в журнале указано действие и результат\n  ok  действие правила выполнено штатным обработчиком (комментарий добавлен)\n  ok  повторная правка без изменения состояния не порождает второго срабатывания\n  ok  изменение состояния объекта порождает новое срабатывание\n  ok  журнал правил доступен списком\n  ok  срабатывание правила зафиксировано в журнале M15\n  ok  сводка правил считает срабатывания за неделю\n\n== E. Ограничения: отключение, интервал, суточный предел ==\n  ok  отключённое правило не срабатывает\n  ok  ограничение интервала сохраняется\n  ok  минимальный интервал блокирует повторное срабатывание\n  ok  суточный предел фиксируется в журнале как пропуск\n\n== F. Действия над задачей ==\n  ok  правило назначает исполнителя\n  ok  правило изменяет приоритет\n  ok  правило переводит задачу по workflow\n  ok  запрещённый переход отклоняется и попадает в журнал как пропуск\n  ok  правило отправляет уведомление зарегистрированного типа\n  ok  правило создаёт задачу в проекте\n  ok  созданная задача помечена основанием\n\n== G. Пробный прогон и диагностика ==\n  ok  пробный прогон возвращает результат проверки условий без применения\n  ok  пробный прогон показывает фактические значения полей\n  ok  пробный прогон честно сообщает о несовпадении условий\n  ok  пробный прогон недоступного правила отклоняется\n\n== H. Интеграция с M17 и календарные триггеры ==\n  ok  виджет срабатываний правил добавляется в панель M17\n  ok  виджет срабатываний отдаёт данные без ошибок\n  ok  календарные триггеры сохраняются\n  ok  планировщик обрабатывает календарные триггеры\n  ok  ручной запуск календарных триггеров доступен только администратору\n  ok  предел числа правил объявлен\n\n== I. Удаление и изоляция ==\n  ok  правило удаляется автором\n  ok  удалённое правило больше не читается\n  ok  удаление правила не удаляет журнал M15\n\nИТОГ: 60 ok, 0 FAIL\nКарта покрытия: tests/coverage/deep_rules_test.json (0 требований)\n"
+    },
+    "deep_services_ui_test.js": {
+      "command": [
+        "node",
+        "tests/deep_services_ui_test.js"
+      ],
+      "returncode": 0,
+      "passed": 19,
+      "failed": 0,
+      "seconds": 1.7,
+      "ran_at": "2026-12-05T11:53:12Z",
+      "checks": [
+        {
+          "name": "слой сервисов подключён к клиенту",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "поиск в шапке клиента переведён на серверный сквозной поиск",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "подсказки шапки содержат результаты серверного поиска",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "подсказка маркирует модуль результата",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "пустая выдача показывает понятное состояние, а не пустой блок",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "ошибка поиска отображается отдельным состоянием",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "выбор результата открывает карточку объекта",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "панель результатов открывается с сохранением и выгрузкой",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "панель результатов показывает группы с модулями",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "сохранение поиска выполняется сервером",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "история поиска отображается в панели",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "список правил автоматизации открывается",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в списке правил видны код, состояние и запуски",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "форма правила содержит объект, триггеры, условия и действия",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "форма правила подставляет сохранённые значения",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "пробный прогон из формы возвращает результат без применения",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "сохранение правила из формы создаёт правило на сервере",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "переключение правила из интерфейса применяется сервером",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "Ctrl+K переводит фокус в строку поиска",
+          "passed": true,
+          "detail": ""
+        }
+      ],
+      "log_tail": "  ok  слой сервисов подключён к клиенту\n  ok  поиск в шапке клиента переведён на серверный сквозной поиск\n  ok  подсказки шапки содержат результаты серверного поиска\n  ok  подсказка маркирует модуль результата\n  ok  пустая выдача показывает понятное состояние, а не пустой блок\n  ok  ошибка поиска отображается отдельным состоянием\n  ok  выбор результата открывает карточку объекта\n  ok  панель результатов открывается с сохранением и выгрузкой\n  ok  панель результатов показывает группы с модулями\n  ok  сохранение поиска выполняется сервером\n  ok  история поиска отображается в панели\n  ok  список правил автоматизации открывается\n  ok  в списке правил видны код, состояние и запуски\n  ok  форма правила содержит объект, триггеры, условия и действия\n  ok  форма правила подставляет сохранённые значения\n  ok  пробный прогон из формы возвращает результат без применения\n  ok  сохранение правила из формы создаёт правило на сервере\n  ok  переключение правила из интерфейса применяется сервером\n  ok  Ctrl+K переводит фокус в строку поиска\n\nИТОГ: 19 ok, 0 FAIL\n"
+    },
+    "installer_full_test.py": {
+      "command": [
+        "/usr/bin/python3",
+        "tests/installer_full_test.py"
+      ],
+      "returncode": 0,
+      "passed": 62,
+      "failed": 0,
+      "seconds": 0.1,
+      "ran_at": "2026-12-05T11:53:12Z",
+      "checks": [
+        {
+          "name": "сигнатура следа — 16 байт",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "размер следа — 32 байта",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "имя установщика — SUP-IP-Setup-full-Arena.exe",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "версия сборки читается из server.py",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "упаковка: размер поставки совпадает с суммой записей",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "разбор: имена файлов с UTF-8 и вложенными каталогами",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "разбор: содержимое совпадает (SHA-256)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "разбор: все записи прочитаны до конца",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "след: смещение и размер согласованы с файлом",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "проверка собранного файла возвращает все записи",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в поставке есть server.py",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в поставке есть static/index.html",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в поставке есть static/services.js",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в поставке есть static/deep.js",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в поставке есть dashboards.py",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в поставке есть deep_search.py",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в поставке есть deep_rules.py",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в поставке есть run.bat",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в поставке есть requirements.txt",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в поставке есть installer/setup_full.ps1",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в поставке есть installer/uninstall.ps1",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в поставке есть docs/РЕЕСТР-API.md",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в поставке есть tools/build_full_installer.py",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в поставке есть tests/deep_search_test.py",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в поставке есть tests/deep_rules_test.py",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в поставке есть tests/deep_services_ui_test.js",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в поставке есть CHANGELOG.md",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "в поставке есть README.md",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "поставка не содержит данных стенда (sup-ip/data)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "поставка не содержит кэшей Python",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "документация проекта не затенена README приложения",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "сценарии установки разложены как installer/*.ps1",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "пути поставки уникальны",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "оболочка распаковывает записи формата (uint16 + uint64)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "оболочка ищет след в конце файла",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "оболочка проверяет сигнатуру поставки",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "оболочка сверяет размеры со следом",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "оболочка запускает сценарий настройки",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "оболочка поддерживает тихую установку и свой каталог",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "оболочка сообщает об ошибках пользователю через MessageBoxW",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "оболочка возвращает код сценария настройки",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "сценарий требует Python 3.10+",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "сценарий ставит зависимости из локального набора",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "сценарий ставит PostgreSQL из встроенного установщика",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "сценарий вызывает штатный мастер установки",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "сценарий удаляет временный INI с паролями",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "сценарий создаёт ярлык «СУП-ИП»",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "сценарий пишет запись «Программы и компоненты»",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "сценарий передаёт удаление отдельному сценарию",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "сценарий пишет журнал установки в data\\logs",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "удаление останавливает только сервер своего каталога",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "удаление снимает ярлыки и запись реестра",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "удаление умеет сохранять данные",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "файл начинается с сигнатуры PE",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "опись поставки рядом с установщиком",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "опись содержит версию и схему",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "опись содержит SHA-256 всех файлов",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "поставка разбирается и совпадает с описью",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "контрольная сумма в .sha256 совпадает",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "размер установщика в пределах 5–60 МиБ",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "оболочка собирается под Windows x64 без ошибок",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "оболочка — исполняемый файл Windows (MZ)",
+          "passed": true,
+          "detail": ""
+        }
+      ],
+      "log_tail": "== A. Формат встроенной поставки ==\n  ok  сигнатура следа — 16 байт\n  ok  размер следа — 32 байта\n  ok  имя установщика — SUP-IP-Setup-full-Arena.exe\n  ok  версия сборки читается из server.py\n  ok  упаковка: размер поставки совпадает с суммой записей\n  ok  разбор: имена файлов с UTF-8 и вложенными каталогами\n  ok  разбор: содержимое совпадает (SHA-256)\n  ok  разбор: все записи прочитаны до конца\n  ok  след: смещение и размер согласованы с файлом\n  проверка: файлов 2 · совпало с описью 2 · расхождений 0\n  ok  проверка собранного файла возвращает все записи\n== B. Состав поставки ==\n  ok  в поставке есть server.py\n  ok  в поставке есть static/index.html\n  ok  в поставке есть static/services.js\n  ok  в поставке есть static/deep.js\n  ok  в поставке есть dashboards.py\n  ok  в поставке есть deep_search.py\n  ok  в поставке есть deep_rules.py\n  ok  в поставке есть run.bat\n  ok  в поставке есть requirements.txt\n  ok  в поставке есть installer/setup_full.ps1\n  ok  в поставке есть installer/uninstall.ps1\n  ok  в поставке есть docs/РЕЕСТР-API.md\n  ok  в поставке есть tools/build_full_installer.py\n  ok  в поставке есть tests/deep_search_test.py\n  ok  в поставке есть tests/deep_rules_test.py\n  ok  в поставке есть tests/deep_services_ui_test.js\n  ok  в поставке есть CHANGELOG.md\n  ok  в поставке есть README.md\n  ok  поставка не содержит данных стенда (sup-ip/data)\n  ok  поставка не содержит кэшей Python\n  ok  документация проекта не затенена README приложения\n  ok  сценарии установки разложены как installer/*.ps1\n  ok  пути поставки уникальны\n== C. Оболочка установщика ==\n  ok  оболочка распаковывает записи формата (uint16 + uint64)\n  ok  оболочка ищет след в конце файла\n  ok  оболочка проверяет сигнатуру поставки\n  ok  оболочка сверяет размеры со следом\n  ok  оболочка запускает сценарий настройки\n  ok  оболочка поддерживает тихую установку и свой каталог\n  ok  оболочка сообщает об ошибках пользователю через MessageBoxW\n  ok  оболочка возвращает код сценария настройки\n== D. Сценарий настройки ==\n  ok  сценарий требует Python 3.10+\n  ok  сценарий ставит зависимости из локального набора\n  ok  сценарий ставит PostgreSQL из встроенного установщика\n  ok  сценарий вызывает штатный мастер установки\n  ok  сценарий удаляет временный INI с паролями\n  ok  сценарий создаёт ярлык «СУП-ИП»\n  ok  сценарий пишет запись «Программы и компоненты»\n  ok  сценарий передаёт удаление отдельному сценарию\n  ok  сценарий пишет журнал установки в data\\logs\n== E. Сценарий удаления ==\n  ok  удаление останавливает только сервер своего каталога\n  ok  удаление снимает ярлыки и запись реестра\n  ok  удаление умеет сохранять данные\n== F. Готовый установщик (если собран) ==\n  ok  файл начинается с сигнатуры PE\n  ok  опись поставки рядом с установщиком\n  ok  опись содержит версию и схему\n  ok  опись содержит SHA-256 всех файлов\n  проверка: файлов 207 · совпало с описью 207 · расхождений 0\n  ok  поставка разбирается и совпадает с описью\n  ok  контрольная сумма в .sha256 совпадает\n  ok  размер установщика в пределах 5–60 МиБ\n  ok  оболочка собирается под Windows x64 без ошибок\n  ok  оболочка — исполняемый файл Windows (MZ)\n\nИТОГ: 62 ok, 0 FAIL\n"
     }
   },
-  "merged_from": "2026-12-03T09:07:47Z",
-  "finished_at": "2026-12-03T09:17:31Z",
+  "finished_at": "2026-12-05T11:53:12Z",
   "ok": true
 }

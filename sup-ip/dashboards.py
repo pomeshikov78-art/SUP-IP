@@ -15,6 +15,7 @@ SOURCES = {
  'reports': ('M13', 'report', 'reports'), 'services': ('M14', 'service', 'admin'),
  'events': ('M15', 'event', 'journal'), 'meetings': ('M16', 'meeting', 'meetings'),
  'directives': ('M16', 'task', 'meetings'),
+ 'automation': ('M14', 'rule', 'tasks'), 'search': ('M00', 'savedSearch', 'tasks'),
 }
 WIDGET_TYPES = [
  ('number','KPI'),('trend','KPI'),('percent','KPI'),('variance','KPI'),('status','KPI'),('counter','KPI'),
@@ -26,10 +27,12 @@ WIDGET_TYPES = [
  ('recentDocs','Документы и расчёты'),('pendingDocs','Документы и расчёты'),('calcResults','Документы и расчёты'),('calcErrors','Документы и расчёты'),('docCurrency','Документы и расчёты'),
  ('nextMeetings','Совещания'),('pendingProtocols','Совещания'),('activeDirectives','Совещания'),('lateDirectives','Совещания'),
  ('services','Системные'),('errors','Системные'),('activeUsers','Системные'),('security','Системные'),
+ ('ruleRuns','Системные'),('searchResults','Таблицы'),
 ]
 DEFAULT_SOURCE = {'KPI':'tasks','Графики':'projects','Таблицы':'tasks','Время':'calendar','Контроль и риски':'risks','Ресурсы':'resources','Документы и расчёты':'docs','Совещания':'meetings','Системные':'services',
- 'activeDirectives':'directives','lateDirectives':'directives','lateTasks':'tasks','overdue':'tasks','timeline':'schedule','miniGantt':'schedule','execution':'tasks','pendingProtocols':'meetings','pendingDocs':'docs','calcResults':'calcs','calcErrors':'calcs','docCurrency':'docs','timeDistribution':'time','groupLoad':'resources','freeCapacity':'resources','overloads':'resources','scheduleVariance':'tasks','milestones':'tasks','criticalRisks':'risks'}
-FILTERS = ['period','project','stage','department','manager','assignee','status','priority','category','resourceType','direction']
+ 'activeDirectives':'directives','lateDirectives':'directives','ruleRuns':'automation','searchResults':'search','lateTasks':'tasks','overdue':'tasks','timeline':'schedule','miniGantt':'schedule','execution':'tasks','pendingProtocols':'meetings','pendingDocs':'docs','calcResults':'calcs','calcErrors':'calcs','docCurrency':'docs','timeDistribution':'time','groupLoad':'resources','freeCapacity':'resources','overloads':'resources','scheduleVariance':'tasks','milestones':'tasks','criticalRisks':'risks'}
+FILTERS = ['period','project','stage','department','manager','assignee','status','priority','category','resourceType','direction',
+           'query','kinds','trigger','result','savedSearch']
 INTERVALS = [0,30,60,300,900,1800,3600]
 CATEGORIES = ['персональный','проектный','подразделения','руководящий','аналитический','технический','пользовательский']
 SCOPES = ['personal','project','department','management']
@@ -201,6 +204,10 @@ def rows(db,cur,u,source,filters=None):
   data=[{'id':'postgres','name':'PostgreSQL','status':'Работает'},{'id':'server','name':'Сервер СУП-ИП','status':'Работает'},{'id':'notifications','name':'Планировщик','status':'Работает'}]
  elif source=='events':
   data=db.state(cur,u['id'],u)['events']
+ elif source=='automation':
+  data=G['rules_rows'](db,cur,u,f) if G.get('rules_rows') else []
+ elif source=='search':
+  data=G['search_rows'](db,cur,u,f) if G.get('search_rows') else []
  elif source=='analytics': data=[{'id':'completion','name':'Выполнение задач','value':100,'status':'Расчёт'}]
  else:
   data=db.all_ent(cur,kind) if kind!='task' or source not in ('directives',) else db.directives(cur)
@@ -280,6 +287,7 @@ def preview(db,cur,u,d,filters=None,use_cache=False):
 
 def init(g):
  global G; G=g; reg=g['reg']
+ g['dash_visible']=visible
  # Любая предметная запись может изменить исходные данные/ACL. Аудит самого refresh
  # не сбрасывает кэш: иначе периодическое обновление никогда не попадало бы в него.
  dispatch=g['dispatch']; invalidate=g['DB'].invalidate_state_cache

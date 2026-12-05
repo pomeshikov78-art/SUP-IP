@@ -1,4 +1,4 @@
-# Реестр API СУП-ИП 1.30.0
+# Реестр API СУП-ИП 1.31.0
 
 Источник: декораторы `@reg` в серверном контуре — `sup-ip/server.py`,
 `sup-ip/dashboards.py`, `sup-ip/deep_*.py` (слой углубления M00–M15).
@@ -7,7 +7,7 @@
 Колонка «Право» — первая проверка `guard`/`can` в обработчике (модуль/действие);
 «—» означает проверку внутри вызываемых функций модуля.
 
-Всего операций: **521**.
+Всего операций: **542**.
 
 | Файл | Операций |
 |---|---:|
@@ -26,38 +26,40 @@
 | `deep_analytics.py` | 23 |
 | `deep_sync.py` | 11 |
 | `deep_sys.py` | 15 |
+| `deep_search.py` | 11 |
+| `deep_rules.py` | 10 |
 
 ## Операции
 
 | Операция | Обработчик | Право | Источник | Краткое назначение |
 |---|---|---|---|---|
-| `admin.assignment.history` | `h_admin_assignment_history` | `admin/view` | `server.py:6273` | — |
-| `admin.diag` | `h_admin_diag` | `admin/view` | `server.py:6456` | — |
-| `admin.dict.add` | `h_dict_add` | `admin/edit` | `server.py:6138` | — |
-| `admin.dict.remove` | `h_dict_remove` | `admin/edit` | `server.py:6149` | — |
-| `admin.logs` | `h_admin_logs` | `admin/view` | `server.py:6281` | Файловые журналы для M14: список, последние строки, каталог и уровень (ТЗ §15). |
-| `admin.meetperm` | `h_admin_meetperm` | `admin/edit` | `server.py:6112` | Матрица прав M16 (§2.14): 12 прав × 8 ролей, настраивается независимо от должностной роли. |
-| `admin.meetperm.get` | `h_admin_meetperm_get` | `admin/view` | `server.py:6132` | — |
-| `admin.module.set` | `h_admin_module_set` | `admin/edit` | `server.py:6244` | — |
-| `admin.modules` | `h_admin_modules` | `admin/view` | `server.py:6238` | — |
-| `admin.org` | `h_admin_org` | `admin/view` | `server.py:6211` | — |
-| `admin.org.save` | `h_admin_org_save` | `admin/edit` | `server.py:6221` | — |
-| `admin.perm` | `h_admin_perm` | `admin/edit` | `server.py:6067` | — |
-| `admin.reset` | `h_admin_reset` | `admin/delete` | `server.py:6471` | — |
-| `admin.role.create` | `h_role_create` | `admin/create` | `server.py:5945` | — |
-| `admin.role.delete` | `h_role_delete` | `admin/delete` | `server.py:5977` | — |
-| `admin.role.list` | `h_role_list` | `admin/view` | `server.py:5934` | — |
-| `admin.role.update` | `h_role_update` | `admin/edit` | `server.py:5962` | — |
-| `admin.services` | `h_admin_services` | `admin/view` | `server.py:6259` | — |
-| `admin.session.revoke` | `h_admin_session_revoke` | `admin/edit` | `server.py:6197` | — |
-| `admin.sessions` | `h_admin_sessions` | `admin/view` | `server.py:6187` | — |
-| `admin.settings.history` | `h_admin_settings_history` | `admin/view` | `server.py:6181` | — |
-| `admin.sys` | `h_admin_sys` | `admin/edit` | `server.py:6161` | — |
-| `admin.user.block` | `h_user_block` | `admin/edit` | `server.py:6029` | — |
-| `admin.user.create` | `h_user_create` | `admin/create` | `server.py:5990` | — |
-| `admin.user.password` | `h_user_password` | `admin/edit` | `server.py:6041` | — |
-| `admin.user.profile` | `h_user_profile` | `admin/edit` | `server.py:3582` | Единый справочник сотрудников (§2.7, M05 §3.5): ФИО, должность, подразделение. |
-| `admin.user.role` | `h_user_role` | `admin/edit` | `server.py:6012` | — |
+| `admin.assignment.history` | `h_admin_assignment_history` | `admin/view` | `server.py:6297` | — |
+| `admin.diag` | `h_admin_diag` | `admin/view` | `server.py:6480` | — |
+| `admin.dict.add` | `h_dict_add` | `admin/edit` | `server.py:6162` | — |
+| `admin.dict.remove` | `h_dict_remove` | `admin/edit` | `server.py:6173` | — |
+| `admin.logs` | `h_admin_logs` | `admin/view` | `server.py:6305` | Файловые журналы для M14: список, последние строки, каталог и уровень (ТЗ §15). |
+| `admin.meetperm` | `h_admin_meetperm` | `admin/edit` | `server.py:6136` | Матрица прав M16 (§2.14): 12 прав × 8 ролей, настраивается независимо от должностной роли. |
+| `admin.meetperm.get` | `h_admin_meetperm_get` | `admin/view` | `server.py:6156` | — |
+| `admin.module.set` | `h_admin_module_set` | `admin/edit` | `server.py:6268` | — |
+| `admin.modules` | `h_admin_modules` | `admin/view` | `server.py:6262` | — |
+| `admin.org` | `h_admin_org` | `admin/view` | `server.py:6235` | — |
+| `admin.org.save` | `h_admin_org_save` | `admin/edit` | `server.py:6245` | — |
+| `admin.perm` | `h_admin_perm` | `admin/edit` | `server.py:6091` | — |
+| `admin.reset` | `h_admin_reset` | `admin/delete` | `server.py:6495` | — |
+| `admin.role.create` | `h_role_create` | `admin/create` | `server.py:5969` | — |
+| `admin.role.delete` | `h_role_delete` | `admin/delete` | `server.py:6001` | — |
+| `admin.role.list` | `h_role_list` | `admin/view` | `server.py:5958` | — |
+| `admin.role.update` | `h_role_update` | `admin/edit` | `server.py:5986` | — |
+| `admin.services` | `h_admin_services` | `admin/view` | `server.py:6283` | — |
+| `admin.session.revoke` | `h_admin_session_revoke` | `admin/edit` | `server.py:6221` | — |
+| `admin.sessions` | `h_admin_sessions` | `admin/view` | `server.py:6211` | — |
+| `admin.settings.history` | `h_admin_settings_history` | `admin/view` | `server.py:6205` | — |
+| `admin.sys` | `h_admin_sys` | `admin/edit` | `server.py:6185` | — |
+| `admin.user.block` | `h_user_block` | `admin/edit` | `server.py:6053` | — |
+| `admin.user.create` | `h_user_create` | `admin/create` | `server.py:6014` | — |
+| `admin.user.password` | `h_user_password` | `admin/edit` | `server.py:6065` | — |
+| `admin.user.profile` | `h_user_profile` | `admin/edit` | `server.py:3603` | Единый справочник сотрудников (§2.7, M05 §3.5): ФИО, должность, подразделение. |
+| `admin.user.role` | `h_user_role` | `admin/edit` | `server.py:6036` | — |
 | `an.calcs` | `h` | `analytics/view` | `deep_analytics.py:477` | — |
 | `an.directives` | `h` | `analytics/view` | `deep_analytics.py:490` | — |
 | `an.docs` | `h` | `analytics/view` | `deep_analytics.py:465` | — |
@@ -85,13 +87,13 @@
 | `asg.list` | `h` | `resources/view` | `deep_res.py:550` | — |
 | `asg.move` | `h` | `—` | `deep_res.py:603` | — |
 | `asg.save` | `h` | `resources/edit` | `deep_res.py:560` | — |
-| `audit.archive` | `h_audit_archive` | `admin/edit` | `server.py:6431` | — |
-| `audit.archives` | `h_audit_archives` | `journal/view` | `server.py:6450` | — |
-| `audit.catalog` | `h_audit_catalog` | `journal/view` | `server.py:6320` | Каталог событий M15: категории, уровни, модули и типовые события с фактическими счётчиками. |
-| `audit.chain` | `h_audit_chain` | `journal/view` | `server.py:6391` | — |
-| `audit.integrity` | `h_audit_integrity` | `journal/view` | `server.py:6407` | — |
-| `audit.search` | `h_audit_search` | `journal/view` | `server.py:6361` | — |
-| `auth.password` | `h_auth_password` | `—` | `server.py:6053` | — |
+| `audit.archive` | `h_audit_archive` | `admin/edit` | `server.py:6455` | — |
+| `audit.archives` | `h_audit_archives` | `journal/view` | `server.py:6474` | — |
+| `audit.catalog` | `h_audit_catalog` | `journal/view` | `server.py:6344` | Каталог событий M15: категории, уровни, модули и типовые события с фактическими счётчиками. |
+| `audit.chain` | `h_audit_chain` | `journal/view` | `server.py:6415` | — |
+| `audit.integrity` | `h_audit_integrity` | `journal/view` | `server.py:6431` | — |
+| `audit.search` | `h_audit_search` | `journal/view` | `server.py:6385` | — |
+| `auth.password` | `h_auth_password` | `—` | `server.py:6077` | — |
 | `board.analytics` | `h` | `—` | `deep_plan.py:1219` | — |
 | `board.delete` | `h` | `—` | `deep_plan.py:1161` | — |
 | `board.list` | `h` | `kanban/view` | `deep_plan.py:1121` | — |
@@ -99,8 +101,8 @@
 | `board.prefs` | `h` | `kanban/view` | `deep_plan.py:1224` | — |
 | `board.save` | `h` | `kanban/edit` | `deep_plan.py:1126` | — |
 | `board.view` | `h` | `—` | `deep_plan.py:1168` | — |
-| `builder.preset` | `h_builder_preset` | `builder/edit` | `server.py:6511` | — |
-| `builder.set` | `h_builder_set` | `builder/edit` | `server.py:6502` | — |
+| `builder.preset` | `h_builder_preset` | `builder/edit` | `server.py:6535` | — |
+| `builder.set` | `h_builder_set` | `builder/edit` | `server.py:6526` | — |
 | `ca.done` | `h` | `control/view` | `deep_ctrl.py:646` | — |
 | `ca.list` | `h` | `control/view` | `deep_ctrl.py:589` | — |
 | `ca.save` | `h` | `control/create` | `deep_ctrl.py:601` | — |
@@ -126,23 +128,23 @@
 | `calc.cancel` | `h` | `calcs/create` | `deep_calc.py:244` | — |
 | `calc.card` | `h` | `calcs/view` | `deep_docs.py:563` | — |
 | `calc.checksum` | `h` | `calcs/view` | `deep_calc.py:304` | Контроль целостности входных и выходных пакетов (AC-M10-16). |
-| `calc.delete` | `h_calc_delete` | `calcs/delete` | `server.py:2541` | — |
+| `calc.delete` | `h_calc_delete` | `calcs/delete` | `server.py:2562` | — |
 | `calc.excel` | `h` | `—` | `deep_docs.py:552` | Шаблон ввода для Excel: параметры модели, диапазоны, единицы и эталон. |
 | `calc.export` | `h` | `calcs/view` | `deep_calc.py:345` | Протокол расчёта: параметры, результаты, версии, контрольные суммы. |
 | `calc.link` | `h` | `calcs/edit` | `deep_calc.py:391` | Связь расчёта с риском, документом или задачей (AC-M10-21). |
 | `calc.queue` | `h` | `calcs/view` | `deep_calc.py:121` | — |
 | `calc.queue.set` | `h` | `admin/edit` | `deep_calc.py:143` | — |
 | `calc.reproduce` | `h` | `calcs/view` | `deep_calc.py:326` | Проверка воспроизводимости: повторный прогон ядра на сохранённых данных. |
-| `calc.rerun` | `h_calc_rerun` | `calcs/create` | `server.py:2530` | — |
-| `calc.run` | `h_calc_run` | `calcs/create` | `server.py:2504` | — |
+| `calc.rerun` | `h_calc_rerun` | `calcs/create` | `server.py:2551` | — |
+| `calc.run` | `h_calc_run` | `calcs/create` | `server.py:2525` | — |
 | `calc.stages` | `h` | `calcs/view` | `deep_calc.py:295` | — |
 | `calc.submit` | `h` | `calcs/create` | `deep_calc.py:159` | Постановка расчётного задания в очередь (AC-M10-10). |
 | `calc.tick` | `h` | `calcs/create` | `deep_calc.py:227` | Исполнение очереди с соблюдением лимита параллельных заданий. |
 | `calc.toDoc` | `h` | `calcs/view` | `deep_calc.py:366` | Документирование расчёта через M09 (AC-M10-22). |
-| `calc.verify` | `h_calc_verify` | `calcs/approve` | `server.py:2521` | — |
-| `calendar.create` | `h_cal_create` | `calendar/create` | `server.py:5894` | — |
-| `calendar.delete` | `h_cal_delete` | `calendar/edit` | `server.py:5905` | — |
-| `client.log` | `h_client_log` | `—` | `server.py:6519` | Дата в русском формате для документов. |
+| `calc.verify` | `h_calc_verify` | `calcs/approve` | `server.py:2542` | — |
+| `calendar.create` | `h_cal_create` | `calendar/create` | `server.py:5918` | — |
+| `calendar.delete` | `h_cal_delete` | `calendar/edit` | `server.py:5929` | — |
+| `client.log` | `h_client_log` | `—` | `server.py:6543` | Дата в русском формате для документов. |
 | `cp.card` | `h` | `—` | `deep_ctrl.py:275` | — |
 | `cp.criterion` | `h` | `control/edit` | `deep_ctrl.py:358` | Подтверждение критерия достижения контрольной точки (TP-M07-06/10). |
 | `cp.delete` | `h` | `—` | `deep_ctrl.py:405` | — |
@@ -158,26 +160,26 @@
 | `ctl.stages` | `h` | `control/view` | `deep_ctrl.py:692` | Контроль этапов НИОКР: план/факт, готовность, документы и отклонения по этапу. |
 | `dash.personal` | `h` | `dash/view` | `deep_reports.py:880` | Главный дашборд пользователя: роль → состав, персональные настройки поверх роли. |
 | `dash.personal.set` | `h` | `—` | `deep_reports.py:898` | — |
-| `dashboard.access` | `h` | `—` | `dashboards.py:367` | — |
-| `dashboard.archive` | `h` | `—` | `dashboards.py:337` | — |
-| `dashboard.cancel` | `h` | `—` | `dashboards.py:338` | — |
-| `dashboard.catalog` | `h` | `—` | `dashboards.py:292` | — |
-| `dashboard.copy` | `h` | `—` | `dashboards.py:316` | — |
-| `dashboard.create` | `h` | `—` | `dashboards.py:294` | — |
-| `dashboard.delete` | `h` | `—` | `dashboards.py:376` | — |
-| `dashboard.diagnostics` | `h` | `—` | `dashboards.py:393` | — |
-| `dashboard.export` | `h` | `—` | `dashboards.py:396` | — |
-| `dashboard.favorite` | `h` | `—` | `dashboards.py:373` | — |
-| `dashboard.get` | `h` | `—` | `dashboards.py:311` | — |
-| `dashboard.preview` | `h` | `—` | `dashboards.py:312` | — |
-| `dashboard.publish` | `h` | `—` | `dashboards.py:335` | — |
-| `dashboard.refresh` | `h` | `—` | `dashboards.py:390` | — |
-| `dashboard.restore` | `h` | `—` | `dashboards.py:384` | — |
-| `dashboard.review` | `h` | `—` | `dashboards.py:359` | — |
-| `dashboard.save` | `h` | `—` | `dashboards.py:295` | — |
-| `dashboard.unpublish` | `h` | `—` | `dashboards.py:336` | — |
-| `dashboard.versions` | `h` | `—` | `dashboards.py:381` | — |
-| `dashboard.widget` | `h` | `—` | `dashboards.py:321` | — |
+| `dashboard.access` | `h` | `—` | `dashboards.py:375` | — |
+| `dashboard.archive` | `h` | `—` | `dashboards.py:345` | — |
+| `dashboard.cancel` | `h` | `—` | `dashboards.py:346` | — |
+| `dashboard.catalog` | `h` | `—` | `dashboards.py:300` | — |
+| `dashboard.copy` | `h` | `—` | `dashboards.py:324` | — |
+| `dashboard.create` | `h` | `—` | `dashboards.py:302` | — |
+| `dashboard.delete` | `h` | `—` | `dashboards.py:384` | — |
+| `dashboard.diagnostics` | `h` | `—` | `dashboards.py:401` | — |
+| `dashboard.export` | `h` | `—` | `dashboards.py:404` | — |
+| `dashboard.favorite` | `h` | `—` | `dashboards.py:381` | — |
+| `dashboard.get` | `h` | `—` | `dashboards.py:319` | — |
+| `dashboard.preview` | `h` | `—` | `dashboards.py:320` | — |
+| `dashboard.publish` | `h` | `—` | `dashboards.py:343` | — |
+| `dashboard.refresh` | `h` | `—` | `dashboards.py:398` | — |
+| `dashboard.restore` | `h` | `—` | `dashboards.py:392` | — |
+| `dashboard.review` | `h` | `—` | `dashboards.py:367` | — |
+| `dashboard.save` | `h` | `—` | `dashboards.py:303` | — |
+| `dashboard.unpublish` | `h` | `—` | `dashboards.py:344` | — |
+| `dashboard.versions` | `h` | `—` | `dashboards.py:389` | — |
+| `dashboard.widget` | `h` | `—` | `dashboards.py:329` | — |
 | `dev.card` | `h` | `—` | `deep_ctrl.py:454` | — |
 | `dev.close` | `h` | `—` | `deep_ctrl.py:510` | — |
 | `dev.detect` | `h` | `control/create` | `deep_ctrl.py:416` | — |
@@ -185,34 +187,34 @@
 | `dev.list` | `h` | `control/view` | `deep_ctrl.py:440` | — |
 | `dev.reopen` | `h` | `—` | `deep_ctrl.py:528` | — |
 | `dev.save` | `h` | `control/create` | `deep_ctrl.py:462` | — |
-| `directive.accept` | `h_directive_accept` | `meetings/approve` | `server.py:4520` | Приёмка результата руководителем (§2.11 / §17.4): принятие результата и закрытие поручения. |
-| `directive.attach` | `h_directive_attach` | `docs/view` | `server.py:4550` | Документы, подтверждающие выполнение поручения (связь с M09, без копирования данных). |
-| `directive.cancel` | `h_directive_cancel` | `meetings/view` | `server.py:5068` | §16.4: отмена поручения постановщиком, председателем или руководителем. |
-| `directive.card` | `h_directive_card` | `meetings/view` | `server.py:4641` | Карточка поручения MTG-14 (§17.1–17.2): шесть вкладок и полный состав реквизитов. |
-| `directive.close` | `h_directive_close` | `—` | `server.py:5036` | §17.4: закрытие поручения проверяющим после принятия результата. |
-| `directive.comment` | `h_directive_comment` | `—` | `server.py:4802` | §17.3: комментарий к поручению (обсуждение исполнения). |
-| `directive.control` | `h_directive_control` | `meetings/view` | `server.py:5243` | Контроль исполнения поручений MTG-15 (§18.1–18.5): представления, контрольная таблица, |
-| `directive.controlConfig` | `h_directive_control_config` | `meetings/view` | `server.py:5291` | Настройка контроля: пороги, состав проверок и состав получателей уведомлений (ТЗ §2.11.1). |
-| `directive.controlNotify` | `h_directive_control_notify` | `meetings/approve` | `server.py:5361` | Внеочередной проход контроля сроков с рассылкой (руководитель, председатель). |
-| `directive.detach` | `h_directive_detach` | `meetings/view` | `server.py:4566` | Автор поручения — постановщик из решения совещания (§17.4: разделение полномочий). |
-| `directive.escalate` | `h_directive_escalate` | `meetings/view` | `server.py:5563` | Ручная эскалация руководителем (§18.5): подъём на следующий включённый уровень. |
-| `directive.escalation.get` | `h_directive_escalation_get` | `meetings/view` | `server.py:5548` | Цепочка эскалации поручения (§18.5): уровни, получатели, текущий уровень и история. |
-| `directive.extend` | `h_directive_extend` | `—` | `server.py:4496` | Продление срока: фиксируется в истории с инициатором и основанием (ТЗ §19.6). |
-| `directive.list` | `h_directive_list` | `meetings/view` | `server.py:4371` | Реестр поручений MTG-13 (§16.2–16.3): представления-фильтры и отбор по совещанию, проекту, |
-| `directive.obstacle` | `h_directive_obstacle` | `—` | `server.py:4947` | §17.3: сообщение о препятствии исполнению (и снятие препятствия). |
-| `directive.pause` | `h_directive_pause` | `—` | `server.py:5042` | §16.4: приостановка поручения с основанием (состояние «Приостановлено»). |
-| `directive.plan` | `h_directive_plan` | `—` | `server.py:4757` | §17.3: план выполнения поручения — перечень шагов со сроками и отметкой выполнения. |
-| `directive.report` | `h_directive_report` | `meetings/view` | `server.py:5845` | Отчёт по поручениям (ТЗ §2.11.2). save=true — снимок в реестре отчётов M13. |
-| `directive.reportKinds` | `h_directive_report_kinds` | `meetings/view` | `server.py:5866` | — |
-| `directive.reschedule.decide` | `h_directive_resched_decide` | `meetings/view` | `server.py:4906` | §17.3: разрешение переноса срока руководителем. Первоначальный срок сохраняется в истории. |
-| `directive.reschedule.request` | `h_directive_resched_req` | `—` | `server.py:4881` | §17.3: запрос переноса срока. Срок не меняется до разрешения руководителя. |
-| `directive.result` | `h_directive_result` | `docs/view` | `server.py:4817` | §17.3: приложение результата исполнения (без направления на проверку). |
-| `directive.resume` | `h_directive_resume` | `—` | `server.py:5057` | §16.4: возобновление приостановленного поручения. |
-| `directive.review` | `h_directive_review` | `—` | `server.py:5005` | §17.4: проверка результата проверяющим — Принято / На доработку / Отклонено. |
-| `directive.submit` | `h_directive_submit` | `—` | `server.py:4842` | §17.4: направление на проверку. Обязательны результат, дата исполнения, комментарий |
-| `directive.take` | `h_directive_take` | `—` | `server.py:4738` | §17.3: исполнителя принимает поручение — состояние «Принято исполнителем» (§16.4). |
-| `directive.update` | `h_directive_update` | `—` | `server.py:4415` | Карточка поручения: соисполнители, критерии, комментарий, результат, дата фактического исполнения. |
-| `directive.worklog` | `h_directive_worklog` | `—` | `server.py:4782` | §17.3: сообщение о ходе работ с необязательным процентом выполнения. |
+| `directive.accept` | `h_directive_accept` | `meetings/approve` | `server.py:4541` | Приёмка результата руководителем (§2.11 / §17.4): принятие результата и закрытие поручения. |
+| `directive.attach` | `h_directive_attach` | `docs/view` | `server.py:4571` | Документы, подтверждающие выполнение поручения (связь с M09, без копирования данных). |
+| `directive.cancel` | `h_directive_cancel` | `meetings/view` | `server.py:5089` | §16.4: отмена поручения постановщиком, председателем или руководителем. |
+| `directive.card` | `h_directive_card` | `meetings/view` | `server.py:4662` | Карточка поручения MTG-14 (§17.1–17.2): шесть вкладок и полный состав реквизитов. |
+| `directive.close` | `h_directive_close` | `—` | `server.py:5057` | §17.4: закрытие поручения проверяющим после принятия результата. |
+| `directive.comment` | `h_directive_comment` | `—` | `server.py:4823` | §17.3: комментарий к поручению (обсуждение исполнения). |
+| `directive.control` | `h_directive_control` | `meetings/view` | `server.py:5264` | Контроль исполнения поручений MTG-15 (§18.1–18.5): представления, контрольная таблица, |
+| `directive.controlConfig` | `h_directive_control_config` | `meetings/view` | `server.py:5312` | Настройка контроля: пороги, состав проверок и состав получателей уведомлений (ТЗ §2.11.1). |
+| `directive.controlNotify` | `h_directive_control_notify` | `meetings/approve` | `server.py:5385` | Внеочередной проход контроля сроков с рассылкой (руководитель, председатель). |
+| `directive.detach` | `h_directive_detach` | `meetings/view` | `server.py:4587` | Автор поручения — постановщик из решения совещания (§17.4: разделение полномочий). |
+| `directive.escalate` | `h_directive_escalate` | `meetings/view` | `server.py:5587` | Ручная эскалация руководителем (§18.5): подъём на следующий включённый уровень. |
+| `directive.escalation.get` | `h_directive_escalation_get` | `meetings/view` | `server.py:5572` | Цепочка эскалации поручения (§18.5): уровни, получатели, текущий уровень и история. |
+| `directive.extend` | `h_directive_extend` | `—` | `server.py:4517` | Продление срока: фиксируется в истории с инициатором и основанием (ТЗ §19.6). |
+| `directive.list` | `h_directive_list` | `meetings/view` | `server.py:4392` | Реестр поручений MTG-13 (§16.2–16.3): представления-фильтры и отбор по совещанию, проекту, |
+| `directive.obstacle` | `h_directive_obstacle` | `—` | `server.py:4968` | §17.3: сообщение о препятствии исполнению (и снятие препятствия). |
+| `directive.pause` | `h_directive_pause` | `—` | `server.py:5063` | §16.4: приостановка поручения с основанием (состояние «Приостановлено»). |
+| `directive.plan` | `h_directive_plan` | `—` | `server.py:4778` | §17.3: план выполнения поручения — перечень шагов со сроками и отметкой выполнения. |
+| `directive.report` | `h_directive_report` | `meetings/view` | `server.py:5869` | Отчёт по поручениям (ТЗ §2.11.2). save=true — снимок в реестре отчётов M13. |
+| `directive.reportKinds` | `h_directive_report_kinds` | `meetings/view` | `server.py:5890` | — |
+| `directive.reschedule.decide` | `h_directive_resched_decide` | `meetings/view` | `server.py:4927` | §17.3: разрешение переноса срока руководителем. Первоначальный срок сохраняется в истории. |
+| `directive.reschedule.request` | `h_directive_resched_req` | `—` | `server.py:4902` | §17.3: запрос переноса срока. Срок не меняется до разрешения руководителя. |
+| `directive.result` | `h_directive_result` | `docs/view` | `server.py:4838` | §17.3: приложение результата исполнения (без направления на проверку). |
+| `directive.resume` | `h_directive_resume` | `—` | `server.py:5078` | §16.4: возобновление приостановленного поручения. |
+| `directive.review` | `h_directive_review` | `—` | `server.py:5026` | §17.4: проверка результата проверяющим — Принято / На доработку / Отклонено. |
+| `directive.submit` | `h_directive_submit` | `—` | `server.py:4863` | §17.4: направление на проверку. Обязательны результат, дата исполнения, комментарий |
+| `directive.take` | `h_directive_take` | `—` | `server.py:4759` | §17.3: исполнителя принимает поручение — состояние «Принято исполнителем» (§16.4). |
+| `directive.update` | `h_directive_update` | `—` | `server.py:4436` | Карточка поручения: соисполнители, критерии, комментарий, результат, дата фактического исполнения. |
+| `directive.worklog` | `h_directive_worklog` | `—` | `server.py:4803` | §17.3: сообщение о ходе работ с необязательным процентом выполнения. |
 | `doc.accept` | `h` | `docs/approve` | `deep_docs.py:261` | Приёмка документа: классификатор заполнен, версия загружена, маршрут пройден. |
 | `doc.archive` | `h` | `docs/edit` | `deep_files.py:376` | — |
 | `doc.attrs` | `h` | `docs/edit` | `deep_docs.py:80` | — |
@@ -221,8 +223,8 @@
 | `doc.card` | `h` | `docs/view` | `deep_docs.py:69` | — |
 | `doc.classifier` | `h` | `docs/view` | `deep_docs.py:64` | — |
 | `doc.compare` | `h` | `docs/view` | `deep_files.py:336` | Сравнение метаданных версий (TP-M09-15). |
-| `doc.create` | `h_doc_create` | `docs/create` | `server.py:2436` | — |
-| `doc.delete` | `h_doc_delete` | `docs/delete` | `server.py:2487` | — |
+| `doc.create` | `h_doc_create` | `docs/create` | `server.py:2457` | — |
+| `doc.delete` | `h_doc_delete` | `docs/delete` | `server.py:2508` | — |
 | `doc.export` | `h` | `docs/view` | `deep_files.py:562` | — |
 | `doc.files.restore` | `h` | `docs/create` | `deep_files.py:602` | Восстановление файлов из резервной копии (TP-M09-38). |
 | `doc.formats` | `h` | `docs/view` | `deep_files.py:153` | — |
@@ -246,10 +248,10 @@
 | `doc.search` | `h` | `docs/view` | `deep_files.py:254` | Поиск по метаданным и полнотекстовый поиск (TP-M09-21/22). |
 | `doc.search.config` | `h` | `admin/edit` | `deep_files.py:322` | Включение компонента полнотекстового поиска (M14). |
 | `doc.stale` | `h` | `docs/view` | `deep_files.py:363` | Реестр устаревших документов и версий (AC-M09-17). |
-| `doc.status` | `h_doc_status` | `docs/approve` | `server.py:2470` | — |
+| `doc.status` | `h_doc_status` | `docs/approve` | `server.py:2491` | — |
 | `doc.unlink` | `h` | `docs/edit` | `deep_files.py:449` | — |
 | `doc.upload` | `h` | `docs/edit` | `deep_files.py:161` | Загрузка файла версии через RPC (эквивалент POST /api/files/{id}/{v}). |
-| `doc.version` | `h_doc_version` | `docs/create` | `server.py:2457` | — |
+| `doc.version` | `h_doc_version` | `docs/create` | `server.py:2478` | — |
 | `ds.export` | `h` | `—` | `deep_docs.py:543` | — |
 | `ds.get` | `h` | `—` | `deep_docs.py:447` | — |
 | `ds.import` | `h` | `calcs/create` | `deep_docs.py:486` | — |
@@ -260,95 +262,95 @@
 | `gantt.baseline` | `h` | `gantt/edit` | `deep_plan.py:1365` | Новая версия базового плана с основанием; прежние версии сохраняются. |
 | `gantt.baselines` | `h` | `gantt/view` | `deep_plan.py:1385` | — |
 | `gantt.context` | `h` | `gantt/view` | `deep_plan.py:1274` | Контекстная панель задачи: сроки, связи, ресурсы, риски, документы, отклонения. |
-| `gantt.critical` | `h_gantt_critical` | `gantt/view` | `server.py:2211` | — |
+| `gantt.critical` | `h_gantt_critical` | `gantt/view` | `server.py:2232` | — |
 | `gantt.edit` | `h` | `gantt/edit` | `deep_plan.py:1300` | Редактирование графика: новые даты с проверкой зависимостей и подтверждением последствий. |
 | `gantt.export` | `h` | `gantt/view` | `deep_plan.py:1430` | — |
 | `gantt.forecast` | `h` | `gantt/view` | `deep_plan.py:1391` | — |
-| `gantt.impact` | `h_gantt_impact` | `gantt/view` | `server.py:2201` | — |
+| `gantt.impact` | `h_gantt_impact` | `gantt/view` | `server.py:2222` | — |
 | `gantt.kpi` | `h` | `gantt/view` | `deep_plan.py:1294` | — |
 | `gantt.paths` | `h` | `gantt/view` | `deep_plan.py:1233` | — |
 | `gantt.plan` | `h` | `gantt/view` | `deep_plan.py:1239` | — |
 | `gantt.png` | `h_png` | `gantt/export` | `deep_plan.py:1406` | Растровый снимок графика (TP-M04-27): план, базовый план и факт раздельно. |
 | `gantt.prefs` | `h` | `gantt/view` | `deep_plan.py:1448` | — |
-| `gantt.shift` | `h_gantt_shift` | `gantt/edit` | `server.py:2217` | — |
-| `kanban.move` | `h_kanban_move` | `tasks/edit` | `server.py:2151` | — |
-| `meeting.agenda.add` | `h_meeting_agenda` | `meetings/edit` | `server.py:2921` | Вопрос повестки со всеми полями §2.6 (наименование, содержание, докладчик, ответственный |
-| `meeting.agenda.carryOver` | `h_meeting_agenda_carry` | `meetings/edit` | `server.py:3103` | Перенос нерассмотренных вопросов на следующее совещание (§2.6). |
-| `meeting.agenda.discussion` | `h_agenda_discussion` | `meetings/edit` | `server.py:8459` | Рассмотрение вопроса (§2.8.2 п.4): обсуждение, замечания и предложения, выявленные проблемы. |
-| `meeting.agenda.list` | `h_meeting_agenda_list` | `meetings/view` | `server.py:3188` | Повестка с итогами: плановое время, состав статусов, нерассмотренные вопросы. |
-| `meeting.agenda.materials.add` | `h_meeting_agenda_mat_add` | `meetings/edit` | `server.py:3044` | Материалы вопроса (§2.6, MTG-07): документ M09 с фиксацией версии либо ссылка ЛВС. |
-| `meeting.agenda.materials.remove` | `h_meeting_agenda_mat_del` | `meetings/edit` | `server.py:3079` | Ближайшее запланированное совещание после исходного; приоритет — та же регулярная серия. |
-| `meeting.agenda.move` | `h_meeting_agenda_move` | `meetings/edit` | `server.py:2957` | Изменение порядка вопросов (§2.6): позиция или направление; порядок сохраняется в истории. |
-| `meeting.agenda.remove` | `h_meeting_agenda_remove` | `meetings/edit` | `server.py:2987` | Удаление вопроса из повестки: вопрос с решениями снимается с рассмотрения, а не удаляется. |
-| `meeting.agenda.status` | `h_meeting_agenda_status` | `meetings/edit` | `server.py:3004` | Статус рассмотрения вопроса (§2.6, MTG-06 9.3): шесть статусов с правилами переходов. |
-| `meeting.agenda.update` | `h_meeting_agenda_update` | `meetings/edit` | `server.py:2938` | Изменение вопроса повестки (§2.6): содержание, ответственные, связи, продолжительность. |
-| `meeting.approve` | `h_meeting_approve` | `meetings/approve` | `server.py:2642` | Утверждение протокола (совместимость с M16 §2.8): единый контур §2.9 с версией и историей. |
-| `meeting.cancel` | `h_meeting_cancel` | `meetings/edit` | `server.py:4100` | Отмена совещания с основанием: статус, снятие напоминаний, оповещение (§2.5). |
-| `meeting.conduct` | `h_meeting_conduct` | `meetings/edit` | `server.py:2628` | — |
-| `meeting.create` | `h_meeting_create` | `meetings/create` | `server.py:2549` | — |
-| `meeting.decision.add` | `h_meeting_decision` | `meetings/edit` | `server.py:3700` | Регистрация решения совещания (MTG-11 §14.1): самостоятельный номер, тип, статус, срок. |
-| `meeting.decision.toTask` | `h_meeting_decision_task` | `meetings/edit` | `server.py:3720` | Преобразование решения в поручение. Повторное создание — только с явным подтверждением (ТЗ §2.10). |
-| `meeting.decision.update` | `h_meeting_decision_update` | `meetings/edit` | `server.py:3735` | Правка решения не создаёт поручение повторно (ТЗ §2.10): связи сохраняются. |
-| `meeting.decisions.attach` | `h_meeting_decisions_attach` | `—` | `server.py:9588` | Документы решения (MTG-12): документ M09 с фиксацией версии либо ссылка ЛВС. |
-| `meeting.decisions.check` | `h_meeting_decisions_check` | `meetings/view` | `server.py:9520` | Проверка готовности решения к статусу «Исполнено» (обязательные действия и результат). |
-| `meeting.decisions.comment` | `h_meeting_decisions_comment` | `—` | `server.py:9531` | Комментарий к решению (MTG-12). |
-| `meeting.decisions.detach` | `h_meeting_decisions_detach` | `—` | `server.py:9627` | Регистрация решения совещания со сквозным номером (MTG-11 §14.1). |
-| `meeting.decisions.get` | `h_meeting_decisions_get` | `meetings/view` | `server.py:9468` | Карточка решения MTG-12: основные сведения, поручения, связи, документы, история. |
-| `meeting.decisions.link` | `h_meeting_decisions_link` | `—` | `server.py:9548` | Связанные объекты решения (MTG-12): проекты, задачи, риски. |
-| `meeting.decisions.list` | `h_meeting_decisions_list` | `meetings/view` | `server.py:9420` | Реестр решений MTG-11: все решения совещаний с фильтрами и сводкой. |
-| `meeting.decisions.status` | `h_meeting_decisions_status` | `—` | `server.py:9499` | Статус решения (MTG-11 §14.4). «Исполнено» — только при выполненных обязательных действиях. |
-| `meeting.decisions.unlink` | `h_meeting_decisions_unlink` | `—` | `server.py:9571` | — |
-| `meeting.decisions.update` | `h_meeting_decisions_update` | `—` | `server.py:9476` | Правка карточки решения. Существенные условия принятого решения переводят его в «Изменено». |
-| `meeting.delete` | `h_meeting_delete` | `meetings/delete` | `server.py:3758` | Правило повторения совещания (для записей прежних версий — значения по умолчанию). |
-| `meeting.materials.add` | `h_meeting_material_add` | `meetings/edit` | `server.py:3977` | Предварительные материалы совещания (§2.5): документ M09 либо ссылка (ЛВС/внешний ресурс). |
-| `meeting.materials.check` | `h_meeting_material_check` | `meetings/view` | `server.py:8663` | Проверка актуальности версий (§10.3): обновление исходного документа не меняет комплект незаметно. |
-| `meeting.materials.link` | `h_meeting_material_link` | `meetings/edit` | `server.py:8641` | Связывание материала с вопросом повестки (§10.3). Пустой itemId — снятие связи. |
-| `meeting.materials.list` | `h_meeting_material_list` | `meetings/view` | `server.py:8588` | Таблица материалов MTG-07 §10.1 с фильтрами по типу, статусу, источнику и вопросу. |
-| `meeting.materials.refresh` | `h_meeting_material_refresh` | `meetings/edit` | `server.py:8694` | Явное обновление зафиксированной версии документа M09 (§10.3) — комплект меняется осознанно. |
-| `meeting.materials.remove` | `h_meeting_material_remove` | `meetings/edit` | `server.py:4039` | — |
-| `meeting.materials.update` | `h_meeting_material_update` | `meetings/edit` | `server.py:8613` | Изменение реквизитов материала §10.1: название, тип, автор, статус, примечание, вопрос. |
-| `meeting.participants.actual` | `h_meeting_parts_actual` | `meetings/edit` | `server.py:3548` | Регистрация фактического состава участников после проведения совещания (§2.7). |
-| `meeting.participants.add` | `h_meeting_parts_add` | `meetings/edit` | `server.py:3340` | Добавление участников из единого справочника сотрудников (§2.7, MTG-05 8.4). |
-| `meeting.participants.attendance` | `h_meeting_parts_attendance` | `meetings/edit` | `server.py:3476` | Отметка фактического участия (MTG-05 8.3): только по факту, не по открытию карточки. |
-| `meeting.participants.bulk` | `h_meeting_parts_bulk` | `meetings/edit` | `server.py:3498` | Массовое изменение статуса приглашения или участия — с обязательным подтверждением (MTG-05 8.4). |
-| `meeting.participants.invite` | `h_meeting_parts_invite` | `meetings/edit` | `server.py:3419` | Направление приглашений (MTG-05 8.2, 8.4): статус «Направлено» и уведомление сотруднику. |
-| `meeting.participants.list` | `h_meeting_parts_list` | `meetings/view` | `server.py:3323` | Состав участников с приглашениями, подтверждением и фактическим участием (MTG-05 8.1). |
-| `meeting.participants.remove` | `h_meeting_parts_remove` | `meetings/edit` | `server.py:3398` | Исключение из состава: председателя и секретаря исключить нельзя, отмеченное участие сохраняется. |
-| `meeting.participants.respond` | `h_meeting_parts_respond` | `meetings/view` | `server.py:3445` | Подтверждение участия: отвечает сам участник, секретарь может отметить за него (MTG-05 8.2). |
-| `meeting.participants.update` | `h_meeting_parts_update` | `meetings/edit` | `server.py:3371` | Изменение роли на совещании, обязательности и комментария (MTG-05 8.1, 8.4). |
-| `meeting.projects.set` | `h_meeting_projects_set` | `meetings/edit` | `server.py:4053` | Регистрация связанных проектов совещания (§2.5). |
-| `meeting.protocol` | `h_meeting_protocol` | `meetings/export` | `server.py:7302` | Формирование протокола: DOCX + PDF регистрируются в M09 как версии документа (ТЗ §2.8, §2.12). |
-| `meeting.protocol.attach` | `h_protocol_attach` | `meetings/edit` | `server.py:8393` | Приложение к протоколу (§2.8.2 п.8): документ M09 с фиксацией версии либо ссылка. |
-| `meeting.protocol.detach` | `h_protocol_detach` | `meetings/edit` | `server.py:8426` | — |
-| `meeting.protocol.draft.get` | `h_protocol_draft_get` | `meetings/view` | `server.py:8272` | Черновик протокола: автозаполнение по шаблону + сохранённые правки (§2.8.3). |
-| `meeting.protocol.draft.save` | `h_protocol_draft_save` | `meetings/edit` | `server.py:8288` | Сохранение черновика: ручная правка заголовков и текста разделов, автозаполнение вкл/выкл. |
-| `meeting.protocol.preview` | `h_protocol_preview` | `meetings/view` | `server.py:8442` | Предпросмотр протокола без регистрации файла (§2.8.3, MTG-09). |
-| `meeting.protocol.section.add` | `h_protocol_section_add` | `meetings/edit` | `server.py:8344` | Добавление раздела протокола вручную (§2.8.3). |
-| `meeting.protocol.section.remove` | `h_protocol_section_remove` | `meetings/edit` | `server.py:8370` | Удаление раздела протокола: обязательные разделы §2.8.2 удалить нельзя. |
-| `meeting.requisites` | `h_meeting_requisites` | `meetings/edit` | `server.py:8233` | Реквизиты протокола: организация/подразделение, место, формат, организатор, номер, дата, шаблон. |
-| `meeting.reschedule` | `h_meeting_reschedule` | `meetings/edit` | `server.py:4067` | Перенос совещания с основанием, историей и пересчётом напоминаний (§2.5, M12 §8.2). |
-| `meeting.restore` | `h_meeting_restore` | `meetings/edit` | `server.py:4127` | Возобновление отменённого совещания (§2.5: изменение параметров и возврат в расписание). |
-| `meeting.rights.clear` | `h_meeting_rights_clear` | `—` | `server.py:2751` | Сброс персональных настроек участника: возврат к роли по должности и матрице 12×8. |
-| `meeting.rights.get` | `h_meeting_rights_get` | `meetings/view` | `server.py:2700` | Экран «Права участия» (ТТ-2 §2.14): матрица роли×права применительно к конкретному совещанию. |
-| `meeting.rights.override` | `h_meeting_rights_override` | `—` | `server.py:2727` | Точечное наложение права M16 конкретному участнику совещания (независимо от роли, §2.14). |
-| `meeting.rights.set` | `h_meeting_rights_set` | `—` | `server.py:2706` | Назначение роли участия на совещании независимо от должностной роли (§2.14). role=\"\" — снять назначение. |
-| `meeting.run.commit` | `h_meeting_run_commit` | `—` | `server.py:9045` | Фиксация рассмотрения: черновик переносится в поля вопроса с записью в историю. |
-| `meeting.run.draft` | `h_meeting_run_draft` | `—` | `server.py:9028` | Автосохранение черновика рассмотрения по вопросу (§11.3): текст не теряется при обрыве связи. |
-| `meeting.run.finish` | `h_meeting_run_finish` | `—` | `server.py:9091` | «Завершить» (§11.4): нерассмотренные вопросы требуют подтверждения, статус «Проведено». |
-| `meeting.run.goto` | `h_meeting_run_goto` | `—` | `server.py:8949` | «Следующий вопрос» / «Предыдущий вопрос» (§11.4) либо выбор вопроса в списке слева. |
-| `meeting.run.item.done` | `h_meeting_run_item_done` | `—` | `server.py:9056` | «Отметить рассмотренным» (§11.4): статус, время завершения, фактический результат. |
-| `meeting.run.start` | `h_meeting_run_start` | `—` | `server.py:8921` | «Начать» (§11.4): фиксируется время начала, первый вопрос переводится в рассмотрение. |
-| `meeting.run.state` | `h_meeting_run_state` | `meetings/view` | `server.py:8914` | Рабочая форма проведения MTG-08: вопросы, рассмотрение, материалы, решения и поручения. |
-| `meeting.series.generate` | `h_meeting_series_generate` | `meetings/edit` | `server.py:4191` | Создание очередных совещаний серии отдельными карточками (§2.5). |
-| `meeting.series.list` | `h_meeting_series_list` | `meetings/view` | `server.py:4245` | Состав серии: каждое проведённое мероприятие — самостоятельная карточка и протокол. |
-| `meeting.series.skip` | `h_meeting_series_skip` | `meetings/edit` | `server.py:4208` | Пропуск даты серии: существующая карточка отменяется, будущая дата не создаётся (§2.5). |
-| `meeting.series.update` | `h_meeting_series_update` | `meetings/edit` | `server.py:4151` | Изменение расписания регулярного совещания (головная карточка серии). |
-| `meeting.update` | `h_meeting_update` | `meetings/edit` | `server.py:2583` | — |
-| `metric.catalog` | `h` | `—` | `dashboards.py:415` | — |
-| `metric.delete` | `h` | `—` | `dashboards.py:441` | — |
-| `metric.evaluate` | `h` | `—` | `dashboards.py:436` | — |
-| `metric.list` | `h` | `—` | `dashboards.py:417` | — |
-| `metric.save` | `h` | `—` | `dashboards.py:419` | — |
+| `gantt.shift` | `h_gantt_shift` | `gantt/edit` | `server.py:2238` | — |
+| `kanban.move` | `h_kanban_move` | `tasks/edit` | `server.py:2172` | — |
+| `meeting.agenda.add` | `h_meeting_agenda` | `meetings/edit` | `server.py:2942` | Вопрос повестки со всеми полями §2.6 (наименование, содержание, докладчик, ответственный |
+| `meeting.agenda.carryOver` | `h_meeting_agenda_carry` | `meetings/edit` | `server.py:3124` | Перенос нерассмотренных вопросов на следующее совещание (§2.6). |
+| `meeting.agenda.discussion` | `h_agenda_discussion` | `meetings/edit` | `server.py:8483` | Рассмотрение вопроса (§2.8.2 п.4): обсуждение, замечания и предложения, выявленные проблемы. |
+| `meeting.agenda.list` | `h_meeting_agenda_list` | `meetings/view` | `server.py:3209` | Повестка с итогами: плановое время, состав статусов, нерассмотренные вопросы. |
+| `meeting.agenda.materials.add` | `h_meeting_agenda_mat_add` | `meetings/edit` | `server.py:3065` | Материалы вопроса (§2.6, MTG-07): документ M09 с фиксацией версии либо ссылка ЛВС. |
+| `meeting.agenda.materials.remove` | `h_meeting_agenda_mat_del` | `meetings/edit` | `server.py:3100` | Ближайшее запланированное совещание после исходного; приоритет — та же регулярная серия. |
+| `meeting.agenda.move` | `h_meeting_agenda_move` | `meetings/edit` | `server.py:2978` | Изменение порядка вопросов (§2.6): позиция или направление; порядок сохраняется в истории. |
+| `meeting.agenda.remove` | `h_meeting_agenda_remove` | `meetings/edit` | `server.py:3008` | Удаление вопроса из повестки: вопрос с решениями снимается с рассмотрения, а не удаляется. |
+| `meeting.agenda.status` | `h_meeting_agenda_status` | `meetings/edit` | `server.py:3025` | Статус рассмотрения вопроса (§2.6, MTG-06 9.3): шесть статусов с правилами переходов. |
+| `meeting.agenda.update` | `h_meeting_agenda_update` | `meetings/edit` | `server.py:2959` | Изменение вопроса повестки (§2.6): содержание, ответственные, связи, продолжительность. |
+| `meeting.approve` | `h_meeting_approve` | `meetings/approve` | `server.py:2663` | Утверждение протокола (совместимость с M16 §2.8): единый контур §2.9 с версией и историей. |
+| `meeting.cancel` | `h_meeting_cancel` | `meetings/edit` | `server.py:4121` | Отмена совещания с основанием: статус, снятие напоминаний, оповещение (§2.5). |
+| `meeting.conduct` | `h_meeting_conduct` | `meetings/edit` | `server.py:2649` | — |
+| `meeting.create` | `h_meeting_create` | `meetings/create` | `server.py:2570` | — |
+| `meeting.decision.add` | `h_meeting_decision` | `meetings/edit` | `server.py:3721` | Регистрация решения совещания (MTG-11 §14.1): самостоятельный номер, тип, статус, срок. |
+| `meeting.decision.toTask` | `h_meeting_decision_task` | `meetings/edit` | `server.py:3741` | Преобразование решения в поручение. Повторное создание — только с явным подтверждением (ТЗ §2.10). |
+| `meeting.decision.update` | `h_meeting_decision_update` | `meetings/edit` | `server.py:3756` | Правка решения не создаёт поручение повторно (ТЗ §2.10): связи сохраняются. |
+| `meeting.decisions.attach` | `h_meeting_decisions_attach` | `—` | `server.py:9612` | Документы решения (MTG-12): документ M09 с фиксацией версии либо ссылка ЛВС. |
+| `meeting.decisions.check` | `h_meeting_decisions_check` | `meetings/view` | `server.py:9544` | Проверка готовности решения к статусу «Исполнено» (обязательные действия и результат). |
+| `meeting.decisions.comment` | `h_meeting_decisions_comment` | `—` | `server.py:9555` | Комментарий к решению (MTG-12). |
+| `meeting.decisions.detach` | `h_meeting_decisions_detach` | `—` | `server.py:9651` | Регистрация решения совещания со сквозным номером (MTG-11 §14.1). |
+| `meeting.decisions.get` | `h_meeting_decisions_get` | `meetings/view` | `server.py:9492` | Карточка решения MTG-12: основные сведения, поручения, связи, документы, история. |
+| `meeting.decisions.link` | `h_meeting_decisions_link` | `—` | `server.py:9572` | Связанные объекты решения (MTG-12): проекты, задачи, риски. |
+| `meeting.decisions.list` | `h_meeting_decisions_list` | `meetings/view` | `server.py:9444` | Реестр решений MTG-11: все решения совещаний с фильтрами и сводкой. |
+| `meeting.decisions.status` | `h_meeting_decisions_status` | `—` | `server.py:9523` | Статус решения (MTG-11 §14.4). «Исполнено» — только при выполненных обязательных действиях. |
+| `meeting.decisions.unlink` | `h_meeting_decisions_unlink` | `—` | `server.py:9595` | — |
+| `meeting.decisions.update` | `h_meeting_decisions_update` | `—` | `server.py:9500` | Правка карточки решения. Существенные условия принятого решения переводят его в «Изменено». |
+| `meeting.delete` | `h_meeting_delete` | `meetings/delete` | `server.py:3779` | Правило повторения совещания (для записей прежних версий — значения по умолчанию). |
+| `meeting.materials.add` | `h_meeting_material_add` | `meetings/edit` | `server.py:3998` | Предварительные материалы совещания (§2.5): документ M09 либо ссылка (ЛВС/внешний ресурс). |
+| `meeting.materials.check` | `h_meeting_material_check` | `meetings/view` | `server.py:8687` | Проверка актуальности версий (§10.3): обновление исходного документа не меняет комплект незаметно. |
+| `meeting.materials.link` | `h_meeting_material_link` | `meetings/edit` | `server.py:8665` | Связывание материала с вопросом повестки (§10.3). Пустой itemId — снятие связи. |
+| `meeting.materials.list` | `h_meeting_material_list` | `meetings/view` | `server.py:8612` | Таблица материалов MTG-07 §10.1 с фильтрами по типу, статусу, источнику и вопросу. |
+| `meeting.materials.refresh` | `h_meeting_material_refresh` | `meetings/edit` | `server.py:8718` | Явное обновление зафиксированной версии документа M09 (§10.3) — комплект меняется осознанно. |
+| `meeting.materials.remove` | `h_meeting_material_remove` | `meetings/edit` | `server.py:4060` | — |
+| `meeting.materials.update` | `h_meeting_material_update` | `meetings/edit` | `server.py:8637` | Изменение реквизитов материала §10.1: название, тип, автор, статус, примечание, вопрос. |
+| `meeting.participants.actual` | `h_meeting_parts_actual` | `meetings/edit` | `server.py:3569` | Регистрация фактического состава участников после проведения совещания (§2.7). |
+| `meeting.participants.add` | `h_meeting_parts_add` | `meetings/edit` | `server.py:3361` | Добавление участников из единого справочника сотрудников (§2.7, MTG-05 8.4). |
+| `meeting.participants.attendance` | `h_meeting_parts_attendance` | `meetings/edit` | `server.py:3497` | Отметка фактического участия (MTG-05 8.3): только по факту, не по открытию карточки. |
+| `meeting.participants.bulk` | `h_meeting_parts_bulk` | `meetings/edit` | `server.py:3519` | Массовое изменение статуса приглашения или участия — с обязательным подтверждением (MTG-05 8.4). |
+| `meeting.participants.invite` | `h_meeting_parts_invite` | `meetings/edit` | `server.py:3440` | Направление приглашений (MTG-05 8.2, 8.4): статус «Направлено» и уведомление сотруднику. |
+| `meeting.participants.list` | `h_meeting_parts_list` | `meetings/view` | `server.py:3344` | Состав участников с приглашениями, подтверждением и фактическим участием (MTG-05 8.1). |
+| `meeting.participants.remove` | `h_meeting_parts_remove` | `meetings/edit` | `server.py:3419` | Исключение из состава: председателя и секретаря исключить нельзя, отмеченное участие сохраняется. |
+| `meeting.participants.respond` | `h_meeting_parts_respond` | `meetings/view` | `server.py:3466` | Подтверждение участия: отвечает сам участник, секретарь может отметить за него (MTG-05 8.2). |
+| `meeting.participants.update` | `h_meeting_parts_update` | `meetings/edit` | `server.py:3392` | Изменение роли на совещании, обязательности и комментария (MTG-05 8.1, 8.4). |
+| `meeting.projects.set` | `h_meeting_projects_set` | `meetings/edit` | `server.py:4074` | Регистрация связанных проектов совещания (§2.5). |
+| `meeting.protocol` | `h_meeting_protocol` | `meetings/export` | `server.py:7326` | Формирование протокола: DOCX + PDF регистрируются в M09 как версии документа (ТЗ §2.8, §2.12). |
+| `meeting.protocol.attach` | `h_protocol_attach` | `meetings/edit` | `server.py:8417` | Приложение к протоколу (§2.8.2 п.8): документ M09 с фиксацией версии либо ссылка. |
+| `meeting.protocol.detach` | `h_protocol_detach` | `meetings/edit` | `server.py:8450` | — |
+| `meeting.protocol.draft.get` | `h_protocol_draft_get` | `meetings/view` | `server.py:8296` | Черновик протокола: автозаполнение по шаблону + сохранённые правки (§2.8.3). |
+| `meeting.protocol.draft.save` | `h_protocol_draft_save` | `meetings/edit` | `server.py:8312` | Сохранение черновика: ручная правка заголовков и текста разделов, автозаполнение вкл/выкл. |
+| `meeting.protocol.preview` | `h_protocol_preview` | `meetings/view` | `server.py:8466` | Предпросмотр протокола без регистрации файла (§2.8.3, MTG-09). |
+| `meeting.protocol.section.add` | `h_protocol_section_add` | `meetings/edit` | `server.py:8368` | Добавление раздела протокола вручную (§2.8.3). |
+| `meeting.protocol.section.remove` | `h_protocol_section_remove` | `meetings/edit` | `server.py:8394` | Удаление раздела протокола: обязательные разделы §2.8.2 удалить нельзя. |
+| `meeting.requisites` | `h_meeting_requisites` | `meetings/edit` | `server.py:8257` | Реквизиты протокола: организация/подразделение, место, формат, организатор, номер, дата, шаблон. |
+| `meeting.reschedule` | `h_meeting_reschedule` | `meetings/edit` | `server.py:4088` | Перенос совещания с основанием, историей и пересчётом напоминаний (§2.5, M12 §8.2). |
+| `meeting.restore` | `h_meeting_restore` | `meetings/edit` | `server.py:4148` | Возобновление отменённого совещания (§2.5: изменение параметров и возврат в расписание). |
+| `meeting.rights.clear` | `h_meeting_rights_clear` | `—` | `server.py:2772` | Сброс персональных настроек участника: возврат к роли по должности и матрице 12×8. |
+| `meeting.rights.get` | `h_meeting_rights_get` | `meetings/view` | `server.py:2721` | Экран «Права участия» (ТТ-2 §2.14): матрица роли×права применительно к конкретному совещанию. |
+| `meeting.rights.override` | `h_meeting_rights_override` | `—` | `server.py:2748` | Точечное наложение права M16 конкретному участнику совещания (независимо от роли, §2.14). |
+| `meeting.rights.set` | `h_meeting_rights_set` | `—` | `server.py:2727` | Назначение роли участия на совещании независимо от должностной роли (§2.14). role=\"\" — снять назначение. |
+| `meeting.run.commit` | `h_meeting_run_commit` | `—` | `server.py:9069` | Фиксация рассмотрения: черновик переносится в поля вопроса с записью в историю. |
+| `meeting.run.draft` | `h_meeting_run_draft` | `—` | `server.py:9052` | Автосохранение черновика рассмотрения по вопросу (§11.3): текст не теряется при обрыве связи. |
+| `meeting.run.finish` | `h_meeting_run_finish` | `—` | `server.py:9115` | «Завершить» (§11.4): нерассмотренные вопросы требуют подтверждения, статус «Проведено». |
+| `meeting.run.goto` | `h_meeting_run_goto` | `—` | `server.py:8973` | «Следующий вопрос» / «Предыдущий вопрос» (§11.4) либо выбор вопроса в списке слева. |
+| `meeting.run.item.done` | `h_meeting_run_item_done` | `—` | `server.py:9080` | «Отметить рассмотренным» (§11.4): статус, время завершения, фактический результат. |
+| `meeting.run.start` | `h_meeting_run_start` | `—` | `server.py:8945` | «Начать» (§11.4): фиксируется время начала, первый вопрос переводится в рассмотрение. |
+| `meeting.run.state` | `h_meeting_run_state` | `meetings/view` | `server.py:8938` | Рабочая форма проведения MTG-08: вопросы, рассмотрение, материалы, решения и поручения. |
+| `meeting.series.generate` | `h_meeting_series_generate` | `meetings/edit` | `server.py:4212` | Создание очередных совещаний серии отдельными карточками (§2.5). |
+| `meeting.series.list` | `h_meeting_series_list` | `meetings/view` | `server.py:4266` | Состав серии: каждое проведённое мероприятие — самостоятельная карточка и протокол. |
+| `meeting.series.skip` | `h_meeting_series_skip` | `meetings/edit` | `server.py:4229` | Пропуск даты серии: существующая карточка отменяется, будущая дата не создаётся (§2.5). |
+| `meeting.series.update` | `h_meeting_series_update` | `meetings/edit` | `server.py:4172` | Изменение расписания регулярного совещания (головная карточка серии). |
+| `meeting.update` | `h_meeting_update` | `meetings/edit` | `server.py:2604` | — |
+| `metric.catalog` | `h` | `—` | `dashboards.py:423` | — |
+| `metric.delete` | `h` | `—` | `dashboards.py:449` | — |
+| `metric.evaluate` | `h` | `—` | `dashboards.py:444` | — |
+| `metric.list` | `h` | `—` | `dashboards.py:425` | — |
+| `metric.save` | `h` | `—` | `dashboards.py:427` | — |
 | `model.catalog` | `h` | `calcs/view` | `deep_docs.py:322` | — |
 | `model.delete` | `h` | `—` | `deep_docs.py:429` | — |
 | `model.get` | `h` | `—` | `deep_docs.py:329` | — |
@@ -357,10 +359,10 @@
 | `model.verify` | `h` | `—` | `deep_docs.py:378` | Верификация модели по эталонному примеру (расчётный эталон, ТТ-2 §29). |
 | `model.versions` | `h` | `—` | `deep_calc.py:435` | — |
 | `net.status` | `h` | `—` | `deep_sync.py:87` | Пульс сервера: клиент определяет потерю связи и расхождение ревизий. |
-| `notif.list` | `h_notif_list` | `—` | `server.py:9819` | — |
-| `notif.prefs` | `h_notif_prefs` | `—` | `server.py:9838` | — |
-| `notif.read` | `h_notif_read` | `—` | `server.py:9825` | — |
-| `notif.tick` | `h_notif_tick` | `admin/edit` | `server.py:9884` | Немедленный цикл планировщика (M14 «Диагностика», приёмочные испытания). |
+| `notif.list` | `h_notif_list` | `—` | `server.py:9843` | — |
+| `notif.prefs` | `h_notif_prefs` | `—` | `server.py:9862` | — |
+| `notif.read` | `h_notif_read` | `—` | `server.py:9849` | — |
+| `notif.tick` | `h_notif_tick` | `admin/edit` | `server.py:9908` | Немедленный цикл планировщика (M14 «Диагностика», приёмочные испытания). |
 | `prefs.get` | `h` | `—` | `deep_plan.py:1457` | — |
 | `prefs.set` | `h` | `—` | `deep_plan.py:1465` | — |
 | `proj.attrs` | `h` | `portfolio/edit` | `deep_plan.py:711` | — |
@@ -370,25 +372,25 @@
 | `proj.close` | `h` | `portfolio/edit` | `deep_plan.py:732` | Закрытие проекта: контроль целостности (задачи, документы, акт) и фиксация результата. |
 | `proj.links` | `h` | `portfolio/edit` | `deep_plan.py:762` | — |
 | `proj.report` | `h` | `portfolio/view` | `deep_plan.py:825` | — |
-| `project.baseline` | `h_proj_baseline` | `gantt/edit` | `server.py:1885` | — |
-| `project.create` | `h_proj_create` | `portfolio/create` | `server.py:1820` | — |
-| `project.delete` | `h_proj_delete` | `portfolio/delete` | `server.py:1895` | Архивирование проекта (BUG-011): зависимые объекты, файлы и история сохраняются. |
-| `project.status` | `h_proj_status` | `portfolio/edit` | `server.py:1870` | — |
-| `project.unarchive` | `h_proj_unarchive` | `portfolio/delete` | `server.py:1907` | Приводит зависимости к {id, type∈FS/SS/FF/SF, lag∈[-365,365]}; без дублей. |
-| `project.update` | `h_proj_update` | `portfolio/edit` | `server.py:1851` | — |
-| `protocol.approve` | `h_protocol_approve` | `meetings/approve` | `server.py:7594` | — |
-| `protocol.archive` | `h_protocol_archive` | `meetings/approve` | `server.py:7638` | — |
-| `protocol.cancel` | `h_protocol_lifecycle` | `—` | `server.py:7425` | — |
-| `protocol.card` | `h_protocol_card` | `meetings/view` | `server.py:7409` | — |
-| `protocol.newVersion` | `h_protocol_new_version` | `meetings/edit` | `server.py:7604` | Новая редакция утверждённого протокола: история предыдущих редакций сохраняется. |
-| `protocol.prepare` | `h_protocol_lifecycle` | `—` | `server.py:7424` | — |
-| `protocol.publish` | `h_protocol_publish` | `meetings/approve` | `server.py:7622` | — |
-| `protocol.reapprove` | `h_protocol_reapprove` | `—` | `server.py:7434` | — |
-| `protocol.review` | `h_protocol_review` | `meetings/view` | `server.py:7501` | Результат согласования: «Согласовано» либо «Замечания» (возврат на доработку). |
-| `protocol.route` | `h_protocol_route` | `meetings/edit` | `server.py:7448` | Настройка маршрута согласования (ТЗ §2.9): состав и порядок согласующих. |
-| `protocol.route.config` | `h_protocol_route_config` | `admin/edit` | `server.py:7403` | — |
-| `protocol.send` | `h_protocol_send` | `meetings/edit` | `server.py:7473` | Направление протокола на согласование: фиксируется дата, маршрут и первый согласующий. |
-| `protocol.submitApproval` | `h_protocol_submit_approval` | `—` | `server.py:7417` | — |
+| `project.baseline` | `h_proj_baseline` | `gantt/edit` | `server.py:1906` | — |
+| `project.create` | `h_proj_create` | `portfolio/create` | `server.py:1841` | — |
+| `project.delete` | `h_proj_delete` | `portfolio/delete` | `server.py:1916` | Архивирование проекта (BUG-011): зависимые объекты, файлы и история сохраняются. |
+| `project.status` | `h_proj_status` | `portfolio/edit` | `server.py:1891` | — |
+| `project.unarchive` | `h_proj_unarchive` | `portfolio/delete` | `server.py:1928` | Приводит зависимости к {id, type∈FS/SS/FF/SF, lag∈[-365,365]}; без дублей. |
+| `project.update` | `h_proj_update` | `portfolio/edit` | `server.py:1872` | — |
+| `protocol.approve` | `h_protocol_approve` | `meetings/approve` | `server.py:7618` | — |
+| `protocol.archive` | `h_protocol_archive` | `meetings/approve` | `server.py:7662` | — |
+| `protocol.cancel` | `h_protocol_lifecycle` | `—` | `server.py:7449` | — |
+| `protocol.card` | `h_protocol_card` | `meetings/view` | `server.py:7433` | — |
+| `protocol.newVersion` | `h_protocol_new_version` | `meetings/edit` | `server.py:7628` | Новая редакция утверждённого протокола: история предыдущих редакций сохраняется. |
+| `protocol.prepare` | `h_protocol_lifecycle` | `—` | `server.py:7448` | — |
+| `protocol.publish` | `h_protocol_publish` | `meetings/approve` | `server.py:7646` | — |
+| `protocol.reapprove` | `h_protocol_reapprove` | `—` | `server.py:7458` | — |
+| `protocol.review` | `h_protocol_review` | `meetings/view` | `server.py:7525` | Результат согласования: «Согласовано» либо «Замечания» (возврат на доработку). |
+| `protocol.route` | `h_protocol_route` | `meetings/edit` | `server.py:7472` | Настройка маршрута согласования (ТЗ §2.9): состав и порядок согласующих. |
+| `protocol.route.config` | `h_protocol_route_config` | `admin/edit` | `server.py:7427` | — |
+| `protocol.send` | `h_protocol_send` | `meetings/edit` | `server.py:7497` | Направление протокола на согласование: фиксируется дата, маршрут и первый согласующий. |
+| `protocol.submitApproval` | `h_protocol_submit_approval` | `—` | `server.py:7441` | — |
 | `ptpl.apply` | `h` | `portfolio/create` | `deep_plan.py:628` | Создание проекта по шаблону: этапы, сроки, трудоёмкость, связи FS (TP-M01-12). |
 | `ptpl.delete` | `h` | `—` | `deep_plan.py:621` | — |
 | `ptpl.fromProject` | `h` | `portfolio/view` | `deep_plan.py:668` | — |
@@ -398,11 +400,11 @@
 | `rcal.delete` | `h` | `—` | `deep_res.py:539` | — |
 | `rcal.list` | `h` | `resources/view` | `deep_res.py:476` | — |
 | `rcal.save` | `h` | `resources/edit` | `deep_res.py:481` | — |
-| `reminder.list` | `h_reminder_list` | `—` | `server.py:9864` | — |
-| `reminder.remove` | `h_reminder_remove` | `—` | `server.py:9873` | — |
-| `reminder.set` | `h_reminder_set` | `—` | `server.py:9849` | — |
-| `report.approve` | `h_report_approve` | `reports/approve` | `server.py:5884` | — |
-| `report.save` | `h_report_save` | `reports/create` | `server.py:5872` | — |
+| `reminder.list` | `h_reminder_list` | `—` | `server.py:9888` | — |
+| `reminder.remove` | `h_reminder_remove` | `—` | `server.py:9897` | — |
+| `reminder.set` | `h_reminder_set` | `—` | `server.py:9873` | — |
+| `report.approve` | `h_report_approve` | `reports/approve` | `server.py:5908` | — |
+| `report.save` | `h_report_save` | `reports/create` | `server.py:5896` | — |
 | `res.card` | `h` | `—` | `deep_res.py:400` | — |
 | `res.competence` | `h` | `—` | `deep_res.py:421` | — |
 | `res.competenceMatrix` | `h` | `resources/view` | `deep_res.py:654` | — |
@@ -416,34 +418,34 @@
 | `res.report` | `h` | `resources/view` | `deep_res.py:713` | — |
 | `res.risks` | `h` | `resources/view` | `deep_res.py:726` | Передача ресурсных конфликтов в реестр рисков M08 (AC-M05-24). |
 | `res.save` | `h` | `resources/edit` | `deep_res.py:383` | — |
-| `resource.update` | `h_resource_update` | `resources/edit` | `server.py:5914` | — |
+| `resource.update` | `h_resource_update` | `resources/edit` | `server.py:5938` | — |
 | `risk.accept` | `h` | `risks/approve` | `deep_ctrl.py:868` | Приёмка закрытия риска: мероприятия выполнены, остаточный риск оценён. |
 | `risk.archive` | `h` | `risks/approve` | `deep_ctrl.py:1031` | Архивирование риска: запись и история сохраняются (AC-M08-23). |
 | `risk.attrs` | `h` | `risks/edit` | `deep_ctrl.py:815` | — |
 | `risk.card` | `h` | `risks/view` | `deep_ctrl.py:801` | — |
 | `risk.catalog` | `h` | `risks/view` | `deep_ctrl.py:928` | — |
 | `risk.compare` | `h` | `risks/view` | `deep_ctrl.py:1055` | Сравнение исходной, текущей и остаточной оценок (TP-M08-17/18). |
-| `risk.create` | `h_risk_create` | `risks/create` | `server.py:2345` | — |
-| `risk.delete` | `h_risk_delete` | `risks/delete` | `server.py:2428` | — |
+| `risk.create` | `h_risk_create` | `risks/create` | `server.py:2366` | — |
+| `risk.delete` | `h_risk_delete` | `risks/delete` | `server.py:2449` | — |
 | `risk.duplicates` | `h` | `risks/view` | `deep_ctrl.py:1074` | Поиск вероятных дублей по проекту, категории и нормализованному наименованию. |
-| `risk.event.add` | `h_risk_event_add` | `risks/edit` | `server.py:2400` | — |
+| `risk.event.add` | `h_risk_event_add` | `risks/edit` | `server.py:2421` | — |
 | `risk.history` | `h` | `risks/view` | `deep_ctrl.py:1047` | — |
 | `risk.integrity` | `h` | `risks/view` | `deep_ctrl.py:1121` | Проверка целостности связей риска (TP-M08-29). |
 | `risk.links` | `h` | `risks/edit` | `deep_ctrl.py:891` | — |
 | `risk.list` | `h` | `risks/view` | `deep_ctrl.py:963` | — |
 | `risk.matrix` | `h` | `risks/view` | `deep_ctrl.py:837` | — |
-| `risk.measure.add` | `h_risk_measure_add` | `risks/edit` | `server.py:2380` | — |
-| `risk.measure.toggle` | `h_risk_measure_toggle` | `risks/edit` | `server.py:2389` | — |
+| `risk.measure.add` | `h_risk_measure_add` | `risks/edit` | `server.py:2401` | — |
+| `risk.measure.toggle` | `h_risk_measure_toggle` | `risks/edit` | `server.py:2410` | — |
 | `risk.notify` | `h` | `risks/edit` | `deep_ctrl.py:1107` | Уведомления владельцам рисков с просроченным пересмотром (AC-M08-17). |
 | `risk.overdue` | `h` | `risks/view` | `deep_ctrl.py:1090` | — |
-| `risk.realize` | `h_risk_realize` | `risks/edit` | `server.py:2409` | — |
+| `risk.realize` | `h_risk_realize` | `risks/edit` | `server.py:2430` | — |
 | `risk.reopen` | `h` | `risks/edit` | `deep_ctrl.py:1013` | — |
 | `risk.report` | `h` | `risks/view` | `deep_ctrl.py:1141` | — |
-| `risk.residual` | `h_risk_residual` | `risks/edit` | `server.py:2418` | — |
+| `risk.residual` | `h_risk_residual` | `risks/edit` | `server.py:2439` | — |
 | `risk.rights` | `h` | `risks/view` | `deep_ctrl.py:860` | — |
 | `risk.scales.set` | `h` | `admin/edit` | `deep_ctrl.py:937` | Настройка шкал и порогов зон риска (AC-M08-06). |
 | `risk.status` | `h` | `risks/edit` | `deep_ctrl.py:984` | Смена статуса риска по допустимым переходам (AC-M08-09). |
-| `risk.update` | `h_risk_update` | `risks/edit` | `server.py:2361` | — |
+| `risk.update` | `h_risk_update` | `risks/edit` | `server.py:2382` | — |
 | `rpt.batch` | `h` | `reports/create` | `deep_reports.py:468` | Пакетное формирование: по проектам и/или периодам. |
 | `rpt.card` | `h` | `reports/view` | `deep_reports.py:502` | — |
 | `rpt.catalog` | `h` | `reports/view` | `deep_reports.py:389` | — |
@@ -469,19 +471,40 @@
 | `rtpl.restore` | `h` | `—` | `deep_reports.py:751` | — |
 | `rtpl.save` | `h` | `reports/create` | `deep_reports.py:679` | — |
 | `rtpl.versions` | `h` | `—` | `deep_reports.py:746` | — |
+| `rule.catalog` | `h_catalog` | `—` | `deep_rules.py:680` | — |
+| `rule.delete` | `h_delete` | `—` | `deep_rules.py:773` | — |
+| `rule.get` | `h_get` | `—` | `deep_rules.py:701` | — |
+| `rule.list` | `h_list` | `—` | `deep_rules.py:684` | Правила: свои и правила доступных проектов; чужие проектные не раскрываются. |
+| `rule.log` | `h_log` | `—` | `deep_rules.py:820` | — |
+| `rule.save` | `h_save` | `—` | `deep_rules.py:715` | — |
+| `rule.stats` | `h_stats` | `—` | `deep_rules.py:837` | — |
+| `rule.test` | `h_test` | `—` | `deep_rules.py:789` | Пробный прогон без последствий: условия проверяются, действия не выполняются. |
+| `rule.tick` | `h_tick` | `admin/edit` | `deep_rules.py:849` | Ручной запуск календарных триггеров (диагностика; планировщик делает это сам). |
+| `rule.toggle` | `h_toggle` | `—` | `deep_rules.py:756` | — |
 | `scn.apply` | `h` | `resources/approve` | `deep_res.py:907` | — |
 | `scn.approve` | `h` | `resources/approve` | `deep_res.py:888` | — |
 | `scn.compare` | `h` | `—` | `deep_res.py:872` | — |
 | `scn.list` | `h` | `resources/view` | `deep_res.py:782` | — |
 | `scn.save` | `h` | `resources/edit` | `deep_res.py:787` | Применение изменений сценария к копии назначений (dry) либо к БД. |
-| `sheet.approve` | `h` | `time/approve` | `deep_labor.py:672` | — |
-| `sheet.card` | `h` | `—` | `deep_labor.py:758` | — |
-| `sheet.close` | `h` | `time/approve` | `deep_labor.py:709` | Закрытие отчётного периода: изменения возможны только по процедуре корректировки. |
-| `sheet.correct` | `h` | `time/approve` | `deep_labor.py:725` | Корректировка закрытого периода: основание, новая запись, повторное согласование. |
-| `sheet.create` | `h` | `time/create` | `deep_labor.py:599` | Создание и заполнение табеля за период (неделя или месяц). |
-| `sheet.fill` | `h` | `—` | `deep_labor.py:632` | — |
-| `sheet.list` | `h` | `time/view` | `deep_labor.py:591` | — |
-| `sheet.submit` | `h` | `—` | `deep_labor.py:646` | — |
+| `search.catalog` | `h` | `—` | `deep_search.py:362` | Каталог групп поиска и правил: клиент строит фильтры и подсказки по правам. |
+| `search.export` | `h` | `—` | `deep_search.py:490` | Выгрузка результата поиска через docgen с аудитом M15 (не более 2000 строк). |
+| `search.history` | `h` | `—` | `deep_search.py:470` | — |
+| `search.history.add` | `h_history_add` | `—` | `deep_search.py:390` | История запросов — отдельная операция записи: сам поиск остаётся чистым чтением. |
+| `search.history.clear` | `h` | `—` | `deep_search.py:474` | — |
+| `search.query` | `h` | `—` | `deep_search.py:380` | Поиск по всем доступным группам: результат ограничен и уже отфильтрован по правам. |
+| `search.quick` | `h` | `—` | `deep_search.py:398` | Быстрые подсказки для командной строки: не более 8 записей, без истории и аудита. |
+| `search.saved` | `h` | `—` | `deep_search.py:405` | — |
+| `search.saved.delete` | `h` | `—` | `deep_search.py:457` | — |
+| `search.saved.save` | `h` | `tasks/approve` | `deep_search.py:409` | Сохранённый поиск: личный либо общий. Общий виден всем, у кого есть права на группы. |
+| `search.stats` | `h` | `—` | `deep_search.py:479` | Счётчики доступных записей по группам: показывает, где искать (без раскрытия чужих данных). |
+| `sheet.approve` | `h` | `time/approve` | `deep_labor.py:675` | — |
+| `sheet.card` | `h` | `—` | `deep_labor.py:761` | — |
+| `sheet.close` | `h` | `time/approve` | `deep_labor.py:712` | Закрытие отчётного периода: изменения возможны только по процедуре корректировки. |
+| `sheet.correct` | `h` | `time/approve` | `deep_labor.py:728` | Корректировка закрытого периода: основание, новая запись, повторное согласование. |
+| `sheet.create` | `h` | `time/create` | `deep_labor.py:602` | Создание и заполнение табеля за период (неделя или месяц). |
+| `sheet.fill` | `h` | `—` | `deep_labor.py:635` | — |
+| `sheet.list` | `h` | `time/view` | `deep_labor.py:594` | — |
+| `sheet.submit` | `h` | `—` | `deep_labor.py:649` | — |
 | `sync.conflicts` | `h` | `—` | `deep_sync.py:218` | — |
 | `sync.op` | `h` | `—` | `deep_sync.py:203` | — |
 | `sync.pending` | `h` | `—` | `deep_sync.py:211` | Операции, требующие решения пользователя после переподключения. |
@@ -514,41 +537,41 @@
 | `task.bulk` | `h` | `—` | `deep_plan.py:1065` | — |
 | `task.card` | `h` | `tasks/view` | `deep_plan.py:857` | — |
 | `task.coassignees` | `h` | `tasks/edit` | `deep_plan.py:878` | — |
-| `task.comment` | `h_task_comment` | `tasks/edit` | `server.py:2120` | — |
-| `task.create` | `h_task_create` | `tasks/create` | `server.py:2056` | — |
+| `task.comment` | `h_task_comment` | `tasks/edit` | `server.py:2141` | — |
+| `task.create` | `h_task_create` | `tasks/create` | `server.py:2077` | — |
 | `task.criteria` | `h` | `tasks/edit` | `deep_plan.py:901` | — |
 | `task.criterion.check` | `h` | `tasks/approve` | `deep_plan.py:934` | — |
-| `task.delete` | `h_task_delete` | `tasks/delete` | `server.py:2129` | — |
+| `task.delete` | `h_task_delete` | `tasks/delete` | `server.py:2150` | — |
 | `task.history` | `h` | `tasks/view` | `deep_plan.py:1113` | — |
-| `task.progress` | `h_task_progress` | `tasks/edit` | `server.py:2110` | — |
+| `task.progress` | `h_task_progress` | `tasks/edit` | `server.py:2131` | — |
 | `task.progress.calc` | `h` | `tasks/edit` | `deep_plan.py:1042` | — |
 | `task.reopen` | `h` | `tasks/approve` | `deep_plan.py:980` | — |
-| `task.status` | `h_task_status` | `tasks/edit` | `server.py:2087` | — |
-| `task.update` | `h_task_update` | `tasks/edit` | `server.py:2073` | — |
-| `template.archive` | `h_template_archive` | `admin/edit` | `server.py:8139` | — |
-| `template.copy` | `h_template_copy` | `admin/edit` | `server.py:8067` | Копирование шаблона (MTG-10): новая запись версии 1. |
-| `template.create` | `h_template_create` | `admin/edit` | `server.py:8046` | Создание шаблона администратором (§2.8.1). |
-| `template.default` | `h_template_default` | `admin/edit` | `server.py:8124` | Признак «шаблон по умолчанию» — единственный в библиотеке. |
-| `template.get` | `h_template_get` | `meetings/view` | `server.py:8020` | Следующий свободный код шаблона (базовые шаблоны занимают ШАБ-001…ШАБ-006). |
-| `template.list` | `h_template_list` | `meetings/view` | `server.py:8006` | — |
-| `template.preview` | `h_template_preview` | `meetings/view` | `server.py:8191` | Предпросмотр шаблона: на данных совещания либо на демонстрационном наборе. |
-| `template.restore` | `h_template_restore` | `admin/edit` | `server.py:8157` | — |
-| `template.rollback` | `h_template_rollback` | `admin/edit` | `server.py:8168` | Восстановление предыдущей версии шаблона (MTG-10). |
-| `template.update` | `h_template_update` | `admin/edit` | `server.py:8084` | Изменение шаблона: версия +1, предыдущая сохраняется в истории. |
+| `task.status` | `h_task_status` | `tasks/edit` | `server.py:2108` | — |
+| `task.update` | `h_task_update` | `tasks/edit` | `server.py:2094` | — |
+| `template.archive` | `h_template_archive` | `admin/edit` | `server.py:8163` | — |
+| `template.copy` | `h_template_copy` | `admin/edit` | `server.py:8091` | Копирование шаблона (MTG-10): новая запись версии 1. |
+| `template.create` | `h_template_create` | `admin/edit` | `server.py:8070` | Создание шаблона администратором (§2.8.1). |
+| `template.default` | `h_template_default` | `admin/edit` | `server.py:8148` | Признак «шаблон по умолчанию» — единственный в библиотеке. |
+| `template.get` | `h_template_get` | `meetings/view` | `server.py:8044` | Следующий свободный код шаблона (базовые шаблоны занимают ШАБ-001…ШАБ-006). |
+| `template.list` | `h_template_list` | `meetings/view` | `server.py:8030` | — |
+| `template.preview` | `h_template_preview` | `meetings/view` | `server.py:8215` | Предпросмотр шаблона: на данных совещания либо на демонстрационном наборе. |
+| `template.restore` | `h_template_restore` | `admin/edit` | `server.py:8181` | — |
+| `template.rollback` | `h_template_rollback` | `admin/edit` | `server.py:8192` | Восстановление предыдущей версии шаблона (MTG-10). |
+| `template.update` | `h_template_update` | `admin/edit` | `server.py:8108` | Изменение шаблона: версия +1, предыдущая сохраняется в истории. |
 | `time.activities` | `h` | `time/view` | `deep_labor.py:233` | — |
-| `time.bulkApprove` | `h` | `time/approve` | `deep_labor.py:456` | — |
-| `time.create` | `h_time_create` | `time/create` | `server.py:2256` | — |
-| `time.delete` | `h_time_delete` | `time/edit` | `server.py:2336` | — |
-| `time.export` | `h` | `time/view` | `deep_labor.py:550` | — |
-| `time.history` | `h` | `time/view` | `deep_labor.py:484` | — |
-| `time.import` | `h` | `time/create` | `deep_labor.py:494` | Импорт XLSX/CSV (табличный текст) с протоколом ошибочных строк. |
-| `time.integrity` | `h` | `time/view` | `deep_labor.py:566` | Целостность связей трудозатрат с M01/M02/M05 (TP-M06-34). |
+| `time.bulkApprove` | `h` | `time/approve` | `deep_labor.py:459` | — |
+| `time.create` | `h_time_create` | `time/create` | `server.py:2277` | — |
+| `time.delete` | `h_time_delete` | `time/edit` | `server.py:2357` | — |
+| `time.export` | `h` | `time/view` | `deep_labor.py:553` | — |
+| `time.history` | `h` | `time/view` | `deep_labor.py:487` | — |
+| `time.import` | `h` | `time/create` | `deep_labor.py:497` | Импорт XLSX/CSV (табличный текст) с протоколом ошибочных строк. |
+| `time.integrity` | `h` | `time/view` | `deep_labor.py:569` | Целостность связей трудозатрат с M01/M02/M05 (TP-M06-34). |
 | `time.interval` | `h` | `time/edit` | `deep_labor.py:276` | Интервальный ввод проектной записи с проверкой пересечений. |
 | `time.nonproject` | `h` | `time/create` | `deep_labor.py:240` | Ввод трудозатрат без проекта: непроектная активность (правка №5 ТЗ). |
-| `time.overrun` | `h` | `time/view` | `deep_labor.py:424` | Контроль превышения: норма дня/недели, перерасход по задачам и проектам. |
-| `time.planfact` | `h` | `time/view` | `deep_labor.py:399` | — |
-| `time.sendWeek` | `h_time_send_week` | `time/edit` | `server.py:2317` | — |
-| `time.status` | `h_time_status` | `time/approve` | `server.py:2297` | — |
+| `time.overrun` | `h` | `time/view` | `deep_labor.py:427` | Контроль превышения: норма дня/недели, перерасход по задачам и проектам. |
+| `time.planfact` | `h` | `time/view` | `deep_labor.py:402` | — |
+| `time.sendWeek` | `h_time_send_week` | `time/edit` | `server.py:2338` | — |
+| `time.status` | `h_time_status` | `time/approve` | `server.py:2318` | — |
 | `time.timer` | `h` | `—` | `deep_labor.py:298` | Таймер: состояние хранится сервером и переживает перезапуск браузера. |
-| `time.update` | `h_time_update` | `time/edit` | `server.py:2273` | — |
+| `time.update` | `h_time_update` | `time/edit` | `server.py:2294` | — |
 | `time.views` | `h` | `time/view` | `deep_labor.py:351` | Полные представления трудозатрат: день, неделя, месяц, табель, проекты, активности, план/факт. |

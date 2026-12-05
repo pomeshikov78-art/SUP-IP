@@ -190,6 +190,16 @@ jobs:
             python tests/${t}_test.py --base http://127.0.0.1:8000
           done
           node tests/deep_ui_test.js
+      - name: Единый установщик «всё в одном» (формат поставки, сценарии установки)
+        working-directory: sup-ip
+        run: python3 tests/installer_full_test.py
+
+      - name: Сквозные сервисы v1.31.0: поиск и правила автоматизации
+        working-directory: sup-ip
+        run: |
+          python tests/deep_search_test.py --base http://127.0.0.1:8000
+          python tests/deep_rules_test.py --base http://127.0.0.1:8000
+          node tests/deep_services_ui_test.js
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
@@ -250,6 +260,35 @@ jobs:
         with:
           name: SUP-IP-exe
           path: sup-ip/dist/SUP-IP.exe
+          if-no-files-found: error
+
+  full-installer:
+    name: Единый установщик SUP-IP-Setup-full-Arena.exe (всё в одном)
+    runs-on: ubuntu-latest
+    needs: windows
+    steps:
+      - uses: actions/checkout@v4
+      - name: Кросс-компилятор Zig (Windows x64 из Linux)
+        run: |
+          curl -L --retry 3 --connect-timeout 30 -o zig.tar.xz \
+            https://ziglang.org/download/0.13.0/zig-linux-x86_64-0.13.0.tar.xz
+          tar -xf zig.tar.xz
+          mv zig-linux-x86_64-0.13.0 zig
+          ./zig/zig version
+      - name: Сборка установщика «всё в одном»
+        env:
+          ZIG: ${{ github.workspace }}/zig/zig
+        run: python3 tools/build_full_installer.py
+      - name: Проверка целостности и состава поставки
+        run: python3 tools/build_full_installer.py --check
+      - name: Артефакт SUP-IP-Setup-full-Arena.exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: SUP-IP-Setup-full-Arena
+          path: |
+            dist/SUP-IP-Setup-full-Arena.exe
+            dist/SUP-IP-Setup-full-Arena.exe.sha256
+            dist/SUP-IP-Setup-full-Arena.exe.manifest.json
           if-no-files-found: error
 
   installer:

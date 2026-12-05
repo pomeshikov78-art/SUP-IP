@@ -1,9 +1,9 @@
 {
  "app": "СУП-ИП",
- "version": "1.30.0",
+ "version": "1.31.0",
  "schema": 1,
  "baseline": {
-  "commit": "e295b11cec0c3e2d1637266af9d21ddc3cd8266d",
+  "commit": "a74008c27d9c713bef084351617065e6dd81bdcd",
   "source": "uploads/ТТ-2.docx",
   "criteria": 943
  },
@@ -12,18 +12,24 @@
    "name": "Главный дашборд",
    "view": "dash",
    "api": [
+    "search.query",
+    "search.quick",
+    "search.catalog",
     "dashboard.preview",
     "dashboard.refresh"
    ],
    "tables": [
     "settings",
-    "dashboards"
+    "dashboards",
+    "search_saves"
    ],
    "tests": [
     "api_test.py",
     "e2e.js",
     "builder_test.py",
-    "builder_e2e.js"
+    "builder_e2e.js",
+    "deep_search_test.py",
+    "deep_services_ui_test.js"
    ]
   },
   "M01": {
@@ -256,11 +262,14 @@
    "name": "Администрирование",
    "view": "admin",
    "api": [
+    "rule.save",
+    "rule.list",
+    "rule.test",
+    "rule.log",
     "admin.user.create",
     "admin.user.role",
     "admin.user.block",
     "admin.user.password",
-    "admin.user.profile",
     "admin.perm",
     "admin.dict.add",
     "admin.dict.remove",
@@ -273,12 +282,15 @@
    "tables": [
     "users",
     "sessions",
-    "settings"
+    "settings",
+    "automation_rules",
+    "rule_runs"
    ],
    "tests": [
     "api_test.py",
     "setup_test.py",
     "schema_test.py",
+    "deep_rules_test.py",
     "e2e.js"
    ]
   },
@@ -390,12 +402,16 @@
    "form": "list",
    "status": "Подтверждено",
    "api": [
+    "search.query",
+    "search.quick",
+    "search.catalog",
     "dashboard.preview",
     "dashboard.refresh"
    ],
    "tables": [
     "settings",
-    "dashboards"
+    "dashboards",
+    "search_saves"
    ],
    "tests": [
     "e2e.js"
@@ -427,12 +443,16 @@
    "form": "list",
    "status": "Подтверждено",
    "api": [
+    "search.query",
+    "search.quick",
+    "search.catalog",
     "dashboard.preview",
     "dashboard.refresh"
    ],
    "tables": [
     "settings",
-    "dashboards"
+    "dashboards",
+    "search_saves"
    ],
    "tests": [
     "e2e.js"
@@ -464,12 +484,16 @@
    "form": "list",
    "status": "Подтверждено",
    "api": [
+    "search.query",
+    "search.quick",
+    "search.catalog",
     "dashboard.preview",
     "dashboard.refresh"
    ],
    "tables": [
     "settings",
-    "dashboards"
+    "dashboards",
+    "search_saves"
    ],
    "tests": [
     "builder_test.py"
@@ -502,12 +526,16 @@
    "form": "list",
    "status": "Подтверждено",
    "api": [
+    "search.query",
+    "search.quick",
+    "search.catalog",
     "dashboard.preview",
     "dashboard.refresh"
    ],
    "tables": [
     "settings",
-    "dashboards"
+    "dashboards",
+    "search_saves"
    ],
    "tests": [
     "builder_e2e.js"
@@ -539,12 +567,16 @@
    "form": "list",
    "status": "Подтверждено",
    "api": [
+    "search.query",
+    "search.quick",
+    "search.catalog",
     "dashboard.preview",
     "dashboard.refresh"
    ],
    "tables": [
     "settings",
-    "dashboards"
+    "dashboards",
+    "search_saves"
    ],
    "tests": [
     "acceptance_ui_test.js"
@@ -575,12 +607,16 @@
    "form": "list",
    "status": "Подтверждено",
    "api": [
+    "search.query",
+    "search.quick",
+    "search.catalog",
     "dashboard.preview",
     "dashboard.refresh"
    ],
    "tables": [
     "settings",
-    "dashboards"
+    "dashboards",
+    "search_saves"
    ],
    "tests": [
     "builder_e2e.js"
@@ -612,12 +648,16 @@
    "form": "list",
    "status": "Подтверждено",
    "api": [
+    "search.query",
+    "search.quick",
+    "search.catalog",
     "dashboard.preview",
     "dashboard.refresh"
    ],
    "tables": [
     "settings",
-    "dashboards"
+    "dashboards",
+    "search_saves"
    ],
    "tests": [
     "security_test.py"
@@ -649,12 +689,16 @@
    "form": "list",
    "status": "Подтверждено",
    "api": [
+    "search.query",
+    "search.quick",
+    "search.catalog",
     "dashboard.preview",
     "dashboard.refresh"
    ],
    "tables": [
     "settings",
-    "dashboards"
+    "dashboards",
+    "search_saves"
    ],
    "tests": [
     "builder_test.py"
@@ -686,12 +730,16 @@
    "form": "list",
    "status": "Подтверждено",
    "api": [
+    "search.query",
+    "search.quick",
+    "search.catalog",
     "dashboard.preview",
     "dashboard.refresh"
    ],
    "tables": [
     "settings",
-    "dashboards"
+    "dashboards",
+    "search_saves"
    ],
    "tests": [
     "builder_test.py"
@@ -722,12 +770,16 @@
    "form": "list",
    "status": "Подтверждено",
    "api": [
+    "search.query",
+    "search.quick",
+    "search.catalog",
     "dashboard.preview",
     "dashboard.refresh"
    ],
    "tables": [
     "settings",
-    "dashboards"
+    "dashboards",
+    "search_saves"
    ],
    "tests": [
     "builder_e2e.js"
@@ -758,12 +810,16 @@
    "form": "list",
    "status": "Подтверждено",
    "api": [
+    "search.query",
+    "search.quick",
+    "search.catalog",
     "dashboard.preview",
     "dashboard.refresh"
    ],
    "tables": [
     "settings",
-    "dashboards"
+    "dashboards",
+    "search_saves"
    ],
    "tests": [
     "integrity_test.py"
@@ -795,12 +851,16 @@
    "form": "list",
    "status": "Подтверждено",
    "api": [
+    "search.query",
+    "search.quick",
+    "search.catalog",
     "dashboard.preview",
     "dashboard.refresh"
    ],
    "tables": [
     "settings",
-    "dashboards"
+    "dashboards",
+    "search_saves"
    ],
    "tests": [
     "load_test.py"
@@ -29558,17 +29618,19 @@
    "form": "table",
    "status": "Подтверждено",
    "api": [
+    "rule.save",
+    "rule.list",
+    "rule.test",
+    "rule.log",
     "admin.user.create",
-    "admin.user.role",
-    "admin.user.block",
-    "admin.user.password",
-    "admin.user.profile",
-    "admin.perm"
+    "admin.user.role"
    ],
    "tables": [
     "users",
     "sessions",
-    "settings"
+    "settings",
+    "automation_rules",
+    "rule_runs"
    ],
    "tests": [
     "api_test.py"
@@ -29600,17 +29662,19 @@
    "form": "table",
    "status": "Подтверждено",
    "api": [
+    "rule.save",
+    "rule.list",
+    "rule.test",
+    "rule.log",
     "admin.user.create",
-    "admin.user.role",
-    "admin.user.block",
-    "admin.user.password",
-    "admin.user.profile",
-    "admin.perm"
+    "admin.user.role"
    ],
    "tables": [
     "users",
     "sessions",
-    "settings"
+    "settings",
+    "automation_rules",
+    "rule_runs"
    ],
    "tests": [
     "acceptance_core_test.py"
@@ -29641,17 +29705,19 @@
    "form": "table",
    "status": "Подтверждено",
    "api": [
+    "rule.save",
+    "rule.list",
+    "rule.test",
+    "rule.log",
     "admin.user.create",
-    "admin.user.role",
-    "admin.user.block",
-    "admin.user.password",
-    "admin.user.profile",
-    "admin.perm"
+    "admin.user.role"
    ],
    "tables": [
     "users",
     "sessions",
-    "settings"
+    "settings",
+    "automation_rules",
+    "rule_runs"
    ],
    "tests": [
     "api_test.py"
@@ -29684,17 +29750,19 @@
    "form": "table",
    "status": "Подтверждено",
    "api": [
+    "rule.save",
+    "rule.list",
+    "rule.test",
+    "rule.log",
     "admin.user.create",
-    "admin.user.role",
-    "admin.user.block",
-    "admin.user.password",
-    "admin.user.profile",
-    "admin.perm"
+    "admin.user.role"
    ],
    "tables": [
     "users",
     "sessions",
-    "settings"
+    "settings",
+    "automation_rules",
+    "rule_runs"
    ],
    "tests": [
     "acceptance_core_test.py"
@@ -29726,17 +29794,19 @@
    "form": "table",
    "status": "Подтверждено",
    "api": [
+    "rule.save",
+    "rule.list",
+    "rule.test",
+    "rule.log",
     "admin.user.create",
-    "admin.user.role",
-    "admin.user.block",
-    "admin.user.password",
-    "admin.user.profile",
-    "admin.perm"
+    "admin.user.role"
    ],
    "tables": [
     "users",
     "sessions",
-    "settings"
+    "settings",
+    "automation_rules",
+    "rule_runs"
    ],
    "tests": [
     "api_test.py"
@@ -29768,17 +29838,19 @@
    "form": "table",
    "status": "Подтверждено",
    "api": [
+    "rule.save",
+    "rule.list",
+    "rule.test",
+    "rule.log",
     "admin.user.create",
-    "admin.user.role",
-    "admin.user.block",
-    "admin.user.password",
-    "admin.user.profile",
-    "admin.perm"
+    "admin.user.role"
    ],
    "tables": [
     "users",
     "sessions",
-    "settings"
+    "settings",
+    "automation_rules",
+    "rule_runs"
    ],
    "tests": [
     "security_test.py"
@@ -29810,17 +29882,19 @@
    "form": "table",
    "status": "Подтверждено",
    "api": [
+    "rule.save",
+    "rule.list",
+    "rule.test",
+    "rule.log",
     "admin.user.create",
-    "admin.user.role",
-    "admin.user.block",
-    "admin.user.password",
-    "admin.user.profile",
-    "admin.perm"
+    "admin.user.role"
    ],
    "tables": [
     "users",
     "sessions",
-    "settings"
+    "settings",
+    "automation_rules",
+    "rule_runs"
    ],
    "tests": [
     "acceptance_m14_m15_test.py"
@@ -29851,17 +29925,19 @@
    "form": "table",
    "status": "Подтверждено",
    "api": [
+    "rule.save",
+    "rule.list",
+    "rule.test",
+    "rule.log",
     "admin.user.create",
-    "admin.user.role",
-    "admin.user.block",
-    "admin.user.password",
-    "admin.user.profile",
-    "admin.perm"
+    "admin.user.role"
    ],
    "tables": [
     "users",
     "sessions",
-    "settings"
+    "settings",
+    "automation_rules",
+    "rule_runs"
    ],
    "tests": [
     "api_test.py"
@@ -29892,17 +29968,19 @@
    "form": "table",
    "status": "Подтверждено",
    "api": [
+    "rule.save",
+    "rule.list",
+    "rule.test",
+    "rule.log",
     "admin.user.create",
-    "admin.user.role",
-    "admin.user.block",
-    "admin.user.password",
-    "admin.user.profile",
-    "admin.perm"
+    "admin.user.role"
    ],
    "tables": [
     "users",
     "sessions",
-    "settings"
+    "settings",
+    "automation_rules",
+    "rule_runs"
    ],
    "tests": [
     "acceptance_m14_m15_test.py"
@@ -29935,17 +30013,19 @@
    "form": "table",
    "status": "Подтверждено",
    "api": [
+    "rule.save",
+    "rule.list",
+    "rule.test",
+    "rule.log",
     "admin.user.create",
-    "admin.user.role",
-    "admin.user.block",
-    "admin.user.password",
-    "admin.user.profile",
-    "admin.perm"
+    "admin.user.role"
    ],
    "tables": [
     "users",
     "sessions",
-    "settings"
+    "settings",
+    "automation_rules",
+    "rule_runs"
    ],
    "tests": [
     "security_test.py"
@@ -29978,17 +30058,19 @@
    "form": "table",
    "status": "Подтверждено",
    "api": [
+    "rule.save",
+    "rule.list",
+    "rule.test",
+    "rule.log",
     "admin.user.create",
-    "admin.user.role",
-    "admin.user.block",
-    "admin.user.password",
-    "admin.user.profile",
-    "admin.perm"
+    "admin.user.role"
    ],
    "tables": [
     "users",
     "sessions",
-    "settings"
+    "settings",
+    "automation_rules",
+    "rule_runs"
    ],
    "tests": [
     "security_test.py"
@@ -30021,17 +30103,19 @@
    "form": "table",
    "status": "Подтверждено",
    "api": [
+    "rule.save",
+    "rule.list",
+    "rule.test",
+    "rule.log",
     "admin.user.create",
-    "admin.user.role",
-    "admin.user.block",
-    "admin.user.password",
-    "admin.user.profile",
-    "admin.perm"
+    "admin.user.role"
    ],
    "tables": [
     "users",
     "sessions",
-    "settings"
+    "settings",
+    "automation_rules",
+    "rule_runs"
    ],
    "tests": [
     "security_test.py"
@@ -30063,17 +30147,19 @@
    "form": "table",
    "status": "Подтверждено",
    "api": [
+    "rule.save",
+    "rule.list",
+    "rule.test",
+    "rule.log",
     "admin.user.create",
-    "admin.user.role",
-    "admin.user.block",
-    "admin.user.password",
-    "admin.user.profile",
-    "admin.perm"
+    "admin.user.role"
    ],
    "tables": [
     "users",
     "sessions",
-    "settings"
+    "settings",
+    "automation_rules",
+    "rule_runs"
    ],
    "tests": [
     "acceptance_core_test.py"
@@ -30104,17 +30190,19 @@
    "form": "table",
    "status": "Подтверждено",
    "api": [
+    "rule.save",
+    "rule.list",
+    "rule.test",
+    "rule.log",
     "admin.user.create",
-    "admin.user.role",
-    "admin.user.block",
-    "admin.user.password",
-    "admin.user.profile",
-    "admin.perm"
+    "admin.user.role"
    ],
    "tables": [
     "users",
     "sessions",
-    "settings"
+    "settings",
+    "automation_rules",
+    "rule_runs"
    ],
    "tests": [
     "acceptance_m14_m15_test.py"
@@ -30145,17 +30233,19 @@
    "form": "table",
    "status": "Подтверждено",
    "api": [
+    "rule.save",
+    "rule.list",
+    "rule.test",
+    "rule.log",
     "admin.user.create",
-    "admin.user.role",
-    "admin.user.block",
-    "admin.user.password",
-    "admin.user.profile",
-    "admin.perm"
+    "admin.user.role"
    ],
    "tables": [
     "users",
     "sessions",
-    "settings"
+    "settings",
+    "automation_rules",
+    "rule_runs"
    ],
    "tests": [
     "acceptance_m14_m15_test.py"
@@ -30187,17 +30277,19 @@
    "form": "table",
    "status": "Подтверждено",
    "api": [
+    "rule.save",
+    "rule.list",
+    "rule.test",
+    "rule.log",
     "admin.user.create",
-    "admin.user.role",
-    "admin.user.block",
-    "admin.user.password",
-    "admin.user.profile",
-    "admin.perm"
+    "admin.user.role"
    ],
    "tables": [
     "users",
     "sessions",
-    "settings"
+    "settings",
+    "automation_rules",
+    "rule_runs"
    ],
    "tests": [
     "api_test.py"
@@ -30229,17 +30321,19 @@
    "form": "table",
    "status": "Подтверждено",
    "api": [
+    "rule.save",
+    "rule.list",
+    "rule.test",
+    "rule.log",
     "admin.user.create",
-    "admin.user.role",
-    "admin.user.block",
-    "admin.user.password",
-    "admin.user.profile",
-    "admin.perm"
+    "admin.user.role"
    ],
    "tables": [
     "users",
     "sessions",
-    "settings"
+    "settings",
+    "automation_rules",
+    "rule_runs"
    ],
    "tests": [
     "acceptance_m14_m15_test.py"
@@ -30270,17 +30364,19 @@
    "form": "table",
    "status": "Подтверждено",
    "api": [
+    "rule.save",
+    "rule.list",
+    "rule.test",
+    "rule.log",
     "admin.user.create",
-    "admin.user.role",
-    "admin.user.block",
-    "admin.user.password",
-    "admin.user.profile",
-    "admin.perm"
+    "admin.user.role"
    ],
    "tables": [
     "users",
     "sessions",
-    "settings"
+    "settings",
+    "automation_rules",
+    "rule_runs"
    ],
    "tests": [
     "acceptance_m14_m15_test.py"
@@ -30311,17 +30407,19 @@
    "form": "table",
    "status": "Подтверждено",
    "api": [
+    "rule.save",
+    "rule.list",
+    "rule.test",
+    "rule.log",
     "admin.user.create",
-    "admin.user.role",
-    "admin.user.block",
-    "admin.user.password",
-    "admin.user.profile",
-    "admin.perm"
+    "admin.user.role"
    ],
    "tables": [
     "users",
     "sessions",
-    "settings"
+    "settings",
+    "automation_rules",
+    "rule_runs"
    ],
    "tests": [
     "acceptance_m14_m15_test.py"
@@ -30354,17 +30452,19 @@
    "form": "table",
    "status": "Подтверждено",
    "api": [
+    "rule.save",
+    "rule.list",
+    "rule.test",
+    "rule.log",
     "admin.user.create",
-    "admin.user.role",
-    "admin.user.block",
-    "admin.user.password",
-    "admin.user.profile",
-    "admin.perm"
+    "admin.user.role"
    ],
    "tables": [
     "users",
     "sessions",
-    "settings"
+    "settings",
+    "automation_rules",
+    "rule_runs"
    ],
    "tests": [
     "acceptance_m14_m15_test.py"
@@ -30396,17 +30496,19 @@
    "form": "table",
    "status": "Подтверждено",
    "api": [
+    "rule.save",
+    "rule.list",
+    "rule.test",
+    "rule.log",
     "admin.user.create",
-    "admin.user.role",
-    "admin.user.block",
-    "admin.user.password",
-    "admin.user.profile",
-    "admin.perm"
+    "admin.user.role"
    ],
    "tables": [
     "users",
     "sessions",
-    "settings"
+    "settings",
+    "automation_rules",
+    "rule_runs"
    ],
    "tests": [
     "acceptance_m14_m15_test.py"
@@ -30437,17 +30539,19 @@
    "form": "table",
    "status": "Подтверждено",
    "api": [
+    "rule.save",
+    "rule.list",
+    "rule.test",
+    "rule.log",
     "admin.user.create",
-    "admin.user.role",
-    "admin.user.block",
-    "admin.user.password",
-    "admin.user.profile",
-    "admin.perm"
+    "admin.user.role"
    ],
    "tables": [
     "users",
     "sessions",
-    "settings"
+    "settings",
+    "automation_rules",
+    "rule_runs"
    ],
    "tests": [
     "acceptance_m14_m15_test.py"
@@ -30478,17 +30582,19 @@
    "form": "table",
    "status": "Подтверждено",
    "api": [
+    "rule.save",
+    "rule.list",
+    "rule.test",
+    "rule.log",
     "admin.user.create",
-    "admin.user.role",
-    "admin.user.block",
-    "admin.user.password",
-    "admin.user.profile",
-    "admin.perm"
+    "admin.user.role"
    ],
    "tables": [
     "users",
     "sessions",
-    "settings"
+    "settings",
+    "automation_rules",
+    "rule_runs"
    ],
    "tests": [
     "acceptance_m14_m15_test.py"
@@ -30519,17 +30625,19 @@
    "form": "table",
    "status": "Подтверждено",
    "api": [
+    "rule.save",
+    "rule.list",
+    "rule.test",
+    "rule.log",
     "admin.user.create",
-    "admin.user.role",
-    "admin.user.block",
-    "admin.user.password",
-    "admin.user.profile",
-    "admin.perm"
+    "admin.user.role"
    ],
    "tables": [
     "users",
     "sessions",
-    "settings"
+    "settings",
+    "automation_rules",
+    "rule_runs"
    ],
    "tests": [
     "acceptance_m14_m15_test.py"
@@ -30560,17 +30668,19 @@
    "form": "table",
    "status": "Подтверждено",
    "api": [
+    "rule.save",
+    "rule.list",
+    "rule.test",
+    "rule.log",
     "admin.user.create",
-    "admin.user.role",
-    "admin.user.block",
-    "admin.user.password",
-    "admin.user.profile",
-    "admin.perm"
+    "admin.user.role"
    ],
    "tables": [
     "users",
     "sessions",
-    "settings"
+    "settings",
+    "automation_rules",
+    "rule_runs"
    ],
    "tests": [
     "deep_sys_test.py"
@@ -30601,17 +30711,19 @@
    "form": "table",
    "status": "Подтверждено",
    "api": [
+    "rule.save",
+    "rule.list",
+    "rule.test",
+    "rule.log",
     "admin.user.create",
-    "admin.user.role",
-    "admin.user.block",
-    "admin.user.password",
-    "admin.user.profile",
-    "admin.perm"
+    "admin.user.role"
    ],
    "tables": [
     "users",
     "sessions",
-    "settings"
+    "settings",
+    "automation_rules",
+    "rule_runs"
    ],
    "tests": [
     "deployment_test.py"
@@ -30644,17 +30756,19 @@
    "form": "table",
    "status": "Подтверждено",
    "api": [
+    "rule.save",
+    "rule.list",
+    "rule.test",
+    "rule.log",
     "admin.user.create",
-    "admin.user.role",
-    "admin.user.block",
-    "admin.user.password",
-    "admin.user.profile",
-    "admin.perm"
+    "admin.user.role"
    ],
    "tables": [
     "users",
     "sessions",
-    "settings"
+    "settings",
+    "automation_rules",
+    "rule_runs"
    ],
    "tests": [
     "deep_sys_test.py"
@@ -30685,17 +30799,19 @@
    "form": "table",
    "status": "Подтверждено",
    "api": [
+    "rule.save",
+    "rule.list",
+    "rule.test",
+    "rule.log",
     "admin.user.create",
-    "admin.user.role",
-    "admin.user.block",
-    "admin.user.password",
-    "admin.user.profile",
-    "admin.perm"
+    "admin.user.role"
    ],
    "tables": [
     "users",
     "sessions",
-    "settings"
+    "settings",
+    "automation_rules",
+    "rule_runs"
    ],
    "tests": [
     "audit_test.py"

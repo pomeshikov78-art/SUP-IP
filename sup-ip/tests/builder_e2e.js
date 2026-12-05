@@ -7,7 +7,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const page=await browser.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('dialog',async d=>{await d.accept(d.type()==='prompt'?'Браузерная публикация':undefined).catch(()=>{});});
 await page.setViewport({width:1366,height:768});await page.goto(BASE,{waitUntil:'networkidle0'});await page.evaluate(()=>App.pickUser('admin'));await page.click('.login-row .btn.pri');await page.waitForSelector('.shell');await page.evaluate(()=>rpc('admin.reset'));await page.evaluate(()=>stopPolling());
 await page.evaluate(()=>nav('builder'));await wait(200);ok('M17 открывается',await page.evaluate(()=>App.view==='builder'||App.view==='dash'&&!!document.querySelector('.page-head')));
-ok('46 типов / 9 категорий',await page.evaluate(()=>DB.dashboardCatalog.widgets.length===46&&new Set(DB.dashboardCatalog.widgets.map(w=>w.category)).size===9));
+ok('48 типов / 9 категорий',await page.evaluate(()=>DB.dashboardCatalog.widgets.length===48&&new Set(DB.dashboardCatalog.widgets.map(w=>w.category)).size===9));
 await page.evaluate(()=>App.bCreate());ok('форма создания',await page.evaluate(()=>!!document.getElementById('bd-name')));
 await page.evaluate(()=>{document.getElementById('bd-name').value='Браузерная приёмка';document.getElementById('bd-category').value='руководящий';document.getElementById('bd-template').value='tpl-0';});await page.evaluate(()=>App.bCreateGo());await wait(800);
 ok('создание из шаблона',await page.evaluate(()=>App.b.tab==='editor'&&App.b.data?.widgets.length===6));

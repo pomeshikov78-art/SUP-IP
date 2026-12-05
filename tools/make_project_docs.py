@@ -28,7 +28,7 @@ MIGR = re.findall(r'CREATE TABLE IF NOT EXISTS\s+(\w+)', SERVER)
 # Серверные файлы в порядке подключения (server.py → dashboards.py → deep_*).
 DEEP_ORDER = ['deepcore', 'deep_plan', 'deep_res', 'deep_ctrl', 'deep_labor', 'deep_docs',
               'deep_reports', 'deep_cal', 'deep_files', 'deep_calc', 'deep_analytics',
-              'deep_sync', 'deep_sys']
+              'deep_sync', 'deep_sys', 'deep_search', 'deep_rules']
 SOURCES = ['server.py', 'dashboards.py'] + [f + '.py' for f in DEEP_ORDER]
 TEXT = {f: (APP / f).read_text(encoding='utf-8') for f in SOURCES if (APP / f).is_file()}
 
@@ -38,7 +38,7 @@ CAN = re.compile(r'(?:C\.)?m?can\(\s*db\s*,\s*cur\s*,\s*u\s*,\s*[\'"](\w+)[\'"]\
 
 # Модуль ТТ-2 → файлы углубления, префиксы операций, данные, наборы испытаний.
 MODULES_DEEP = {
-    'M00': (['dashboards.py', 'static/dashboards.js', 'static/deep.js'], ['dashboard', 'metric', 'dash'],
+    'M00': (['dashboards.py', 'static/dashboards.js', 'static/deep.js', 'static/services.js', 'deep_search.py'], ['dashboard', 'metric', 'dash', 'search'],
             'dashboards, metrics, ui_prefs, settings.widgets, sessions',
             ['builder_test.py', 'deep_ui_test.js', 'e2e.js']),
     'M01': (['deep_plan.py'], ['proj', 'ptpl'],
@@ -80,9 +80,9 @@ MODULES_DEEP = {
     'M13': (['deep_reports.py'], ['rpt', 'rtpl', 'rsched'],
             'reports, report_templates, report_schedules, notifications',
             ['deep_reports_test.py']),
-    'M14': (['deep_sys.py', 'deep_sync.py', 'deployment.py'], ['sys', 'admin', 'sync', 'net'],
-            'users, settings, sessions, sync_ops, sys_protocols, резервные комплекты',
-            ['deep_sys_test.py', 'deep_sync_test.py', 'acceptance_m14_m15_test.py', 'deployment_test.py']),
+    'M14': (['deep_sys.py', 'deep_sync.py', 'deep_rules.py', 'deployment.py'], ['sys', 'admin', 'sync', 'net', 'rule'],
+            'users, settings, sessions, sync_ops, sys_protocols, automation_rules, rule_runs, резервные комплекты',
+            ['deep_sys_test.py', 'deep_sync_test.py', 'deep_rules_test.py', 'acceptance_m14_m15_test.py', 'deployment_test.py']),
     'M15': (['deep_sys.py'], ['audit', 'client', 'sys'],
             'events (SHA-256 цепочка), audit_archives, sys_protocols',
             ['deep_sys_test.py', 'audit_test.py', 'log_test.py']),

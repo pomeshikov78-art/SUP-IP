@@ -67,6 +67,11 @@ DEFAULT_SUITES = [
     ('deep_sync_test.py', [PY, 'tests/deep_sync_test.py']),
     ('deep_sys_test.py', [PY, 'tests/deep_sys_test.py']),
     ('deep_ui_test.js', [NODE, 'tests/deep_ui_test.js']),
+    # Наборы сквозных сервисов (v1.31.0): поиск по M00–M17 и правила автоматизации.
+    ('deep_search_test.py', [PY, 'tests/deep_search_test.py']),
+    ('deep_rules_test.py', [PY, 'tests/deep_rules_test.py']),
+    ('deep_services_ui_test.js', [NODE, 'tests/deep_services_ui_test.js']),
+    ('installer_full_test.py', [PY, 'tests/installer_full_test.py']),
 ]
 
 LINE = re.compile(r'^\s*(ok|FAIL)\s+(.+?)\s*$')

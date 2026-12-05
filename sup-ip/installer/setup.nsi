@@ -9,7 +9,12 @@
 Unicode true
 ManifestDPIAware true
 !ifndef VERSION
-  !define VERSION "1.30.0"
+  !define VERSION "1.31.0"
+!endif
+; Суффикс имени файла: makensis -DSUFFIX=-Arena даёт SUP-IP-Setup-full-1.31.0-Arena.exe
+; (единый установщик «всё в одном», tools/build_full_installer.py собирает его без NSIS).
+!ifndef SUFFIX
+  !define SUFFIX ""
 !endif
 !define APPNAME "SUP-IP"
 !define DISPLAY "СУП-ИП — управление проектами"
@@ -20,10 +25,10 @@ ManifestDPIAware true
 !endif
 Name "${DISPLAY} ${VERSION}"
 !ifdef PG_BUNDLED
-  OutFile "..\dist\SUP-IP-Setup-full-${VERSION}.exe"
+  OutFile "..\dist\SUP-IP-Setup-full-${VERSION}${SUFFIX}.exe"
   !define DISPLAY_FULL " (с PostgreSQL)"
 !else
-  OutFile "..\dist\SUP-IP-Setup-${VERSION}.exe"
+  OutFile "..\dist\SUP-IP-Setup-${VERSION}${SUFFIX}.exe"
   !define DISPLAY_FULL ""
 !endif
 InstallDir "$PROGRAMFILES64\SUP-IP"

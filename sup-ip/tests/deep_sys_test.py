@@ -23,6 +23,7 @@ import concurrent.futures
 import importlib.util
 import json
 import os
+import re
 import statistics
 import sys
 import tempfile
@@ -453,23 +454,26 @@ cov(["ST-7-09", "AC-M14-27"], "обязательные функции и адм
     off["offline"] and all(x["ok"] for x in off["checks"]))
 
 print("\n== H. ST-8 · обновление и откат ==")
+srv_spec = importlib.util.spec_from_file_location("supip_server_sys", os.path.join(ROOT, "server.py"))
+srv = importlib.util.module_from_spec(srv_spec)
+srv_spec.loader.exec_module(srv)
+SCHEMA = srv.SCHEMA_VERSION            # текущая схема; предыдущая — PREV
+PREV = SCHEMA - 1
 mig = adm.ok("sys.migrations")
-plan = adm.ok("sys.upgrade.plan", fromVersion=17, toVersion=18)
-cov("ST-8-03", "план обновления содержит миграции между версиями", 18 in plan["migrations"] and mig["current"] == 18)
+plan = adm.ok("sys.upgrade.plan", fromVersion=PREV, toVersion=SCHEMA)
+cov("ST-8-03", "план обновления содержит миграции между версиями",
+    SCHEMA in plan["migrations"] and mig["current"] == SCHEMA and mig["stored"] == SCHEMA)
 snap_dir = os.path.join(tmp, "rollback")
-meta = dep.snapshot(install, snap_dir, schema=17)
+meta = dep.snapshot(install, snap_dir, schema=PREV)
 with open(os.path.join(install, "server.py"), "a", encoding="utf-8") as f:
     f.write("\n# имитация новой версии\n")
 changed = dep.verify(install)
-restored = dep.rollback(install, snap_dir, current_schema=17)
+restored = dep.rollback(install, snap_dir, current_schema=PREV)
 cov("ST-8-01", "обновление с предыдущей версии выполняется и проверяется манифестом",
     bool(changed) and "server.py" in restored)
 cov("ST-8-05", "при неудачном обновлении восстанавливается предыдущее состояние", not dep.verify(install))
 cov("ST-8-06", "обновление не приводит к потере данных и не нарушает целостность",
     (adm.ok("audit.integrity") or {}).get("ok") and len(adm.state()["tasks"]) > 0)
-srv_spec = importlib.util.spec_from_file_location("supip_server_sys", os.path.join(ROOT, "server.py"))
-srv = importlib.util.module_from_spec(srv_spec)
-srv_spec.loader.exec_module(srv)
 upgrade_ok = data_ok = relaunch_ok = False
 try:
     import psycopg2
@@ -486,9 +490,13 @@ try:
     srv.seed(db)
     c2 = db.get()
     with c2.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
-        cur.execute("DROP TABLE sync_ops")
-        cur.execute("DROP TABLE sys_protocols")
-        cur.execute("UPDATE meta SET v='17' WHERE k='schema'")
+        # Имитируем базу предыдущей версии: удаляем таблицы последней миграции и
+        # возвращаем номер схемы на единицу назад.
+        prev_tables = sorted({m.group(1) for st in srv.MIGRATIONS[PREV]
+                              for m in [re.search(r"TABLE IF NOT EXISTS (\w+)", st)] if m})
+        for t in prev_tables:
+            cur.execute("DROP TABLE IF EXISTS " + t)
+        cur.execute("UPDATE meta SET v=%s WHERE k='schema'", (str(PREV),))
         cur.execute("SELECT COUNT(*) AS n FROM tasks")
         n_before = cur.fetchone()["n"]
     c2.commit()
@@ -500,13 +508,13 @@ try:
     with c2.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
         cur.execute("SELECT COUNT(*) AS n FROM tasks")
         n_after = cur.fetchone()["n"]
-        cur.execute("SELECT COUNT(*) AS n FROM information_schema.tables WHERE table_name IN ('sync_ops','sys_protocols')")
+        cur.execute("SELECT COUNT(*) AS n FROM information_schema.tables WHERE table_name = ANY(%s)", (prev_tables,))
         tables = cur.fetchone()["n"]
         cur.execute("SELECT v FROM meta WHERE k='schema'")
         ver = cur.fetchone()["v"]
     c2.commit()
     db.put(c2)
-    upgrade_ok = applied == [18] and tables == 2 and str(ver) == "18"
+    upgrade_ok = applied == [SCHEMA] and tables == len(prev_tables) and str(ver) == str(SCHEMA)
     data_ok = n_before == n_after and n_after > 0
     relaunch_ok = srv.migrate(db) == []
     db.pool.closeall()
