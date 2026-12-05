@@ -17,6 +17,47 @@ const ROOT = path.resolve(HERE, '..');
 const BASE = (process.argv.find(x => x.startsWith('--base=')) || '--base=http://127.0.0.1:8000').slice(7);
 let PASS = 0, FAIL = 0;
 
+/* HTTP-клиент на node:http без keep-alive: undici (встроенный fetch) под нагрузкой
+ * падает с ERR_ASSERTION в парсере (assert(!this.paused)) при закрытии соединения
+ * сервером, из-за чего набор случайно падал в CI. Ответ всегда вычитывается целиком,
+ * интерфейс совместим с используемым подмножеством fetch. */
+const http = require('http');
+function httpFetch(url, opts) {
+  const o = opts || {};
+  return new Promise((resolve, reject) => {
+    const target = String(url).startsWith('http') ? String(url) : BASE + String(url);
+    const u = new URL(target);
+    const headers = Object.assign({}, o.headers || {});
+    const body = o.body == null ? null : String(o.body);
+    if (body != null) headers['Content-Length'] = Buffer.byteLength(body);
+    const req = http.request({
+      hostname: u.hostname, port: u.port || 80, path: u.pathname + u.search,
+      method: String(o.method || 'GET').toUpperCase(), headers, agent: false
+    }, res => {
+      const chunks = [];
+      res.on('data', c => chunks.push(c));
+      res.on('end', () => {
+        const text = Buffer.concat(chunks).toString('utf8');
+        const pick = n => {
+          const v = res.headers[String(n).toLowerCase()];
+          return Array.isArray(v) ? v.join('; ') : (v || '');
+        };
+        resolve({
+          ok: res.statusCode >= 200 && res.statusCode < 300,
+          status: res.statusCode,
+          headers: { get: pick },
+          text: async () => text,
+          json: async () => JSON.parse(text)
+        });
+      });
+      res.on('error', reject);
+    });
+    req.on('error', reject);
+    if (body != null) req.write(body);
+    req.end();
+  });
+}
+
 function check(name, cond, extra) {
   if (cond) { PASS++; console.log('  ok  ' + name); }
   else { FAIL++; console.log('FAIL  ' + name + '  ' + String(extra == null ? '' : extra).slice(0, 300)); }
@@ -102,14 +143,14 @@ function makeDom() {
 }
 
 async function main() {
-  const login = await fetch(BASE + '/api/login', {
+  const login = await httpFetch(BASE + '/api/login', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ login: 'admin', password: 'demo' })
   });
   const cookie = (login.headers.get('set-cookie') || '').split(';')[0];
   if (!cookie) throw new Error('не выполнен вход admin/demo на ' + BASE);
   const call = async (action, payload) => {
-    const r = await fetch(BASE + '/api/rpc', {
+    const r = await httpFetch(BASE + '/api/rpc', {
       method: 'POST', headers: { 'Content-Type': 'application/json', cookie },
       body: JSON.stringify({ action, payload: payload || {} })
     });
@@ -153,7 +194,7 @@ async function main() {
       const u = String(url).startsWith('http') ? String(url) : BASE + String(url);
       const o = Object.assign({}, opts || {});
       o.headers = Object.assign({}, (opts && opts.headers) || {}, { cookie });
-      return fetch(u, o);
+      return httpFetch(u, o);
     }
   };
   sandbox.window = sandbox;
