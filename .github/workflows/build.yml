@@ -184,12 +184,32 @@ jobs:
         working-directory: sup-ip
         env:
           SUPIP_DSN: host=127.0.0.1 port=5432 dbname=supip user=supip password=supip
+        # Наборы запускаются по отдельности: сбой одного не скрывает результаты остальных,
+        # а причина попадает в аннотацию прогона (::error) — журнал шага для этого не нужен.
         run: |
+          set +e
+          fail=0
           for t in deep_plan deep_res deep_ctrl deep_labor deep_docs deep_analytics deep_reports deep_sync deep_sys notif_cycle; do
             echo "=== $t"
-            python tests/${t}_test.py --base http://127.0.0.1:8000
+            python tests/${t}_test.py --base http://127.0.0.1:8000 > "/tmp/${t}.log" 2>&1
+            rc=$?
+            grep -E "FAIL|ИТОГ|ИТОГО|Traceback|Error|ошибка|Ошибка" "/tmp/${t}.log" | tail -12
+            if [ $rc -ne 0 ]; then
+              fail=1
+              detail=$(grep -E "FAIL|Traceback|Error|Ошибка" "/tmp/${t}.log" | head -4 | tr '\n' ' ' | cut -c1-420)
+              echo "::error title=Набор ${t} упал (rc=${rc})::${detail}"
+            fi
           done
-          node tests/deep_ui_test.js
+          echo "=== deep_ui_test.js"
+          node tests/deep_ui_test.js > /tmp/deep_ui.log 2>&1
+          rc=$?
+          grep -E "FAIL|ИТОГ|Error" /tmp/deep_ui.log | tail -8
+          if [ $rc -ne 0 ]; then
+            fail=1
+            detail=$(grep -E "FAIL|Error" /tmp/deep_ui.log | head -4 | tr '\n' ' ' | cut -c1-420)
+            echo "::error title=deep_ui_test.js упал (rc=${rc})::${detail}"
+          fi
+          exit $fail
       - name: Единый установщик «всё в одном» (формат поставки, сценарии установки)
         working-directory: sup-ip
         run: python3 tests/installer_full_test.py
