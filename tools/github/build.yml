@@ -264,8 +264,9 @@ jobs:
 
   full-installer:
     name: Единый установщик SUP-IP-Setup-full-Arena.exe (всё в одном)
+    # Собирается из исходников независимо от набора испытаний: артефакт нужен и при
+    # разборе неудачных прогонов, а состав поставки не зависит от результатов тестов.
     runs-on: ubuntu-latest
-    needs: windows
     steps:
       - uses: actions/checkout@v4
       - name: Кросс-компилятор Zig (Windows x64 из Linux)
