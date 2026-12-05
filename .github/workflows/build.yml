@@ -45,6 +45,17 @@ jobs:
           python-version: '3.11'
       - name: Зависимости
         run: python -m pip install --upgrade pip psycopg2-binary
+      - name: Запуск сервера
+        working-directory: sup-ip
+        env:
+          SUPIP_DSN: host=127.0.0.1 port=5432 dbname=supip user=supip password=supip
+        run: |
+          python server.py --profile demo --host 127.0.0.1 --port 8000 > server.log 2>&1 &
+          for i in $(seq 1 30); do
+            if python -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/api/health',timeout=2)" 2>/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat server.log; exit 1
       - name: Испытания безопасности и области доступа (этап 1)
         working-directory: sup-ip
         run: python tests/security_test.py --base http://127.0.0.1:8000
@@ -61,32 +72,12 @@ jobs:
         env:
           SUPIP_DSN: host=127.0.0.1 port=5432 dbname=supip user=supip password=supip
         run: python tests/schema_test.py
-      - name: Запуск сервера
-        working-directory: sup-ip
-        env:
-          SUPIP_DSN: host=127.0.0.1 port=5432 dbname=supip user=supip password=supip
-        run: |
-          python server.py --profile demo --host 127.0.0.1 --port 8000 > server.log 2>&1 &
-          for i in $(seq 1 30); do
-            if python -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/api/health',timeout=2)" 2>/dev/null; then exit 0; fi
-            sleep 1
-          done
-          cat server.log; exit 1
       - name: Испытания генератора документов (без БД)
         working-directory: sup-ip
         run: python tests/docgen_test.py
       - name: Испытания API
         working-directory: sup-ip
         run: python tests/api_test.py --base http://127.0.0.1:8000
-      - name: Испытания функциональных расширений M00–M13
-        working-directory: sup-ip
-        run: python tests/extensions_test.py --base http://127.0.0.1:8000
-      - name: Дашборды M17: API, ACL, версии и restore
-        working-directory: sup-ip
-        run: python tests/dashboard_test.py --base http://127.0.0.1:8000
-      - name: Автономный планировщик отклонений и отчётов M07/M13
-        working-directory: sup-ip
-        run: python tests/extensions_worker_test.py --base http://127.0.0.1:8000
       - name: Испытания выгрузки DOCX/XLSX/PDF
         working-directory: sup-ip
         run: python tests/export_test.py --base http://127.0.0.1:8000
@@ -99,6 +90,18 @@ jobs:
       - name: Испытания маршрута согласования и версий протокола
         working-directory: sup-ip
         run: python tests/protocol_test.py --base http://127.0.0.1:8000
+      - name: Целевые проверки непокрытых критериев (acceptance_gaps)
+        working-directory: sup-ip
+        run: python tests/acceptance_gaps_test.py --base http://127.0.0.1:8000
+      - name: Целевые проверки M14/M15 (acceptance_m14_m15)
+        working-directory: sup-ip
+        run: python tests/acceptance_m14_m15_test.py --base http://127.0.0.1:8000
+      - name: Целевые API-проверки связей/workflow/аудита (acceptance_core)
+        working-directory: sup-ip
+        run: python tests/acceptance_core_test.py --base http://127.0.0.1:8000
+      - name: Испытания документации BUG-016 и модели покрытия
+        working-directory: sup-ip
+        run: python tests/docs_test.py
       - name: Испытания поручений из решений совещаний
         working-directory: sup-ip
         run: python tests/directive_test.py --base http://127.0.0.1:8000
@@ -155,6 +158,15 @@ jobs:
       - name: Испытания графа зависимостей и иерархии (этап 4, BUG-008)
         working-directory: sup-ip
         run: python tests/graph_test.py --base http://127.0.0.1:8000
+      - name: Испытания конструктора M17 (этап 5, BUG-012)
+        working-directory: sup-ip
+        run: python tests/builder_test.py --base http://127.0.0.1:8000
+      - name: Сквозной сценарий M16→M02→M07→M17 (этап 5, BUG-013)
+        working-directory: sup-ip
+        run: python tests/e2e_flow_test.py --base http://127.0.0.1:8000
+      - name: Испытания поставки/отката (этап 6)
+        working-directory: sup-ip
+        run: python tests/deployment_test.py
       - name: Испытания дельта-синхронизации (этап 4, PERF-01)
         working-directory: sup-ip
         run: python tests/delta_test.py --base http://127.0.0.1:8000
@@ -168,6 +180,16 @@ jobs:
           name: load-report
           path: sup-ip/load-report.json
           if-no-files-found: ignore
+      - name: Испытания углубления M00–M15 (v1.30.0) и фонового планировщика
+        working-directory: sup-ip
+        env:
+          SUPIP_DSN: host=127.0.0.1 port=5432 dbname=supip user=supip password=supip
+        run: |
+          for t in deep_plan deep_res deep_ctrl deep_labor deep_docs deep_analytics deep_reports deep_sync deep_sys notif_cycle; do
+            echo "=== $t"
+            python tests/${t}_test.py --base http://127.0.0.1:8000
+          done
+          node tests/deep_ui_test.js
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
@@ -178,8 +200,8 @@ jobs:
         run: |
           npm ci
           node tests/e2e.js
-          node tests/extensions_ui_test.js
-          node tests/dashboard_ui_test.js
+          node tests/builder_e2e.js
+          node tests/acceptance_ui_test.js
       - name: Формирование эксплуатационных руководств (DOCX/DOC)
         run: python tools/make_docs.py
       - name: Испытания установки, запуска и журналов (со сборкой сценария NSIS)
@@ -211,10 +233,13 @@ jobs:
                     '--add-data','static;static',
                     '--hidden-import','win32timezone','--hidden-import','win32serviceutil',
                     '--hidden-import','win32service','--hidden-import','servicemanager',
-                    '--hidden-import','psycopg2','--hidden-import','cryptography')
+                    '--hidden-import','psycopg2','--hidden-import','cryptography',
+                    '--hidden-import','dashboards','--hidden-import','deployment')
           if (Test-Path 'assets') { $args += @('--add-data','assets;assets') }
           if (Test-Path 'docgen.py') { $args += @('--hidden-import','docgen') }
           python -m PyInstaller @args server.py
+          Copy-Item ..\README.md installer\README.md
+          Copy-Item ..\CHANGELOG.md installer\CHANGELOG.md
       - name: Самотестирование EXE (без БД)
         shell: pwsh
         run: |
@@ -252,6 +277,15 @@ jobs:
           curl -L --retry 3 --connect-timeout 30 -o sup-ip/installer/postgresql-setup.exe \
             https://get.enterprisedb.com/postgresql/postgresql-16.4-1-windows-x64.exe
           ls -lh sup-ip/installer/postgresql-setup.exe
+      - name: Подготовка файлов установщика
+        run: |
+          cp README.md sup-ip/installer/README.md
+          cp CHANGELOG.md sup-ip/installer/CHANGELOG.md
+      - name: Манифест автономной поставки (этап 6)
+        working-directory: sup-ip
+        run: |
+          python3 deployment.py manifest dist --out dist/manifest.json
+          python3 deployment.py verify dist
       - name: Сборка полного установщика (PostgreSQL внутри, без интернета)
         if: hashFiles('sup-ip/installer/postgresql-setup.exe') != ''
         working-directory: sup-ip
@@ -277,7 +311,7 @@ jobs:
           if [ -f "dist/SUP-IP-Setup-full-${{ steps.ver.outputs.version }}.exe" ]; then
             cp "dist/SUP-IP-Setup-full-${{ steps.ver.outputs.version }}.exe" dist/SUP-IP-Setup-full.exe
           fi
-      - name: Эксплуатационные руководства (DOCX/DOC)
+      - name: Эксплуатационные руководства и ПМИ (DOCX/PDF)
         run: |
           python3 tools/make_docs.py
           ls -lh docs
@@ -289,10 +323,11 @@ jobs:
             sup-ip/dist/SUP-IP.exe
             sup-ip/dist/SUP-IP-Setup-*.exe
             docs/*.docx
-            docs/*.doc
+            docs/*.pdf
+            sup-ip/dist/manifest.json
           if-no-files-found: error
-      - name: Публикация Release (по тегу версии)
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Публикация Release (по тегу версии или ручному запуску с PostgreSQL)
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.bundle_postgres)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -302,7 +337,7 @@ jobs:
           # превращаются в «_.docx» и сталкиваются (HTTP 422 already_exists). Публикуем латиницей.
           for p in "Руководство_пользователя:SUP-IP_User_Manual" "Руководство_администратора:SUP-IP_Admin_Manual"; do
             ru=${p%%:*}; en=${p##*:}
-            for e in docx doc; do
+            for e in docx pdf; do
               if [ -f "docs/$ru.$e" ]; then cp "docs/$ru.$e" "docs/$en.$e"; files+=("docs/$en.$e"); fi
             done
           done
@@ -310,5 +345,43 @@ jobs:
             files+=("sup-ip/dist/SUP-IP-Setup-full-$v.exe" "sup-ip/dist/SUP-IP-Setup-full.exe")
           fi
           gh release view "v$v" >/dev/null 2>&1 \
-            || gh release create "v$v" --title "СУП-ИП v$v" --notes-file CHANGELOG.md
+            || gh release create "v$v" --target "$GITHUB_SHA" --title "СУП-ИП v$v" --notes-file CHANGELOG.md
           gh release upload "v$v" "${files[@]}" --clobber
+
+  windows-acceptance:
+    name: Windows-приёмка службы (install/health/backup/rollback/remove)
+    runs-on: windows-latest
+    needs: installer
+    steps:
+      - uses: actions/checkout@v4
+      - name: PostgreSQL 16
+        uses: ankane/setup-postgres@v1
+        with:
+          postgres-version: 16
+      - name: Роль и БД supip
+        shell: pwsh
+        run: |
+          psql -U postgres -c "CREATE ROLE supip LOGIN PASSWORD 'supip' CREATEDB;"
+          psql -U postgres -c "CREATE DATABASE supip OWNER supip;"
+      - name: Получение SUP-IP.exe
+        uses: actions/download-artifact@v4
+        with:
+          name: SUP-IP-exe
+          path: sup-ip/dist
+      - name: Windows-приёмка
+        shell: pwsh
+        working-directory: sup-ip
+        run: |
+          .	ests\windows_acceptance.ps1 -Exe .\dist\SUP-IP.exe -Dsn "host=127.0.0.1 port=5432 dbname=supip user=supip password=supip"
+      - name: Протокол Windows-приёмки
+        if: always()
+        shell: pwsh
+        working-directory: sup-ip
+        run: |
+          New-Item -ItemType Directory -Force ..\docs\protocols | Out-Null
+          "windows-acceptance ${{ github.sha }} $(Get-Date -Format o)" | Set-Content ..\docs\protocols\windows-acceptance.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-acceptance-protocol
+          path: docs/protocols/windows-acceptance.txt

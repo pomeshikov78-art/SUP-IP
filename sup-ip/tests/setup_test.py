@@ -164,9 +164,6 @@ def main():
     tmp = tempfile.mkdtemp(prefix="supip-setup-test-")
     bad = "host=127.0.0.1 port=%d dbname=nodb user=nouser password=nopass connect_timeout=2" % free_port()
     env = dict(os.environ); env.pop("SUPIP_DSN", None)
-    # Здесь проверяются коды ошибок PostgreSQL, а не production-политика HTTPS.
-    # Demo-профиль изолирует этот сценарий; production-валидация проверяется security_test.py.
-    env["SUPIP_PROFILE"] = "demo"
     r = subprocess.run([sys.executable, SERVER, "--backup-now", "--dsn", bad, "--log-dir", tmp],
                        capture_output=True, text=True, timeout=90, env=env)
     out = (r.stdout or "") + (r.stderr or "")
@@ -450,6 +447,9 @@ def main():
             if not os.path.isfile(exe):
                 os.makedirs(os.path.dirname(exe), exist_ok=True)
                 open(exe, "wb").write(b"MZ" + b"\0" * 2048); made = True
+            for n in ("README.md", "CHANGELOG.md"):
+                dst = os.path.join(ROOT, "installer", n)
+                if not os.path.isfile(dst): shutil.copy2(os.path.join(os.path.dirname(ROOT), n), dst)
             r = subprocess.run([mk, "-V2", "setup.nsi"], cwd=os.path.join(ROOT, "installer"),
                                capture_output=True, text=True, timeout=600)
             check("установщик собирается без ошибок", r.returncode == 0, (r.stdout or "")[-500:])
@@ -474,11 +474,6 @@ def main():
         check("CI: аудит M15 входит в конвейер", "tests/audit_test.py" in w)
         check("CI: конкурентность входит в конвейер", "tests/concurrency_test.py" in w)
         check("CI: кэш снимка входит в конвейер", "tests/cache_test.py" in w)
-        check("CI: расширения M00–M13 входят в конвейер", "tests/extensions_test.py" in w)
-        check("CI: автономный worker M07/M13 входит в конвейер", "tests/extensions_worker_test.py" in w)
-        check("CI: браузерные проверки расширений входят в конвейер", "node tests/extensions_ui_test.js" in w)
-        check("CI: HTTP-проверки M17 входят в конвейер", "tests/dashboard_test.py" in w)
-        check("CI: браузерные проверки M17 входят в конвейер", "node tests/dashboard_ui_test.js" in w)
         pj = os.path.join(ROOT, "package.json")
         check("E2E: package.json с puppeteer существует", os.path.isfile(pj))
         if os.path.isfile(pj):
@@ -507,7 +502,7 @@ def main():
         names = re.findall(r'"((?:sup-ip/dist|docs)/[^"]+)"', rel)
         check("Release: все имена активов ASCII", all(n.isascii() for n in names),
               [n for n in names if not n.isascii()])
-        check("Release: копируется и DOCX, и DOC", "for e in docx doc; do" in rel)
+        check("Release: копируется и DOCX, и PDF", "for e in docx pdf; do" in rel)
         wf2 = os.path.join(os.path.dirname(ROOT), "tools", "github", "build.yml")
         if os.path.isfile(wf2):
             check("копия сценария в tools/github идентична", io.open(wf2, encoding="utf-8").read() == w)

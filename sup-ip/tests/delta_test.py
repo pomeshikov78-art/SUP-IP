@@ -72,6 +72,27 @@ if "delta" in jE:
     check("exec merged == full", mergedE==fullE["state"])
 else:
     check("exec full fallback == full", jE.get("state")==req("GET","/api/state",cookie=ckE)[1]["state"])
+# Проекция углублённых полей (PERF-01): пустые не передаются, непустые передаются
+# одинаково в снимке и в дельте — иначе слияние дельты не воспроизводит снимок.
+st, full0, ckA, h = req("GET", "/api/state", cookie=ckA)
+t1s = next(o for o in full0["state"]["tasks"] if o["id"] == "t1")
+check("пустые поля углубления не передаются в снимке", "attrs" not in t1s or t1s["attrs"])
+st, j, ckA, h = req("POST", "/api/rpc", {"action": "task.attrs", "payload": {
+    "id": "t1", "section": 1, "data": {"shortDesc": "Проверка проекции"},
+    "_delta": True, "_rev": full0["state"]["rev"]}}, ckA)
+check("task.attrs сохраняет поле карточки", st == 200 and j.get("ok"))
+revP = int(h.get("X-SUP-IP-Rev"))
+st, j2, ckA, h = req("POST", "/api/rpc", {"action": "task.comment", "payload": {
+    "id": "t1", "text": "проекция", "_delta": True, "_rev": revP}}, ckA)
+dt = (j2.get("delta") or {}).get("changed", {}).get("tasks", [])
+check("непустое поле углубления приходит дельтой", any(o["id"] == "t1" and o.get("attrs") for o in dt))
+st, full1, ckA, h = req("GET", "/api/state", cookie=ckA)
+t1f = next(o for o in full1["state"]["tasks"] if o["id"] == "t1")
+check("непустое поле углубления есть в снимке", bool(t1f.get("attrs")))
+check("дельта с полем углубления совпадает со снимком",
+      apply(dict(full0["state"], rev=full0["state"]["rev"]), j2["delta"])["tasks"] == full1["state"]["tasks"])
+req("POST", "/api/rpc", {"action": "task.attrs", "payload": {"id": "t1", "section": 1, "data": {"shortDesc": ""}}}, ckA)
+
 # восстановление исходного заголовка, чтобы тест не влиял на соседние наборы
 st,fullNow,ckA,h=req("GET","/api/state",cookie=ckA)
 t1now=next(o for o in fullNow["state"]["tasks"] if o["id"]=="t1")

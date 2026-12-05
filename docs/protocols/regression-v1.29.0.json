@@ -1,0 +1,59 @@
+{
+ "version": "1.29.0",
+ "date": "2026-12-02",
+ "schema": 14,
+ "stand": "Linux/PostgreSQL 15/Chrome 131",
+ "suites": {
+  "builder_test.py": {
+   "ok": 76,
+   "fail": 0
+  },
+  "builder_e2e.js": {
+   "ok": 27,
+   "fail": 0
+  },
+  "e2e_flow_test.py": {
+   "ok": 53,
+   "fail": 0
+  },
+  "e2e.js": {
+   "ok": 506,
+   "fail": 0
+  },
+  "protocol_test.py": {
+   "ok": 100,
+   "fail": 0
+  },
+  "delta_test.py": {
+   "ok": 12,
+   "fail": 0
+  },
+  "schema_test.py": {
+   "ok": 363,
+   "fail": 0,
+   "skip": 1
+  },
+  "setup_test.py": {
+   "ok": 196,
+   "fail": 0
+  },
+  "deployment_test.py": {
+   "ok": 17,
+   "fail": 0
+  },
+  "traceability_test.py": {
+   "ok": 265,
+   "fail": 0
+  },
+  "load_test.py": {
+   "verdict": "OK",
+   "page_p95_s": 0.708,
+   "save_p95_s": 0.44
+  }
+ },
+ "open_defects": [
+  "BUG-016"
+ ],
+ "acceptance": "candidate, not complete",
+ "coverage_note": "43/992 requirements have TR/FIX evidence; >=95% per module not claimed"
+}

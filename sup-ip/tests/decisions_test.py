@@ -15,7 +15,7 @@
 Только стандартная библиотека Python.
 TR: MTG-11, MTG-12
 """
-import argparse, datetime, json, re, sys, urllib.request, urllib.error, http.cookiejar
+import argparse, io, datetime, json, re, sys, urllib.request, urllib.error, http.cookiejar
 
 BASE = "http://127.0.0.1:8000"
 ok = fail = 0
@@ -85,6 +85,16 @@ def export(cl, kind, fmt, id_=None, params=None):
     if id_: p["id"] = id_
     if params: p["params"] = params
     return cl.req("POST", "/api/export", p, raw=True)
+
+def backup_tables_expected():
+    """Ожидаемое число таблиц в резервной копии берётся из объявления сервера, а не
+    фиксируется числом: комплект растёт вместе с модулями (20 базовых + DEEP_TABLES)."""
+    import os, re
+    src = io.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "server.py"), encoding="utf-8").read()
+    base = re.search(r"BACKUP_TABLES = \[(.*?)\] \+ DEEP_TABLES", src, re.S).group(1)
+    deep = re.search(r"DEEP_TABLES = \[(.*?)\]", src, re.S).group(1)
+    return len(re.findall(r'"([a-z_]+)"', base)) + len(re.findall(r'"([a-z_]+)"', deep))
+
 
 def main():
     global BASE
@@ -223,7 +233,7 @@ def main():
                                 "commentRows", "historyRows", "readiness", "transitions")), sorted(cd)[:5])
     check("имена участников раскрыты", len(cd["participantsNames"]) == 2 and all(cd["participantsNames"]))
     check("связанный проект раскрыт", cd["projectRows"][0]["code"] == "П-2026-01", cd["projectRows"])
-    check("карточка ссылается на протокол", bool(cd["protocolNumber"]) and cd["protocolStatus"] == "Подготовка",
+    check("карточка ссылается на протокол", bool(cd["protocolNumber"]) and cd["protocolStatus"] == "Черновик",
           (cd.get("protocolNumber"), cd.get("protocolStatus")))
     check("переходы из «Проект» по §14.4", cd["transitions"] == ["На согласовании", "Принято", "Отменено"], cd["transitions"])
     check("готовность: поручений нет, результат не подтверждён",
@@ -463,7 +473,9 @@ def main():
     print("== Нормализация записей прежних версий ==")
     c, backup = adm.req("GET", "/api/backup", raw=True)
     backup = json.loads(backup)
-    check("копия содержит 18 таблиц, включая domain_records", len(backup["tables"]) == 18 and "domain_records" in backup["tables"], len(backup["tables"]))
+    _bt = backup_tables_expected()
+    check("копия содержит все таблицы комплекта (%d)" % _bt,
+          len(backup["tables"]) == _bt, len(backup["tables"]))
     old = json.loads(json.dumps(backup))
     for mrow in old["tables"]["meetings"]:
         for dd in mrow.get("decisions") or []:

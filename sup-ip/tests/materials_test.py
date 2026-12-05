@@ -269,7 +269,7 @@ def main():
 
     print("== G. Актуальность версии при обновлении M09 (§10.3) ==")
     before = one(adm, mid, "%s · %s" % (doc["code"], doc["title"]))
-    r, c, j = adm.res("doc.version", {"id": did, "fileName": "novaya-redakciya.docx", "note": "Правки"})
+    r, c, j = adm.res("doc.version", {"id": did, "fileName": "novaya-redakciya.docx", "note": "Правки", "newVersion": True})
     check("новая версия документа M09 зарегистрирована", c == 200, (c, j))
     newv = max(v["v"] for v in (r or {}).get("versions", [{"v": dv}]))
     after = one(adm, mid, "%s · %s" % (doc["code"], doc["title"]))

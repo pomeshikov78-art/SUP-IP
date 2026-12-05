@@ -144,10 +144,7 @@ def main():
     check("без сессии → 401", c == 401, c)
 
     print("== Журнал мастера настройки и самотестирования ==")
-    # Локальный стенд может использовать нестандартный порт/роль; не подменяем явный DSN.
-    # В CI без SUPIP_DSN сохраняется прежняя конфигурация PostgreSQL на 5432.
-    env = dict(os.environ)
-    env.setdefault("SUPIP_DSN", "host=127.0.0.1 port=5432 dbname=supip user=supip password=supip")
+    env = dict(os.environ, SUPIP_DSN="host=127.0.0.1 port=5432 dbname=supip user=supip password=supip")
     p = subprocess.run([sys.executable, SERVER, "--selftest"], capture_output=True, text=True, env=env, timeout=120)
     check("самотестирование выполняется", p.returncode == 0, p.stdout[-200:])
     check("в выводе указан путь журнала", "setup.log" in p.stdout, p.stdout[-200:])
@@ -155,12 +152,11 @@ def main():
     st = "\n".join(r.get("lines", []))
     check("журнал настройки создан", r.get("exists") is True, r.get("files"))
     check("самотестирование записано в журнал настройки", "Самотестирование" in st, st[-200:])
-    # Набор работает с demo-сервером и демо-учётными записями: диагностику запускаем
-    # в том же профиле, а не в production, который обязан требовать HTTPS.
-    p = subprocess.run([sys.executable, SERVER, "--health", "--profile", "demo"], capture_output=True, text=True, env=env, timeout=120)
+    p = subprocess.run([sys.executable, SERVER, "--profile", "demo", "--health"], capture_output=True, text=True, env=env, timeout=120)
     check("диагностика --health выполняется", p.returncode == 0, p.stdout[-200:])
     c, t, _ = adm.req("GET", "/api/logs/supip.log")
-    check("запуск в режиме диагностики зафиксирован", "Режим запуска: --health" in t, t[-300:])
+    check("запуск в режиме диагностики зафиксирован",
+          re.search(r"Режим запуска:[^\n]*--health", t) is not None, t[-300:])
 
     print("== Параметры журналов ==")
     with tempfile.TemporaryDirectory() as td:

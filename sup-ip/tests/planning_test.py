@@ -316,7 +316,7 @@ def main():
     check("даты серии соответствуют дням недели правила", all(wd(x["date"]) in (1, 3) for x in items if not x["master"]),
           [(x["date"], wd(x["date"])) for x in items])
     check("дата головного совещания сохранена как задана", items[0]["date"] == ms["date"])
-    check("у каждой карточки свой протокол", all(x["protocol"] == "Подготовка" for x in items))
+    check("у каждой карточки свой протокол", all(x["protocol"] == "Черновик" for x in items))
     check("коды карточек уникальны", len({x["code"] for x in items}) == len(items))
     check("все карточки запланированы", all(x["status"] == "Запланировано" for x in items))
     occ = [x for x in items if not x["master"]][0]

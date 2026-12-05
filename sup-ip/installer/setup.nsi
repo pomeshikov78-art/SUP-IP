@@ -9,7 +9,7 @@
 Unicode true
 ManifestDPIAware true
 !ifndef VERSION
-  !define VERSION "1.28.0"
+  !define VERSION "1.30.0"
 !endif
 !define APPNAME "SUP-IP"
 !define DISPLAY "СУП-ИП — управление проектами"
@@ -486,6 +486,19 @@ Section "Проверки" SEC_CHECK
   ${EndIf}
 SectionEnd
 
+Function RestoreProgram
+  IfFileExists "$INSTDIR\rollback\SUP-IP.exe" 0 done
+    nsExec::ExecToLog '"$INSTDIR\SUP-IP.exe" --service stop'
+    Pop $0
+    CopyFiles /SILENT "$INSTDIR\rollback\SUP-IP.exe" "$INSTDIR\SUP-IP.exe"
+    IfFileExists "$INSTDIR\rollback\supip.ini" 0 +2
+    CopyFiles /SILENT "$INSTDIR\rollback\supip.ini" "$INSTDIR\supip.ini"
+    nsExec::ExecToLog '"$INSTDIR\SUP-IP.exe" --service start'
+    Pop $0
+    !insertmacro LOG "Программа возвращена к предыдущей версии. БД восстановите из обязательной копии через M14, если миграция уже изменила схему."
+  done:
+FunctionEnd
+
 Section "Файлы программы" SEC_FILES
   !insertmacro LOG "--- Раздел: файлы программы → $INSTDIR ---"
   CreateDirectory "$INSTDIR"
@@ -493,18 +506,23 @@ Section "Файлы программы" SEC_FILES
   CreateDirectory "$INSTDIR\data\logs"
   IfFileExists "$INSTDIR\SUP-IP.exe" 0 fresh
     !insertmacro RUN "Обновление: резервная копия БД" '"$INSTDIR\SUP-IP.exe" --backup-now'
-    ${If} $0 == 3
-      !insertmacro LOG "Резервная копия пропущена: БД недоступна (первая установка либо PostgreSQL не запущен)"
-    ${ElseIf} $0 != 0
-      !insertmacro LOG "ВНИМАНИЕ: резервная копия не создана (код $0) — установка продолжается"
+    ${If} $0 != 0
+      !insertmacro LOG "ОТКАЗ: резервная копия обязательна перед обновлением (код $0)"
+      MessageBox MB_ICONSTOP "Обновление остановлено: резервная копия БД не создана (код $0).$\r$\nЗапустите PostgreSQL и повторите установку. Журнал: $INSTDIR\data\logs\installer.log"
+      Abort
     ${EndIf}
+    CreateDirectory "$INSTDIR\rollback"
+    CopyFiles /SILENT "$INSTDIR\SUP-IP.exe" "$INSTDIR\rollback\SUP-IP.exe"
+    IfFileExists "$INSTDIR\supip.ini" 0 +2
+    CopyFiles /SILENT "$INSTDIR\supip.ini" "$INSTDIR\rollback\supip.ini"
     !insertmacro RUN "Обновление: остановка службы" '"$INSTDIR\SUP-IP.exe" --service stop'
     Sleep 2000
   fresh:
   SetOutPath "$INSTDIR"
   File "..\dist\SUP-IP.exe"
-  File "..\..\README.md"
-  File "..\..\CHANGELOG.md"
+  ; README.md и CHANGELOG.md копируются в installer/ шагом сборки (CI/release).
+  File "README.md"
+  File "CHANGELOG.md"
   SetOutPath "$INSTDIR\installer"
   File "setup.nsi"
   !if /FILEEXISTS "postgresql-setup.exe"
@@ -636,12 +654,14 @@ Section "Настройка" SEC_CONFIG
     !insertmacro RUN "Повторная проверка работоспособности" '"$INSTDIR\SUP-IP.exe" --health'
     ${If} $0 != 0
       MessageBox MB_ICONEXCLAMATION "Программа установлена и настроена, но сервер пока не отвечает (код $0).$\r$\n$\r$\nЗапустите службу: меню «Пуск» → СУП-ИП → «Запуск сервера»,$\r$\nили в командной строке от администратора: sc start SUP-IP$\r$\nЗатем проверьте: SUP-IP.exe --health$\r$\n$\r$\nОтчёт: $INSTDIR\data\install-report.txt$\r$\nЖурналы: $INSTDIR\data\logs\installer.log, setup.log, supip.log"
-      !insertmacro LOG "СЕРВЕР НЕ ПОДНЯТ: пользователю показана инструкция запуска"
+      !insertmacro LOG "СЕРВЕР НЕ ПОДНЯТ: откат программы"
+      Call RestoreProgram
     ${Else}
       !insertmacro LOG "Служба поднята повторным запуском — сервер отвечает"
     ${EndIf}
   ${ElseIf} $0 != 0
     !insertmacro LOG "ОТКАЗ: мастер настройки · код $0"
+    Call RestoreProgram
     MessageBox MB_ICONSTOP "Настройка не завершена (код $0).$\r$\n$\r$\nОтчёт: $INSTDIR\data\install-report.txt$\r$\nЖурнал установки: $INSTDIR\data\logs\installer.log$\r$\nЖурнал настройки: $INSTDIR\data\logs\setup.log$\r$\n$\r$\nПришлите эти файлы для разбора ошибки."
     Abort
   ${EndIf}

@@ -1,0 +1,173 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Запуск наборов приёмочных испытаний с протоколом по каждой проверке.
+
+В отличие от простого суммирования ok/FAIL, сохраняет имя каждой проверки,
+набор, код возврата и окружение. Реестр трассируемости использует этот
+протокол вместе с tools/coverage_map.json: критерий подтверждается только
+если все сопоставленные проверки реально прошли в последнем прогоне.
+
+Запуск из корня репозитория:
+    python3 tools/run_acceptance.py --out docs/protocols/acceptance-v1.30.0.json
+    python3 tools/run_acceptance.py --only api_test.py,graph_test.py
+"""
+import argparse
+import json
+import os
+import platform
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+APP = ROOT / 'sup-ip'
+PY = sys.executable or 'python3'
+NODE = os.environ.get('NODE', 'node')
+
+DEFAULT_SUITES = [
+    ('builder_test.py', [PY, 'tests/builder_test.py']),
+    ('builder_e2e.js', [NODE, 'tests/builder_e2e.js']),
+    ('e2e_flow_test.py', [PY, 'tests/e2e_flow_test.py']),
+    ('protocol_test.py', [PY, 'tests/protocol_test.py']),
+    ('delta_test.py', [PY, 'tests/delta_test.py']),
+    ('api_test.py', [PY, 'tests/api_test.py']),
+    ('graph_test.py', [PY, 'tests/graph_test.py']),
+    ('validation_test.py', [PY, 'tests/validation_test.py']),
+    ('export_test.py', [PY, 'tests/export_test.py']),
+    ('audit_test.py', [PY, 'tests/audit_test.py']),
+    ('log_test.py', [PY, 'tests/log_test.py']),
+    ('cache_test.py', [PY, 'tests/cache_test.py']),
+    ('schema_test.py', [PY, 'tests/schema_test.py']),
+    ('security_test.py', [PY, 'tests/security_test.py']),
+    ('concurrency_test.py', [PY, 'tests/concurrency_test.py']),
+    ('notif_cycle_test.py', [PY, 'tests/notif_cycle_test.py']),
+    ('integrity_test.py', [PY, 'tests/integrity_test.py']),
+    ('docgen_test.py', [PY, 'tests/docgen_test.py']),
+    ('setup_test.py', [PY, 'tests/setup_test.py']),
+    ('deployment_test.py', [PY, 'tests/deployment_test.py']),
+    ('templates_test.py', [PY, 'tests/templates_test.py']),
+    ('docs_test.py', [PY, 'tests/docs_test.py']),
+    ('acceptance_gaps_test.py', [PY, 'tests/acceptance_gaps_test.py']),
+    ('acceptance_m14_m15_test.py', [PY, 'tests/acceptance_m14_m15_test.py']),
+    ('acceptance_core_test.py', [PY, 'tests/acceptance_core_test.py']),
+    ('acceptance_ui_test.js', [NODE, 'tests/acceptance_ui_test.js']),
+    ('load_test.py', [PY, 'tests/load_test.py', '--seed', '--dsn', os.environ.get('SUPIP_DSN', 'dbname=supip user=supip password=supip host=127.0.0.1'), '--out', str(ROOT / 'docs/protocols/load-acceptance.json')]),
+    ('e2e.js', [NODE, 'tests/e2e.js']),
+    # Наборы углубления M00–M15 (v1.30.0): API-испытания модулей + экранная
+    # приёмка на реальном клиентском коде в Node VM (без браузера).
+    ('deep_plan_test.py', [PY, 'tests/deep_plan_test.py']),
+    ('deep_res_test.py', [PY, 'tests/deep_res_test.py']),
+    ('deep_ctrl_test.py', [PY, 'tests/deep_ctrl_test.py']),
+    ('deep_labor_test.py', [PY, 'tests/deep_labor_test.py']),
+    ('deep_docs_test.py', [PY, 'tests/deep_docs_test.py']),
+    ('deep_analytics_test.py', [PY, 'tests/deep_analytics_test.py']),
+    ('deep_reports_test.py', [PY, 'tests/deep_reports_test.py']),
+    ('deep_sync_test.py', [PY, 'tests/deep_sync_test.py']),
+    ('deep_sys_test.py', [PY, 'tests/deep_sys_test.py']),
+    ('deep_ui_test.js', [NODE, 'tests/deep_ui_test.js']),
+]
+
+LINE = re.compile(r'^\s*(ok|FAIL)\s+(.+?)\s*$')
+
+
+def parse(text):
+    checks = []
+    for line in text.splitlines():
+        m = LINE.match(line)
+        if not m:
+            continue
+        status, rest = m.groups()
+        # Имя проверки отделено от пояснения двумя пробелами; сами имена
+        # тоже могут содержать пробелы, поэтому режем только по первому
+        # двойному пробелу после имени. В наших наборах ok-строки не имеют
+        # хвоста, FAIL-строки имеют "  — причина".
+        name = rest.split('  ')[0].strip()
+        checks.append({'name': name, 'passed': status == 'ok',
+                       'detail': rest[len(name):].strip(' —')})
+    return checks
+
+
+def environment():
+    env = {'platform': platform.platform(), 'python': sys.version.split()[0],
+           'node': os.environ.get('NODE_VERSION', ''),
+           'cpu_count': os.cpu_count(),
+           'cgroup_memory_max': _read('/sys/fs/cgroup/memory.max')
+               or _read('/sys/fs/cgroup/memory/memory.limit_in_bytes'),
+           'cgroup_cpu_max': _read('/sys/fs/cgroup/cpu.max')
+               or _read('/sys/fs/cgroup/cpu/cpu.cfs_quota_us'),
+           'cgroup_cpuset': _read('/sys/fs/cgroup/cpuset.cpus.effective')
+               or _read('/sys/fs/cgroup/cpuset/cpuset.cpus')}
+    try:
+        env['node'] = subprocess.check_output([NODE, '--version'], text=True).strip()
+    except Exception:
+        pass
+    return env
+
+
+def _read(p):
+    try:
+        return Path(p).read_text().strip()
+    except OSError:
+        return None
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--out', required=True)
+    ap.add_argument('--only', default='', help='имена наборов через запятую')
+    ap.add_argument('--timeout', type=int, default=1800)
+    args = ap.parse_args()
+    only = set(x.strip() for x in args.only.split(',') if x.strip())
+    suites = [(n, c) for n, c in DEFAULT_SUITES if not only or n in only]
+    out = {'started_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+           'environment': environment(), 'suites': {}}
+    if only and Path(args.out).exists():
+        prev = json.loads(Path(args.out).read_text(encoding='utf-8'))
+        out['suites'] = prev.get('suites', {})
+        out['merged_from'] = prev.get('started_at')
+    failed = 0
+    for name, cmd in suites:
+        t0 = time.time()
+        print('=== %s ===' % name, flush=True)
+        try:
+            r = subprocess.run(cmd, cwd=APP, text=True, stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT, timeout=args.timeout)
+            text, rc = r.stdout, r.returncode
+        except subprocess.TimeoutExpired as e:
+            text = (e.stdout or '') + '\nTIMEOUT'
+            rc = -1
+        checks = parse(text)
+        if name == 'load_test.py':
+            lp = ROOT / 'docs/protocols/load-acceptance.json'
+            if lp.exists():
+                rep = json.loads(lp.read_text(encoding='utf-8'))
+                checks = [{'name': '%s p95 ≤ %ss' % (cls, info['limit_s']),
+                           'passed': bool(info['ok']),
+                           'detail': 'p95=%.3f max=%.3f' % (info['p95_s'], info['max_s'])}
+                          for cls, info in rep.get('classes', {}).items()]
+                checks.append({'name': 'verdict OK', 'passed': rep.get('verdict') == 'OK', 'detail': ''})
+        bad = sum(1 for c in checks if not c['passed'])
+        ok = sum(1 for c in checks if c['passed'])
+        out['suites'][name] = {'command': cmd, 'returncode': rc,
+                               'passed': ok, 'failed': bad,
+                               'seconds': round(time.time() - t0, 1),
+                               'ran_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+                               'checks': checks, 'log_tail': text[-4000:]}
+        failed += bad + (1 if rc else 0)
+        print('%s: %d ok, %d FAIL, rc=%d, %.1fs' % (name, ok, bad, rc,
+                                                    time.time() - t0), flush=True)
+        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.out).write_text(json.dumps(out, ensure_ascii=False, indent=2),
+                                  encoding='utf-8')
+    out['finished_at'] = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
+    out['ok'] = all(i['returncode'] == 0 and i['failed'] == 0 for i in out['suites'].values())
+    Path(args.out).write_text(json.dumps(out, ensure_ascii=False, indent=2),
+                              encoding='utf-8')
+    print('ИТОГО: %s → %s' % ('OK' if not failed else 'FAIL', args.out))
+    return 1 if failed else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

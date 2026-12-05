@@ -65,8 +65,10 @@ def main():
     # 6. git: commit + push (+tag)
     run("git", "add", "-A")
     run("git", "commit", "-m", "v%s: %s" % (ver, desc))
-    run("git", "push", "origin", "master")
-    run("git", "push", "origin", "master:main")
+    branch = run("git", "rev-parse", "--abbrev-ref", "HEAD")
+    run("git", "push", "origin", branch)
+    if branch != "main":
+        run("git", "push", "origin", branch + ":main")
     if not no_tag:
         run("git", "tag", "-a", "v" + ver, "-m", desc)
         run("git", "push", "origin", "v" + ver)
