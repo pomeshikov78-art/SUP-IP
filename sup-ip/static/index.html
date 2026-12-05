@@ -2713,7 +2713,71 @@ Views.analytics=function(){
    act.map(p=>{const h=projHealth(p);const used=projActualHours(p.id);
     return '<tr onclick="openProject(\''+p.id+'\')"><td class="small"><b>'+p.code+'</b> '+esc(p.name.slice(0,26))+'…</td><td style="width:120px">'+progressBar(projProgress(p))+'</td><td class="small nowrap">'+fmtN(used)+'/'+fmtN(p.budgetHours)+'</td><td class="num" style="color:'+(projOverdue(p.id).length?'var(--err)':'var(--ok)')+'">'+projOverdue(p.id).length+'</td><td>'+badge(h.n,h.c,h.bg)+'</td></tr>';}).join('')+
   '</tbody></table></div></div>'+
- '</div>';
+ '</div>'+
+ costBlock()+
+ voteSummaryBlock();
+};
+
+/* ---------- M11: стоимостная модель (план/факт/прогноз) ---------- */
+function money(v){ return fmtN(Math.round(v||0))+' \u20bd'; }
+function costBlock(){
+ const rows=(DB.cost||[]).slice().filter(x=>x.plan||x.fact||x.forecast);
+ const plan=sum(rows.map(x=>x.plan)), fact=sum(rows.map(x=>x.fact)), fc=sum(rows.map(x=>x.forecast));
+ const canEdit=can('analytics','edit');
+ return '<div class="card mb14" id="cost-card"><div class="ch">'+ic('chart')+'Стоимость проектов: план / факт / прогноз'+
+  '<span class="r small mut">ставки: сотрудник → роль → по умолчанию · факт по утверждённым и отправленным часам M06</span></div>'+
+  (rows.length?'<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Проект</th><th>План, \u20bd</th><th>Факт, \u20bd</th><th>Прогноз, \u20bd</th><th>Отклонение</th><th>Покрытие ставками</th></tr></thead><tbody>'+
+   rows.map(x=>{const p=P(x.projectId);return '<tr onclick="openProject(\''+x.projectId+'\')"><td class="small"><b>'+esc(p?p.code:x.projectId)+'</b> '+esc(p?p.name.slice(0,28)+'…':'')+'</td>'+
+    '<td class="num">'+money(x.plan)+'</td><td class="num">'+money(x.fact)+'</td><td class="num">'+money(x.forecast)+'</td>'+
+    '<td class="num" style="color:'+((x.forecast-x.plan)>0?'var(--err)':'var(--ok)')+'">'+((x.forecast-x.plan)>=0?'+':'')+money(x.forecast-x.plan)+'</td>'+
+    '<td>'+badge((x.coverage>=99.9?'100':'<100')+' %',x.coverage>=99.9?'#16a34a':'#d97706',x.coverage>=99.9?'#dcfce7':'#fef3c7')+'</td></tr>';}).join('')+
+   '<tr class="nohover"><td class="b">Итого</td><td class="num b">'+money(plan)+'</td><td class="num b">'+money(fact)+'</td><td class="num b">'+money(fc)+'</td><td class="num">'+((fc-plan)>=0?'+':'')+money(fc-plan)+'</td><td></td></tr>'+
+   '</tbody></table></div>':'<div class="cb">'+emptyBlock('Стоимость не рассчитана','Задайте ставки в справочнике стоимостной модели','chart')+'</div>')+
+  '<div class="cb flexw" style="padding-top:0">'+(canEdit?'<button class="btn sm" id="cost-rates" onclick="App.costRatesModal()">'+ic('settings')+' Ставки стоимости</button>':'<span class="small mut">Изменять ставки вправе роль с правом «Изменение» в M11</span>')+
+   '<span class="spacer"></span><span class="small mut">Прогноз = факт + остаток плана × ставка</span></div></div>';
+}
+function voteSummaryBlock(){
+ const vs=(DB.votes||[]);
+ if(!vs.length)return '';
+ return '<div class="card mb14" id="vote-sum-card"><div class="ch">'+ic('check')+'Идут голосования по совещаниям'+
+  '<span class="r small mut">кворум и итоги — в карточке совещания, вкладка «Голосование»</span></div>'+
+  '<div class="list-rows">'+vs.map(v=>'<div class="lr" onclick="openMeeting(\''+v.meetingId+'\')"><div class="lt"><b>'+esc(v.title)+'</b>'+
+   '<small>пунктов: '+v.items+' · проголосовали: '+v.voted+' · кворум '+v.quorumPct+' %'+(v.myVote?' · ваш голос учтён':'')+'</small></div>'+
+   badge('Открыто','#2563eb','#dbeafe')+'</div>').join('')+'</div></div>';
+}
+App.costRatesModal=function(){
+ rpc('cost.rates',{}).then(r=>{
+  if(!r)return;
+  const items=r.items||[], editable=r.canEdit;
+  const label=x=>(x.scope==='Сотрудник'?(U(x.ref).name||x.ref):(ROLES[x.ref]?ROLES[x.ref].name:x.ref));
+  openModal(mh('Ставки стоимостной модели','settings')+
+   '<div class="mb">'+
+    '<div class="small mut mb8">Валюта: '+esc(r.currency||'\u20bd')+' · приоритет: сотрудник → роль → по умолчанию · действует с даты</div>'+
+    (items.length?'<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Область</th><th>Объект</th><th>Ставка, \u20bd/ч</th><th>С даты</th>'+(editable?'<th></th>':'')+'</tr></thead><tbody>'+
+      items.map(x=>'<tr><td class="small">'+esc(x.scope)+'</td><td>'+esc(label(x))+'</td><td class="num">'+money(x.rate)+'</td><td class="nowrap">'+fmtD(x.fromDate)+'</td>'+
+       (editable?'<td><button class="btn sm danger" onclick="App.costRateDel(\''+x.id+'\')">'+ic('trash')+'</button></td>':'')+'</tr>').join('')+
+      '</tbody></table></div>':'<div class="small mut">Ставок нет — расчёт даст нулевую стоимость.</div>')+
+    (editable?'<h4 style="margin:14px 0 8px">Новая ставка</h4><div class="row3">'+
+      field('Область',sel('cr-scope',[['Сотрудник','Сотрудник'],['Роль','Роль'],['Роль|default','По умолчанию']],'Роль'))+
+      field('Сотрудник или роль',sel('cr-ref',[...DB.users.map(u=>['Сотрудник|'+u.id,u.name]),...Object.keys(ROLES).map(k=>['Роль|'+k,ROLES[k].name]),['Роль|default','По умолчанию']],'Роль|exec'))+
+      field('Ставка, \u20bd/ч',inp('cr-rate','1500','number','min="0" step="50"'))+'</div>'+
+      '<div class="row2">'+field('Действует с',inp('cr-from',dISO(TODAY),'date'))+'</div>':'')+
+   '</div><div class="mf"><button class="btn" onclick="App.closeModal()">Закрыть</button>'+
+   (editable?'<button class="btn pri" id="cr-save" onclick="App.costRateSave()">'+ic('save')+' Сохранить ставку</button>':'')+'</div>');
+ });
+};
+App.costRateSave=function(){
+ const refSel=val('cr-ref')||'Роль|exec';
+ const [refScope,refId]=refSel.split('|');
+ const scopeSel=val('cr-scope')||refScope;
+ const scope=scopeSel.split('|')[0];
+ const ref=scopeSel.indexOf('|')>=0?scopeSel.split('|')[1]:refId;
+ rpc('cost.rate.save',{scope:scope,ref:ref,rate:parseFloat(val('cr-rate'))||0,fromDate:val('cr-from')}).then(r=>{
+  if(!r)return; toast('ok','Ставка сохранена',''); App.costRatesModal(); pollState();
+ });
+};
+App.costRateDel=function(id){
+ rpc('cost.rate.delete',{id:id}).then(r=>{ if(!r)return; toast('info','Ставка удалена',''); App.costRatesModal(); pollState(); });
 };
 
 /* ---------- M12: календарь ---------- */
@@ -3000,6 +3064,104 @@ App.meetSave=function(mid){
   rpc('meeting.create',data).then(r=>{if(r){App.closeModal(true);openMeeting(r.id);}});
  }
 };
+
+/* ---------- M16: голосование и кворум по решениям ---------- */
+App.voteLoad=function(mid){
+ rpc('vote.list',{meetingId:mid}).then(r=>{
+  if(!r)return;
+  App._vt={mid:mid,data:r};
+  if((App.f.meetTab||'info')==='vote'&&App._meetOpen===mid)openMeeting(mid);
+ });
+};
+function vtBadge(st){
+ const map={'Открыто':['#2563eb','#dbeafe'],'Закрыто':['#16a34a','#dcfce7'],'Отменено':['#94a3b8','#e2e8f0']};
+ const c=map[st]||['#64748b','#f1f5f9'];
+ return badge(st,c[0],c[1]);
+}
+function voteBlock(m,editable){
+ const st=App._vt;
+ if(!st||st.mid!==m.id||!st.data)return '<div class="card mb14" id="vt-card"><div class="cb small mut">Загрузка голосований…</div></div>';
+ const d=st.data, mid=m.id, voters=d.voters||[], mayOpen=d.mayOpen, me=App.user.id;
+ const iAmVoter=voters.some(x=>x.id===me);
+ let head='<div class="card mb14"><div class="ch">'+ic('check')+'Голосование и кворум'+
+  '<span class="r small mut">участников: '+voters.length+' · порядок: открытие → голосование → закрытие</span></div><div class="cb">'+
+  '<div class="small mut">Голос — только участнику совещания; до закрытия выбор можно изменить. Кворум считается по доле участников, отдавших голос. «Две трети» — не менее 2/3 голосов «За» среди «За/Против».</div>'+
+  '<div class="flexw mt8">'+(mayOpen?'<button class="btn sm pri" id="vt-open" onclick="App.voteModal(\''+mid+'\')">'+ic('plus')+' Открыть голосование</button>':'<span class="small mut">Открывать голосование вправе председатель, секретарь или право «Регистрация решений»</span>')+
+   '<span class="spacer"></span><button class="btn sm" onclick="App.voteLoad(\''+mid+'\')">'+ic('refresh')+' Обновить</button></div>'+
+  '</div></div>';
+ if(!d.items.length)return head+'<div class="card"><div class="cb">'+emptyBlock('Голосований нет','Откройте голосование по решениям совещания','check')+'</div></div>';
+ return head+d.items.map(v=>{
+  const isOpen=v.status==='Открыто', res=v.result;
+  const q=v.quorumPct, total=voters.length;
+  const myByItem={}; (v.myBallots||[]).forEach(b=>{myByItem[b.itemId]=b.choice;});
+  const rows=(isOpen?(v.items||[]):((res&&res.items)||[])).map(it=>{
+   const cnt=isOpen?((v.counts||{})[it.id]||{voted:0}):it;
+   const yes=isOpen?null:it.yes, no=isOpen?null:it.no, ab=isOpen?null:it.abstain;
+   const my=myByItem[it.id];
+   const ballotBtns=isOpen&&iAmVoter?['За','Против','Воздержался'].map(ch=>
+     '<button class="btn sm '+((my===ch)?'pri':'')+'" onclick="App.voteCast(\''+v.id+'\',\''+it.id+'\',\''+ch+'\')">'+esc(ch)+'</button>').join(''):'';
+   const stats=isOpen
+     ? '<span class="chip">голосов: '+cnt.voted+' из '+total+'</span>'
+     : '<span class="chip">За '+yes+' · Против '+no+' · Возд. '+ab+'</span> '+badge(it.accepted?'Принят':'Отклонён',it.accepted?'#16a34a':'#dc2626',it.accepted?'#dcfce7':'#fee2e2')+(it.share!=null?' <span class="small mut">'+it.share+' % «За»</span>':'');
+   return '<div class="card mb8"><div class="cb"><div class="flexw" style="align-items:flex-start"><b class="small" style="flex:1">'+esc(it.text)+'</b>'+
+    (it.decisionId?'<button class="btn sm" onclick="openDecision(\''+it.decisionId+'\')">'+ic('eye')+' Решение</button>':'')+'</div>'+
+    '<div class="flexw mt8">'+stats+(my?' <span class="chip">ваш голос: '+esc(my)+'</span>':'')+(ballotBtns?'<span class="spacer"></span>'+ballotBtns:'')+'</div>'+
+    (!isOpen&&it.reason?'<div class="small mut mt8">'+esc(it.reason)+'</div>':'')+
+    (!isOpen&&!v.anonymous&&it.ballots&&it.ballots.length?'<div class="small mut mt8">'+it.ballots.map(b=>esc(U(b.userId).name)+' — '+esc(b.choice)+(b.comment?' ('+esc(b.comment)+')':'')).join(' · ')+'</div>':'')+
+    '</div></div>';
+  }).join('');
+  const qInfo=isOpen?'<span class="small mut">кворум '+q+' % — нужно '+Math.ceil(total*q/100)+' из '+total+'</span>':'';
+  const acts=isOpen?(mayOpen?'<span class="spacer"></span><button class="btn sm pri" onclick="App.voteClose(\''+v.id+'\')">'+ic('check')+' Закрыть и подвести итог</button><button class="btn sm danger" onclick="App.voteCancel(\''+v.id+'\')">'+ic('x')+' Отменить</button>':''):
+    (res?'<span class="spacer"></span><span class="small mut">принято: '+res.accepted+' · отклонено: '+res.rejected+' · кворум '+(res.quorum.reached?'достигнут':'не достигнут')+' ('+res.quorum.voted+' из '+res.quorum.total+')</span>':'');
+  return '<div class="card mb8" id="vt-row-'+v.id+'"><div class="ch">'+vtBadge(v.status)+' '+esc(v.title)+
+   '<span class="r small mut">'+(v.anonymous?'анонимное · ':'')+'большинство: '+esc(v.majorityLabel||v.majority)+' · кворум '+q+' %</span></div>'+
+   (qInfo?'<div class="cb" style="padding-bottom:0">'+qInfo+'</div>':'')+rows+'<div class="cb flexw" style="padding-top:0">'+acts+'</div></div>';
+ }).join('');
+}
+App.voteModal=function(mid){
+ const m=MEET(mid);
+ const decs=(m.decisions||[]).map(d=>d.text).join('\n');
+ openModal(mh('Открыть голосование','check')+
+  '<div class="mb form">'+
+   field('Тема голосования',inp('vt-title',m.title.length>40?'Голосование по решениям совещания':('Голосование: '+m.title))) +
+   field('Пункты (по одному в строке)',(function(){const t=document.createElement('textarea');return '<textarea id="vt-items" rows="6" style="width:100%;border:1.5px solid var(--line2);border-radius:8px;padding:9px 11px;font:inherit">'+esc(decs||'')+'</textarea>';})(),true)+
+   '<div class="row3">'+field('Кворум, %',sel('vt-quorum',[['25','25'],['50','50'],['66','66'],['75','75']],'50'))+
+    field('Большинство',sel('vt-majority',[['Простое','Простое (50 %+)'],['Две трети','Две трети (≥ 2/3)']],'Простое'))+
+    field('Анонимное','<label class="checkline"><input type="checkbox" id="vt-anon"> скрывать имена</label>')+'</div>'+
+  '</div><div class="mf"><button class="btn" onclick="App.closeModal()">Отмена</button><button class="btn pri" id="vt-save" onclick="App.voteSave(\''+mid+'\')">'+ic('save')+' Открыть</button></div>');
+};
+App.voteSave=function(mid){
+ const items=(document.querySelector('#vt-items').value||'').split('\n').map(x=>x.trim()).filter(Boolean);
+ if(!items.length){toast('err','Нужен хотя бы один пункт','Введите формулировки построчно');return;}
+ rpc('vote.open',{meetingId:mid,title:(document.querySelector('#vt-title').value||'').trim(),items:items,
+  quorumPct:parseInt(document.querySelector('#vt-quorum').value),majority:document.querySelector('#vt-majority').value,
+  anonymous:document.querySelector('#vt-anon').checked}).then(r=>{
+   if(!r)return; App.closeModal(true); toast('ok','Голосование открыто','Пунктов: '+r.items.length);
+   App.voteLoad(mid);
+ });
+};
+App.voteCast=function(vid,itemId,choice){
+ rpc('vote.cast',{voteId:vid,itemId:itemId,choice:choice}).then(r=>{
+  if(!r)return; toast('info','Голос учтён',choice);
+  if(App._vt)App.voteLoad(App._vt.mid);
+ });
+};
+App.voteClose=function(vid){
+ rpc('vote.close',{voteId:vid}).then(r=>{
+  if(!r)return; toast('ok','Голосование закрыто','Принято: '+r.accepted+' · отклонено: '+r.rejected+
+   (r.quorum.reached?'':' · кворум не достигнут'));
+  App.voteLoad(r.meetingId);
+ });
+};
+App.voteCancel=function(vid){
+ openModal(mh('Отменить голосование','x')+'<div class="mb"><p>Голосование будет отменено без подведения итогов; голоса сохранятся в журнале.</p>'+
+  '<p class="small mut">Причина отмены попадёт в аудит M15.</p></div><div class="mf"><button class="btn" onclick="App.closeModal()">Нет</button>'+
+  '<button class="btn danger" onclick="App.voteCancel2(\''+vid+'\')">'+ic('x')+' Отменить голосование</button></div>');
+};
+App.voteCancel2=function(vid){
+ rpc('vote.cancel',{voteId:vid}).then(r=>{ if(!r)return; App.closeModal(true); toast('info','Голосование отменено',''); App.voteLoad(r.meetingId||(App._vt||{}).mid); });
+};
+
 function meetMinutes(m){
  const dirs=DB.tasks.filter(t=>t.meetingId===m.id);
  return '<h1>ПРОТОКОЛ № '+esc(m.code.replace('СОВ-',''))+'</h1><div class="rmeta">'+esc(m.title)+' · '+esc(m.type)+' · '+fmtD(m.date)+' '+esc(m.time)+' · СУП-ИП</div>'+
@@ -5893,6 +6055,7 @@ function openMeeting(mid){
  if(tab==='agenda'){ body=meetAgendaBlock(m); }
  if(tab==='mat'){ body=meetMaterialsBlock(m); }
  if(tab==='run'){ body=meetRunBlock(m); }
+ if(tab==='vote'){ if(!App._vt||App._vt.mid!==mid)App.voteLoad(mid); body=voteBlock(m,editable); }
  if(tab==='dec'){
   body=(editable?'<div class="flexw mb8"><span class="small mut">Решение фиксируется с ответственным и сроком; поручение создаётся в M02.</span><span class="spacer"></span><button class="btn sm pri" onclick="App.decisionAdd(\''+mid+'\')">'+ic('plus')+' Решение</button></div>':'')+
   (m.decisions.length?decsOf(m).map((d,i)=>{
@@ -5921,7 +6084,7 @@ function openMeeting(mid){
   pdBlock(m)+protBlock(m)+
   '<div class="card"><div class="cb report-doc">'+meetMinutes(m)+'</div></div>';
  }
- const tabs=[['info','Информация'],['part','Участники ('+partsOf(m).length+')'],['plan','Планирование'],['agenda','Повестка ('+m.agenda.length+')'],['mat','Материалы ('+matsOf(m).length+')'],['run','Проведение'],['dec','Решения ('+m.decisions.length+')'],['dir','Поручения ('+dirs.length+')'],['prot','Протокол'+(protOf(m).version?' (ред. '+protOf(m).version+')':'')],['rights','Права участия']];
+ const tabs=[['info','Информация'],['part','Участники ('+partsOf(m).length+')'],['plan','Планирование'],['agenda','Повестка ('+m.agenda.length+')'],['mat','Материалы ('+matsOf(m).length+')'],['run','Проведение'],['dec','Решения ('+m.decisions.length+')'],['dir','Поручения ('+dirs.length+')'],['prot','Протокол'+(protOf(m).version?' (ред. '+protOf(m).version+')':'')],['rights','Права участия'],['vote','Голосование'+((App._vt&&App._vt.data)?' ('+App._vt.data.items.length+')':'')]];
  openDrawer(dh(m.code+' · '+m.type,m.title,meetStatusBadge(m.status)+' <span class="chip">'+fmtD(m.date)+' '+esc(m.time)+'</span>'+prBadge(protOf(m).status))+
  '<div class="db"><div class="tabs">'+tabs.map(([k,n])=>'<button id="mt-tab-'+k+'" class="'+(tab===k?'on':'')+'" onclick="App.f.meetTab=\''+k+'\';openMeeting(\''+mid+'\')">'+n+'</button>').join('')+'</div>'+body+'</div>'+
  '<div class="df">'+

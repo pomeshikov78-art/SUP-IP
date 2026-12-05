@@ -41,7 +41,7 @@ except ImportError:
     docgen = None
 
 APP_NAME = "СУП-ИП"
-VERSION = "1.31.1"
+VERSION = "1.32.0"
 BASE_DIR = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 STATIC_DIR = os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))), "static")
 MAX_USERS_ONLINE = 10
@@ -739,12 +739,26 @@ CREATE TABLE IF NOT EXISTS rule_runs(
   duration_ms INT NOT NULL DEFAULT 0, UNIQUE(rule_id, signature));
 CREATE INDEX IF NOT EXISTS ix_rule_runs_rule ON rule_runs(rule_id, ts DESC);
 CREATE INDEX IF NOT EXISTS ix_rule_runs_ts ON rule_runs(ts DESC);
+CREATE TABLE IF NOT EXISTS meeting_votes(
+  id TEXT PRIMARY KEY, meeting_id TEXT NOT NULL, title TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT '', opened_by TEXT, opened_at BIGINT NOT NULL,
+  closed_at BIGINT, data JSONB NOT NULL DEFAULT '{}',
+  revision BIGINT NOT NULL DEFAULT 1, updated_at BIGINT NOT NULL);
+CREATE INDEX IF NOT EXISTS ix_meeting_votes_meeting ON meeting_votes(meeting_id, opened_at DESC);
+CREATE INDEX IF NOT EXISTS ix_meeting_votes_status ON meeting_votes(status);
+CREATE TABLE IF NOT EXISTS cost_rates(
+  id TEXT PRIMARY KEY, scope TEXT NOT NULL DEFAULT '', ref TEXT NOT NULL DEFAULT '',
+  rate NUMERIC NOT NULL DEFAULT 0, from_date TEXT NOT NULL DEFAULT '',
+  currency TEXT NOT NULL DEFAULT 'RUB', created_at BIGINT NOT NULL, created_by TEXT,
+  revision BIGINT NOT NULL DEFAULT 1, updated_at BIGINT NOT NULL);
+CREATE INDEX IF NOT EXISTS ix_cost_rates_scope ON cost_rates(scope, ref, from_date DESC);
 """
 SCHEMA += DEEP_SCHEMA
 DEEP_TABLES = ["project_templates", "boards", "resources", "res_calendars", "assignments", "res_scenarios",
                "control_points", "deviations", "corr_actions", "timesheets", "calc_models", "calc_datasets",
                "report_templates", "report_schedules", "ui_prefs", "doc_kits", "analytic_metrics",
-               "sync_ops", "sys_protocols", "search_saves", "automation_rules", "rule_runs"]
+               "sync_ops", "sys_protocols", "search_saves", "automation_rules", "rule_runs",
+               "meeting_votes", "cost_rates"]
 # kind -> (table, [(jsKey, column, type)])  type: t=text i=int f=real j=jsonb b=bool
 ENT = {
  "project": ("projects", [("id","id","t"),("code","code","t"),("name","name","t"),("cat","cat","t"),("status","status","t"),
@@ -10855,7 +10869,7 @@ def _insert_backup_rows(cur, tables):
         ph = ", ".join(["%s"] * len(row))
         cur.execute("INSERT INTO %s(%s) VALUES(%s)" % (t, cols, ph), list(row.values()))
     # Явный порядок зависимостей: определения и связи удаляются до владельцев.
-    for t in ["rule_runs","automation_rules","search_saves","sync_ops","sys_protocols","doc_kits","analytic_metrics",
+    for t in ["meeting_votes","cost_rates","rule_runs","automation_rules","search_saves","sync_ops","sys_protocols","doc_kits","analytic_metrics",
               "project_templates","boards","resources","res_calendars","assignments","res_scenarios","control_points","deviations","corr_actions","timesheets","calc_models","calc_datasets","report_templates","report_schedules","ui_prefs",
               "sessions","dashboards","metrics","meeting_tasks","doc_versions","notifications","reminders","audit_archives",
               "calcs","time_entries","docs","tasks","risks","cal_events","reports","events","templates","meetings","projects","users","settings"]:
@@ -10866,7 +10880,7 @@ def _insert_backup_rows(cur, tables):
     # Отложенные FK допускают любой порядок строк и взаимные ссылки parent/meeting/risk.
     # Целостность всего набора проверяется PostgreSQL при COMMIT, без отключения проверок.
     for row in tables["tasks"]: ins("tasks", row)
-    for t in ["docs","meeting_tasks","doc_versions","calcs","time_entries","cal_events","reports","events","settings","reminders","notifications","templates","metrics","dashboards","audit_archives","project_templates","boards","resources","res_calendars","assignments","res_scenarios","control_points","deviations","corr_actions","timesheets","calc_models","calc_datasets","report_templates","report_schedules","ui_prefs","doc_kits","analytic_metrics","sync_ops","sys_protocols","search_saves","automation_rules","rule_runs"]:
+    for t in ["docs","meeting_tasks","doc_versions","calcs","time_entries","cal_events","reports","events","settings","reminders","notifications","templates","metrics","dashboards","audit_archives","project_templates","boards","resources","res_calendars","assignments","res_scenarios","control_points","deviations","corr_actions","timesheets","calc_models","calc_datasets","report_templates","report_schedules","ui_prefs","doc_kits","analytic_metrics","sync_ops","sys_protocols","search_saves","automation_rules","rule_runs","meeting_votes","cost_rates"]:
         for row in tables.get(t,[]): ins(t, row)
     # setval нeтранзакционен: не понижаем счётчик ниже текущего last_value,
     # иначе откат восстановления оставил бы коллизии seq для новых событий.
@@ -11518,7 +11532,7 @@ def main():
 
 # ================= Установка и настройка через EXE (ТЗ §7) =================
 CONFIG_PATH = os.path.join(BASE_DIR, "supip.ini")
-SCHEMA_VERSION = 19   # 19 — сохранённые поиски и правила автоматизации (v1.31.0); 18 — очередь синхронизации и протоколы испытаний (v1.30.0); 17 — комплекты документов M09 и показатели M11 (v1.30.0); 16 — углубление M00–M13 (v1.30.0); 15 — корреляция/цепочка/архив M15; 2 — уведомления (v1.4.0), 3 — маршрут протокола (v1.5.0), 4 — поручения (v1.6.0), 5 — планирование совещаний (v1.10.0), 6 — участники совещания (v1.13.0), 7 — шаблоны протокола (v1.14.0), 8 — ход проведения (v1.15.0), 9 — права участия M16 (v1.17.0)
+SCHEMA_VERSION = 20   # 20 — голосование по решениям M16 и ставки стоимости M11 (v1.32.0); 19 — сохранённые поиски и правила автоматизации (v1.31.0); 18 — очередь синхронизации и протоколы испытаний (v1.30.0); 17 — комплекты документов M09 и показатели M11 (v1.30.0); 16 — углубление M00–M13 (v1.30.0); 15 — корреляция/цепочка/архив M15; 2 — уведомления (v1.4.0), 3 — маршрут протокола (v1.5.0), 4 — поручения (v1.6.0), 5 — планирование совещаний (v1.10.0), 6 — участники совещания (v1.13.0), 7 — шаблоны протокола (v1.14.0), 8 — ход проведения (v1.15.0), 9 — права участия M16 (v1.17.0)
 MIGRATIONS = {   # {версия: [SQL, ...]} — применяется по порядку при старте/обновлении
     2: [  # v1.4.0: центр уведомлений и напоминаний
         """CREATE TABLE IF NOT EXISTS notifications(
@@ -11635,11 +11649,14 @@ MIGRATIONS[15] = [
 _M17 = ('doc_kits', 'analytic_metrics')
 _M18 = ('sync_ops', 'sys_protocols')
 _M19 = ('search_saves', 'automation_rules', 'rule_runs')
-MIGRATIONS[16] = [x.strip() for x in DEEP_SCHEMA.split(';') if x.strip() and not any(t in x for t in _M17 + _M18 + _M19)]
+_M20 = ('meeting_votes', 'cost_rates')
+MIGRATIONS[16] = [x.strip() for x in DEEP_SCHEMA.split(';') if x.strip() and not any(t in x for t in _M17 + _M18 + _M19 + _M20)]
 MIGRATIONS[17] = [x.strip() for x in DEEP_SCHEMA.split(';') if x.strip() and any(t in x for t in _M17)]
 MIGRATIONS[18] = [x.strip() for x in DEEP_SCHEMA.split(';') if x.strip() and any(t in x for t in _M18)]
 # v1.31.0: сквозной поиск (сохранённые поиски) и правила автоматизации с журналом срабатываний.
 MIGRATIONS[19] = [x.strip() for x in DEEP_SCHEMA.split(';') if x.strip() and any(t in x for t in _M19)]
+# v1.32.0: кворум и голосование по решениям совещаний (M16) и стоимостная модель (M11).
+MIGRATIONS[20] = [x.strip() for x in DEEP_SCHEMA.split(';') if x.strip() and any(t in x for t in _M20)]
 
 def migrate(db):
     """Миграции схемы БД (ТЗ §7.6: обновление выполняет миграции)."""
@@ -12295,9 +12312,9 @@ dashboards.init(globals())
 # Углубление функциональных модулей M01–M13 (ТТ-2): общий слой + модульные расширения
 RULES_TICK = None
 import deepcore, deep_plan, deep_res, deep_ctrl, deep_labor, deep_docs, deep_reports, deep_cal, deep_files, deep_calc, deep_analytics, deep_sync, deep_sys
-import deep_search, deep_rules
+import deep_search, deep_rules, deep_vote, deep_cost
 deepcore.init(globals())
-for _deep in (deep_plan, deep_res, deep_ctrl, deep_labor, deep_docs, deep_reports, deep_cal, deep_files, deep_calc, deep_analytics, deep_sync, deep_sys, deep_search, deep_rules):
+for _deep in (deep_plan, deep_res, deep_ctrl, deep_labor, deep_docs, deep_reports, deep_cal, deep_files, deep_calc, deep_analytics, deep_sync, deep_sys, deep_search, deep_rules, deep_vote, deep_cost):
     _deep.init(globals())
     READ_ACTIONS.update(_deep.READS)
 STATE_EXTENSIONS.append(deepcore.state_collections)

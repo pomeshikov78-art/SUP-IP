@@ -37,7 +37,7 @@ MIGR = re.findall(r'CREATE TABLE IF NOT EXISTS\s+(\w+)', SERVER)
 # Серверные файлы в порядке подключения (server.py → dashboards.py → deep_*).
 DEEP_ORDER = ['deepcore', 'deep_plan', 'deep_res', 'deep_ctrl', 'deep_labor', 'deep_docs',
               'deep_reports', 'deep_cal', 'deep_files', 'deep_calc', 'deep_analytics',
-              'deep_sync', 'deep_sys', 'deep_search', 'deep_rules']
+              'deep_sync', 'deep_sys', 'deep_search', 'deep_rules', 'deep_vote', 'deep_cost']
 SOURCES = ['server.py', 'dashboards.py'] + [f + '.py' for f in DEEP_ORDER]
 TEXT = {f: (APP / f).read_text(encoding='utf-8') for f in SOURCES if (APP / f).is_file()}
 
@@ -80,9 +80,9 @@ MODULES_DEEP = {
     'M10': (['deep_docs.py', 'deep_calc.py'], ['model', 'ds', 'calc'],
             'calcs, calc_models, calc_datasets',
             ['deep_docs_test.py']),
-    'M11': (['deep_analytics.py'], ['an'],
-            'analytic_metrics, dashboards, metrics, snapshots',
-            ['deep_analytics_test.py']),
+    'M11': (['deep_analytics.py', 'deep_cost.py'], ['an', 'cost'],
+            'analytic_metrics, dashboards, metrics, snapshots, cost_rates',
+            ['deep_analytics_test.py', 'deep_cost_test.py']),
     'M12': (['deep_cal.py', 'deep_res.py'], ['cal'],
             'cal_events, reminders, res_calendars',
             ['deep_res_test.py', 'deep_ui_test.js']),
@@ -95,9 +95,9 @@ MODULES_DEEP = {
     'M15': (['deep_sys.py'], ['audit', 'client', 'sys'],
             'events (SHA-256 цепочка), audit_archives, sys_protocols',
             ['deep_sys_test.py', 'audit_test.py', 'log_test.py']),
-    'M16': (['static/deep.js'], ['meeting', 'directive'],
-            'meetings, meeting_tasks, templates',
-            ['deep_ui_test.js', 'e2e.js']),
+    'M16': (['static/deep.js', 'deep_vote.py'], ['meeting', 'directive', 'vote'],
+            'meetings, meeting_tasks, templates, meeting_votes',
+            ['deep_ui_test.js', 'deep_vote_test.py', 'e2e.js']),
     'M17': (['dashboards.py', 'static/dashboards.js'], ['dashboard', 'metric', 'protocol'],
             'dashboards, metrics',
             ['builder_test.py', 'builder_e2e.js']),

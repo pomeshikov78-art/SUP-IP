@@ -494,8 +494,10 @@ try:
         # возвращаем номер схемы на единицу назад.
         prev_tables = sorted({m.group(1) for st in srv.MIGRATIONS[PREV]
                               for m in [re.search(r"TABLE IF NOT EXISTS (\w+)", st)] if m})
+        # CASCADE: таблицы последней миграции могут ссылаться друг на друга (rule_runs →
+        # automation_rules), а имитация прежней версии удаляет их все.
         for t in prev_tables:
-            cur.execute("DROP TABLE IF EXISTS " + t)
+            cur.execute("DROP TABLE IF EXISTS " + t + " CASCADE")
         cur.execute("UPDATE meta SET v=%s WHERE k='schema'", (str(PREV),))
         cur.execute("SELECT COUNT(*) AS n FROM tasks")
         n_before = cur.fetchone()["n"]

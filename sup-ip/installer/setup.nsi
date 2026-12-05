@@ -9,9 +9,9 @@
 Unicode true
 ManifestDPIAware true
 !ifndef VERSION
-  !define VERSION "1.31.1"
+  !define VERSION "1.32.0"
 !endif
-; Суффикс имени файла: makensis -DSUFFIX=-Arena даёт SUP-IP-Setup-full-1.31.1-Arena.exe
+; Суффикс имени файла: makensis -DSUFFIX=-Arena даёт SUP-IP-Setup-full-1.32.0-Arena.exe
 ; (единый установщик «всё в одном», tools/build_full_installer.py собирает его без NSIS).
 !ifndef SUFFIX
   !define SUFFIX ""

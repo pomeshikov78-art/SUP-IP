@@ -1,9 +1,9 @@
 {
  "app": "СУП-ИП",
- "version": "1.31.0",
+ "version": "1.20.0",
  "schema": 1,
  "baseline": {
-  "commit": "a74008c27d9c713bef084351617065e6dd81bdcd",
+  "commit": "0aa7fe0e687c4213bb2f53a14654063022940cd6",
   "source": "uploads/ТТ-2.docx",
   "criteria": 943
  },
@@ -22310,16 +22310,19 @@
     "projects"
    ],
    "tests": [
-    "deep_analytics_test.py"
+    "deep_analytics_test.py",
+    "deep_cost_test.py"
    ],
    "view": "analytics",
    "verify": "API-испытание",
    "checks": [
-    "M11: данные поступают из предусмотренных модулей через API"
+    "M11: данные поступают из предусмотренных модулей через API",
+    "M11: стоимость проектов доступна в снимке состояния"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "deep_analytics_test.py"
+    "deep_analytics_test.py",
+    "deep_cost_test.py"
    ],
    "tests_planned": [],
    "release": "",
@@ -22960,16 +22963,25 @@
     "projects"
    ],
    "tests": [
-    "deep_analytics_test.py"
+    "deep_analytics_test.py",
+    "deep_cost_test.py",
+    "deep_ui_test.js"
    ],
    "view": "analytics",
    "verify": "API-испытание",
    "checks": [
-    "M11: прогнозные значения отделены от фактических"
+    "M11: прогнозные значения отделены от фактических",
+    "M11: прогноз = факт + остаток плана × ставка",
+    "M11: сводка по портфелю суммирует план, факт и прогноз",
+    "M11: стоимость проектов доступна в снимке состояния",
+    "стоимость проектов (план/факт/прогноз) показана в аналитике",
+    "блок стоимости выводится на экране аналитики M11 (вкладка «Обзор»)"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "deep_analytics_test.py"
+    "deep_analytics_test.py",
+    "deep_cost_test.py",
+    "deep_ui_test.js"
    ],
    "tests_planned": [],
    "release": "",
@@ -23136,16 +23148,28 @@
     "projects"
    ],
    "tests": [
-    "deep_analytics_test.py"
+    "deep_analytics_test.py",
+    "deep_cost_test.py"
    ],
    "view": "analytics",
    "verify": "API-испытание",
    "checks": [
-    "M11: выявляются отсутствующие и противоречивые сведения"
+    "M11: выявляются отсутствующие и противоречивые сведения",
+    "M11: каталог стоимостной модели описывает области, правила и источники",
+    "M11: без ставок справочник пуст и расчёт даёт нулевую стоимость",
+    "M11: неизвестная роль в ставке отклоняется",
+    "M11: неизвестный сотрудник в ставке отклоняется",
+    "M11: отрицательная ставка отклоняется",
+    "M11: без ставок часы попадают в unrated, а стоимость равна нулю",
+    "M11: черновики не входят в факт и показаны отдельно",
+    "M11: сотрудники без ставки перечислены в unrated",
+    "M11: справочник отдаёт историю ставок с датами действия",
+    "M11: ставка удаляется из справочника"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "deep_analytics_test.py"
+    "deep_analytics_test.py",
+    "deep_cost_test.py"
    ],
    "tests_planned": [],
    "release": "",
@@ -24063,16 +24087,23 @@
     "projects"
    ],
    "tests": [
-    "deep_analytics_test.py"
+    "deep_analytics_test.py",
+    "deep_cost_test.py"
    ],
    "view": "analytics",
    "verify": "API-испытание",
    "checks": [
-    "M11: план и факт разделены в аналитике трудозатрат"
+    "M11: план и факт разделены в аналитике трудозатрат",
+    "M11: план оценивается по ставке на дату начала работ (до персональной ставки)",
+    "M11: ролевая ставка применяется, если персональной ещё нет",
+    "M11: персональная ставка приоритетнее ролевой для работ после её даты",
+    "M11: применяется последняя ставка с датой не позже даты работы",
+    "M11: ставка «По умолчанию» применяется, когда нет персональной и ролевой"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "deep_analytics_test.py"
+    "deep_analytics_test.py",
+    "deep_cost_test.py"
    ],
    "tests_planned": [],
    "release": "",
@@ -24097,16 +24128,19 @@
     "projects"
    ],
    "tests": [
-    "deep_analytics_test.py"
+    "deep_analytics_test.py",
+    "deep_cost_test.py"
    ],
    "view": "analytics",
    "verify": "E2E (интерфейс) + API-испытание",
    "checks": [
-    "M11: прогноз отображается с расчётом срока завершения"
+    "M11: прогноз отображается с расчётом срока завершения",
+    "M11: факт считается по ставке на дату работы — персональной"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "deep_analytics_test.py"
+    "deep_analytics_test.py",
+    "deep_cost_test.py"
    ],
    "tests_planned": [],
    "release": "",
@@ -24200,17 +24234,23 @@
     "projects"
    ],
    "tests": [
-    "builder_test.py"
+    "builder_test.py",
+    "deep_cost_test.py"
    ],
    "view": "analytics",
    "verify": "API-испытание",
    "checks": [
     "viewer data ACL differs from owner",
-    "no foreign task identifiers in preview"
+    "no foreign task identifiers in preview",
+    "M11: изменять ставки вправе только роль с правом «Изменение»",
+    "M11: наблюдатель видит стоимость, но не может менять ставки",
+    "M11: чужой проект недоступен исполнителю, не входящему в команду",
+    "M11: персональные ставки других сотрудников скрываются"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "builder_test.py"
+    "builder_test.py",
+    "deep_cost_test.py"
    ],
    "tests_planned": [],
    "release": "",
@@ -24344,16 +24384,19 @@
     "projects"
    ],
    "tests": [
-    "deep_analytics_test.py"
+    "deep_analytics_test.py",
+    "deep_cost_test.py"
    ],
    "view": "analytics",
    "verify": "API-испытание",
    "checks": [
-    "M11: операции аналитики фиксируются в журнале M15"
+    "M11: операции аналитики фиксируются в журнале M15",
+    "M11: создание и удаление ставок фиксируются в журнале M15"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "deep_analytics_test.py"
+    "deep_analytics_test.py",
+    "deep_cost_test.py"
    ],
    "tests_planned": [],
    "release": "",
@@ -32260,12 +32303,16 @@
     "tasks"
    ],
    "tests": [
-    "conduct_test.py"
+    "conduct_test.py",
+    "deep_ui_test.js",
+    "deep_vote_test.py"
    ],
    "verify": "E2E (интерфейс) + API-испытание",
    "release": "v1.26.0",
    "evidence": [
-    "conduct_test.py"
+    "conduct_test.py",
+    "deep_ui_test.js",
+    "deep_vote_test.py"
    ],
    "tests_planned": [],
    "note": ""
@@ -32351,12 +32398,14 @@
     "tasks"
    ],
    "tests": [
-    "decisions_test.py"
+    "decisions_test.py",
+    "deep_vote_test.py"
    ],
    "verify": "E2E (интерфейс) + API-испытание",
    "release": "v1.26.0",
    "evidence": [
-    "decisions_test.py"
+    "decisions_test.py",
+    "deep_vote_test.py"
    ],
    "tests_planned": [],
    "note": ""

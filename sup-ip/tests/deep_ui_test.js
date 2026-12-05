@@ -391,6 +391,24 @@ async function main() {
   cov('TP-M04-03', 'таблица и диаграмма графика прокручиваются синхронно',
     has('gantt-chart', ganttHtml) && has('Deep.syncScroll', ganttHtml) && syncScroll === true, syncScroll);
 
+  /* --- v1.32.0: стоимостная модель M11 и голосование M16 --- */
+  // Views.analytics обёрнут слоем Deep (вкладки экранов), поэтому блок стоимости
+  // проверяется напрямую и отдельно — его включение в основной экран аналитики.
+  const costView = String(run("costBlock()"));
+  cov('AC-M11-20', 'стоимость проектов (план/факт/прогноз) показана в аналитике',
+    has('Стоимость проектов', costView) && has('Прогноз', costView)
+    && (has('cost-rates', costView) || has('Ставки стоимости', costView)), costView.slice(0, 240));
+  run("nav('analytics');Deep.go('analytics','base')"); await settle();
+  cov('AC-M11-20', 'блок стоимости выводится на экране аналитики M11 (вкладка «Обзор»)',
+    has('Стоимость проектов', viewHtml()), viewHtml().slice(0, 200));
+  run("openMeeting('" + mid + "')"); await sleep(200);
+  run("App.f.meetTab='vote';openMeeting('" + mid + "')"); await sleep(700);
+  const voteHtml = String(run("document.getElementById('drawer-root')?document.getElementById('drawer-root').innerHTML:''"));
+  cov('MTG-08', 'вкладка «Голосование» карточки совещания открывается и загружает голосования',
+    has('Голосование и кворум', voteHtml) && (has('Открыть голосование', voteHtml) || has('Голосований нет', voteHtml)),
+    voteHtml.slice(0, 160));
+  run("App.f.meetTab='info';App.closeDrawer ? App.closeDrawer() : App.closeModal(true)");
+
   await httpFetch(BASE + '/api/rpc', { method: 'POST', headers: { 'Content-Type': 'application/json', cookie }, body: JSON.stringify({ action: 'admin.reset', payload: {} }) });
   fs.mkdirSync(path.join(HERE, 'coverage'), { recursive: true });
   fs.writeFileSync(path.join(HERE, 'coverage', SUITE + '.json'), JSON.stringify(COVER, null, 1));

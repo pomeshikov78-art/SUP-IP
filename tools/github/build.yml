@@ -252,6 +252,26 @@ jobs:
           run_suite deep_rules python tests/deep_rules_test.py --base http://127.0.0.1:8000
           run_suite deep_services_ui node tests/deep_services_ui_test.js
           exit $fail
+      - name: Голосование M16 и стоимостная модель M11 (v1.32.0)
+        working-directory: sup-ip
+        run: |
+          set +e
+          fail=0
+          run_suite() {
+            name="$1"; shift
+            echo "=== ${name}"
+            "$@" > "/tmp/${name}.log" 2>&1
+            rc=$?
+            grep -E "FAIL|ИТОГ|ИТОГО|Traceback|Error|Ошибка" "/tmp/${name}.log" | tail -12
+            if [ $rc -ne 0 ]; then
+              fail=1
+              detail=$(grep -E -A8 "FAIL|Traceback|Error|Ошибка" "/tmp/${name}.log" | head -14 | tr '\n' ' ' | cut -c1-900)
+              echo "::error title=Набор ${name} упал (rc=${rc})::${detail}"
+            fi
+          }
+          run_suite deep_vote python tests/deep_vote_test.py --base http://127.0.0.1:8000
+          run_suite deep_cost python tests/deep_cost_test.py --base http://127.0.0.1:8000
+          exit $fail
       - name: Браузерные E2E-испытания (этап 3, BUG-015)
         working-directory: sup-ip
         env:

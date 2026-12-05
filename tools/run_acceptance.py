@@ -71,6 +71,9 @@ DEFAULT_SUITES = [
     ('deep_search_test.py', [PY, 'tests/deep_search_test.py']),
     ('deep_rules_test.py', [PY, 'tests/deep_rules_test.py']),
     ('deep_services_ui_test.js', [NODE, 'tests/deep_services_ui_test.js']),
+    # Голосование M16 и стоимостная модель M11 (v1.32.0).
+    ('deep_vote_test.py', [PY, 'tests/deep_vote_test.py']),
+    ('deep_cost_test.py', [PY, 'tests/deep_cost_test.py']),
     ('installer_full_test.py', [PY, 'tests/installer_full_test.py']),
 ]
 
