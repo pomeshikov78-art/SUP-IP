@@ -1,5 +1,5 @@
 {
-  "started_at": "2026-12-05T20:52:32Z",
+  "started_at": "2026-12-05T22:15:56Z",
   "environment": {
     "platform": "Linux-6.1.158+-x86_64-with-glibc2.36",
     "python": "3.11.2",
@@ -18,8 +18,8 @@
       "returncode": 0,
       "passed": 76,
       "failed": 0,
-      "seconds": 4.8,
-      "ran_at": "2026-12-05T11:46:57Z",
+      "seconds": 5.2,
+      "ran_at": "2026-12-05T22:11:10Z",
       "checks": [
         {
           "name": "catalog accessible",
@@ -404,155 +404,6 @@
       ],
       "log_tail": "DASH-01/03/05/13: catalog, creation, templates\n  ok  catalog accessible\n  ok  48 widget types / 9 categories\n  ok  23 offline templates\n  ok  19 source adapters\n  ok  create from template\n  ok  owner automatic\n  ok  draft isolated from publication\n  ok  empty name rejected\n  ok  unknown source rejected\n  ok  copy has independent definition\n  ok  favorite personal\nDASH-02/04/06: grid and widget lifecycle\n  ok  add KPI\n  ok  width 3\n  ok  width 4\n  ok  width 6\n  ok  width 8\n  ok  width 12\n  ok  invalid width rejected\n  ok  out of grid rejected\n  ok  copy widget\n  ok  move widget\n  ok  hide widget\n  ok  remove widget\nDASH-07/08: safe metric AST, units, zero and missing data\n  ok  metric passport saved\n  ok  average exact\n  ok  aggregation sum\n  ok  aggregation min\n  ok  aggregation max\n  ok  aggregation count\n  ok  aggregation distinct\n  ok  division by zero explicit\n  ok  incompatible units rejected\n  ok  wrong field type rejected\n  ok  empty sample is null, not zero\n  ok  self dependency rejected\n  ok  weighted average\nDASH-09/10/12: filters, preview isolation, access\n  ok  preview returns data\n  ok  project filter applied\n  ok  ACL saved\n  ok  owner publishes\n  ok  shared viewer sees panel\n  ok  viewer data ACL differs from owner\n  ok  no foreign task identifiers in preview\n  ok  viewer cannot edit\n  ok  named editor can edit draft\n  ok  unrelated private draft hidden\n  ok  system-wide escalation forbidden\nDASH-11/14: immutable published versions and restore\n  ok  version recorded\n  ok  draft changes do not mutate published snapshot\n  ok  second version\n  ok  restore creates draft without deleting v2\n  ok  restore preserves published ACL and definition\nDASH-15/16/17: refresh, export and diagnostics\n  ok  refresh policy 30\n  ok  refresh policy 60\n  ok  refresh policy 300\n  ok  refresh policy 900\n  ok  refresh policy 1800\n  ok  refresh policy 3600\n  ok  refresh policy 0\n  ok  unsupported refresh interval rejected\n  ok  refresh timestamp\n  ok  ACL-isolated cache hit\n  ok  widget diagnostics\n  ok  export pdf\n  ok  export csv\n  ok  export xlsx\n  ok  export html\n  ok  viewer export uses own ACL\n  ok  unpublish explicit\nDASH-11/16: review and export options\n  ok  review status\n  ok  approve status\n  ok  export options\n  ok  unknown export option rejected\nM16 §19.5 and M00 integration\n  ok  impact detector identifies changed decisions section\n  ok  approval card has route/history/initiator\n  ok  M00 shared model available\n\nИТОГ: 76 ok, 0 FAIL\n"
     },
-    "builder_e2e.js": {
-      "command": [
-        "node",
-        "tests/builder_e2e.js"
-      ],
-      "returncode": 0,
-      "passed": 27,
-      "failed": 0,
-      "seconds": 11.1,
-      "ran_at": "2026-12-05T11:47:08Z",
-      "checks": [
-        {
-          "name": "M17 открывается",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "48 типов / 9 категорий",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "форма создания",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "создание из шаблона",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "сетка 12 колонок",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "нет горизонтальной прокрутки 1366",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "вкладки настройки виджета",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "добавлен виджет 4×3",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "перемещение виджета",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "ACL сохранён через форму",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "публикация через интерфейс",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "история публикаций",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "изменение размера через интерфейс",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "отмена изменения",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "повтор изменения",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "drag/drop обработчик меняет порядок",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "разворот виджета с деталями",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "сравнение версий",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "форма экспорта с выбором виджетов",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "диагностика виджетов",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "экспорт диагностики доступен",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "предпросмотр с данными",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "экспорт CSV",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "M00 использует выбранную панель",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "таймер обновления без pageerror",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "адаптация 1920 без горизонтальной прокрутки",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "нет ошибок JavaScript",
-          "passed": true,
-          "detail": ""
-        }
-      ],
-      "log_tail": "  ok  M17 открывается\n  ok  48 типов / 9 категорий\n  ok  форма создания\n  ok  создание из шаблона\n  ok  сетка 12 колонок\n  ok  нет горизонтальной прокрутки 1366\n  ok  вкладки настройки виджета\n  ok  добавлен виджет 4×3\n  ok  перемещение виджета\n  ok  ACL сохранён через форму\n  ok  публикация через интерфейс\n  ok  история публикаций\n  ok  изменение размера через интерфейс\n  ok  отмена изменения\n  ok  повтор изменения\n  ok  drag/drop обработчик меняет порядок\n  ok  разворот виджета с деталями\n  ok  сравнение версий\n  ok  форма экспорта с выбором виджетов\n  ok  диагностика виджетов\n  ok  экспорт диагностики доступен\n  ok  предпросмотр с данными\n  ok  экспорт CSV\n  ok  M00 использует выбранную панель\n  ok  таймер обновления без pageerror\n  ok  адаптация 1920 без горизонтальной прокрутки\n  ok  нет ошибок JavaScript\n\nИТОГ M17/M00 E2E: 27 ok, 0 FAIL\n"
-    },
     "e2e_flow_test.py": {
       "command": [
         "/usr/bin/python3",
@@ -561,8 +412,8 @@
       "returncode": 0,
       "passed": 53,
       "failed": 0,
-      "seconds": 3.3,
-      "ran_at": "2026-12-05T11:47:11Z",
+      "seconds": 3.7,
+      "ran_at": "2026-12-05T22:11:14Z",
       "checks": [
         {
           "name": "создание совещания",
@@ -840,8 +691,8 @@
       "returncode": 0,
       "passed": 100,
       "failed": 0,
-      "seconds": 4.2,
-      "ran_at": "2026-12-05T20:51:01Z",
+      "seconds": 3.9,
+      "ran_at": "2026-12-05T22:11:18Z",
       "checks": [
         {
           "name": "вход администратора",
@@ -1355,7 +1206,7 @@
       "passed": 17,
       "failed": 0,
       "seconds": 0.5,
-      "ran_at": "2026-12-05T11:47:15Z",
+      "ran_at": "2026-12-05T22:11:19Z",
       "checks": [
         {
           "name": "safe write 200",
@@ -1368,7 +1219,7 @@
           "detail": ""
         },
         {
-          "name": "delta changed t1",
+          "name": "delta changed task",
           "passed": true,
           "detail": ""
         },
@@ -1443,7 +1294,7 @@
           "detail": ""
         }
       ],
-      "log_tail": "ok   safe write 200\nok   safe write delta\nok   delta changed t1\nok   delta collections\nok   rev header\nok   merged == full state\nok   GET delta\nok   GET delta == full\nok   unsafe write full fallback\nok   stale rev full fallback\nok   exec GET ok\nok   exec merged == full\nok   пустые поля углубления не передаются в снимке\nok   task.attrs сохраняет поле карточки\nok   непустое поле углубления приходит дельтой\nok   непустое поле углубления есть в снимке\nok   дельта с полем углубления совпадает со снимком\n\n17 ok / 0 fail\n"
+      "log_tail": "ok   safe write 200\nok   safe write delta\nok   delta changed task\nok   delta collections\nok   rev header\nok   merged == full state\nok   GET delta\nok   GET delta == full\nok   unsafe write full fallback\nok   stale rev full fallback\nok   exec GET ok\nok   exec merged == full\nok   пустые поля углубления не передаются в снимке\nok   task.attrs сохраняет поле карточки\nok   непустое поле углубления приходит дельтой\nok   непустое поле углубления есть в снимке\nok   дельта с полем углубления совпадает со снимком\n\n17 ok / 0 fail\n"
     },
     "api_test.py": {
       "command": [
@@ -1453,8 +1304,8 @@
       "returncode": 0,
       "passed": 96,
       "failed": 0,
-      "seconds": 4.9,
-      "ran_at": "2026-12-05T20:51:06Z",
+      "seconds": 4.3,
+      "ran_at": "2026-12-05T22:11:23Z",
       "checks": [
         {
           "name": "health 200 + PostgreSQL",
@@ -1947,8 +1798,8 @@
       "returncode": 0,
       "passed": 25,
       "failed": 0,
-      "seconds": 2.9,
-      "ran_at": "2026-12-05T11:47:22Z",
+      "seconds": 3.2,
+      "ran_at": "2026-12-05T22:11:26Z",
       "checks": [
         {
           "name": "неверный тип связи отклонён",
@@ -2086,8 +1937,8 @@
       "returncode": 0,
       "passed": 94,
       "failed": 0,
-      "seconds": 2.0,
-      "ran_at": "2026-12-05T11:47:24Z",
+      "seconds": 2.3,
+      "ran_at": "2026-12-05T22:11:28Z",
       "checks": [
         {
           "name": "budgetHours строкой '1500' → 200",
@@ -2570,8 +2421,8 @@
       "returncode": 0,
       "passed": 99,
       "failed": 0,
-      "seconds": 1.6,
-      "ran_at": "2026-12-05T11:47:25Z",
+      "seconds": 1.9,
+      "ran_at": "2026-12-05T22:11:30Z",
       "checks": [
         {
           "name": "вход администратора",
@@ -3079,8 +2930,8 @@
       "returncode": 0,
       "passed": 44,
       "failed": 0,
-      "seconds": 1.7,
-      "ran_at": "2026-12-05T11:47:27Z",
+      "seconds": 1.9,
+      "ran_at": "2026-12-05T22:11:32Z",
       "checks": [
         {
           "name": "audit.catalog → 200",
@@ -3313,8 +3164,8 @@
       "returncode": 0,
       "passed": 41,
       "failed": 0,
-      "seconds": 1.3,
-      "ran_at": "2026-12-05T11:47:28Z",
+      "seconds": 1.7,
+      "ran_at": "2026-12-05T22:11:34Z",
       "checks": [
         {
           "name": "вход администратора",
@@ -3530,10 +3381,10 @@
         "tests/cache_test.py"
       ],
       "returncode": 0,
-      "passed": 66,
+      "passed": 88,
       "failed": 0,
-      "seconds": 1.5,
-      "ran_at": "2026-12-05T11:47:30Z",
+      "seconds": 2.1,
+      "ran_at": "2026-12-05T22:11:36Z",
       "checks": [
         {
           "name": "baseline: кэш == БД (admin)",
@@ -3826,6 +3677,116 @@
           "detail": ""
         },
         {
+          "name": "строки переходят на ревизию без перечитывания",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "после точечной записи с переносом кэша: кэш == БД (admin)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "после точечной записи с переносом кэша: повторный кэш (admin)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "после точечной записи с переносом кэша: кэш == БД (volkova)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "после точечной записи с переносом кэша: повторный кэш (volkova)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "после точечной записи с переносом кэша: кэш == БД (novikov)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "после точечной записи с переносом кэша: повторный кэш (novikov)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "после точечной записи с переносом кэша: кэш == БД (zaytseva)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "после точечной записи с переносом кэша: повторный кэш (zaytseva)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "фрагменты снимка построены и привязаны к ревизии",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "изменённая сущность пересобрана",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "фрагменты неизменённых сущностей переиспользованы",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "запись в журнал не двигает ревизию содержимого",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "запись в журнал сохраняет кэш коллекций дельты",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "после записи в журнал: кэш == БД (admin)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "после записи в журнал: повторный кэш (admin)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "после записи в журнал: кэш == БД (volkova)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "после записи в журнал: повторный кэш (volkova)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "после записи в журнал: кэш == БД (novikov)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "после записи в журнал: повторный кэш (novikov)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "после записи в журнал: кэш == БД (zaytseva)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "после записи в журнал: повторный кэш (zaytseva)",
+          "passed": true,
+          "detail": ""
+        },
+        {
           "name": "после удаления: кэш == БД (admin)",
           "passed": true,
           "detail": ""
@@ -3866,7 +3827,7 @@
           "detail": ""
         }
       ],
-      "log_tail": "  ok  baseline: кэш == БД (admin)\n  ok  baseline: повторный кэш (admin)\n  ok  baseline: кэш == БД (volkova)\n  ok  baseline: повторный кэш (volkova)\n  ok  baseline: кэш == БД (novikov)\n  ok  baseline: повторный кэш (novikov)\n  ok  baseline: кэш == БД (zaytseva)\n  ok  baseline: повторный кэш (zaytseva)\n  ok  после создания: кэш == БД (admin)\n  ok  после создания: повторный кэш (admin)\n  ok  после создания: кэш == БД (volkova)\n  ok  после создания: повторный кэш (volkova)\n  ok  после создания: кэш == БД (novikov)\n  ok  после создания: повторный кэш (novikov)\n  ok  после создания: кэш == БД (zaytseva)\n  ok  после создания: повторный кэш (zaytseva)\n  ok  после комментария: кэш == БД (admin)\n  ok  после комментария: повторный кэш (admin)\n  ok  после комментария: кэш == БД (volkova)\n  ok  после комментария: повторный кэш (volkova)\n  ok  после комментария: кэш == БД (novikov)\n  ok  после комментария: повторный кэш (novikov)\n  ok  после комментария: кэш == БД (zaytseva)\n  ok  после комментария: повторный кэш (zaytseva)\n  ok  после смены ключа сортировки: кэш == БД (admin)\n  ok  после смены ключа сортировки: повторный кэш (admin)\n  ok  после смены ключа сортировки: кэш == БД (volkova)\n  ok  после смены ключа сортировки: повторный кэш (volkova)\n  ok  после смены ключа сортировки: кэш == БД (novikov)\n  ok  после смены ключа сортировки: повторный кэш (novikov)\n  ok  после смены ключа сортировки: кэш == БД (zaytseva)\n  ok  после смены ключа сортировки: повторный кэш (zaytseva)\n  ok  после отката и следующей записи: кэш == БД (admin)\n  ok  после отката и следующей записи: повторный кэш (admin)\n  ok  после отката и следующей записи: кэш == БД (volkova)\n  ok  после отката и следующей записи: повторный кэш (volkova)\n  ok  после отката и следующей записи: кэш == БД (novikov)\n  ok  после отката и следующей записи: повторный кэш (novikov)\n  ok  после отката и следующей записи: кэш == БД (zaytseva)\n  ok  после отката и следующей записи: повторный кэш (zaytseva)\n  ok  откатанное изменение не применено\n  ok  после прямого SQL: кэш == БД (admin)\n  ok  после прямого SQL: повторный кэш (admin)\n  ok  после прямого SQL: кэш == БД (volkova)\n  ok  после прямого SQL: повторный кэш (volkova)\n  ok  после прямого SQL: кэш == БД (novikov)\n  ok  после прямого SQL: повторный кэш (novikov)\n  ok  после прямого SQL: кэш == БД (zaytseva)\n  ok  после прямого SQL: повторный кэш (zaytseva)\n  ok  читатели во время записей без ошибок\n  ok  после конкурентных записей: кэш == БД (admin)\n  ok  после конкурентных записей: повторный кэш (admin)\n  ok  после конкурентных записей: кэш == БД (volkova)\n  ok  после конкурентных записей: повторный кэш (volkova)\n  ok  после конкурентных записей: кэш == БД (novikov)\n  ok  после конкурентных записей: повторный кэш (novikov)\n  ok  после конкурентных записей: кэш == БД (zaytseva)\n  ok  после конкурентных записей: повторный кэш (zaytseva)\n  ok  после удаления: кэш == БД (admin)\n  ok  после удаления: повторный кэш (admin)\n  ok  после удаления: кэш == БД (volkova)\n  ok  после удаления: повторный кэш (volkova)\n  ok  после удаления: кэш == БД (novikov)\n  ok  после удаления: повторный кэш (novikov)\n  ok  после удаления: кэш == БД (zaytseva)\n  ok  после удаления: повторный кэш (zaytseva)\n\nИТОГ: 66 ok, 0 FAIL\n"
+      "log_tail": "БД (novikov)\n  ok  после создания: повторный кэш (novikov)\n  ok  после создания: кэш == БД (zaytseva)\n  ok  после создания: повторный кэш (zaytseva)\n  ok  после комментария: кэш == БД (admin)\n  ok  после комментария: повторный кэш (admin)\n  ok  после комментария: кэш == БД (volkova)\n  ok  после комментария: повторный кэш (volkova)\n  ok  после комментария: кэш == БД (novikov)\n  ok  после комментария: повторный кэш (novikov)\n  ok  после комментария: кэш == БД (zaytseva)\n  ok  после комментария: повторный кэш (zaytseva)\n  ok  после смены ключа сортировки: кэш == БД (admin)\n  ok  после смены ключа сортировки: повторный кэш (admin)\n  ok  после смены ключа сортировки: кэш == БД (volkova)\n  ok  после смены ключа сортировки: повторный кэш (volkova)\n  ok  после смены ключа сортировки: кэш == БД (novikov)\n  ok  после смены ключа сортировки: повторный кэш (novikov)\n  ok  после смены ключа сортировки: кэш == БД (zaytseva)\n  ok  после смены ключа сортировки: повторный кэш (zaytseva)\n  ok  после отката и следующей записи: кэш == БД (admin)\n  ok  после отката и следующей записи: повторный кэш (admin)\n  ok  после отката и следующей записи: кэш == БД (volkova)\n  ok  после отката и следующей записи: повторный кэш (volkova)\n  ok  после отката и следующей записи: кэш == БД (novikov)\n  ok  после отката и следующей записи: повторный кэш (novikov)\n  ok  после отката и следующей записи: кэш == БД (zaytseva)\n  ok  после отката и следующей записи: повторный кэш (zaytseva)\n  ok  откатанное изменение не применено\n  ok  после прямого SQL: кэш == БД (admin)\n  ok  после прямого SQL: повторный кэш (admin)\n  ok  после прямого SQL: кэш == БД (volkova)\n  ok  после прямого SQL: повторный кэш (volkova)\n  ok  после прямого SQL: кэш == БД (novikov)\n  ok  после прямого SQL: повторный кэш (novikov)\n  ok  после прямого SQL: кэш == БД (zaytseva)\n  ok  после прямого SQL: повторный кэш (zaytseva)\n  ok  читатели во время записей без ошибок\n  ok  после конкурентных записей: кэш == БД (admin)\n  ok  после конкурентных записей: повторный кэш (admin)\n  ok  после конкурентных записей: кэш == БД (volkova)\n  ok  после конкурентных записей: повторный кэш (volkova)\n  ok  после конкурентных записей: кэш == БД (novikov)\n  ok  после конкурентных записей: повторный кэш (novikov)\n  ok  после конкурентных записей: кэш == БД (zaytseva)\n  ok  после конкурентных записей: повторный кэш (zaytseva)\n  ok  строки переходят на ревизию без перечитывания\n  ok  после точечной записи с переносом кэша: кэш == БД (admin)\n  ok  после точечной записи с переносом кэша: повторный кэш (admin)\n  ok  после точечной записи с переносом кэша: кэш == БД (volkova)\n  ok  после точечной записи с переносом кэша: повторный кэш (volkova)\n  ok  после точечной записи с переносом кэша: кэш == БД (novikov)\n  ok  после точечной записи с переносом кэша: повторный кэш (novikov)\n  ok  после точечной записи с переносом кэша: кэш == БД (zaytseva)\n  ok  после точечной записи с переносом кэша: повторный кэш (zaytseva)\n  ok  фрагменты снимка построены и привязаны к ревизии\n  ok  изменённая сущность пересобрана\n  ok  фрагменты неизменённых сущностей переиспользованы\n  ok  запись в журнал не двигает ревизию содержимого\n  ok  запись в журнал сохраняет кэш коллекций дельты\n  ok  после записи в журнал: кэш == БД (admin)\n  ok  после записи в журнал: повторный кэш (admin)\n  ok  после записи в журнал: кэш == БД (volkova)\n  ok  после записи в журнал: повторный кэш (volkova)\n  ok  после записи в журнал: кэш == БД (novikov)\n  ok  после записи в журнал: повторный кэш (novikov)\n  ok  после записи в журнал: кэш == БД (zaytseva)\n  ok  после записи в журнал: повторный кэш (zaytseva)\n  ok  после удаления: кэш == БД (admin)\n  ok  после удаления: повторный кэш (admin)\n  ok  после удаления: кэш == БД (volkova)\n  ok  после удаления: повторный кэш (volkova)\n  ok  после удаления: кэш == БД (novikov)\n  ok  после удаления: повторный кэш (novikov)\n  ok  после удаления: кэш == БД (zaytseva)\n  ok  после удаления: повторный кэш (zaytseva)\n\nИТОГ: 88 ok, 0 FAIL\n"
     },
     "schema_test.py": {
       "command": [
@@ -3876,8 +3837,8 @@
       "returncode": 0,
       "passed": 663,
       "failed": 0,
-      "seconds": 1.2,
-      "ran_at": "2026-12-05T20:51:07Z",
+      "seconds": 1.0,
+      "ran_at": "2026-12-05T22:11:37Z",
       "checks": [
         {
           "name": "базовая схема разбирается",
@@ -7195,7 +7156,7 @@
           "detail": ""
         }
       ],
-      "log_tail": "аблица analytic_metrics создана\n  ok  новая база: таблица assignments создана\n  ok  новая база: таблица audit_archives создана\n  ok  новая база: таблица automation_rules создана\n  ok  новая база: таблица boards создана\n  ok  новая база: таблица cal_events создана\n  ok  новая база: таблица calc_datasets создана\n  ok  новая база: таблица calc_models создана\n  ok  новая база: таблица calcs создана\n  ok  новая база: таблица control_points создана\n  ok  новая база: таблица corr_actions создана\n  ok  новая база: таблица cost_rates создана\n  ok  новая база: таблица dashboards создана\n  ok  новая база: таблица deviations создана\n  ok  новая база: таблица doc_kits создана\n  ok  новая база: таблица doc_versions создана\n  ok  новая база: таблица docs создана\n  ok  новая база: таблица events создана\n  ok  новая база: таблица meeting_tasks создана\n  ok  новая база: таблица meeting_votes создана\n  ok  новая база: таблица meetings создана\n  ok  новая база: таблица meta создана\n  ok  новая база: таблица metrics создана\n  ok  новая база: таблица notifications создана\n  ok  новая база: таблица project_templates создана\n  ok  новая база: таблица projects создана\n  ok  новая база: таблица reminders создана\n  ok  новая база: таблица report_schedules создана\n  ok  новая база: таблица report_templates создана\n  ok  новая база: таблица reports создана\n  ok  новая база: таблица res_calendars создана\n  ok  новая база: таблица res_scenarios создана\n  ok  новая база: таблица resources создана\n  ok  новая база: таблица risks создана\n  ok  новая база: таблица rule_runs создана\n  ok  новая база: таблица search_saves создана\n  ok  новая база: таблица sessions создана\n  ok  новая база: таблица settings создана\n  ok  новая база: таблица sync_ops создана\n  ok  новая база: таблица sys_protocols создана\n  ok  новая база: таблица tasks создана\n  ok  новая база: таблица templates создана\n  ok  новая база: таблица time_entries создана\n  ok  новая база: таблица timesheets создана\n  ok  новая база: таблица ui_prefs создана\n  ok  новая база: таблица users создана\n  ok  новая база: эталонный набор заполнен\n  ok  новая база: пользователи\n  ok  новая база: совещания\n  ok  новая база: сохранение совещания с реквизитами\n  ok  новая база: базовые шаблоны §2.8.1\n  ok  новая база: шаблон по умолчанию\n  ok  новая база: повторное заполнение идемпотентно\n  ok  новая база: повторное создание шаблонов идемпотентно\n== E. Сходимость схемы (база с опережающей меткой версии) ==\n  ok  сходимость: meetings.requisites восстановлена\n  ok  сходимость: meetings.protocol_draft восстановлена\n  ok  сходимость: таблица templates восстановлена\n  ok  сходимость: сохранение совещания работает\n  ok  сходимость: эталонный набор не дублируется\n== F. Обновление прежней версии (метка 6 → 9) ==\n  ok  обновление: миграции 7…12 применены по порядку\n  ok  обновление: метка версии схемы обновлена\n  ok  обновление: колонки реквизитов и черновика\n  ok  обновление: колонка хода проведения (миграция 8)\n  ok  обновление: колонки прав участия M16 (миграция 9)\n  ok  обновление: журнал TECH о миграциях\n  ok  обновление: повторный запуск без миграций\n  ok  обновление: данные сохранены\n== G. Обновление с версии 1.14.x (метка 7 → 9) ==\n  ok  обновление: применены миграции 8…12\n  ok  обновление: ход проведения восстановлен\n  ok  обновление: таблица шаблонов протокола не затронута\n  ok  обновление: сохранение хода проведения работает\n  ok  обновление: метка версии схемы — 12\n== H. Обновление с версии 1.16.x (метка 8 → 9): права участия M16 ==\n  ok  обновление 1.16.x: применены миграции 9…12\n  ok  обновление 1.16.x: колонки ролей участия и прав созданы\n  ok  обновление 1.16.x: ход проведения и шаблоны не затронуты\n  ok  обновление 1.16.x: значения по умолчанию — пустой объект\n  ok  обновление 1.16.x: сохранение персональных прав работает\n  ok  обновление 1.16.x: метка версии схемы — 12\n  ok  обновление 1.16.x: повторный запуск без миграций\n  (временная база supip_schema_test_3866 удалена)\n\nИТОГ: 663 ok, 0 FAIL, 0 пропуск\n"
+      "log_tail": "аблица analytic_metrics создана\n  ok  новая база: таблица assignments создана\n  ok  новая база: таблица audit_archives создана\n  ok  новая база: таблица automation_rules создана\n  ok  новая база: таблица boards создана\n  ok  новая база: таблица cal_events создана\n  ok  новая база: таблица calc_datasets создана\n  ok  новая база: таблица calc_models создана\n  ok  новая база: таблица calcs создана\n  ok  новая база: таблица control_points создана\n  ok  новая база: таблица corr_actions создана\n  ok  новая база: таблица cost_rates создана\n  ok  новая база: таблица dashboards создана\n  ok  новая база: таблица deviations создана\n  ok  новая база: таблица doc_kits создана\n  ok  новая база: таблица doc_versions создана\n  ok  новая база: таблица docs создана\n  ok  новая база: таблица events создана\n  ok  новая база: таблица meeting_tasks создана\n  ok  новая база: таблица meeting_votes создана\n  ok  новая база: таблица meetings создана\n  ok  новая база: таблица meta создана\n  ok  новая база: таблица metrics создана\n  ok  новая база: таблица notifications создана\n  ok  новая база: таблица project_templates создана\n  ok  новая база: таблица projects создана\n  ok  новая база: таблица reminders создана\n  ok  новая база: таблица report_schedules создана\n  ok  новая база: таблица report_templates создана\n  ok  новая база: таблица reports создана\n  ok  новая база: таблица res_calendars создана\n  ok  новая база: таблица res_scenarios создана\n  ok  новая база: таблица resources создана\n  ok  новая база: таблица risks создана\n  ok  новая база: таблица rule_runs создана\n  ok  новая база: таблица search_saves создана\n  ok  новая база: таблица sessions создана\n  ok  новая база: таблица settings создана\n  ok  новая база: таблица sync_ops создана\n  ok  новая база: таблица sys_protocols создана\n  ok  новая база: таблица tasks создана\n  ok  новая база: таблица templates создана\n  ok  новая база: таблица time_entries создана\n  ok  новая база: таблица timesheets создана\n  ok  новая база: таблица ui_prefs создана\n  ok  новая база: таблица users создана\n  ok  новая база: эталонный набор заполнен\n  ok  новая база: пользователи\n  ok  новая база: совещания\n  ok  новая база: сохранение совещания с реквизитами\n  ok  новая база: базовые шаблоны §2.8.1\n  ok  новая база: шаблон по умолчанию\n  ok  новая база: повторное заполнение идемпотентно\n  ok  новая база: повторное создание шаблонов идемпотентно\n== E. Сходимость схемы (база с опережающей меткой версии) ==\n  ok  сходимость: meetings.requisites восстановлена\n  ok  сходимость: meetings.protocol_draft восстановлена\n  ok  сходимость: таблица templates восстановлена\n  ok  сходимость: сохранение совещания работает\n  ok  сходимость: эталонный набор не дублируется\n== F. Обновление прежней версии (метка 6 → 9) ==\n  ok  обновление: миграции 7…12 применены по порядку\n  ok  обновление: метка версии схемы обновлена\n  ok  обновление: колонки реквизитов и черновика\n  ok  обновление: колонка хода проведения (миграция 8)\n  ok  обновление: колонки прав участия M16 (миграция 9)\n  ok  обновление: журнал TECH о миграциях\n  ok  обновление: повторный запуск без миграций\n  ok  обновление: данные сохранены\n== G. Обновление с версии 1.14.x (метка 7 → 9) ==\n  ok  обновление: применены миграции 8…12\n  ok  обновление: ход проведения восстановлен\n  ok  обновление: таблица шаблонов протокола не затронута\n  ok  обновление: сохранение хода проведения работает\n  ok  обновление: метка версии схемы — 12\n== H. Обновление с версии 1.16.x (метка 8 → 9): права участия M16 ==\n  ok  обновление 1.16.x: применены миграции 9…12\n  ok  обновление 1.16.x: колонки ролей участия и прав созданы\n  ok  обновление 1.16.x: ход проведения и шаблоны не затронуты\n  ok  обновление 1.16.x: значения по умолчанию — пустой объект\n  ok  обновление 1.16.x: сохранение персональных прав работает\n  ok  обновление 1.16.x: метка версии схемы — 12\n  ok  обновление 1.16.x: повторный запуск без миграций\n  (временная база supip_schema_test_8696 удалена)\n\nИТОГ: 663 ok, 0 FAIL, 0 пропуск\n"
     },
     "security_test.py": {
       "command": [
@@ -7205,8 +7166,8 @@
       "returncode": 0,
       "passed": 105,
       "failed": 0,
-      "seconds": 4.5,
-      "ran_at": "2026-12-05T20:51:12Z",
+      "seconds": 4.4,
+      "ran_at": "2026-12-05T22:11:41Z",
       "checks": [
         {
           "name": "вход администратора",
@@ -7744,8 +7705,8 @@
       "returncode": 0,
       "passed": 22,
       "failed": 0,
-      "seconds": 2.9,
-      "ran_at": "2026-12-05T11:47:37Z",
+      "seconds": 3.7,
+      "ran_at": "2026-12-05T22:11:45Z",
       "checks": [
         {
           "name": "revision присутствует в state проекта",
@@ -7858,7 +7819,7 @@
           "detail": ""
         }
       ],
-      "log_tail": "== Ревизии записей ==\n  ok  revision присутствует в state проекта\n  ok  revision присутствует в state задачи\n  ok  project.update → 200\n  ok  ревизия выросла после изменения\n  ok  ревизия растёт последовательно\n== Оптимистичная блокировка: expectedRevision ==\n  ok  устаревшая ревизия → 409 CONFLICT\n  ok  конфликт не применил изменение\n  ok  актуальная ревизия → 200\n  ok  без expectedRevision совместимость сохранена\n  ok  комментарий задачи применён\n  ok  task expectedRevision=1 устарел → 409\n  ok  expectedRevision не число → 400\n== Два пользователя: конфликт редактирования ==\n  ok  РП видит проект\n  ok  администратор изменил первым\n  ok  РП со старой ревизией → 409\n  ok  данные администратора не перезаписаны\n== Параллельные чтения не сериализуются ==\n  ok  8 параллельных чтений → 200\n  ok  чтения выполняются параллельно (wall < 0.8×суммы)\n      wall=0.054s sum=0.371s\n== Конкурентные записи: целостность и ревизии ==\n  ok  6 конкурентных мутаций → 200\n  ok  все 6 комментариев сохранены (без потерянных обновлений)\n  ok  ревизия задачи выросла на 6\n== Чтение во время записи: согласованный снимок ==\n  ok  чтения во время записей без ошибок\n\nИТОГ: 22 ok, 0 FAIL\n"
+      "log_tail": "== Ревизии записей ==\n  ok  revision присутствует в state проекта\n  ok  revision присутствует в state задачи\n  ok  project.update → 200\n  ok  ревизия выросла после изменения\n  ok  ревизия растёт последовательно\n== Оптимистичная блокировка: expectedRevision ==\n  ok  устаревшая ревизия → 409 CONFLICT\n  ok  конфликт не применил изменение\n  ok  актуальная ревизия → 200\n  ok  без expectedRevision совместимость сохранена\n  ok  комментарий задачи применён\n  ok  task expectedRevision=1 устарел → 409\n  ok  expectedRevision не число → 400\n== Два пользователя: конфликт редактирования ==\n  ok  РП видит проект\n  ok  администратор изменил первым\n  ok  РП со старой ревизией → 409\n  ok  данные администратора не перезаписаны\n== Параллельные чтения не сериализуются ==\n  ok  8 параллельных чтений → 200\n  ok  чтения выполняются параллельно (wall < 0.8×суммы)\n      wall=0.048s sum=0.296s\n== Конкурентные записи: целостность и ревизии ==\n  ok  6 конкурентных мутаций → 200\n  ok  все 6 комментариев сохранены (без потерянных обновлений)\n  ok  ревизия задачи выросла на 6\n== Чтение во время записи: согласованный снимок ==\n  ok  чтения во время записей без ошибок\n\nИТОГ: 22 ok, 0 FAIL\n"
     },
     "notif_cycle_test.py": {
       "command": [
@@ -7868,8 +7829,8 @@
       "returncode": 0,
       "passed": 13,
       "failed": 0,
-      "seconds": 0.9,
-      "ran_at": "2026-12-05T11:47:38Z",
+      "seconds": 1.2,
+      "ran_at": "2026-12-05T22:11:46Z",
       "checks": [
         {
           "name": "стенд создан: 250 просроченных задач",
@@ -7947,8 +7908,8 @@
       "returncode": 0,
       "passed": 44,
       "failed": 0,
-      "seconds": 2.7,
-      "ran_at": "2026-12-05T11:47:41Z",
+      "seconds": 3.3,
+      "ran_at": "2026-12-05T22:11:50Z",
       "checks": [
         {
           "name": "загрузка файла версии 200",
@@ -8171,7 +8132,7 @@
           "detail": ""
         }
       ],
-      "log_tail": "Восстановление ZIP не выполнено: Traceback (most recent call last):\n  File \"/home/user/SUP-IP/sup-ip/server.py\", line 10959, in restore_backup_zip\n    _insert_backup_rows(cur, tables)\n  File \"/home/user/SUP-IP/sup-ip/tests/integrity_test.py\", line 181, in failing_ins\n    raise RuntimeError(\"inject restore failure\")\nRuntimeError: inject restore failure\n\n== A. Атомарная публикация файла версии (BUG-007) ==\n  ok  загрузка файла версии 200\n  ok  скачанный файл совпадает с загруженным\n  ok  метаданные версии хранят SHA-256\n  ok  atomic_publish: сбой commit поднят\n  ok  atomic_publish: прежний файл сохранён после сбоя commit\n  ok  atomic_publish: временные файлы убраны\n  ok  atomic_publish: успешная публикация\n  ok  повреждённый файл версии → FILE_CORRUPT, не демо-текст\n  ok  отсутствующий файл версии → FILE_MISSING, не демо-текст\n== B. Резервный комплект: БД + файлы + конфигурация + manifest (BUG-005) ==\n  ok  JSON-комплект содержит tables/config/files/manifest\n  ok  manifest фиксирует SHA-256 таблиц и конфигурации\n  ok  файл документа включён в комплект с SHA-256\n  ok  конфигурация комплекта не содержит пароль DSN\n  ok  SHA-256 таблиц совпадает с manifest\n  ok  ZIP-комплект отдаётся как application/zip\n  ok  ZIP содержит tables/config/manifest/files\n  ok  ZIP manifest SHA-256 таблиц совпадает\n  ok  ZIP содержит файл документа с совпадающей суммой\n== C. Проверка комплекта до восстановления и откат (BUG-006) ==\n  ok  повреждённые таблицы JSON отклонены до изменений\n  ok  состояние не изменилось после отклонённого комплекта\n  ok  повреждённый файл ZIP отклонён по SHA-256\n  ok  файл на сервере не заменён повреждённым комплектом\n  ok  неполный ZIP отклонён\n  ok  сбой вставки восстановления поднят\n  ok  БД откачена после сбоя восстановления\n  ok  файлы откачены после сбоя восстановления\n== D. Восстановление комплекта и сверка данных/файлов (BUG-005) ==\n  ok  после сброса тестовый проект отсутствует\n  ok  восстановление ZIP-комплекта 200\n  ok  проект восстановлен из комплекта\n  ok  задача восстановлена из комплекта\n  ok  файл восстановлен побайтно\n  ok  SHA-256 восстановленной версии совпадает\n== E. Архив проекта вместо разрушительного каскада (BUG-011) ==\n  ok  project.delete архивирует, а не удаляет\n  ok  задачи архивного проекта сохранены\n  ok  документы архивного проекта сохранены\n  ok  файл архивного проекта доступен\n  ok  изменение задачи архивного проекта заблокировано\n  ok  изменение архивного проекта заблокировано\n  ok  архивирование зафиксировано в журнале\n  ok  возврат из архива восстанавливает прежний статус\n  ok  после возврата задача снова редактируется\n== E. Хранилище файлов: осиротевшие файлы не накапливаются ==\n  ok  файл версии опубликован\n  ok  сброс демо-набора удаляет осиротевшие файлы\n  ok  в хранилище нет файлов без ссылок в БД\n\nИТОГ: 44 ok, 0 FAIL\n"
+      "log_tail": "Восстановление ZIP не выполнено: Traceback (most recent call last):\n  File \"/home/user/SUP-IP/sup-ip/server.py\", line 11256, in restore_backup_zip\n    _insert_backup_rows(cur, tables)\n  File \"/home/user/SUP-IP/sup-ip/tests/integrity_test.py\", line 181, in failing_ins\n    raise RuntimeError(\"inject restore failure\")\nRuntimeError: inject restore failure\n\n== A. Атомарная публикация файла версии (BUG-007) ==\n  ok  загрузка файла версии 200\n  ok  скачанный файл совпадает с загруженным\n  ok  метаданные версии хранят SHA-256\n  ok  atomic_publish: сбой commit поднят\n  ok  atomic_publish: прежний файл сохранён после сбоя commit\n  ok  atomic_publish: временные файлы убраны\n  ok  atomic_publish: успешная публикация\n  ok  повреждённый файл версии → FILE_CORRUPT, не демо-текст\n  ok  отсутствующий файл версии → FILE_MISSING, не демо-текст\n== B. Резервный комплект: БД + файлы + конфигурация + manifest (BUG-005) ==\n  ok  JSON-комплект содержит tables/config/files/manifest\n  ok  manifest фиксирует SHA-256 таблиц и конфигурации\n  ok  файл документа включён в комплект с SHA-256\n  ok  конфигурация комплекта не содержит пароль DSN\n  ok  SHA-256 таблиц совпадает с manifest\n  ok  ZIP-комплект отдаётся как application/zip\n  ok  ZIP содержит tables/config/manifest/files\n  ok  ZIP manifest SHA-256 таблиц совпадает\n  ok  ZIP содержит файл документа с совпадающей суммой\n== C. Проверка комплекта до восстановления и откат (BUG-006) ==\n  ok  повреждённые таблицы JSON отклонены до изменений\n  ok  состояние не изменилось после отклонённого комплекта\n  ok  повреждённый файл ZIP отклонён по SHA-256\n  ok  файл на сервере не заменён повреждённым комплектом\n  ok  неполный ZIP отклонён\n  ok  сбой вставки восстановления поднят\n  ok  БД откачена после сбоя восстановления\n  ok  файлы откачены после сбоя восстановления\n== D. Восстановление комплекта и сверка данных/файлов (BUG-005) ==\n  ok  после сброса тестовый проект отсутствует\n  ok  восстановление ZIP-комплекта 200\n  ok  проект восстановлен из комплекта\n  ok  задача восстановлена из комплекта\n  ok  файл восстановлен побайтно\n  ok  SHA-256 восстановленной версии совпадает\n== E. Архив проекта вместо разрушительного каскада (BUG-011) ==\n  ok  project.delete архивирует, а не удаляет\n  ok  задачи архивного проекта сохранены\n  ok  документы архивного проекта сохранены\n  ok  файл архивного проекта доступен\n  ok  изменение задачи архивного проекта заблокировано\n  ok  изменение архивного проекта заблокировано\n  ok  архивирование зафиксировано в журнале\n  ok  возврат из архива восстанавливает прежний статус\n  ok  после возврата задача снова редактируется\n== E. Хранилище файлов: осиротевшие файлы не накапливаются ==\n  ok  файл версии опубликован\n  ok  сброс демо-набора удаляет осиротевшие файлы\n  ok  в хранилище нет файлов без ссылок в БД\n\nИТОГ: 44 ok, 0 FAIL\n"
     },
     "docgen_test.py": {
       "command": [
@@ -8181,8 +8142,8 @@
       "returncode": 0,
       "passed": 47,
       "failed": 0,
-      "seconds": 0.1,
-      "ran_at": "2026-12-05T11:47:41Z",
+      "seconds": 0.2,
+      "ran_at": "2026-12-05T22:11:50Z",
       "checks": [
         {
           "name": "шрифты DejaVu в поставке",
@@ -8431,7 +8392,7 @@
       "passed": 191,
       "failed": 0,
       "seconds": 3.0,
-      "ran_at": "2026-12-05T20:51:15Z",
+      "ran_at": "2026-12-05T22:11:53Z",
       "checks": [
         {
           "name": "проба /api/health отвечает",
@@ -9400,7 +9361,7 @@
       "passed": 22,
       "failed": 0,
       "seconds": 0.1,
-      "ran_at": "2026-12-05T20:51:15Z",
+      "ran_at": "2026-12-05T22:11:53Z",
       "checks": [
         {
           "name": "snapshot outside install",
@@ -9523,8 +9484,8 @@
       "returncode": 0,
       "passed": 297,
       "failed": 0,
-      "seconds": 5.4,
-      "ran_at": "2026-12-05T20:51:20Z",
+      "seconds": 4.7,
+      "ran_at": "2026-12-05T22:11:58Z",
       "checks": [
         {
           "name": "вход администратора",
@@ -11023,7 +10984,7 @@
       "passed": 36,
       "failed": 0,
       "seconds": 0.0,
-      "ran_at": "2026-12-05T20:52:32Z",
+      "ran_at": "2026-12-05T22:11:58Z",
       "checks": [
         {
           "name": "документ существует: АРХИТЕКТУРА.md",
@@ -11216,8 +11177,8 @@
       "returncode": 0,
       "passed": 39,
       "failed": 0,
-      "seconds": 1.8,
-      "ran_at": "2026-12-05T11:47:50Z",
+      "seconds": 2.0,
+      "ran_at": "2026-12-05T22:12:00Z",
       "checks": [
         {
           "name": "AC-M01-14 пустое наименование проекта отклонено",
@@ -11425,8 +11386,8 @@
       "returncode": 0,
       "passed": 35,
       "failed": 0,
-      "seconds": 1.8,
-      "ran_at": "2026-12-05T11:47:52Z",
+      "seconds": 2.2,
+      "ran_at": "2026-12-05T22:12:02Z",
       "checks": [
         {
           "name": "AC-M15-01 успешный вход зафиксирован с correlationId",
@@ -11614,8 +11575,8 @@
       "returncode": 0,
       "passed": 63,
       "failed": 0,
-      "seconds": 2.6,
-      "ran_at": "2026-12-05T11:47:55Z",
+      "seconds": 3.1,
+      "ran_at": "2026-12-05T22:12:05Z",
       "checks": [
         {
           "name": "TP-M01-01 проект создан с обязательными полями",
@@ -11935,2867 +11896,59 @@
       ],
       "log_tail": "== M01: проект, шаблон, статусы, паспорт ==\n  ok  TP-M01-01 проект создан с обязательными полями\n  ok  TP-M01-02 регистрационный номер проекта присвоен\n  ok  TP-M01-05 команда проекта без дублей\n  ok  TP-M01-04 атрибуты проекта изменены\n  ok  TP-M01-06 этап создан в M02\n  ok  TP-M01-13 допустимый переход проекта выполнен\n  ok  TP-M01-20 закрытие проекта с открытыми задачами отклонено\n  ok  TP-M01-11 паспорт проекта DOCX сформирован\n  ok  TP-M01-17 реестр проектов сформирован\n  ok  TP-M01-11 паспорт чужого проекта наблюдателю недоступен\n== M02: связи, WBS, workflow, история, конфликт ==\n  ok  AC-M02-03 задача связана с проектом\n  ok  AC-M02-04 исполнитель сохранён\n  ok  TP-M02-07 подзадача создана\n  ok  TP-M03-02 коды задач уникальны\n  ok  TP-M02-03 родитель из чужого проекта отклонён\n  ok  TP-M03-10 задача перемещена внутри WBS\n  ok  TP-M02-24 статус изменён через контур канбана\n  ok  AC-M02-10 прогресс хранится отдельно от часов\n  ok  AC-M06-05 трудозатраты связаны с проектом задачи\n  ok  TP-M06-03 трудозатраты связаны с задачей\n  ok  AC-M02-10 часы не изменили прогресс\n  ok  TP-M06-05 будущая дата трудозатрат отклонена\n  ok  TP-M06-12 запись отправлена\n  ok  TP-M06-16 самоутверждение трудозатрат запрещено\n  ok  TP-M06-14 запись отклонена уполномоченным\n  ok  AC-M06-13 отклонённая запись не редактируется как черновик\n  ok  AC-M03-08 превышение WIP отклонено ядром\n  ok  TP-M03-26 WIP-лимит контролируется сервером\n  ok  TP-M02-19 блокировка без причины отклонена\n  ok  TP-M02-19 причина блокировки сохранена\n  ok  TP-M02-20 снятие блокировки выполнено\n  ok  TP-M03-16 передача без результата отклонена\n  ok  TP-M03-17 результат передан на проверку\n  ok  TP-M02-17 задача передана на проверку\n  ok  TP-M02-18 возврат на доработку выполнен\n  ok  AC-M02-22 чужая задача не изменена исполнителем\n  ok  AC-M02-23 конфликт ревизии возвращён\n  ok  AC-M02-24 история задачи содержит статус и блокировку\n  ok  AC-M02-25 событие назначения передано в M14\n== M04/M09/M10: базовый план, связи, воспроизводимость ==\n  ok  AC-M04-14 сдвиг задачи не меняет базовый план\n  ok  TP-M04-20 наблюдателю базовый план не изменяется\n  ok  TP-M08-04 риск связан с проектом\n  ok  TP-M08-12 владелец риска сохранён\n  ok  AC-M09-12 документ связан с задачей\n  ok  AC-M09-13 документ связан с риском\n  ok  TP-M09-11 файл сохранён в хранилище\n  ok  TP-M09-34 содержимое файла целостно\n  ok  AC-M10-20 расчёт связан с проектом\n  ok  TP-M10-32 расчёт связан с задачей\n  ok  AC-M10-14 повторный запуск сохраняет предыдущий\n  ok  AC-M10-03 версия модели не изменилась при пересчёте\n  ok  AC-M10-15 входы и модель сохранены для воспроизведения\n== M14/M15: администрация, аудит, резерв ==\n  ok  AC-M14-01 учётная запись создана\n  ok  AC-M14-02 дубль логина отклонён\n  ok  AC-M14-04 блокировка прекращает доступ\n  ok  AC-M14-04 история пользователя сохранена\n  ok  AC-M14-17 настройки сохранены\n  ok  AC-M14-13 наблюдателю системная настройка запрещена\n  ok  AC-M15-20 журнал выгружен в CSV\n  ok  AC-M15-08 модуль-источник аудита указан\n  ok  AC-M15-22 секрет не попал в журнал\n  ok  AC-M15-24 журнал входит в резервную копию\n  ok  AC-M15-25 журнал восстановлен из копии\n\nИТОГО: 63 ok, 0 FAIL\n"
     },
-    "acceptance_ui_test.js": {
-      "command": [
-        "node",
-        "tests/acceptance_ui_test.js"
-      ],
-      "returncode": 0,
-      "passed": 50,
-      "failed": 0,
-      "seconds": 16.9,
-      "ran_at": "2026-12-05T11:48:12Z",
-      "checks": [
-        {
-          "name": "TP-M00-05 KPI открывает детализированный список",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "TP-M01-18 поиск проекта по названию",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "TP-M01-03 карточка проекта открыта",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "TP-M01-16 прогресс рассчитан по трудоёмкости",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "TP-M01-08 связанные документы видны",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "TP-M01-09 связанные риски видны",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "AC-M02-20 поиск задач",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "AC-M02-21 комбинированные фильтры задач",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "AC-M02-11 иерархия WBS отображается",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "AC-M02-24 история задачи в карточке",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "AC-M03-04 задачи M02 на доске",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "AC-M03-03 статусы соответствуют колонкам",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "TP-M03-02 коды задач на карточках уникальны",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "AC-M03-07 недопустимый переход отклонён",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "TP-M03-24 drag-and-drop меняет статус",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "AC-M03-06 исходная задача M02 изменена",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "AC-M03-23 изменение видно в M02",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "AC-M03-13 фильтр исполнителя",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "AC-M03-25 перемещение журналировано",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "AC-M04-01 график проекта открыт",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "TP-M04-06 веха на шкале",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "TP-M04-08 базовый план отображается",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "TP-M04-09 отклонение от базового плана",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "TP-M04-07 прогресс отображается",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "AC-M04-03 масштаб перестраивает шкалу",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "TP-M04-04 переключение масштабов",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "AC-M04-10 критический путь на контрольной сети",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "TP-M04-15 критический путь выделен в SVG",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "AC-M04-20 вехи отображаются на шкале",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "TP-M12-01 календарь открыт",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "TP-M12-04 режим месяца",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "TP-M12-17 сроки задач M02",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "TP-M12-19 контрольная точка",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "TP-M12-20 совещание M16",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "AC-M12-09 события из первичных модулей",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "TP-M12-09 фильтр категории",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "TP-M12-02 просмотр дня",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "TP-M12-12 пользовательское событие создано",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "TP-M12-24 переход к исходному событию",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "AC-M12-06 событие создано через UI",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "AC-M12-26 операция календаря в M15",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "AC-M15-10 поиск по журналу",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "AC-M15-11 комбинированные фильтры журнала",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "AC-M15-08 модуль-источник виден",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "AC-M15-13 уровень события в карточке",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "AC-M15-16 нет элементов редактирования аудита",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "TP-M04-20 наблюдателю недоступно изменение базового плана",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "AC-M04-24 изменения ограничены полномочиями",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "AC-M03-09 наблюдателю недоступно создание на доске",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "нет pageerror",
-          "passed": true,
-          "detail": ""
-        }
-      ],
-      "log_tail": "  ok  TP-M00-05 KPI открывает детализированный список\n== M01/M02: реестры, поиск, карточки ==\n  ok  TP-M01-18 поиск проекта по названию\n  ok  TP-M01-03 карточка проекта открыта\n  ok  TP-M01-16 прогресс рассчитан по трудоёмкости\n  ok  TP-M01-08 связанные документы видны\n  ok  TP-M01-09 связанные риски видны\n  ok  AC-M02-20 поиск задач\n  ok  AC-M02-21 комбинированные фильтры задач\n  ok  AC-M02-11 иерархия WBS отображается\n  ok  AC-M02-24 история задачи в карточке\n== M03: канбан, drag-and-drop, синхронизация ==\n  ok  AC-M03-04 задачи M02 на доске\n  ok  AC-M03-03 статусы соответствуют колонкам\n  ok  TP-M03-02 коды задач на карточках уникальны\n  ok  AC-M03-07 недопустимый переход отклонён\n  ok  TP-M03-24 drag-and-drop меняет статус\n  ok  AC-M03-06 исходная задача M02 изменена\n  ok  AC-M03-23 изменение видно в M02\n  ok  AC-M03-13 фильтр исполнителя\n  ok  AC-M03-25 перемещение журналировано\n== M04: гант, масштаб, вехи, базовый план, критический путь ==\n  ok  AC-M04-01 график проекта открыт\n  ok  TP-M04-06 веха на шкале\n  ok  TP-M04-08 базовый план отображается\n  ok  TP-M04-09 отклонение от базового плана\n  ok  TP-M04-07 прогресс отображается\n  ok  AC-M04-03 масштаб перестраивает шкалу\n  ok  TP-M04-04 переключение масштабов\n  ok  AC-M04-10 критический путь на контрольной сети\n  ok  TP-M04-15 критический путь выделен в SVG\n  ok  AC-M04-20 вехи отображаются на шкале\n== M12: календарь, источники, фильтры, событие ==\n  ok  TP-M12-01 календарь открыт\n  ok  TP-M12-04 режим месяца\n  ok  TP-M12-17 сроки задач M02\n  ok  TP-M12-19 контрольная точка\n  ok  TP-M12-20 совещание M16\n  ok  AC-M12-09 события из первичных модулей\n  ok  TP-M12-09 фильтр категории\n  ok  TP-M12-02 просмотр дня\n  ok  TP-M12-12 пользовательское событие создано\n  ok  TP-M12-24 переход к исходному событию\n  ok  AC-M12-06 событие создано через UI\n  ok  AC-M12-26 операция календаря в M15\n== M15: журнал, фильтры, карточка события ==\n  ok  AC-M15-10 поиск по журналу\n  ok  AC-M15-11 комбинированные фильтры журнала\n  ok  AC-M15-08 модуль-источник виден\n  ok  AC-M15-13 уровень события в карточке\n  ok  AC-M15-16 нет элементов редактирования аудита\n== M04/M14: ролевые ограничения в UI ==\n  ok  TP-M04-20 наблюдателю недоступно изменение базового плана\n  ok  AC-M04-24 изменения ограничены полномочиями\n  ok  AC-M03-09 наблюдателю недоступно создание на доске\n  ok  нет pageerror\n\nИТОГО UI: 50 ok, 0 FAIL\n"
-    },
     "load_test.py": {
       "command": [
         "/usr/bin/python3",
         "tests/load_test.py",
         "--seed",
         "--dsn",
-        "host=127.0.0.1 port=55432 dbname=supip user=postgres password=supip_test",
+        "dbname=supip user=supip password=supip host=127.0.0.1",
         "--out",
         "/home/user/SUP-IP/docs/protocols/load-acceptance.json"
       ],
-      "returncode": 0,
-      "passed": 7,
-      "failed": 0,
-      "seconds": 9.1,
-      "ran_at": "2026-12-05T11:48:21Z",
+      "returncode": 1,
+      "passed": 5,
+      "failed": 2,
+      "seconds": 17.3,
+      "ran_at": "2026-12-05T22:16:13Z",
       "checks": [
         {
           "name": "page p95 ≤ 2.0s",
           "passed": true,
-          "detail": "p95=0.160 max=0.171"
+          "detail": "p95=0.470 max=1.086"
         },
         {
           "name": "card p95 ≤ 2.0s",
           "passed": true,
-          "detail": "p95=0.093 max=0.104"
+          "detail": "p95=0.134 max=0.209"
         },
         {
           "name": "save p95 ≤ 2.0s",
-          "passed": true,
-          "detail": "p95=0.205 max=0.237"
+          "passed": false,
+          "detail": "p95=2.683 max=3.182"
         },
         {
           "name": "search p95 ≤ 3.0s",
           "passed": true,
-          "detail": "p95=0.090 max=0.106"
+          "detail": "p95=0.102 max=0.236"
         },
         {
           "name": "gantt p95 ≤ 5.0s",
           "passed": true,
-          "detail": "p95=0.179 max=1.110"
+          "detail": "p95=0.253 max=1.056"
         },
         {
           "name": "report p95 ≤ 10.0s",
           "passed": true,
-          "detail": "p95=0.229 max=0.295"
+          "detail": "p95=2.455 max=2.656"
         },
         {
           "name": "verdict OK",
-          "passed": true,
+          "passed": false,
           "detail": ""
         }
       ],
-      "log_tail": "Объём данных: проектов=6 задач=28 пользователей=10 раундов=6\nСоздан целевой набор: 100 проектов, 10000 задач\nОбъём после seed: проектов=106 задач=10028\nХолодное открытие страниц: 10 сессий, max 0.247 с, общее 0.251 с (вне замеров)\nЦелевой набор удалён\n\n== Протокол нагрузки (ТТ-2 §9.1) ==\n  page    n= 60 p50= 0.103 p95= 0.160 max= 0.171  порог= 2.0  OK\n  card    n= 60 p50= 0.063 p95= 0.093 max= 0.104  порог= 2.0  OK\n  save    n= 60 p50= 0.140 p95= 0.205 max= 0.237  порог= 2.0  OK\n  search  n=120 p50= 0.063 p95= 0.090 max= 0.106  порог= 3.0  OK\n  gantt   n= 60 p50= 0.101 p95= 0.179 max= 1.110  порог= 5.0  OK\n  report  n= 60 p50= 0.163 p95= 0.229 max= 0.295  порог=10.0  OK\nВердикт: OK · общее время 6.9 с\nПротокол сохранён: /home/user/SUP-IP/docs/protocols/load-acceptance.json\n"
-    },
-    "e2e.js": {
-      "command": [
-        "node",
-        "tests/e2e.js"
-      ],
-      "returncode": 0,
-      "passed": 506,
-      "failed": 0,
-      "seconds": 236.2,
-      "ran_at": "2026-12-05T11:52:17Z",
-      "checks": [
-        {
-          "name": "экран входа",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "8 демо-карточек",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "оболочка после входа",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "дашборд: KPI виджеты",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "роль РП видна",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "рендер portfolio",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "рендер tasks",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "рендер kanban",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "рендер gantt",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "рендер resources",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "рендер time",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "рендер control",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "рендер risks",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "рендер docs",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "рендер calcs",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "рендер analytics",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "рендер calendar",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "рендер reports",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "рендер meetings",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "рендер journal",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "рендер builder",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "проект создан на сервере",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "drawer открыт с кодом",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "задача создана",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "канбан: карточка В работе",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "гант отрисован",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "часы записаны (сервер)",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "расчёт выполнен сервером",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "документ создан",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "файл сохранён на сервере (stored)",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "скачивание = загруженному",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "отчёт открыт в модале",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "журнал содержит BUSINESS",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "совещание создано вторым пользователем",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "счётчик непрочитанных обновлён",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "бейдж уведомлений видим",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "попап центра уведомлений открыт",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "приглашение доставлено сервером",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "есть раздел подсказок из состояния",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "переход к совещанию из уведомления",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "уведомление отмечено прочитанным",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "«Прочитать все» обнулило счётчик",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "бейдж скрыт после прочтения",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "модалка настроек уведомлений",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "чекбоксы типов отрисованы",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "отключённый тип сохранён на сервере",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "блок напоминаний в карточке совещания",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "типовые интервалы отмечены",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "напоминания пересчитаны сервером (3 интервала × 4 участника)",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "новый интервал сохранён",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "участник оповещён о переносе",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "напоминания пересчитаны от новой даты",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "чекбоксы напоминаний в форме события",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "событие календаря создано",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "выбранные интервалы напоминаний применены",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "реестр: сводка планирования §2.5",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "реестр: фильтр по связанному проекту",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "реестр: режимы «Регулярные» и «Отменённые»",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "форма создания: проекты и правило повторения",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "совещание §2.5 создано с кодом СОВ",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "связанный проект зарегистрирован при создании",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "головная карточка регулярной серии",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "ближайшие совещания серии созданы автоматически",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "карточка: вкладка «Планирование»",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "планирование: дата, время и правило повторения",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "планирование: счётчики проектов и материалов",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "кнопки переноса, отмены и расписания",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "управление серией: создать, пропустить, состав",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "окно материала: документ M09 или ссылка",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "документ M09 прикреплён как материал",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "переключение вида материала на ссылку ЛВС",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "ссылка ЛВС прикреплена как материал",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "материал открепляется от совещания",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "список связанных проектов изменён",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "окно переноса требует основание",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "перенос применён к дате и времени",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "перенос записан в историю планирования",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "напоминания пересчитаны от новой даты",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "совещание отменено, напоминания сняты",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "отменённое: возобновление вместо переноса",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "совещание возобновлено в расписании",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "история: проекты, перенос, отмена, возобновление",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "окно расписания: периодичность и интервал",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "расписание серии изменено",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "генерация ближайших дат не создаёт дублей",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "состав серии: отдельная карточка на каждую дату",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "дата серии пропущена с основанием",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "реестр: режим «Отменённые»",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "реестр: режим «Регулярные»",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "реестр: фильтр по связанному проекту",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "совещание для участников создано",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "карточка: вкладка «Участники»",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "председатель и секретарь в составе",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "приглашения при создании направлены",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "таблица MTG-05 8.1: подразделение и подтверждение",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "фактическое участие изначально не определено",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "история состава участников на экране",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "форма выбора из справочника сотрудников",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "в форме видны должность и подразделение",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "участник добавлен в состав",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "роль и обязательность сохранены",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "добавленному приглашение не направлено",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "окно приглашения",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "приглашение направлено",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "окно ответа на приглашение",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "ответ участника зарегистрирован",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "свой ответ доступен участнику",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "ответ «Требует уточнения» зарегистрирован",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "окно изменения сведений участника",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "роль участника изменена",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "до даты совещания отметки участия недоступны",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "проведение не отмечает присутствие автоматически",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "фактическое участие отмечено по всем участникам",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "дистанционное и частичное участие отображаются",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "окно массовой операции",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "массовая операция выполнена после подтверждения",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "комментарий массовой операции применён",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "окно регистрации фактического состава",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "фактический состав зарегистрирован",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "карточка участника с историей",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "в карточке видны приглашение и участие",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "ещё один участник добавлен",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "участник без отметки исключён из состава",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "у председателя и секретаря нет кнопки исключения",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "история состава заполнена",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "протокол: состав с подразделением и ролями",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "протокол: регистрация фактического состава",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "M05: справочник сотрудников с подразделением",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "совещание для повестки создано",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "карточка: вкладка «Повестка»",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "повестка пуста: счётчики обнулены",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "кнопка добавления вопроса",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "история повестки на экране",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "форма вопроса: полный состав полей",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "этап и задачи выбираются по связанному проекту",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "вопрос добавлен в повестку",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "докладчик, подготовка, связи и продолжительность сохранены",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "счётчик вопросов и плановое время",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "таблица повестки MTG-06 9.1",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "ожидаемый результат виден в списке",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "в повестке три вопроса",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "карточка вопроса MTG-06 9.2",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "в карточке видны связи и история",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "вопрос изменён через карточку",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "порядок вопросов изменён кнопкой «вниз»",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "порядок восстановлен кнопкой «вверх»",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "окно перемещения на позицию",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "вопрос перемещён на указанную позицию",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "изменение порядка сохранено в истории",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "окно материалов вопроса",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "документ M09 прикреплён к вопросу",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "версия документа в комплекте материалов не изменилась",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "переключение вида материала на ссылку ЛВС",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "ссылка ЛВС прикреплена к вопросу",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "материал откреплён от вопроса",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "переходы статусов ограничены правилами",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "вопрос переведён в «Рассматривается»",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "поле фактического результата показано",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "вопрос рассмотрен с фактическим результатом",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "фактический результат сохранён",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "решение привязывается к пункту повестки",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "решение зарегистрировано по вопросу №1",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "основание снятия с рассмотрения запрашивается",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "вопрос снят с рассмотрения",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "вопрос без решений удалён из повестки",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "нумерация после удаления сплошная",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "кнопка переноса нерассмотренных",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "окно переноса: получатель и основание",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "нерассмотренный вопрос перенесён",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "в получателе вопрос включён в повестку со ссылкой на источник",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "нерассмотренных в исходной повестке не осталось",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "режим создания нового совещания",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "создано новое совещание-получатель",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "перенесённый вопрос помнит источник",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "повестка попала в протокол совещания",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "протокол: рассмотрение вопросов с фактическим результатом",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "протокол: плановое время и перенос вопросов",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "совещание для протокола создано",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "вкладка «Протокол»: блок согласования",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "исходный статус «Черновик»",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "кнопка настройки маршрута",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "окно маршрута открыто",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "типовой маршрут: секретарь и председатель",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "шаг маршрута добавляется",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "шаг маршрута удаляется",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "маршрут сохранён на сервере",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "таблица маршрута отрисована",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "статус «Направлен на согласование»",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "дата направления зарегистрирована",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "кнопки результата согласования доступны",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "замечания без текста не принимаются",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "статус «На доработке»",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "замечание показано в истории отметок",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "секретарь согласовал в интерфейсе",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "очередь передана председателю",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "статус «Согласован» после маршрута",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "утверждённая редакция 1 отображена",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "кнопки DOCX и PDF редакции",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "редакция содержит снимок решений",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "PDF утверждённой редакции скачивается из карточки",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "окно утверждённой редакции со снимком",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "статус «Опубликован»",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "новая редакция создана из интерфейса",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "история редакций сохранена",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "режим «Протоколы» в реестре совещаний",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "решение зарегистрировано вторым пользователем",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "кнопка «В поручение» в решении",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "форма поручения: поля ТЗ §2.10",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "исполнитель и проект предзаполнены",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "источник подставлен из решения",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "поручение создано как задача M02",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "соисполнитель сохранён",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "критерии завершения сохранены",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "ссылки на совещание, решение и пункт повестки",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "карточка задачи: блок «Основание поручения»",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "основание содержит критерии и источник",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "обратный переход из задачи к совещанию",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "предупреждение о повторном создании",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "второе поручение создано после подтверждения",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "правка решения не создаёт поручение повторно",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "вкладка «Поручения» показывает соисполнителей",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "реестр поручений открыт",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "колонки реестра по ТТ-2 §16.2",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "созданное поручение видно в реестре",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "фильтр реестра по состоянию применён (§16.4)",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "вкладка «Поручение» в карточке задачи",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "карточка поручения §17 и реквизиты §17.1",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "продление зафиксировано в истории",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "основание продления показано",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "подтверждающий документ приложен",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "результат поручения сохранён",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "кнопка приёмки доступна руководителю",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "приёмка зафиксирована в карточке",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "состояние поручения «Закрыто» (§16.4)",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "дата фактического исполнения проставлена",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "режим «Просроченные поручения»",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "поручения для сквозного сценария созданы",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "реестр §16.2: 14 столбцов",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "столбцы «Дата постановки», «Проверяющий», «Прогресс», «Просрочка»",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "представления-фильтры §16.3 на экране",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "представление «Мои поручения» применено",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "представление «Просроченные» — только просроченные",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "карточка §17.2: шесть вкладок",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "вкладка «Основные сведения»: ожидаемый результат и проверяющий",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "вкладка «Исполнение»: восемь действий §17.3",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "поручение принято исполнителем (§16.4)",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "план выполнения сохранён и показан",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "ход работ зафиксирован, поручение в работе",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "комментарий показан в карточке",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "препятствие зарегистрировано",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "препятствие снято",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "запрос переноса направлен, срок не изменён",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "результат исполнения зафиксирован",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "без подтверждающих материалов на проверку не направляется (§17.4)",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "подтверждающий документ приложен на вкладке «Документы»",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "поручение направлено на проверку (§16.4)",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "руководителю доступно рассмотрение переноса срока",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "перенос срока разрешён, первоначальный срок сохранён",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "вкладка «Проверка»: кнопка проверки результата",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "возврат без замечаний отклоняется (§17.4)",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "поручение возвращено на доработку с замечаниями",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "результат принят проверяющим — состояние «Исполнено»",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "кнопка закрытия поручения доступна",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "поручение закрыто — состояние «Закрыто» (§16.4)",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "история поручения содержит принятие, проверку и закрытие",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "автору поручения недоступна проверка при разделении полномочий",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "режим «Контроль сроков» открыт",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "заголовок контроля сроков",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "шесть категорий отклонений на экране",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "пороги контроля показаны",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "состав получателей показан",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "поручение без исполнителя выявлено",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "поручение без срока выявлено",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "отклонения показаны в таблице",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "гант отображает поручение без срока",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "в ганте нет NaN-координат",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "отбор по категории отклонения применён",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "в таблице только выбранная категория",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "повторное нажатие снимает отбор",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "руководителю доступна рассылка контроля",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "руководителю недоступна системная настройка",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "контроль выполнен и рассылка отправлена",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "обновление данных контроля работает",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "режим «Отчётность» открыт",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "семь видов отчётов в списке",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "реестр всех поручений сформирован",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "сводные показатели отчёта показаны",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "перечень просроченных поручений сформирован",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "для отчёта за период задаются даты",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "отчёт по исполнению за период сформирован",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "отчёт по неисполненным решениям сформирован",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "снимок отчёта сохранён в реестре M13",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "выгрузка отчёта сервером (CSV)",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "администратору доступна настройка контроля",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "окно настройки контроля открыто",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "в настройке шесть категорий получателей",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "в настройке шесть проверок",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "настройка контроля сохранена",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "новые пороги применены",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "контролирующее лицо назначено",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "соисполнители исключены из получателей",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "в карточке показано контролирующее лицо",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "в карточке выбирается контролирующее лицо",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "контролирующее лицо поручения сохранено",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "представления экрана контроля показаны",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "семь представлений §18.1 и представление отклонений",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "контрольная таблица из десяти столбцов §18.2",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "состав столбцов соответствует ТЗ §18.2",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "шесть индикаторов состояния срока §18.3",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "восемь контрольных правил §18.4",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "четыре уровня эскалации §18.5",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "задержки подъёма уровней показаны",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "представление «Все поручения» применено",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "во «Всех поручениях» показаны все поручения",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "отбор по индикатору «Просрочено» применён",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "повторное нажатие снимает отбор по индикатору",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "порог предупреждения 5 дней применён",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "порог предупреждения возвращён к 3 дням",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "в настройке четыре уровня эскалации",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "эскалация включена в настройке",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "задержка уровня эскалации сохранена",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "уровень эскалации отключён настройкой",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "панель эскалации в карточке поручения",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "цепочка уровней эскалации показана",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "получатели уровней эскалации определены",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "руководителю доступна ручная эскалация",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "окно эскалации открыто",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "эскалация выполнена",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "история эскалаций показана в карточке",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "эскалация не изменила ответственного и срок (§18.5)",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "исполнителю открыто представление «Мои поручения»",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "исполнитель видит только свои поручения",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "исполнителю ручная эскалация недоступна",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "выбор в списке фильтра применяется",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "наблюдатель: нет M14 в навигации",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "наблюдатель: создание отклонено",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "тост 403 показан",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "карточка планировщика в M14",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "внеочередной цикл планировщика отработал",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "повторный цикл планировщика: доставлено 0",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "число уведомлений не выросло от повторного цикла",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "третий цикл также без дублей",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "карточка файловых журналов",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "журнал работы открыт в окне",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "строки журнала отображаются",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "есть ссылка скачивания журнала",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "переключение на журнал настройки",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "журнал клиента (буфер браузера)",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "администратору доступна правка справочника",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "форма справочника: ФИО, должность, подразделение",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "подразделение сотрудника сохранено",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "каталог шаблонов открыт",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "в каталоге 6 базовых шаблонов",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "виден признак «по умолчанию»",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "конструктор: наименование и блоки",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "блок добавлен в конструкторе",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "шаблон создан через интерфейс",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "строка нового шаблона в каталоге",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "предпросмотр шаблона",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "конструктор открыт с версией шаблона",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "версия шаблона увеличена после правки",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "шаблон назначен по умолчанию",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "шаблон переведён в архив",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "шаблон восстановлен из архива",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "окно версий шаблона",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "версия шаблона восстановлена",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "совещание для протокола создано",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "кнопка рассмотрения вопроса в повестке",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "форма рассмотрения вопроса",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "рассмотрение вопроса сохранено",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "реквизиты протокола отображены",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "номер протокола заполнен автоматически",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "разделы протокола отображены",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "реквизиты сохранены через интерфейс",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "место проведения сохранено",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "раздел обсуждения найден",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "черновик сохранён",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "статус протокола — черновик",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "раздел добавлен через интерфейс",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "приложение добавлено",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "предпросмотр содержит реквизиты",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "предпросмотр содержит обсуждение и замечания",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "предпросмотр содержит правку и заключение",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "предпросмотр документа (HTML)",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "пользовательский раздел удалён",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "протокол выпущен в M09",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "совещание для MTG-07/08 создано",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "вкладка «Материалы» в карточке",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "карточка материалов MTG-07",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "пустой комплект материалов",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "форма материала: три источника",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "выбор документа M09 и фиксируемой версии",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "документ добавлен в комплект",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "версия документа зафиксирована (v1)",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "материал связан с вопросом №1",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "статус материала «Актуален»",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "форма ссылки ЛВС",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "ссылка ЛВС добавлена",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "файл материала загружен на сервер",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "размер загруженного файла зафиксирован",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "счётчик материалов обновлён",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "проверка актуальности выявила устаревший материал",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "кнопка обновления версии показана",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "версия материала обновлена осознанно",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "история материала содержит обновление",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "фильтр по источнику работает",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "поиск по названию материала",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "фокус в поле поиска сохранён",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "просмотр материала: реквизиты и версия",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "в просмотре есть скачивание",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "материал связан с вопросом №2",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "реквизиты материала изменены",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "материал откреплён от совещания",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "карточка рабочей формы MTG-08",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "кнопка «Начать»",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "слева список вопросов с номерами",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "центр: текущий вопрос и докладчик",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "центр: материалы вопроса",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "восемь полей фиксации обсуждения",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "справа решения и поручения",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "совещание начато из рабочей формы",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "кнопки навигации и завершения",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "первый вопрос «Рассматривается»",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "время начала показано",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "индикатор несохранённого черновика",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "черновик автосохранён на сервере",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "индикатор сохранения черновика",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "рассмотрение зафиксировано в полях вопроса",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "черновик очищен после фиксации",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "вопрос отмечен рассмотренным",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "счётчик рассмотренных обновлён",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "длительность рассмотрения рассчитана",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "«Следующий вопрос» перевёл к вопросу №2",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "в списке слева виден статус первого вопроса",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "завершение требует подтверждения",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "после отказа совещание продолжается",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "создание решения из рабочей формы",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "решение отображается справа",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "ответственный и срок решения видны",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "кнопка «Создать поручение» доступна",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "форма поручения из решения",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "поручение отображается справа",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "вопрос с решением рассмотрен без текста",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "совещание завершено из рабочей формы",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "время завершения показано",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "форма закрыта для правки после завершения",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "время рассмотрения обоих вопросов сохранено",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "совещание для MTG-11/12 создано",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "вкладка «Решения» в карточке совещания",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "форма регистрации: тип, статус, основание, критерии, даты, участники",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "решение зарегистрировано со сквозным номером",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "тип и статус при регистрации сохранены",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "участник исполнения сохранён",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "строка решения с номером и бейджем статуса",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "карточка решения MTG-12 открыта",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "пять вкладок карточки решения",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "основные сведения: номер, протокол, вопрос, участники",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "формулировка, основание и критерии видны",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "блок готовности к «Исполнено»",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "проверка готовности с сервера",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "модалка статуса: только допустимые переходы",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "переход «Проект»→«Принято» выполнен",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "модалка правки MTG-12 со всеми полями",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "правка срока перевела решение в «Изменено»",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "комментарий добавлен и виден",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "вкладка поручений пуста",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "форма поручения из карточки решения",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "поручение видно в карточке решения",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "модалка связи: проект/задача/риск",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "риск связан и виден",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "модалка документа: M09 или ссылка ЛВС",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "документ M09 приложен с версией",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "история: регистрация, статусы, изменение, комментарий, связь, документ",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "реестр решений MTG-11 открыт",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "сводка реестра: всего/действующих/исполнено/просрочено/без поручений",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "строка реестра содержит номер, тип и статус",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "фильтр по типу работает",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "комбинация фильтров тип+статус",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "сброс фильтров возвращает все решения",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "переход из реестра в карточку решения",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "администрирование: матрица прав M16 отображается",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "матрица M16: 8 строк ролей участия",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "матрица M16: 12 колонок прав + роль",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "роль «Администратор» в матрице неизменяема",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "права роли «Наблюдатель» настраиваются",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "включение права M16 сохраняется на сервере",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "выключение права M16 сохраняется на сервере",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "матрица M16 по-прежнему содержит 8 ролей",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "совещание для экрана прав найдено",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "вкладка «Права участия» присутствует",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "экран прав участия открыт",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "экран прав: участник, роль, 12 прав и сброс",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "строка исполнителя присутствует",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "роль участия по должности показана в списке",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "роль участия «Секретарь» назначена через интерфейс",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "после назначения право регистрации решений отмечено",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "должностная роль исполнителя не изменилась",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "персональное снятие права сохранено",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "снятое право отображается неотмеченным",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "кнопка сброса персональных настроек доступна",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "сброс возвращает роль участия по должности",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "журнал содержит событие назначения роли участия",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "журнал содержит событие изменения персональных прав",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "журнал содержит событие изменения матрицы M16",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "после выхода экран входа",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "нет pageerror/console.error",
-          "passed": true,
-          "detail": ""
-        }
-      ],
-      "log_tail": "иксации обсуждения\n  ok  справа решения и поручения\n  ok  совещание начато из рабочей формы\n  ok  кнопки навигации и завершения\n  ok  первый вопрос «Рассматривается»\n  ok  время начала показано\n  ok  индикатор несохранённого черновика\n  ok  черновик автосохранён на сервере\n  ok  индикатор сохранения черновика\n  ok  рассмотрение зафиксировано в полях вопроса\n  ok  черновик очищен после фиксации\n  ok  вопрос отмечен рассмотренным\n  ok  счётчик рассмотренных обновлён\n  ok  длительность рассмотрения рассчитана\n  ok  «Следующий вопрос» перевёл к вопросу №2\n  ok  в списке слева виден статус первого вопроса\n  ok  завершение требует подтверждения\n  ok  после отказа совещание продолжается\n  ok  создание решения из рабочей формы\n  ok  решение отображается справа\n  ok  ответственный и срок решения видны\n  ok  кнопка «Создать поручение» доступна\n  ok  форма поручения из решения\n  ok  поручение отображается справа\n  ok  вопрос с решением рассмотрен без текста\n  ok  совещание завершено из рабочей формы\n  ok  время завершения показано\n  ok  форма закрыта для правки после завершения\n  ok  время рассмотрения обоих вопросов сохранено\n== M16 §14–15 / MTG-11/12: реестр решений и карточка решения ==\n  ok  совещание для MTG-11/12 создано\n  ok  вкладка «Решения» в карточке совещания\n  ok  форма регистрации: тип, статус, основание, критерии, даты, участники\n  ok  решение зарегистрировано со сквозным номером\n  ok  тип и статус при регистрации сохранены\n  ok  участник исполнения сохранён\n  ok  строка решения с номером и бейджем статуса\n  ok  карточка решения MTG-12 открыта\n  ok  пять вкладок карточки решения\n  ok  основные сведения: номер, протокол, вопрос, участники\n  ok  формулировка, основание и критерии видны\n  ok  блок готовности к «Исполнено»\n  ok  проверка готовности с сервера\n  ok  модалка статуса: только допустимые переходы\n  ok  переход «Проект»→«Принято» выполнен\n  ok  модалка правки MTG-12 со всеми полями\n  ok  правка срока перевела решение в «Изменено»\n  ok  комментарий добавлен и виден\n  ok  вкладка поручений пуста\n  ok  форма поручения из карточки решения\n  ok  поручение видно в карточке решения\n  ok  модалка связи: проект/задача/риск\n  ok  риск связан и виден\n  ok  модалка документа: M09 или ссылка ЛВС\n  ok  документ M09 приложен с версией\n  ok  история: регистрация, статусы, изменение, комментарий, связь, документ\n  ok  реестр решений MTG-11 открыт\n  ok  сводка реестра: всего/действующих/исполнено/просрочено/без поручений\n  ok  строка реестра содержит номер, тип и статус\n  ok  фильтр по типу работает\n  ok  комбинация фильтров тип+статус\n  ok  сброс фильтров возвращает все решения\n  ok  переход из реестра в карточку решения\n== M16 §2.14: матрица прав и права участия в совещании ==\n  ok  администрирование: матрица прав M16 отображается\n  ok  матрица M16: 8 строк ролей участия\n  ok  матрица M16: 12 колонок прав + роль\n  ok  роль «Администратор» в матрице неизменяема\n  ok  права роли «Наблюдатель» настраиваются\n  ok  включение права M16 сохраняется на сервере\n  ok  выключение права M16 сохраняется на сервере\n  ok  матрица M16 по-прежнему содержит 8 ролей\n  ok  совещание для экрана прав найдено\n  ok  вкладка «Права участия» присутствует\n  ok  экран прав участия открыт\n  ok  экран прав: участник, роль, 12 прав и сброс\n  ok  строка исполнителя присутствует\n  ok  роль участия по должности показана в списке\n  ok  роль участия «Секретарь» назначена через интерфейс\n  ok  после назначения право регистрации решений отмечено\n  ok  должностная роль исполнителя не изменилась\n  ok  персональное снятие права сохранено\n  ok  снятое право отображается неотмеченным\n  ok  кнопка сброса персональных настроек доступна\n  ok  сброс возвращает роль участия по должности\n  ok  журнал содержит событие назначения роли участия\n  ok  журнал содержит событие изменения персональных прав\n  ok  журнал содержит событие изменения матрицы M16\n== Сессия и выход ==\n  ok  после выхода экран входа\n== Ошибки страницы ==\n  ok  нет pageerror/console.error\n\nИТОГ E2E: 506 ok, 0 FAIL\n"
+      "log_tail": "Объём данных: проектов=6 задач=28 пользователей=10 раундов=6\nСоздан целевой набор: 100 проектов, 10000 задач\nОбъём после seed: проектов=106 задач=10028\nХолодное открытие страниц: 10 сессий, max 0.211 с, общее 0.215 с (вне замеров)\nЦелевой набор удалён\n\n== Протокол нагрузки (ТТ-2 §9.1) ==\n  page    n= 60 p50= 0.227 p95= 0.470 max= 1.086  порог= 2.0  OK\n  card    n= 60 p50= 0.068 p95= 0.134 max= 0.209  порог= 2.0  OK\n  save    n= 60 p50= 0.417 p95= 2.683 max= 3.182  порог= 2.0  ПРЕВЫШЕНИЕ\n  search  n=120 p50= 0.063 p95= 0.102 max= 0.236  порог= 3.0  OK\n  gantt   n= 60 p50= 0.158 p95= 0.253 max= 1.056  порог= 5.0  OK\n  report  n= 60 p50= 0.301 p95= 2.455 max= 2.656  порог=10.0  OK\nВердикт: FAIL · общее время 14.7 с\nПротокол сохранён: /home/user/SUP-IP/docs/protocols/load-acceptance.json\n"
     },
     "deep_plan_test.py": {
       "command": [
@@ -14805,8 +11958,8 @@
       "returncode": 0,
       "passed": 89,
       "failed": 0,
-      "seconds": 4.8,
-      "ran_at": "2026-12-05T11:52:22Z",
+      "seconds": 5.4,
+      "ran_at": "2026-12-05T22:12:26Z",
       "checks": [
         {
           "name": "M01: каталог шаблонов проектов доступен",
@@ -15264,8 +12417,8 @@
       "returncode": 0,
       "passed": 146,
       "failed": 0,
-      "seconds": 9.2,
-      "ran_at": "2026-12-05T20:51:30Z",
+      "seconds": 8.2,
+      "ran_at": "2026-12-05T22:12:34Z",
       "checks": [
         {
           "name": "M05: рабочий календарь создаётся с заданными параметрами",
@@ -16008,8 +13161,8 @@
       "returncode": 0,
       "passed": 111,
       "failed": 0,
-      "seconds": 8.4,
-      "ran_at": "2026-12-05T20:51:38Z",
+      "seconds": 7.0,
+      "ran_at": "2026-12-05T22:12:41Z",
       "checks": [
         {
           "name": "M07: контрольное мероприятие создаётся с привязкой к проекту",
@@ -16577,8 +13730,8 @@
       "returncode": 0,
       "passed": 71,
       "failed": 0,
-      "seconds": 4.2,
-      "ran_at": "2026-12-05T11:52:39Z",
+      "seconds": 4.6,
+      "ran_at": "2026-12-05T22:12:46Z",
       "checks": [
         {
           "name": "M06: справочник непроектных активностей доступен отдельно от проектных",
@@ -16946,8 +14099,8 @@
       "returncode": 0,
       "passed": 111,
       "failed": 0,
-      "seconds": 4.6,
-      "ran_at": "2026-12-05T11:52:44Z",
+      "seconds": 5.0,
+      "ran_at": "2026-12-05T22:12:51Z",
       "checks": [
         {
           "name": "M09: справочник допустимых форматов и лимит размера опубликованы",
@@ -17515,8 +14668,8 @@
       "returncode": 0,
       "passed": 65,
       "failed": 0,
-      "seconds": 3.7,
-      "ran_at": "2026-12-05T20:51:42Z",
+      "seconds": 3.4,
+      "ran_at": "2026-12-05T22:12:54Z",
       "checks": [
         {
           "name": "M11: аналитические профили доступны и выбираются",
@@ -17854,8 +15007,8 @@
       "returncode": 0,
       "passed": 65,
       "failed": 0,
-      "seconds": 4.2,
-      "ran_at": "2026-12-05T20:51:46Z",
+      "seconds": 3.9,
+      "ran_at": "2026-12-05T22:12:58Z",
       "checks": [
         {
           "name": "M13: каталог стандартных отчётов отображает доступные формы",
@@ -18193,8 +15346,8 @@
       "returncode": 0,
       "passed": 37,
       "failed": 0,
-      "seconds": 2.3,
-      "ran_at": "2026-12-05T11:52:52Z",
+      "seconds": 2.7,
+      "ran_at": "2026-12-05T22:13:01Z",
       "checks": [
         {
           "name": "сервер сообщает состояние связи, версию и курсор ревизии",
@@ -18392,8 +15545,8 @@
       "returncode": 0,
       "passed": 87,
       "failed": 0,
-      "seconds": 10.1,
-      "ran_at": "2026-12-05T20:51:56Z",
+      "seconds": 9.2,
+      "ran_at": "2026-12-05T22:13:10Z",
       "checks": [
         {
           "name": "проект создаётся и сохраняется в БД",
@@ -18842,7 +15995,7 @@
       "passed": 85,
       "failed": 0,
       "seconds": 17.7,
-      "ran_at": "2026-12-05T20:52:14Z",
+      "ran_at": "2026-12-05T22:13:27Z",
       "checks": [
         {
           "name": "клиент загружен: ядро, справочники и слой углубления",
@@ -19280,8 +16433,8 @@
       "returncode": 0,
       "passed": 53,
       "failed": 0,
-      "seconds": 2.8,
-      "ran_at": "2026-12-05T11:53:07Z",
+      "seconds": 3.2,
+      "ran_at": "2026-12-05T22:13:31Z",
       "checks": [
         {
           "name": "каталог поиска отдаёт группы с модулями и полями",
@@ -19559,8 +16712,8 @@
       "returncode": 0,
       "passed": 60,
       "failed": 0,
-      "seconds": 2.7,
-      "ran_at": "2026-12-05T11:53:10Z",
+      "seconds": 3.0,
+      "ran_at": "2026-12-05T22:13:34Z",
       "checks": [
         {
           "name": "каталог правил перечисляет виды объектов и их поля",
@@ -19873,8 +17026,8 @@
       "returncode": 0,
       "passed": 19,
       "failed": 0,
-      "seconds": 1.7,
-      "ran_at": "2026-12-05T11:53:12Z",
+      "seconds": 1.9,
+      "ran_at": "2026-12-05T22:13:36Z",
       "checks": [
         {
           "name": "слой сервисов подключён к клиенту",
@@ -19974,6 +17127,483 @@
       ],
       "log_tail": "  ok  слой сервисов подключён к клиенту\n  ok  поиск в шапке клиента переведён на серверный сквозной поиск\n  ok  подсказки шапки содержат результаты серверного поиска\n  ok  подсказка маркирует модуль результата\n  ok  пустая выдача показывает понятное состояние, а не пустой блок\n  ok  ошибка поиска отображается отдельным состоянием\n  ok  выбор результата открывает карточку объекта\n  ok  панель результатов открывается с сохранением и выгрузкой\n  ok  панель результатов показывает группы с модулями\n  ok  сохранение поиска выполняется сервером\n  ok  история поиска отображается в панели\n  ok  список правил автоматизации открывается\n  ok  в списке правил видны код, состояние и запуски\n  ok  форма правила содержит объект, триггеры, условия и действия\n  ok  форма правила подставляет сохранённые значения\n  ok  пробный прогон из формы возвращает результат без применения\n  ok  сохранение правила из формы создаёт правило на сервере\n  ok  переключение правила из интерфейса применяется сервером\n  ok  Ctrl+K переводит фокус в строку поиска\n\nИТОГ: 19 ok, 0 FAIL\n"
     },
+    "deep_vote_test.py": {
+      "command": [
+        "/usr/bin/python3",
+        "tests/deep_vote_test.py"
+      ],
+      "returncode": 0,
+      "passed": 19,
+      "failed": 0,
+      "seconds": 2.7,
+      "ran_at": "2026-12-05T22:13:38Z",
+      "checks": [
+        {
+          "name": "M16: каталог голосования содержит выборы, кворум и большинство",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "M16: голосование открывает только председатель, секретарь или право «Регистрация решений»",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "M16: голосование открывается по пунктам и получает статус «Открыто»",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "M16: повторное открытие при идущем голосовании отклоняется",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "M16: голосование видно в снимке состояния (открытые)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "M16: голосовать вправе только участник совещания",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "M16: участник отдаёт голос по пункту",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "M16: до закрытия выбор меняется, голос остаётся один",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "M16: карточка отражает число проголосовавших и свой голос",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "M16: без кворума решения не принимаются и указывается причина",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "M16: закрытое голосование повторно не закрывается",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "M16: после закрытия голос не принимается",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "M16: при равенстве голосов простое большинство не достигается",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "M16: кворум 25 % достигается, простое большинство принимает пункт",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "M16: для «Две трети» одного голоса «За» недостаточно",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "M16: «Две трети» принимается при 2 из 3 голосов «За»",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "M16: анонимное голосование скрывает имена проголосовавших",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "M16: голосование отменяется с причиной и переходит в статус «Отменено»",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "M16: открытие, голос, закрытие и отмена зафиксированы в журнале M15",
+          "passed": true,
+          "detail": ""
+        }
+      ],
+      "log_tail": "== M16: каталог и открытие голосования ==\n  ok  M16: каталог голосования содержит выборы, кворум и большинство\n  ok  M16: голосование открывает только председатель, секретарь или право «Регистрация решений»\n  ok  M16: голосование открывается по пунктам и получает статус «Открыто»\n  ok  M16: повторное открытие при идущем голосовании отклоняется\n  ok  M16: голосование видно в снимке состояния (открытые)\n== M16: голоса участников ==\n  ok  M16: голосовать вправе только участник совещания\n  ok  M16: участник отдаёт голос по пункту\n  ok  M16: до закрытия выбор меняется, голос остаётся один\n  ok  M16: карточка отражает число проголосовавших и свой голос\n== M16: кворум и большинство ==\n  ok  M16: без кворума решения не принимаются и указывается причина\n  ok  M16: закрытое голосование повторно не закрывается\n  ok  M16: после закрытия голос не принимается\n  ok  M16: при равенстве голосов простое большинство не достигается\n  ok  M16: кворум 25 % достигается, простое большинство принимает пункт\n  ok  M16: для «Две трети» одного голоса «За» недостаточно\n  ok  M16: «Две трети» принимается при 2 из 3 голосов «За»\n== M16: анонимность, отмена, журнал ==\n  ok  M16: анонимное голосование скрывает имена проголосовавших\n  ok  M16: голосование отменяется с причиной и переходит в статус «Отменено»\n  ok  M16: открытие, голос, закрытие и отмена зафиксированы в журнале M15\n\nИТОГ: 19 ok, 0 FAIL\nКарта покрытия: tests/coverage/deep_vote_test.json (2 требований)\n"
+    },
+    "deep_cost_test.py": {
+      "command": [
+        "/usr/bin/python3",
+        "tests/deep_cost_test.py"
+      ],
+      "returncode": 0,
+      "passed": 24,
+      "failed": 0,
+      "seconds": 2.4,
+      "ran_at": "2026-12-05T22:13:41Z",
+      "checks": [
+        {
+          "name": "M11: каталог стоимостной модели описывает области, правила и источники",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "M11: изменять ставки вправе только роль с правом «Изменение»",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "M11: без ставок справочник пуст и расчёт даёт нулевую стоимость",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "M11: неизвестная роль в ставке отклоняется",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "M11: неизвестный сотрудник в ставке отклоняется",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "M11: отрицательная ставка отклоняется",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "M11: без ставок часы попадают в unrated, а стоимость равна нулю",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "M11: план оценивается по ставке на дату начала работ (до персональной ставки)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "M11: ролевая ставка применяется, если персональной ещё нет",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "M11: факт считается по ставке на дату работы — персональной",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "M11: черновики не входят в факт и показаны отдельно",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "M11: прогноз = факт + остаток плана × ставка",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "M11: персональная ставка приоритетнее ролевой для работ после её даты",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "M11: применяется последняя ставка с датой не позже даты работы",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "M11: сотрудники без ставки перечислены в unrated",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "M11: ставка «По умолчанию» применяется, когда нет персональной и ролевой",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "M11: сводка по портфелю суммирует план, факт и прогноз",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "M11: стоимость проектов доступна в снимке состояния",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "M11: наблюдатель видит стоимость, но не может менять ставки",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "M11: чужой проект недоступен исполнителю, не входящему в команду",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "M11: справочник отдаёт историю ставок с датами действия",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "M11: персональные ставки других сотрудников скрываются",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "M11: ставка удаляется из справочника",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "M11: создание и удаление ставок фиксируются в журнале M15",
+          "passed": true,
+          "detail": ""
+        }
+      ],
+      "log_tail": "== M11: каталог и справочник ставок ==\n  ok  M11: каталог стоимостной модели описывает области, правила и источники\n  ok  M11: изменять ставки вправе только роль с правом «Изменение»\n  ok  M11: без ставок справочник пуст и расчёт даёт нулевую стоимость\n  ok  M11: неизвестная роль в ставке отклоняется\n  ok  M11: неизвестный сотрудник в ставке отклоняется\n  ok  M11: отрицательная ставка отклоняется\n== M11: проект с известными планами и трудозатратами ==\n  ok  M11: без ставок часы попадают в unrated, а стоимость равна нулю\n== M11: приоритет ставок и действие с даты ==\n  ok  M11: план оценивается по ставке на дату начала работ (до персональной ставки)\n  ok  M11: ролевая ставка применяется, если персональной ещё нет\n  ok  M11: факт считается по ставке на дату работы — персональной\n  ok  M11: черновики не входят в факт и показаны отдельно\n  ok  M11: прогноз = факт + остаток плана × ставка\n  ok  M11: персональная ставка приоритетнее ролевой для работ после её даты\n  ok  M11: применяется последняя ставка с датой не позже даты работы\n== M11: покрытие ставками и ставка по умолчанию ==\n  ok  M11: сотрудники без ставки перечислены в unrated\n  ok  M11: ставка «По умолчанию» применяется, когда нет персональной и ролевой\n== M11: сводка, снимок состояния и права ==\n  ok  M11: сводка по портфелю суммирует план, факт и прогноз\n  ok  M11: стоимость проектов доступна в снимке состояния\n  ok  M11: наблюдатель видит стоимость, но не может менять ставки\n  ok  M11: чужой проект недоступен исполнителю, не входящему в команду\n== M11: история ставок, скрытие и аудит ==\n  ok  M11: справочник отдаёт историю ставок с датами действия\n  ok  M11: персональные ставки других сотрудников скрываются\n  ok  M11: ставка удаляется из справочника\n  ok  M11: создание и удаление ставок фиксируются в журнале M15\n\nИТОГ: 24 ok, 0 FAIL\nКарта покрытия: tests/coverage/deep_cost_test.json (7 требований)\n"
+    },
+    "install_preflight_test.py": {
+      "command": [
+        "/usr/bin/python3",
+        "tests/install_preflight_test.py"
+      ],
+      "returncode": 0,
+      "passed": 44,
+      "failed": 0,
+      "seconds": 0.4,
+      "ran_at": "2026-12-05T22:13:41Z",
+      "checks": [
+        {
+          "name": "Windows 11 (сборка 22631) поддерживается",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "Windows 10 22H2 (19045) поддерживается",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "Windows 10 старше 22H2 (19044) отклоняется",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "Windows 8.1 (9600) отклоняется",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "готовая площадка проходит все проверки без ошибок",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "отчёт содержит версию Windows, разрядность, место, права и службы",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "Windows 10 старше 22H2 блокирует установку",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "Windows 10 старше 22H2 допустим по отдельному согласованию (allow_legacy_win10)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "32-разрядная система блокирует установку",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "нехватка места блокирует установку",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "достаточное место — проверка OK",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "запуск без прав администратора блокирует установку",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "недоступный диспетчер служб блокирует установку",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "отсутствие psycopg2 блокирует установку",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "отсутствие PowerShell блокирует установку",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "занятый порт блокирует установку",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "нечитаемый сертификат блокирует установку",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "недоступный PostgreSQL на этапе проверки — предупреждение, а не отказ",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "на Linux проверки площадки не блокируют (режим разработки)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "встроенные PostgreSQL и Python отмечаются в отчёте",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "полная офлайн-поставка подтверждается отдельной проверкой",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "без встроенных компонентов установка возможна, но с предупреждениями",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "офлайн-пакеты Python попадают в отчёт",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "отчёт печатает уровень и название каждой проверки",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "сводка считает ошибки и предупреждения",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "CLI installer/preflight.py отдаёт JSON с проверками и сводкой",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "код возврата CLI соответствует сводке",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "мастер установки выполняет проверки площадки до изменений в БД",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "блокирующие расхождения останавливают мастер с отчётом",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "есть команда --preflight и машиночитаемый --preflight-json",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "server.py --preflight печатает отчёт и сохраняет его в data/preflight.txt",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "оболочка EXE проверяет Windows, разрядность, место и права до распаковки",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "отказ при неподдерживаемой ОС/правах возвращает код 3",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "сценарий настройки вызывает те же проверки площадки",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "сценарий настройки останавливается при блокирующих ошибках",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "сценарий настройки ставит PostgreSQL из встроенного установщика",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "сценарий настройки создаёт службу Windows, HTTPS и учётную запись администратора",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "служба ставится с автозапуском",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "настроено восстановление после сбоя (перезапуск)",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "есть управление службой: install/remove/start/stop/restart/status/run",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "диагностика --health проверяет БД, файловое хранилище и ответ сервера",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "диагностика показывает состояние службы и последние ошибки журнала",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "журнал установки и отчёт пишутся в data/logs и data/install-report.txt",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "поставка включает серверные, клиентские, справочные и установочные файлы",
+          "passed": true,
+          "detail": ""
+        }
+      ],
+      "log_tail": "== ТЗ 7.2: версия и редакция Windows ==\n  ok  Windows 11 (сборка 22631) поддерживается\n  ok  Windows 10 22H2 (19045) поддерживается\n  ok  Windows 10 старше 22H2 (19044) отклоняется\n  ok  Windows 8.1 (9600) отклоняется\n  ok  готовая площадка проходит все проверки без ошибок\n  ok  отчёт содержит версию Windows, разрядность, место, права и службы\n  ok  Windows 10 старше 22H2 блокирует установку\n  ok  Windows 10 старше 22H2 допустим по отдельному согласованию (allow_legacy_win10)\n  ok  32-разрядная система блокирует установку\n== ТЗ 7.2: место, права, службы, компоненты ==\n  ok  нехватка места блокирует установку\n  ok  достаточное место — проверка OK\n  ok  запуск без прав администратора блокирует установку\n  ok  недоступный диспетчер служб блокирует установку\n  ok  отсутствие psycopg2 блокирует установку\n  ok  отсутствие PowerShell блокирует установку\n  ok  занятый порт блокирует установку\n  ok  нечитаемый сертификат блокирует установку\n  ok  недоступный PostgreSQL на этапе проверки — предупреждение, а не отказ\n  ok  на Linux проверки площадки не блокируют (режим разработки)\n== ТЗ 7.1: состав поставки и офлайн-установка ==\n  ok  встроенные PostgreSQL и Python отмечаются в отчёте\n  ok  полная офлайн-поставка подтверждается отдельной проверкой\n  ok  без встроенных компонентов установка возможна, но с предупреждениями\n  ok  офлайн-пакеты Python попадают в отчёт\n== Отчёт и коды возврата ==\n  ok  отчёт печатает уровень и название каждой проверки\n  ok  сводка считает ошибки и предупреждения\n  ok  CLI installer/preflight.py отдаёт JSON с проверками и сводкой\n  ok  код возврата CLI соответствует сводке\n  ok  мастер установки выполняет проверки площадки до изменений в БД\n  ok  блокирующие расхождения останавливают мастер с отчётом\n  ok  есть команда --preflight и машиночитаемый --preflight-json\n  ok  server.py --preflight печатает отчёт и сохраняет его в data/preflight.txt\n== ТЗ 7.2–7.3: установщик и сценарий настройки ==\n  ok  оболочка EXE проверяет Windows, разрядность, место и права до распаковки\n  ok  отказ при неподдерживаемой ОС/правах возвращает код 3\n  ok  сценарий настройки вызывает те же проверки площадки\n  ok  сценарий настройки останавливается при блокирующих ошибках\n  ok  сценарий настройки ставит PostgreSQL из встроенного установщика\n  ok  сценарий настройки создаёт службу Windows, HTTPS и учётную запись администратора\n== ТЗ 7.4: служба Windows и диагностика ==\n  ok  служба ставится с автозапуском\n  ok  настроено восстановление после сбоя (перезапуск)\n  ok  есть управление службой: install/remove/start/stop/restart/status/run\n  ok  диагностика --health проверяет БД, файловое хранилище и ответ сервера\n  ok  диагностика показывает состояние службы и последние ошибки журнала\n  ok  журнал установки и отчёт пишутся в data/logs и data/install-report.txt\n  ok  поставка включает серверные, клиентские, справочные и установочные файлы\n\nИТОГ: 44 ok, 0 FAIL\nКарта покрытия: tests/coverage/install_preflight_test.json (5 требований)\n"
+    },
     "installer_full_test.py": {
       "command": [
         "/usr/bin/python3",
@@ -19982,8 +17612,8 @@
       "returncode": 0,
       "passed": 62,
       "failed": 0,
-      "seconds": 0.2,
-      "ran_at": "2026-12-05T20:52:32Z",
+      "seconds": 0.1,
+      "ran_at": "2026-12-05T22:13:41Z",
       "checks": [
         {
           "name": "сигнатура следа — 16 байт",
@@ -20297,486 +17927,14 @@
         }
       ],
       "log_tail": "== A. Формат встроенной поставки ==\n  ok  сигнатура следа — 16 байт\n  ok  размер следа — 32 байта\n  ok  имя установщика — SUP-IP-Setup-full-Arena.exe\n  ok  версия сборки читается из server.py\n  ok  упаковка: размер поставки совпадает с суммой записей\n  ok  разбор: имена файлов с UTF-8 и вложенными каталогами\n  ok  разбор: содержимое совпадает (SHA-256)\n  ok  разбор: все записи прочитаны до конца\n  ok  след: смещение и размер согласованы с файлом\n  проверка: файлов 2 · совпало с описью 2 · расхождений 0\n  ok  проверка собранного файла возвращает все записи\n== B. Состав поставки ==\n  ok  в поставке есть server.py\n  ok  в поставке есть static/index.html\n  ok  в поставке есть static/services.js\n  ok  в поставке есть static/deep.js\n  ok  в поставке есть dashboards.py\n  ok  в поставке есть deep_search.py\n  ok  в поставке есть deep_rules.py\n  ok  в поставке есть run.bat\n  ok  в поставке есть requirements.txt\n  ok  в поставке есть installer/setup_full.ps1\n  ok  в поставке есть installer/uninstall.ps1\n  ok  в поставке есть docs/РЕЕСТР-API.md\n  ok  в поставке есть tools/build_full_installer.py\n  ok  в поставке есть tests/deep_search_test.py\n  ok  в поставке есть tests/deep_rules_test.py\n  ok  в поставке есть tests/deep_services_ui_test.js\n  ok  в поставке есть CHANGELOG.md\n  ok  в поставке есть README.md\n  ok  поставка не содержит данных стенда (sup-ip/data)\n  ok  поставка не содержит кэшей Python\n  ok  документация проекта не затенена README приложения\n  ok  сценарии установки разложены как installer/*.ps1\n  ok  пути поставки уникальны\n== C. Оболочка установщика ==\n  ok  оболочка распаковывает записи формата (uint16 + uint64)\n  ok  оболочка ищет след в конце файла\n  ok  оболочка проверяет сигнатуру поставки\n  ok  оболочка сверяет размеры со следом\n  ok  оболочка запускает сценарий настройки\n  ok  оболочка поддерживает тихую установку и свой каталог\n  ok  оболочка сообщает об ошибках пользователю через MessageBoxW\n  ok  оболочка возвращает код сценария настройки\n== D. Сценарий настройки ==\n  ok  сценарий требует Python 3.10+\n  ok  сценарий ставит зависимости из локального набора\n  ok  сценарий ставит PostgreSQL из встроенного установщика\n  ok  сценарий вызывает штатный мастер установки\n  ok  сценарий удаляет временный INI с паролями\n  ok  сценарий создаёт ярлык «СУП-ИП»\n  ok  сценарий пишет запись «Программы и компоненты»\n  ok  сценарий передаёт удаление отдельному сценарию\n  ok  сценарий пишет журнал установки в data\\logs\n== E. Сценарий удаления ==\n  ok  удаление останавливает только сервер своего каталога\n  ok  удаление снимает ярлыки и запись реестра\n  ok  удаление умеет сохранять данные\n== F. Готовый установщик (если собран) ==\n  ok  файл начинается с сигнатуры PE\n  ok  опись поставки рядом с установщиком\n  ok  опись содержит версию и схему\n  ok  опись содержит SHA-256 всех файлов\n  проверка: файлов 225 · совпало с описью 225 · расхождений 0\n  ok  поставка разбирается и совпадает с описью\n  ok  контрольная сумма в .sha256 совпадает\n  ok  размер установщика в пределах 5–60 МиБ\n  ok  оболочка собирается под Windows x64 без ошибок\n  ok  оболочка — исполняемый файл Windows (MZ)\n\nИТОГ: 62 ok, 0 FAIL\n"
-    },
-    "deep_vote_test.py": {
-      "command": [
-        "/usr/bin/python3",
-        "tests/deep_vote_test.py"
-      ],
-      "returncode": 0,
-      "passed": 19,
-      "failed": 0,
-      "seconds": 2.9,
-      "ran_at": "2026-12-05T20:52:17Z",
-      "checks": [
-        {
-          "name": "M16: каталог голосования содержит выборы, кворум и большинство",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "M16: голосование открывает только председатель, секретарь или право «Регистрация решений»",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "M16: голосование открывается по пунктам и получает статус «Открыто»",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "M16: повторное открытие при идущем голосовании отклоняется",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "M16: голосование видно в снимке состояния (открытые)",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "M16: голосовать вправе только участник совещания",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "M16: участник отдаёт голос по пункту",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "M16: до закрытия выбор меняется, голос остаётся один",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "M16: карточка отражает число проголосовавших и свой голос",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "M16: без кворума решения не принимаются и указывается причина",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "M16: закрытое голосование повторно не закрывается",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "M16: после закрытия голос не принимается",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "M16: при равенстве голосов простое большинство не достигается",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "M16: кворум 25 % достигается, простое большинство принимает пункт",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "M16: для «Две трети» одного голоса «За» недостаточно",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "M16: «Две трети» принимается при 2 из 3 голосов «За»",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "M16: анонимное голосование скрывает имена проголосовавших",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "M16: голосование отменяется с причиной и переходит в статус «Отменено»",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "M16: открытие, голос, закрытие и отмена зафиксированы в журнале M15",
-          "passed": true,
-          "detail": ""
-        }
-      ],
-      "log_tail": "== M16: каталог и открытие голосования ==\n  ok  M16: каталог голосования содержит выборы, кворум и большинство\n  ok  M16: голосование открывает только председатель, секретарь или право «Регистрация решений»\n  ok  M16: голосование открывается по пунктам и получает статус «Открыто»\n  ok  M16: повторное открытие при идущем голосовании отклоняется\n  ok  M16: голосование видно в снимке состояния (открытые)\n== M16: голоса участников ==\n  ok  M16: голосовать вправе только участник совещания\n  ok  M16: участник отдаёт голос по пункту\n  ok  M16: до закрытия выбор меняется, голос остаётся один\n  ok  M16: карточка отражает число проголосовавших и свой голос\n== M16: кворум и большинство ==\n  ok  M16: без кворума решения не принимаются и указывается причина\n  ok  M16: закрытое голосование повторно не закрывается\n  ok  M16: после закрытия голос не принимается\n  ok  M16: при равенстве голосов простое большинство не достигается\n  ok  M16: кворум 25 % достигается, простое большинство принимает пункт\n  ok  M16: для «Две трети» одного голоса «За» недостаточно\n  ok  M16: «Две трети» принимается при 2 из 3 голосов «За»\n== M16: анонимность, отмена, журнал ==\n  ok  M16: анонимное голосование скрывает имена проголосовавших\n  ok  M16: голосование отменяется с причиной и переходит в статус «Отменено»\n  ok  M16: открытие, голос, закрытие и отмена зафиксированы в журнале M15\n\nИТОГ: 19 ok, 0 FAIL\nКарта покрытия: tests/coverage/deep_vote_test.json (2 требований)\n"
-    },
-    "deep_cost_test.py": {
-      "command": [
-        "/usr/bin/python3",
-        "tests/deep_cost_test.py"
-      ],
-      "returncode": 0,
-      "passed": 24,
-      "failed": 0,
-      "seconds": 2.8,
-      "ran_at": "2026-12-05T20:52:20Z",
-      "checks": [
-        {
-          "name": "M11: каталог стоимостной модели описывает области, правила и источники",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "M11: изменять ставки вправе только роль с правом «Изменение»",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "M11: без ставок справочник пуст и расчёт даёт нулевую стоимость",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "M11: неизвестная роль в ставке отклоняется",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "M11: неизвестный сотрудник в ставке отклоняется",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "M11: отрицательная ставка отклоняется",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "M11: без ставок часы попадают в unrated, а стоимость равна нулю",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "M11: план оценивается по ставке на дату начала работ (до персональной ставки)",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "M11: ролевая ставка применяется, если персональной ещё нет",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "M11: факт считается по ставке на дату работы — персональной",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "M11: черновики не входят в факт и показаны отдельно",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "M11: прогноз = факт + остаток плана × ставка",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "M11: персональная ставка приоритетнее ролевой для работ после её даты",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "M11: применяется последняя ставка с датой не позже даты работы",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "M11: сотрудники без ставки перечислены в unrated",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "M11: ставка «По умолчанию» применяется, когда нет персональной и ролевой",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "M11: сводка по портфелю суммирует план, факт и прогноз",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "M11: стоимость проектов доступна в снимке состояния",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "M11: наблюдатель видит стоимость, но не может менять ставки",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "M11: чужой проект недоступен исполнителю, не входящему в команду",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "M11: справочник отдаёт историю ставок с датами действия",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "M11: персональные ставки других сотрудников скрываются",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "M11: ставка удаляется из справочника",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "M11: создание и удаление ставок фиксируются в журнале M15",
-          "passed": true,
-          "detail": ""
-        }
-      ],
-      "log_tail": "== M11: каталог и справочник ставок ==\n  ok  M11: каталог стоимостной модели описывает области, правила и источники\n  ok  M11: изменять ставки вправе только роль с правом «Изменение»\n  ok  M11: без ставок справочник пуст и расчёт даёт нулевую стоимость\n  ok  M11: неизвестная роль в ставке отклоняется\n  ok  M11: неизвестный сотрудник в ставке отклоняется\n  ok  M11: отрицательная ставка отклоняется\n== M11: проект с известными планами и трудозатратами ==\n  ok  M11: без ставок часы попадают в unrated, а стоимость равна нулю\n== M11: приоритет ставок и действие с даты ==\n  ok  M11: план оценивается по ставке на дату начала работ (до персональной ставки)\n  ok  M11: ролевая ставка применяется, если персональной ещё нет\n  ok  M11: факт считается по ставке на дату работы — персональной\n  ok  M11: черновики не входят в факт и показаны отдельно\n  ok  M11: прогноз = факт + остаток плана × ставка\n  ok  M11: персональная ставка приоритетнее ролевой для работ после её даты\n  ok  M11: применяется последняя ставка с датой не позже даты работы\n== M11: покрытие ставками и ставка по умолчанию ==\n  ok  M11: сотрудники без ставки перечислены в unrated\n  ok  M11: ставка «По умолчанию» применяется, когда нет персональной и ролевой\n== M11: сводка, снимок состояния и права ==\n  ok  M11: сводка по портфелю суммирует план, факт и прогноз\n  ok  M11: стоимость проектов доступна в снимке состояния\n  ok  M11: наблюдатель видит стоимость, но не может менять ставки\n  ok  M11: чужой проект недоступен исполнителю, не входящему в команду\n== M11: история ставок, скрытие и аудит ==\n  ok  M11: справочник отдаёт историю ставок с датами действия\n  ok  M11: персональные ставки других сотрудников скрываются\n  ok  M11: ставка удаляется из справочника\n  ok  M11: создание и удаление ставок фиксируются в журнале M15\n\nИТОГ: 24 ok, 0 FAIL\nКарта покрытия: tests/coverage/deep_cost_test.json (7 требований)\n"
-    },
-    "install_preflight_test.py": {
-      "command": [
-        "/usr/bin/python3",
-        "tests/install_preflight_test.py"
-      ],
-      "returncode": 0,
-      "passed": 44,
-      "failed": 0,
-      "seconds": 0.4,
-      "ran_at": "2026-12-05T20:52:20Z",
-      "checks": [
-        {
-          "name": "Windows 11 (сборка 22631) поддерживается",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "Windows 10 22H2 (19045) поддерживается",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "Windows 10 старше 22H2 (19044) отклоняется",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "Windows 8.1 (9600) отклоняется",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "готовая площадка проходит все проверки без ошибок",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "отчёт содержит версию Windows, разрядность, место, права и службы",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "Windows 10 старше 22H2 блокирует установку",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "Windows 10 старше 22H2 допустим по отдельному согласованию (allow_legacy_win10)",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "32-разрядная система блокирует установку",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "нехватка места блокирует установку",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "достаточное место — проверка OK",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "запуск без прав администратора блокирует установку",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "недоступный диспетчер служб блокирует установку",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "отсутствие psycopg2 блокирует установку",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "отсутствие PowerShell блокирует установку",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "занятый порт блокирует установку",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "нечитаемый сертификат блокирует установку",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "недоступный PostgreSQL на этапе проверки — предупреждение, а не отказ",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "на Linux проверки площадки не блокируют (режим разработки)",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "встроенные PostgreSQL и Python отмечаются в отчёте",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "полная офлайн-поставка подтверждается отдельной проверкой",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "без встроенных компонентов установка возможна, но с предупреждениями",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "офлайн-пакеты Python попадают в отчёт",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "отчёт печатает уровень и название каждой проверки",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "сводка считает ошибки и предупреждения",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "CLI installer/preflight.py отдаёт JSON с проверками и сводкой",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "код возврата CLI соответствует сводке",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "мастер установки выполняет проверки площадки до изменений в БД",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "блокирующие расхождения останавливают мастер с отчётом",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "есть команда --preflight и машиночитаемый --preflight-json",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "server.py --preflight печатает отчёт и сохраняет его в data/preflight.txt",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "оболочка EXE проверяет Windows, разрядность, место и права до распаковки",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "отказ при неподдерживаемой ОС/правах возвращает код 3",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "сценарий настройки вызывает те же проверки площадки",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "сценарий настройки останавливается при блокирующих ошибках",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "сценарий настройки ставит PostgreSQL из встроенного установщика",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "сценарий настройки создаёт службу Windows, HTTPS и учётную запись администратора",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "служба ставится с автозапуском",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "настроено восстановление после сбоя (перезапуск)",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "есть управление службой: install/remove/start/stop/restart/status/run",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "диагностика --health проверяет БД, файловое хранилище и ответ сервера",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "диагностика показывает состояние службы и последние ошибки журнала",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "журнал установки и отчёт пишутся в data/logs и data/install-report.txt",
-          "passed": true,
-          "detail": ""
-        },
-        {
-          "name": "поставка включает серверные, клиентские, справочные и установочные файлы",
-          "passed": true,
-          "detail": ""
-        }
-      ],
-      "log_tail": "== ТЗ 7.2: версия и редакция Windows ==\n  ok  Windows 11 (сборка 22631) поддерживается\n  ok  Windows 10 22H2 (19045) поддерживается\n  ok  Windows 10 старше 22H2 (19044) отклоняется\n  ok  Windows 8.1 (9600) отклоняется\n  ok  готовая площадка проходит все проверки без ошибок\n  ok  отчёт содержит версию Windows, разрядность, место, права и службы\n  ok  Windows 10 старше 22H2 блокирует установку\n  ok  Windows 10 старше 22H2 допустим по отдельному согласованию (allow_legacy_win10)\n  ok  32-разрядная система блокирует установку\n== ТЗ 7.2: место, права, службы, компоненты ==\n  ok  нехватка места блокирует установку\n  ok  достаточное место — проверка OK\n  ok  запуск без прав администратора блокирует установку\n  ok  недоступный диспетчер служб блокирует установку\n  ok  отсутствие psycopg2 блокирует установку\n  ok  отсутствие PowerShell блокирует установку\n  ok  занятый порт блокирует установку\n  ok  нечитаемый сертификат блокирует установку\n  ok  недоступный PostgreSQL на этапе проверки — предупреждение, а не отказ\n  ok  на Linux проверки площадки не блокируют (режим разработки)\n== ТЗ 7.1: состав поставки и офлайн-установка ==\n  ok  встроенные PostgreSQL и Python отмечаются в отчёте\n  ok  полная офлайн-поставка подтверждается отдельной проверкой\n  ok  без встроенных компонентов установка возможна, но с предупреждениями\n  ok  офлайн-пакеты Python попадают в отчёт\n== Отчёт и коды возврата ==\n  ok  отчёт печатает уровень и название каждой проверки\n  ok  сводка считает ошибки и предупреждения\n  ok  CLI installer/preflight.py отдаёт JSON с проверками и сводкой\n  ok  код возврата CLI соответствует сводке\n  ok  мастер установки выполняет проверки площадки до изменений в БД\n  ok  блокирующие расхождения останавливают мастер с отчётом\n  ok  есть команда --preflight и машиночитаемый --preflight-json\n  ok  server.py --preflight печатает отчёт и сохраняет его в data/preflight.txt\n== ТЗ 7.2–7.3: установщик и сценарий настройки ==\n  ok  оболочка EXE проверяет Windows, разрядность, место и права до распаковки\n  ok  отказ при неподдерживаемой ОС/правах возвращает код 3\n  ok  сценарий настройки вызывает те же проверки площадки\n  ok  сценарий настройки останавливается при блокирующих ошибках\n  ok  сценарий настройки ставит PostgreSQL из встроенного установщика\n  ok  сценарий настройки создаёт службу Windows, HTTPS и учётную запись администратора\n== ТЗ 7.4: служба Windows и диагностика ==\n  ok  служба ставится с автозапуском\n  ok  настроено восстановление после сбоя (перезапуск)\n  ok  есть управление службой: install/remove/start/stop/restart/status/run\n  ok  диагностика --health проверяет БД, файловое хранилище и ответ сервера\n  ok  диагностика показывает состояние службы и последние ошибки журнала\n  ok  журнал установки и отчёт пишутся в data/logs и data/install-report.txt\n  ok  поставка включает серверные, клиентские, справочные и установочные файлы\n\nИТОГ: 44 ok, 0 FAIL\nКарта покрытия: tests/coverage/install_preflight_test.json (5 требований)\n"
     }
   },
-  "merged_from": "2026-12-05T20:50:57Z",
-  "finished_at": "2026-12-05T20:52:32Z",
-  "ok": true
+  "excluded": [
+    "acceptance_ui_test.js",
+    "builder_e2e.js",
+    "e2e.js"
+  ],
+  "merged_from": "2026-12-05T22:15:38Z",
+  "finished_at": "2026-12-05T22:16:13Z",
+  "ok": false
 }

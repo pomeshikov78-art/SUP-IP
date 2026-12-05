@@ -136,6 +136,64 @@ def main():
         check("читатели во время записей без ошибок", not errs, errs[:3])
         compare("после конкурентных записей")
 
+        # Перф-инварианты: запись не должна заставлять перечитывать 10 000 строк и заново
+        # сериализовать весь реестр задач (иначе §9.1 на целевом объёме не выдерживается).
+        def write_patched(fn):
+            """Запись так, как её выполняет диспетчер: коммит, затем перенос кэша строк."""
+            with db.wlock:
+                conn = db.get()
+                try:
+                    with conn.cursor(cursor_factory=S.psycopg2.extras.RealDictCursor) as cur:
+                        fn(cur)
+                        db.bump(cur)
+                    conn.commit()
+                except Exception:
+                    conn.rollback(); raise
+                finally: db.put(conn)
+            conn = db.get()
+            try:
+                with conn.cursor(cursor_factory=S.psycopg2.extras.RealDictCursor) as cur:
+                    rev = db.rev(cur)
+                    db.patch_rows_cache(cur, rev)
+                conn.commit()
+                return rev
+            finally: db.put(conn)
+
+        admin = next(u for u in users() if u["role"] == "admin")
+        rev0 = write_patched(comment)
+        check("строки переходят на ревизию без перечитывания",
+              db._rows_cache is not None and db._rows_cache[0] == rev0 and not db._rows_dirty,
+              (db._rows_cache[0] if db._rows_cache else None, rev0, db._rows_dirty))
+        compare("после точечной записи с переносом кэша")
+        cached_bytes(admin)
+        frags_before = dict((db._frag_cache or (0, {}))[1].get("task") or {})
+        check("фрагменты снимка построены и привязаны к ревизии",
+              db._frag_cache is not None and db._frag_cache[0] == rev0, db._frag_cache and db._frag_cache[0])
+
+        other = "cachet1"
+        rev1 = write_patched(comment)
+        frags_after = dict((db._frag_cache or (0, {}))[1].get("task") or {})
+        cached_bytes(admin)
+        frags_after = dict(db._frag_cache[1].get("task") or {})
+        untouched = next((k for k in frags_after if k != other and k in frags_before), None)
+        check("изменённая сущность пересобрана", frags_after.get(other) is not frags_before.get(other))
+        check("фрагменты неизменённых сущностей переиспользованы",
+              untouched is None or frags_after[untouched] is frags_before[untouched],
+              "нет неизменённых сущностей" if untouched is None else "")
+
+        # Операция, меняющая только журнал M15, не должна сбрасывать коллекции у всех сессий.
+        content_before = db._content_rev
+        db._coll_cache.clear(); db._coll_cache[("probe", db._content_rev, False)] = {"probe": True}
+        def journal_only(cur):
+            db.audit(cur, "AUDIT", "info", "u1", "tasks", "Проверка перф-инварианта", "Задача", "cachet1", {})
+        rev2 = write_patched(journal_only)
+        check("запись в журнал не двигает ревизию содержимого",
+              db._content_rev == content_before, (content_before, db._content_rev, rev2))
+        check("запись в журнал сохраняет кэш коллекций дельты",
+              ("probe", db._content_rev, False) in db._coll_cache, list(db._coll_cache)[:3])
+        db._coll_cache.pop(("probe", db._content_rev, False), None)
+        compare("после записи в журнал")
+
         def delete(cur):
             db.del_ent(cur, "task", "cachet1")
             db.del_ent(cur, "project", "cachep1")

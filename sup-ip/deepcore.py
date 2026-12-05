@@ -14,6 +14,7 @@ deep_res, deep_ctrl, deep_labor, deep_docs, deep_reports) единые меха�
 
 Произвольный SQL и обход проекции ACL запрещены: любые выборки идут через этот слой.
 """
+import contextvars
 import copy
 import datetime
 import json
@@ -465,6 +466,15 @@ def prefs_set(db, cur, user_id, module, data):
                    ON CONFLICT (user_id,module) DO UPDATE SET data=EXCLUDED.data, updated_at=EXCLUDED.updated_at""",
                 (user_id, module, psycopg2.extras.Json(data), now()))
     return data
+
+
+# Какие тяжёлые коллекции не нужны в этом ответе (например, стоимость M11 в дельте,
+# которая не касалась задач). Контекст, а не глобальный флаг: сервер многопоточный.
+SKIP_COLLECTIONS = contextvars.ContextVar("skip_collections", default=frozenset())
+
+
+def skipped(key):
+    return key in SKIP_COLLECTIONS.get()
 
 
 def collections(fn):
