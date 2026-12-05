@@ -216,10 +216,27 @@ jobs:
 
       - name: Сквозные сервисы v1.31.0 — поиск и правила автоматизации
         working-directory: sup-ip
+        # По отдельности: причина сбоя попадает в аннотацию прогона (::error), а не только
+        # в журнал шага, и один набор не скрывает результаты остальных.
         run: |
-          python tests/deep_search_test.py --base http://127.0.0.1:8000
-          python tests/deep_rules_test.py --base http://127.0.0.1:8000
-          node tests/deep_services_ui_test.js
+          set +e
+          fail=0
+          run_suite() {
+            name="$1"; shift
+            echo "=== ${name}"
+            "$@" > "/tmp/${name}.log" 2>&1
+            rc=$?
+            grep -E "FAIL|ИТОГ|ИТОГО|Traceback|Error|Ошибка" "/tmp/${name}.log" | tail -12
+            if [ $rc -ne 0 ]; then
+              fail=1
+              detail=$(grep -E "FAIL|Traceback|Error|Ошибка" "/tmp/${name}.log" | head -4 | tr '\n' ' ' | cut -c1-420)
+              echo "::error title=Набор ${name} упал (rc=${rc})::${detail}"
+            fi
+          }
+          run_suite deep_search python tests/deep_search_test.py --base http://127.0.0.1:8000
+          run_suite deep_rules python tests/deep_rules_test.py --base http://127.0.0.1:8000
+          run_suite deep_services_ui node tests/deep_services_ui_test.js
+          exit $fail
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
