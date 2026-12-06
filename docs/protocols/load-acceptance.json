@@ -5,7 +5,7 @@
  "seeded": true,
  "projects": 106,
  "tasks": 10028,
- "wall_s": 9.18,
+ "wall_s": 9.36,
  "environment": {
   "platform": "Linux-6.1.158+-x86_64-with-glibc2.36",
   "cpu_count": 2,
@@ -25,21 +25,21 @@
  "classes": {
   "page": {
    "n": 60,
-   "p50_s": 0.084,
-   "p95_s": 0.286,
-   "max_s": 0.341,
+   "p50_s": 0.109,
+   "p95_s": 0.468,
+   "max_s": 0.608,
    "limit_s": 2.0,
    "ok": true,
-   "bytes_p50": 57836,
-   "bytes_max": 138065,
+   "bytes_p50": 47657,
+   "bytes_max": 144933,
    "max_ok": true,
    "full_snapshots": 0
   },
   "card": {
    "n": 60,
-   "p50_s": 0.059,
-   "p95_s": 0.212,
-   "max_s": 0.313,
+   "p50_s": 0.057,
+   "p95_s": 0.113,
+   "max_s": 0.212,
    "limit_s": 2.0,
    "ok": true,
    "bytes_p50": 4536,
@@ -49,21 +49,21 @@
   },
   "save": {
    "n": 60,
-   "p50_s": 0.284,
-   "p95_s": 1.037,
-   "max_s": 1.12,
+   "p50_s": 0.188,
+   "p95_s": 0.747,
+   "max_s": 2.134,
    "limit_s": 2.0,
    "ok": true,
-   "bytes_p50": 102498,
+   "bytes_p50": 100718,
    "bytes_max": 161130,
-   "max_ok": true,
+   "max_ok": false,
    "full_snapshots": 0
   },
   "search": {
    "n": 120,
    "p50_s": 0.055,
-   "p95_s": 0.153,
-   "max_s": 0.225,
+   "p95_s": 0.086,
+   "max_s": 0.153,
    "limit_s": 3.0,
    "ok": true,
    "bytes_p50": 3506,
@@ -73,9 +73,9 @@
   },
   "gantt": {
    "n": 60,
-   "p50_s": 0.135,
-   "p95_s": 0.338,
-   "max_s": 0.494,
+   "p50_s": 0.109,
+   "p95_s": 0.172,
+   "max_s": 0.289,
    "limit_s": 5.0,
    "ok": true,
    "bytes_p50": 103,
@@ -85,13 +85,13 @@
   },
   "report": {
    "n": 60,
-   "p50_s": 0.272,
-   "p95_s": 0.878,
-   "max_s": 1.189,
+   "p50_s": 0.178,
+   "p95_s": 1.938,
+   "max_s": 2.297,
    "limit_s": 10.0,
    "ok": true,
-   "bytes_p50": 68877,
-   "bytes_max": 138591,
+   "bytes_p50": 64797,
+   "bytes_max": 157199,
    "max_ok": true,
    "full_snapshots": 0
   }
@@ -100,8 +100,8 @@
  "verdict": "OK",
  "cold_start": {
   "n": 10,
-  "max_s": 0.201,
-  "wall_s": 0.206,
+  "max_s": 0.163,
+  "wall_s": 0.172,
   "note": "полный снимок при открытии страницы после массового импорта; вне профиля §9.1"
  }
 }

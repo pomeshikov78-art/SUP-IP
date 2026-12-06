@@ -41,7 +41,7 @@ except ImportError:
     docgen = None
 
 APP_NAME = "СУП-ИП"
-VERSION = "1.36.0"
+VERSION = "1.37.0"
 BASE_DIR = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 STATIC_DIR = os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))), "static")
 MAX_USERS_ONLINE = 10
@@ -917,6 +917,16 @@ class DB:
         # «Ревизия содержимого»: последняя ревизия, которая изменила данные, а не только журнал.
         # Коллекции дельты кэшируются по ней, поэтому записи в журнал M15 не сбрасывают их у всех.
         self._content_rev = 0
+        # Эпоха содержимого: счётчик, который двигается под блокировкой записи в момент
+        # bump(), то есть ДО фиксации транзакции. Кэши коллекций дельты ключуются эпохой, а
+        # не ревизией: ревизия становится видна читателю сразу после COMMIT, а сервер узнавал
+        # о ней только в patch_rows_cache — в этом окне клиент получал свежую ревизию со
+        # старыми коллекциями (например, прежний порог в настройках) и больше их не обновлял.
+        self._content_epoch = 0
+        # Эпоха журнала: двигается на любом bump() (в том числе на операциях, которые
+        # пишут только журнал M15). Кэш событий ключуется ею — по той же причине, что и
+        # коллекции: ревизия видна читателю до публикации содержимого сервером.
+        self._journal_epoch = 0
         # Ревизия стоимости M11: комментарии и вложения часы не меняют, поэтому расчёт
         # стоимости (0,17 с на 10 000 задач) не повторяется на каждое обсуждение.
         self._cost_rev = 0
@@ -1136,6 +1146,13 @@ class DB:
             self._change_log[v] = {"entities": self._pending_changes, "safe": self._pending_safe}
             while len(self._change_log) > 128: self._change_log.popitem(last=False)
             self._change_log[v]["content"] = bool(self._pending_changes or self._pending_content)
+            if self._pending_content:
+                # Двигаем эпоху до COMMIT: читатель, увидевший новую ревизию, обязан увидеть
+                # и новую эпоху, иначе закэширует старые коллекции под новой ревизией.
+                self._content_epoch += 1
+            # Журнал меняется на любом bump(); читатель, увидевший новую ревизию, обязан
+            # увидеть и новую эпоху журнала, иначе закэширует строки журнала без события.
+            self._journal_epoch += 1
             self._pending_content = False
             self._pending_changes = {}
             self._pending_safe = False
@@ -1222,7 +1239,7 @@ class DB:
         def load():
             cur.execute("SELECT id,seq,ts,cat,level,user_id,module,action,obj,obj_id,details,correlation_id,prev_hash,hash FROM events ORDER BY seq DESC LIMIT 800")
             return cur.fetchall()
-        return self._cached_aux(cur, "events", load)
+        return self._cached_aux(cur, "events", load, self._journal_epoch)
 
     def _events_tail(self, cur, user, role_perms):
         """Последние события журнала M15 для снимка: фильтр по правам модуля и по роли.
@@ -1235,7 +1252,7 @@ class DB:
         perms_key = (me_id, user["role"], tuple(sorted((m, tuple(v)) for m, v in role_perms.items())))
         def load_tail():
             return self._events_tail_uncached(self._events_rows(cur), user, role_perms)
-        return self._cached_aux(cur, "events_tail", load_tail, (self.rev(cur), perms_key))
+        return self._cached_aux(cur, "events_tail", load_tail, (self._journal_epoch, perms_key))
 
     def _events_tail_uncached(self, rows, user, role_perms):
         me_id = user["id"]
@@ -1279,7 +1296,8 @@ class DB:
     def _delta_core(self, cur, user, policy, role_perms, skip_cost):
         """Коллекции, зависящие от содержимого (не от журнала), с кэшем на (пользователь, содержимое)."""
         me_id = user["id"]
-        key = (me_id, self._content_rev, bool(skip_cost))
+        epoch = self._content_epoch
+        key = (me_id, epoch, bool(skip_cost))
         with self._state_lock:
             hit = self._coll_cache.get(key)
             if hit is not None:
@@ -1289,7 +1307,7 @@ class DB:
              "server": {"name": APP_NAME, "version": VERSION, "db": "PostgreSQL", "profile": RUN_PROFILE}}
         full_directory = user["role"] in ("admin", "head") or "edit" in role_perms.get("resources", [])
         users = []
-        for x in self._cached_aux(cur, "users", lambda: self.users_public(cur), self._content_rev):
+        for x in self._cached_aux(cur, "users", lambda: self.users_public(cur), epoch):
             public = {k:x[k] for k in ("id","name","role","position","department","color")}
             public["customRole"] = x.get("customRole"); public["roleName"] = x.get("roleName")
             if full_directory or x["id"] == me_id:
@@ -1299,8 +1317,8 @@ class DB:
         s["access"] = {"scope": policy["scope"], "projects": sorted(policy["projects"]) if policy["projects"] is not None else None}
         s["roles"] = {**{k: {"name": v} for k, v in ROLES.items()},
                       **{k: {"name": c["name"], "base": c["base"]}
-                         for k, c in self._cached_aux(cur, "roles", lambda: custom_roles_of(self, cur), self._content_rev).items()}}
-        full_settings = self._cached_aux(cur, "settings", lambda: self.settings(cur), self._content_rev)
+                         for k, c in self._cached_aux(cur, "roles", lambda: custom_roles_of(self, cur), epoch).items()}}
+        full_settings = self._cached_aux(cur, "settings", lambda: self.settings(cur), epoch)
         if user["role"] == "admin": s["settings"] = full_settings
         else:
             s["settings"] = {k:full_settings[k] for k in ("wip","sessionMin","loadWarn","loadOver","dicts","dirControl","modulesDisabled","auditRetentionDays") if k in full_settings}
@@ -1308,9 +1326,9 @@ class DB:
             _wp = full_settings.get("widgets", {})
             s["settings"]["widgets"] = {me_id: _wp[me_id]} if me_id in _wp else {}
             s["settings"]["notifPrefs"] = {me_id: full_settings.get("notifPrefs", {}).get(me_id, {})}
-        s["meetperms"] = self._cached_aux(cur, "meetperms", lambda: meet_perms_of(self, cur), self._content_rev)
+        s["meetperms"] = self._cached_aux(cur, "meetperms", lambda: meet_perms_of(self, cur), epoch)
         s["meetmy"] = meet_my(self, cur, user)
-        s.update(self._builder_collections(cur, user, self._content_rev, skip_cost=skip_cost))
+        s.update(self._builder_collections(cur, user, epoch, skip_cost=skip_cost))
         with self._state_lock:
             self._coll_cache[key] = s
             while len(self._coll_cache) > COLL_CACHE_MAX * 4:
@@ -1635,7 +1653,7 @@ class DB:
         s["reminders"] = [dict(r) for r in cur.fetchall()]
         cur.execute("SELECT id,meeting_id,decision_id,task_id,ts,by_user FROM meeting_tasks ORDER BY ts")
         s["meetingTasks"] = [dict(r) for r in cur.fetchall() if r["meeting_id"] in visible["meeting"] and r["task_id"] in visible["task"]]
-        s.update(self._builder_collections(cur, user, self._content_rev))
+        s.update(self._builder_collections(cur, user, self._content_epoch))
         return s
 
 # ---------------- Демо-данные (эталонный набор) ----------------
@@ -10385,6 +10403,17 @@ def trim_memory():
     except Exception:
         pass
 
+def sched_period(default=30):
+    """Интервал фонового цикла, с. Стенд испытаний ставит редкий цикл: параллельные циклы
+    планировщика считали ревизии и доставленные уведомления одновременно с наборами, и
+    проверки «ревизия опубликована один раз за цикл» плавали."""
+    try:
+        v = int(os.environ.get("SUPIP_SCHED_PERIOD", default))
+    except ValueError:
+        return default
+    return v if v >= 5 else default
+
+
 def notification_worker(db, period=30):
     """Фоновый планировщик уведомлений и календарных триггеров правил (M00–M15)."""
     LOG.info("Планировщик уведомлений запущен (интервал %d с)", period)
@@ -11821,13 +11850,13 @@ def main():
     print("  СУБД: PostgreSQL · хранилище файлов: %s" % FILES_DIR)
     print("  Адрес: %s://%s:%d  (веб-клиенты ЛВС — по IP этого ПК)" % (scheme, host, port))
     print("  Демо-вход: u1…u8, пароль demo (u1 — администратор)")
-    print("  Центр уведомлений: планировщик запущен (интервал 30 с)")
+    print("  Центр уведомлений: планировщик запущен (интервал %d с)" % sched_period())
     print("  Журнал работы: %s" % os.path.join(LOG_DIR, "supip.log"))
     print("=" * 62)
     LOG.info("СЕРВЕР ЗАПУЩЕН: %s://%s:%d · файловое хранилище %s · журнал %s (уровень %s)",
              scheme, host, port, FILES_DIR, LOG_DIR, LOG_STATE["level"])
     if not os.environ.get("SUPIP_NO_SCHED"):
-        threading.Thread(target=notification_worker, args=(db,), daemon=True).start()
+        threading.Thread(target=notification_worker, args=(db, sched_period()), daemon=True).start()
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

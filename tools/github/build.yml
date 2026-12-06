@@ -55,6 +55,10 @@ jobs:
         working-directory: sup-ip
         env:
           SUPIP_DSN: host=127.0.0.1 port=5432 dbname=supip user=supip password=supip
+          # Фоновый цикл планировщика на стенде — редкий (6 ч): при интервале 30 с его циклы
+          # шли параллельно наборам, которые считают ревизии и доставленные уведомления, —
+          # отсюда «плавали» notif_cycle_test и E2E. Сам цикл наборы вызывают в своём процессе.
+          SUPIP_SCHED_PERIOD: "21600"
         run: |
           python server.py --profile demo --host 127.0.0.1 --port 8000 > server.log 2>&1 &
           for i in $(seq 1 30); do
@@ -187,7 +191,20 @@ jobs:
           exit $rc
       - name: Нагрузочные испытания ТТ-2 §9.1 (этап 4, PERF-01)
         working-directory: sup-ip
-        run: python tests/load_test.py --base http://127.0.0.1:8000 --users 10 --rounds 6 --seed --dsn "host=127.0.0.1 port=5432 dbname=supip user=supip password=supip" --out load-report.json
+        # Причина сбоя попадает в аннотацию прогона: журнал шага из контура недоступен,
+        # а p95 по классам нужны, чтобы отличить медленный раннер от регрессии.
+        run: |
+          set +e
+          python tests/load_test.py --base http://127.0.0.1:8000 --users 10 --rounds 6 --seed \
+            --dsn "host=127.0.0.1 port=5432 dbname=supip user=supip password=supip" \
+            --out load-report.json > /tmp/load.log 2>&1
+          rc=$?
+          grep -E "page|card|save|search|gantt|report|Вердикт" /tmp/load.log | tail -12
+          if [ $rc -ne 0 ]; then
+            detail=$(grep -E "page|card|save|search|gantt|report|Вердикт|Traceback|Error" /tmp/load.log | tail -10 | tr '\n' ' ' | cut -c1-1000)
+            echo "::error title=нагрузка упала (rc=${rc})::${detail}"
+          fi
+          exit $rc
       - name: Артефакт протокола нагрузки
         if: always()
         uses: actions/upload-artifact@v4
