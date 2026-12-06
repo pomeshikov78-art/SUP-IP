@@ -138,12 +138,13 @@ def main():
 
         # Перф-инварианты: запись не должна заставлять перечитывать 10 000 строк и заново
         # сериализовать весь реестр задач (иначе §9.1 на целевом объёме не выдерживается).
-        def write_patched(fn):
-            """Запись так, как её выполняет диспетчер: коммит, затем перенос кэша строк."""
+        def write_patched(fn, action="task.comment"):
+            """Запись так, как её выполняет диспетчер: begin_write, коммит, перенос кэша строк."""
             with db.wlock:
                 conn = db.get()
                 try:
                     with conn.cursor(cursor_factory=S.psycopg2.extras.RealDictCursor) as cur:
+                        db.begin_write(action)
                         fn(cur)
                         db.bump(cur)
                     conn.commit()
@@ -186,13 +187,47 @@ def main():
         db._coll_cache.clear(); db._coll_cache[("probe", db._content_rev, False)] = {"probe": True}
         def journal_only(cur):
             db.audit(cur, "AUDIT", "info", "u1", "tasks", "Проверка перф-инварианта", "Задача", "cachet1", {})
-        rev2 = write_patched(journal_only)
+        epoch_before = db._content_epoch
+        rev2 = write_patched(journal_only, action="directive.report")
+        check("журнальная операция не двигает эпоху содержимого",
+              db._content_epoch == epoch_before, (epoch_before, db._content_epoch))
         check("запись в журнал не двигает ревизию содержимого",
               db._content_rev == content_before, (content_before, db._content_rev, rev2))
         check("запись в журнал сохраняет кэш коллекций дельты",
               ("probe", db._content_rev, False) in db._coll_cache, list(db._coll_cache)[:3])
         db._coll_cache.pop(("probe", db._content_rev, False), None)
         compare("после записи в журнал")
+
+        # Гонка «читатель увидел новую ревизию раньше, чем writer опубликовал содержимое»:
+        # ревизия становится видна сразу после COMMIT, поэтому эпоха содержимого обязана
+        # двигаться ДО фиксации — иначе клиент закэширует старые коллекции под новой ревизией.
+        epoch_before = db._content_epoch
+        conn = db.get()
+        try:
+            with conn.cursor(cursor_factory=S.psycopg2.extras.RealDictCursor) as cur:
+                with db.wlock:
+                    db.begin_write("task.comment")
+                    rev_tmp = db.bump(cur)
+                    epoch_at_bump = db._content_epoch
+                conn.rollback()
+        finally:
+            db.put(conn)
+        db._change_log.pop(rev_tmp, None)
+        check("эпоха содержимого двигается до COMMIT (гонка ревизии и кэша)",
+              epoch_at_bump == epoch_before + 1, (epoch_before, epoch_at_bump))
+        db._coll_cache.clear()
+        conn = db.get()
+        try:
+            with conn.cursor(cursor_factory=S.psycopg2.extras.RealDictCursor) as cur:
+                pol = S.access_policy(db, cur, admin); rp = S.role_perms_of(db, cur, admin)
+                db._delta_collections(cur, admin, pol, rp, db.rev(cur), changed_kinds=["task"])
+        finally:
+            db.put(conn)
+        keys = list(db._coll_cache)
+        check("кэш коллекций дельты ключуется эпохой содержимого, а не ревизией",
+              bool(keys) and all(k[1] == db._content_epoch for k in keys), keys[:2])
+        # Проверки выше прогревают кэш «как есть»; дальнейшие сравнения начинают с чистого.
+        db.invalidate_state_cache()
 
         def delete(cur):
             db.del_ent(cur, "task", "cachet1")

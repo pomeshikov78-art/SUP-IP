@@ -917,6 +917,12 @@ class DB:
         # «Ревизия содержимого»: последняя ревизия, которая изменила данные, а не только журнал.
         # Коллекции дельты кэшируются по ней, поэтому записи в журнал M15 не сбрасывают их у всех.
         self._content_rev = 0
+        # Эпоха содержимого: счётчик, который двигается под блокировкой записи в момент
+        # bump(), то есть ДО фиксации транзакции. Кэши коллекций дельты ключуются эпохой, а
+        # не ревизией: ревизия становится видна читателю сразу после COMMIT, а сервер узнавал
+        # о ней только в patch_rows_cache — в этом окне клиент получал свежую ревизию со
+        # старыми коллекциями (например, прежний порог в настройках) и больше их не обновлял.
+        self._content_epoch = 0
         # Ревизия стоимости M11: комментарии и вложения часы не меняют, поэтому расчёт
         # стоимости (0,17 с на 10 000 задач) не повторяется на каждое обсуждение.
         self._cost_rev = 0
@@ -1136,6 +1142,14 @@ class DB:
             self._change_log[v] = {"entities": self._pending_changes, "safe": self._pending_safe}
             while len(self._change_log) > 128: self._change_log.popitem(last=False)
             self._change_log[v]["content"] = bool(self._pending_changes or self._pending_content)
+            if self._pending_content:
+                # Двигаем эпоху до COMMIT: читатель, увидевший новую ревизию, обязан увидеть
+                # и новую эпоху, иначе закэширует старые коллекции под новой ревизией.
+                self._content_epoch += 1
+            # Хвост журнала кэшируется по ревизии, а ревизия видна читателю до COMMIT:
+            # записи под новой ревизией могли прочитать журнал до фиксации. Сбрасываем.
+            self._aux_cache = {k: v for k, v in self._aux_cache.items()
+                               if k[0] not in ("events", "events_tail")}
             self._pending_content = False
             self._pending_changes = {}
             self._pending_safe = False
@@ -1279,7 +1293,8 @@ class DB:
     def _delta_core(self, cur, user, policy, role_perms, skip_cost):
         """Коллекции, зависящие от содержимого (не от журнала), с кэшем на (пользователь, содержимое)."""
         me_id = user["id"]
-        key = (me_id, self._content_rev, bool(skip_cost))
+        epoch = self._content_epoch
+        key = (me_id, epoch, bool(skip_cost))
         with self._state_lock:
             hit = self._coll_cache.get(key)
             if hit is not None:
@@ -1289,7 +1304,7 @@ class DB:
              "server": {"name": APP_NAME, "version": VERSION, "db": "PostgreSQL", "profile": RUN_PROFILE}}
         full_directory = user["role"] in ("admin", "head") or "edit" in role_perms.get("resources", [])
         users = []
-        for x in self._cached_aux(cur, "users", lambda: self.users_public(cur), self._content_rev):
+        for x in self._cached_aux(cur, "users", lambda: self.users_public(cur), epoch):
             public = {k:x[k] for k in ("id","name","role","position","department","color")}
             public["customRole"] = x.get("customRole"); public["roleName"] = x.get("roleName")
             if full_directory or x["id"] == me_id:
@@ -1299,8 +1314,8 @@ class DB:
         s["access"] = {"scope": policy["scope"], "projects": sorted(policy["projects"]) if policy["projects"] is not None else None}
         s["roles"] = {**{k: {"name": v} for k, v in ROLES.items()},
                       **{k: {"name": c["name"], "base": c["base"]}
-                         for k, c in self._cached_aux(cur, "roles", lambda: custom_roles_of(self, cur), self._content_rev).items()}}
-        full_settings = self._cached_aux(cur, "settings", lambda: self.settings(cur), self._content_rev)
+                         for k, c in self._cached_aux(cur, "roles", lambda: custom_roles_of(self, cur), epoch).items()}}
+        full_settings = self._cached_aux(cur, "settings", lambda: self.settings(cur), epoch)
         if user["role"] == "admin": s["settings"] = full_settings
         else:
             s["settings"] = {k:full_settings[k] for k in ("wip","sessionMin","loadWarn","loadOver","dicts","dirControl","modulesDisabled","auditRetentionDays") if k in full_settings}
@@ -1308,9 +1323,9 @@ class DB:
             _wp = full_settings.get("widgets", {})
             s["settings"]["widgets"] = {me_id: _wp[me_id]} if me_id in _wp else {}
             s["settings"]["notifPrefs"] = {me_id: full_settings.get("notifPrefs", {}).get(me_id, {})}
-        s["meetperms"] = self._cached_aux(cur, "meetperms", lambda: meet_perms_of(self, cur), self._content_rev)
+        s["meetperms"] = self._cached_aux(cur, "meetperms", lambda: meet_perms_of(self, cur), epoch)
         s["meetmy"] = meet_my(self, cur, user)
-        s.update(self._builder_collections(cur, user, self._content_rev, skip_cost=skip_cost))
+        s.update(self._builder_collections(cur, user, epoch, skip_cost=skip_cost))
         with self._state_lock:
             self._coll_cache[key] = s
             while len(self._coll_cache) > COLL_CACHE_MAX * 4:
@@ -1635,7 +1650,7 @@ class DB:
         s["reminders"] = [dict(r) for r in cur.fetchall()]
         cur.execute("SELECT id,meeting_id,decision_id,task_id,ts,by_user FROM meeting_tasks ORDER BY ts")
         s["meetingTasks"] = [dict(r) for r in cur.fetchall() if r["meeting_id"] in visible["meeting"] and r["task_id"] in visible["task"]]
-        s.update(self._builder_collections(cur, user, self._content_rev))
+        s.update(self._builder_collections(cur, user, self._content_epoch))
         return s
 
 # ---------------- Демо-данные (эталонный набор) ----------------
