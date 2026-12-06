@@ -10403,6 +10403,17 @@ def trim_memory():
     except Exception:
         pass
 
+def sched_period(default=30):
+    """Интервал фонового цикла, с. Стенд испытаний ставит редкий цикл: параллельные циклы
+    планировщика считали ревизии и доставленные уведомления одновременно с наборами, и
+    проверки «ревизия опубликована один раз за цикл» плавали."""
+    try:
+        v = int(os.environ.get("SUPIP_SCHED_PERIOD", default))
+    except ValueError:
+        return default
+    return v if v >= 5 else default
+
+
 def notification_worker(db, period=30):
     """Фоновый планировщик уведомлений и календарных триггеров правил (M00–M15)."""
     LOG.info("Планировщик уведомлений запущен (интервал %d с)", period)
@@ -11839,13 +11850,13 @@ def main():
     print("  СУБД: PostgreSQL · хранилище файлов: %s" % FILES_DIR)
     print("  Адрес: %s://%s:%d  (веб-клиенты ЛВС — по IP этого ПК)" % (scheme, host, port))
     print("  Демо-вход: u1…u8, пароль demo (u1 — администратор)")
-    print("  Центр уведомлений: планировщик запущен (интервал 30 с)")
+    print("  Центр уведомлений: планировщик запущен (интервал %d с)" % sched_period())
     print("  Журнал работы: %s" % os.path.join(LOG_DIR, "supip.log"))
     print("=" * 62)
     LOG.info("СЕРВЕР ЗАПУЩЕН: %s://%s:%d · файловое хранилище %s · журнал %s (уровень %s)",
              scheme, host, port, FILES_DIR, LOG_DIR, LOG_STATE["level"])
     if not os.environ.get("SUPIP_NO_SCHED"):
-        threading.Thread(target=notification_worker, args=(db,), daemon=True).start()
+        threading.Thread(target=notification_worker, args=(db, sched_period()), daemon=True).start()
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
