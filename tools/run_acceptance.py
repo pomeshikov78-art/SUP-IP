@@ -115,6 +115,22 @@ def environment():
     return env
 
 
+def stand_sched_period():
+    """Интервал фонового цикла планировщика на стенде — по последней записи журнала.
+
+    Цикл с интервалом 30 с идёт параллельно наборам и добавляет собственные публикации
+    ревизии и доставки уведомлений: наборы это переносят (считают свой процесс и покрытие),
+    но замеры §9.1 на загруженной машине получают лишний шум. Для чистых замеров стенд
+    поднимают с `SUPIP_SCHED_PERIOD` (например, 21600)."""
+    log = APP / 'data' / 'logs' / 'supip.log'
+    try:
+        text = log.read_text(encoding='utf-8', errors='replace')
+    except OSError:
+        return None
+    found = re.findall(r'Планировщик уведомлений запущен \(интервал (\d+) с\)', text)
+    return int(found[-1]) if found else None
+
+
 def _read(p):
     try:
         return Path(p).read_text().strip()
@@ -135,9 +151,14 @@ def main():
     exclude = set(x.strip() for x in args.exclude.split(',') if x.strip())
     suites = [(n, c) for n, c in DEFAULT_SUITES
               if (not only or n in only) and n not in exclude]
+    period = stand_sched_period()
     out = {'started_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
-           'environment': environment(), 'suites': {},
-           'excluded': sorted(exclude)}
+           'environment': environment(), 'stand': {'sched_period_s': period},
+           'suites': {}, 'excluded': sorted(exclude)}
+    if period is not None and period < 300:
+        print('ВНИМАНИЕ: планировщик стенда работает с интервалом %d с — его циклы идут '
+              'параллельно наборам (наборы это переносят, но замеры §9.1 шумят). '
+              'Для чистых замеров: SUPIP_SCHED_PERIOD=21600.' % period, flush=True)
     if only and Path(args.out).exists():
         prev = json.loads(Path(args.out).read_text(encoding='utf-8'))
         out['suites'] = prev.get('suites', {})

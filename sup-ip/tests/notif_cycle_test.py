@@ -58,8 +58,11 @@ def load_server():
     return m
 
 
-def seed_tasks(srv, db, n, end_offset=-3, first=0):
-    """Задачи стенда напрямую в БД: просроченные, с исполнителем, без уведомлений."""
+def seed_tasks(srv, db, n, end_offset=-3, first=0, prefix=PREFIX):
+    """Задачи стенда напрямую в БД: просроченные, с исполнителем, без уведомлений.
+
+    Свой префикс нужен разделу с имитацией параллельного цикла: он не должен снимать
+    уведомления основного стенда (иначе соседний цикл доставляет и их тоже)."""
     conn = db.get()
     try:
         with cur_of(conn) as cur:
@@ -68,7 +71,7 @@ def seed_tasks(srv, db, n, end_offset=-3, first=0):
             cur.execute("SELECT id FROM projects ORDER BY id LIMIT 1")
             pid = cur.fetchone()["id"]
             now = int(time.time() * 1000)
-            ids = ["%st%04d" % (PREFIX, i) for i in range(first, first + n)]
+            ids = ["%st%04d" % (prefix, i) for i in range(first, first + n)]
             for k, tid in enumerate(ids):
                 cur.execute(
                     'INSERT INTO tasks(id,code,project_id,title,status,priority,assignee,start,"end",'
@@ -76,7 +79,7 @@ def seed_tasks(srv, db, n, end_offset=-3, first=0):
                     "VALUES(%s,%s,%s,%s,'В работе','Средний',%s,%s,%s,8,10,%s,1) ON CONFLICT (id) DO NOTHING",
                     (tid, "NCT-%04d" % (first + k), pid, "Задача планировщика %d" % k, ex,
                      srv.D(-30), srv.D(end_offset), now))
-            cur.execute("DELETE FROM notifications WHERE obj='Задача' AND obj_id LIKE %s", (PREFIX + "t%",))
+            cur.execute("DELETE FROM notifications WHERE obj='Задача' AND obj_id LIKE %s", (prefix + "t%",))
         conn.commit()
         return ids
     finally:
@@ -108,6 +111,30 @@ def notif_keys(db, ids):
             return {(r["obj_id"], r["type"]) for r in cur.fetchall()}
     finally:
         db.put(conn)
+
+
+class BumpCounter:
+    """Считает публикации ревизии, сделанные этим процессом.
+
+    Глобальную ревизию (meta.rev) для проверки «один bump за цикл» сравнивать нельзя:
+    на стенде параллельно работает фоновый планировщик сервера, и его цикл добавляет
+    собственные публикации. Набор же проверяет именно свой цикл, поэтому считает
+    вызовы db.bump в своём процессе."""
+
+    def __init__(self, db):
+        self.n = 0
+        self._orig = db.bump
+
+        def counted(cur):
+            v = self._orig(cur)
+            self.n += 1
+            return v
+
+        db.bump = counted
+
+    def take(self):
+        n, self.n = self.n, 0
+        return n
 
 
 def rev_of(db):
@@ -145,20 +172,30 @@ def main():
     ids = seed_tasks(srv, db, N_TASKS)
     check("стенд создан: %d просроченных задач" % N_TASKS, len(ids) == N_TASKS)
     r0 = rev_of(db)
+    counter = BumpCounter(db)
+    # Часть задач мог доставить фоновый планировщик сервера, пока мы готовили стенд:
+    # считаем «своё + уже доставленное», иначе параллельный цикл выглядит как потеря.
+    already = len(notif_keys(db, ids))
     delivered = srv.notification_cycle(db)
+    bumps = counter.take()
     keys = notif_keys(db, ids)
-    check("доставлены уведомления по всем задачам стенда", delivered >= N_TASKS and len(keys) >= N_TASKS,
-          "доставлено %s, уведомлений %s" % (delivered, len(keys)))
+    check("доставлены уведомления по всем задачам стенда", already + delivered >= N_TASKS and len(keys) >= N_TASKS,
+          "доставлено циклом %s, уже было %s, уведомлений %s" % (delivered, already, len(keys)))
     check("задачи не теряются на границах страниц (шаг %d)" % srv.NOTIF_CYCLE_BATCH,
           {i for i, _t in keys} >= set(ids), "покрыто %d из %d" % (len({i for i, _t in keys}), len(ids)))
-    check("ревизия опубликована один раз за цикл", rev_of(db) == r0 + 1,
-          "было %s, стало %s" % (r0, rev_of(db)))
+    check("ревизия опубликована один раз за цикл", bumps == 1,
+          "публикаций за цикл %s (ревизия %s → %s)" % (bumps, r0, rev_of(db)))
 
     print("\n== B. Дедупликация в запросе эквивалентна ON CONFLICT ==")
     again = srv.notification_cycle(db)
+    bumps_again = counter.take()
     check("повторный цикл не доставляет повторных уведомлений", again == 0, "доставлено %s" % again)
-    check("повторный цикл не поднимает ревизию", rev_of(db) == r0 + 1)
-    # сплошной обход (путь M14 notif.tick) на том же составе — в откатываемой транзакции
+    check("повторный цикл не поднимает ревизию", bumps_again == 0,
+          "публикаций за цикл %s (ревизия %s)" % (bumps_again, rev_of(db)))
+    # сплошной обход (путь M14 notif.tick) на том же составе — в откатываемой транзакции.
+    # Состав сравниваем с прочитанным прямо перед этим: между проверками мог успеть
+    # сработать фоновый планировщик сервера.
+    keys_now = notif_keys(db, ids)
     conn = db.get()
     try:
         with cur_of(conn) as cur:
@@ -169,8 +206,8 @@ def main():
         conn.rollback()
     finally:
         db.put(conn)
-    check("сплошной и постраничный обход дают одинаковый состав", full_keys == keys and full >= N_TASKS,
-          "сплошной %s, постраничный %s" % (len(full_keys), len(keys)))
+    check("сплошной и постраничный обход дают одинаковый состав", full_keys == keys_now and full >= N_TASKS,
+          "сплошной %s, постраничный %s" % (len(full_keys), len(keys_now)))
 
     print("\n== C. Блокировка записи удерживается короткими интервалами ==")
     conn = db.get()
@@ -191,19 +228,60 @@ def main():
     check("интерактивная запись не ждёт конца цикла (ожидание ≤ %.1f с)" % LOCK_LIMIT_S,
           bool(waits) and worst <= LOCK_LIMIT_S, "max ожидание %.3f с, цикл %.3f с" % (worst, wall))
     # Фоновый планировщик сервера идёт параллельно набору и может забрать часть задач
-    # раньше нас (в CI цикл вызывается при живом планировщике). Критерий приёмки — все
-    # задачи стенда получили уведомление ровно один раз за сутки; на это даётся до трёх
-    # циклов, как и в работе планировщика (период 30 с).
+    # раньше нас. Критерий приёмки — все задачи стенда получили уведомление ровно один раз
+    # за сутки; на это даётся до трёх циклов, как и в работе планировщика (период 30 с).
+    # Условие выхода — покрытие, а не счётчик «своих» доставок: часть задач мог доставить
+    # параллельный цикл сервера.
+    covered = notif_keys(db, ids)
     cycles = 1
-    while got < N_TASKS and cycles < 3:
+    while len(covered) < N_TASKS and cycles < 3:
         cycles += 1
         time.sleep(0.2)
         got += srv.notification_cycle(db)
-    covered = notif_keys(db, ids)
+        covered = notif_keys(db, ids)
     check("цикл под нагрузкой доставил все уведомления",
           len({i for i, _t in covered} & set(ids)) == N_TASKS and len(covered) == N_TASKS,
           "доставлено циклов: %d, всего %s, покрыто %d из %d, дублей %d"
           % (cycles, got, len({i for i, _t in covered} & set(ids)), N_TASKS, len(covered) - N_TASKS))
+
+    print("\n== E. Параллельный цикл планировщика сервера ==")
+    # Детерминированная имитация того, что на стенде делает фоновый планировщик: соседний
+    # цикл успевает доставить часть стенда раньше нашего. Прежние критерии («доставлено
+    # циклом ≥ N» и «глобальная ревизия выросла ровно на 1») на такой картине падали —
+    # ровно это и случилось в CI: «доставлено 200, уведомлений 250», «было 52459, стало
+    # 52461». Теперь проверяются инварианты: покрытие задач и число публикаций своего цикла.
+    par_ids = seed_tasks(srv, db, N_TASKS, first=N_TASKS + 10, prefix="nctp")
+    r_before_par = rev_of(db)
+    neigbour = srv.notification_cycle(db)          # это сделал бы планировщик сервера
+    # 50 задач «пришли позже» — свой префикс, чтобы постановка не снимала уведомления
+    # соседнего стенда (иначе наш цикл доставил бы и их, и картина была бы не та)
+    extra_ids = seed_tasks(srv, db, 50, first=2 * N_TASKS + 10, prefix="nctq")
+    counter_par = BumpCounter(db)
+    mine = srv.notification_cycle(db)              # наш цикл при частично готовом стенде
+    bumps_par = counter_par.take()
+    r_after_par = rev_of(db)
+    par_keys = notif_keys(db, par_ids + extra_ids)
+    check("при параллельном цикле задачи стенда всё равно покрыты",
+          len({i for i, _t in par_keys}) == N_TASKS + 50, "покрыто %d из %d, дублей %d"
+          % (len({i for i, _t in par_keys}), N_TASKS + 50, len(par_keys) - len({i for i, _t in par_keys})))
+    # Публикация одна на цикл: соседний цикл мог забрать часть задач, но наш публикует
+    # ревизию один раз — и глобальная ревизия поэтому выросла на 2, а не на 1.
+    check("свой цикл публикует ревизию один раз и при параллельном цикле", bumps_par == 1,
+          "публикаций %s, доставлено %s" % (bumps_par, mine))
+    # Для сравнения — что сказали бы прежние критерии на этой же картине.
+    print("  (соседний цикл доставил %s; прежние критерии здесь: «доставлено %d ≥ %d» — %s; "
+          "«ревизия %d → %d, ждали +1» — %s)"
+          % (neigbour, mine, N_TASKS, mine >= N_TASKS, r_before_par, r_after_par,
+             r_after_par == r_before_par + 1))
+    conn = db.get()
+    try:
+        with cur_of(conn) as cur:
+            cur.execute("DELETE FROM notifications WHERE obj='Задача' AND obj_id = ANY(%s)",
+                        (par_ids + extra_ids,))
+            cur.execute("DELETE FROM tasks WHERE id = ANY(%s)", (par_ids + extra_ids,))
+        conn.commit()
+    finally:
+        db.put(conn)
 
     print("\n== D. Типы уведомлений и очистка стенда ==")
     keys2 = notif_keys(db, ids)
