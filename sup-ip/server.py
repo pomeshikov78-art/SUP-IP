@@ -923,6 +923,10 @@ class DB:
         # о ней только в patch_rows_cache — в этом окне клиент получал свежую ревизию со
         # старыми коллекциями (например, прежний порог в настройках) и больше их не обновлял.
         self._content_epoch = 0
+        # Эпоха журнала: двигается на любом bump() (в том числе на операциях, которые
+        # пишут только журнал M15). Кэш событий ключуется ею — по той же причине, что и
+        # коллекции: ревизия видна читателю до публикации содержимого сервером.
+        self._journal_epoch = 0
         # Ревизия стоимости M11: комментарии и вложения часы не меняют, поэтому расчёт
         # стоимости (0,17 с на 10 000 задач) не повторяется на каждое обсуждение.
         self._cost_rev = 0
@@ -1146,10 +1150,9 @@ class DB:
                 # Двигаем эпоху до COMMIT: читатель, увидевший новую ревизию, обязан увидеть
                 # и новую эпоху, иначе закэширует старые коллекции под новой ревизией.
                 self._content_epoch += 1
-            # Хвост журнала кэшируется по ревизии, а ревизия видна читателю до COMMIT:
-            # записи под новой ревизией могли прочитать журнал до фиксации. Сбрасываем.
-            self._aux_cache = {k: v for k, v in self._aux_cache.items()
-                               if k[0] not in ("events", "events_tail")}
+            # Журнал меняется на любом bump(); читатель, увидевший новую ревизию, обязан
+            # увидеть и новую эпоху журнала, иначе закэширует строки журнала без события.
+            self._journal_epoch += 1
             self._pending_content = False
             self._pending_changes = {}
             self._pending_safe = False
@@ -1236,7 +1239,7 @@ class DB:
         def load():
             cur.execute("SELECT id,seq,ts,cat,level,user_id,module,action,obj,obj_id,details,correlation_id,prev_hash,hash FROM events ORDER BY seq DESC LIMIT 800")
             return cur.fetchall()
-        return self._cached_aux(cur, "events", load)
+        return self._cached_aux(cur, "events", load, self._journal_epoch)
 
     def _events_tail(self, cur, user, role_perms):
         """Последние события журнала M15 для снимка: фильтр по правам модуля и по роли.
@@ -1249,7 +1252,7 @@ class DB:
         perms_key = (me_id, user["role"], tuple(sorted((m, tuple(v)) for m, v in role_perms.items())))
         def load_tail():
             return self._events_tail_uncached(self._events_rows(cur), user, role_perms)
-        return self._cached_aux(cur, "events_tail", load_tail, (self.rev(cur), perms_key))
+        return self._cached_aux(cur, "events_tail", load_tail, (self._journal_epoch, perms_key))
 
     def _events_tail_uncached(self, rows, user, role_perms):
         me_id = user["id"]
