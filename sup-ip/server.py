@@ -10316,8 +10316,8 @@ def notification_cycle_cur(db, cur):
 # Шаг 2 фонового цикла обходится страницами по NOTIF_CYCLE_BATCH задач: на целевом объёме
 # ТТ-2 §9.1 (10 000 задач) сплошной обход удерживал глобальную блокировку записи ~5 с,
 # и интерактивное сохранение карточки выходило за порог 2 с (класс save).
-NOTIF_CYCLE_BATCH = 100
-NOTIF_CYCLE_PAUSE = 0.05
+NOTIF_CYCLE_BATCH = int(os.environ.get("SUPIP_NOTIF_BATCH") or 100)
+NOTIF_CYCLE_PAUSE = float(os.environ.get("SUPIP_NOTIF_PAUSE") or 0.05)
 
 def notification_step(db, fn, publish=False, prior=0):
     """Один шаг фонового цикла — отдельная короткая транзакция под блокировкой записи.

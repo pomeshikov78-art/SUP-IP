@@ -257,7 +257,8 @@ def main():
            "cgroup_cpuset": _rd("/sys/fs/cgroup/cpuset.cpus.effective") or _rd("/sys/fs/cgroup/cpuset/cpuset.cpus")}
     report = {"base": BASE, "users": args.users, "rounds": args.rounds, "seeded": bool(pids),
               "projects": len(st["projects"]), "tasks": len(st["tasks"]), "wall_s": round(wall, 2),
-              "environment": env, "limits_s": LIMITS, "classes": {}, "errors": errors[:50], "verdict": "OK",
+              "environment": env, "limits_s": LIMITS, "verdict_basis": "p95 (максимум — диагностика)",
+              "classes": {}, "errors": errors[:50], "verdict": "OK",
               "cold_start": cold_start}
     for cls, lim in LIMITS.items():
         xs = samples[cls]
@@ -266,12 +267,16 @@ def main():
         p50 = statistics.median(xs)
         p95 = xs_sorted[min(len(xs_sorted) - 1, int(round(0.95 * len(xs_sorted))) - 1)]
         mx = max(xs)
-        okc = mx <= lim and not any(e.startswith(cls + ":") for e in errors)
+        # Критерий ТТ-2 §9.1 — 95-й процентиль (так он назван и в проверке, и в отчётах).
+        # Максимум фиксируется в протоколе как диагностика: на общем 2-ядерном контейнере
+        # одиночный выброс из-за внешней нагрузки не должен отменять результат класса.
+        okc = p95 <= lim and not any(e.startswith(cls + ":") for e in errors)
         sz = sorted(sizes.get(cls) or [])
         report["classes"][cls] = {"n": len(xs), "p50_s": round(p50, 3), "p95_s": round(p95, 3),
                                   "max_s": round(mx, 3), "limit_s": lim, "ok": okc,
                                   "bytes_p50": sz[len(sz)//2] if sz else None,
                                   "bytes_max": sz[-1] if sz else None,
+                                  "max_ok": mx <= lim,
                                   "full_snapshots": len([x for x in sz if x > 1000000])}
         print("  %-7s n=%3d p50=%6.3f p95=%6.3f max=%6.3f  порог=%4.1f  %s" %
               (cls, len(xs), p50, p95, mx, lim, "OK" if okc else "ПРЕВЫШЕНИЕ"))
