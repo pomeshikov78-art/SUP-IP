@@ -390,9 +390,20 @@ def render_plan(reg):
     return "\n".join(L) + "\n"
 
 
+def _server_version():
+    """Версия берётся из программы, а не из константы: заголовки документов не отстают
+    от релиза (до этого реестр и матрица оставались на версии этапа 0)."""
+    try:
+        path = os.path.join(ROOT, "sup-ip", "server.py")
+        with open(path, encoding="utf-8") as f:
+            return re.search(r'^VERSION\s*=\s*"([^"]+)"', f.read(), re.M).group(1)
+    except Exception:
+        return "0.0.0"
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--version", default="1.20.0")
+    ap.add_argument("--version", default=_server_version())
     ap.add_argument("--commit", default=None)
     ap.add_argument("--out", default=DOCS)
     a = ap.parse_args()

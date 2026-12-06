@@ -1,4 +1,4 @@
-# Реестр API СУП-ИП 1.36.0
+# Реестр API СУП-ИП 1.37.0
 
 Источник: декораторы `@reg` в серверном контуре — `sup-ip/server.py`,
 `sup-ip/dashboards.py`, `sup-ip/deep_*.py` (слой углубления M00–M15).
@@ -301,16 +301,16 @@
 | `meeting.decision.add` | `h_meeting_decision` | `meetings/edit` | `server.py:3992` | Регистрация решения совещания (MTG-11 §14.1): самостоятельный номер, тип, статус, срок. |
 | `meeting.decision.toTask` | `h_meeting_decision_task` | `meetings/edit` | `server.py:4012` | Преобразование решения в поручение. Повторное создание — только с явным подтверждением (ТЗ §2.10). |
 | `meeting.decision.update` | `h_meeting_decision_update` | `meetings/edit` | `server.py:4027` | Правка решения не создаёт поручение повторно (ТЗ §2.10): связи сохраняются. |
-| `meeting.decisions.attach` | `h_meeting_decisions_attach` | `—` | `server.py:9883` | Документы решения (MTG-12): документ M09 с фиксацией версии либо ссылка ЛВС. |
-| `meeting.decisions.check` | `h_meeting_decisions_check` | `meetings/view` | `server.py:9815` | Проверка готовности решения к статусу «Исполнено» (обязательные действия и результат). |
-| `meeting.decisions.comment` | `h_meeting_decisions_comment` | `—` | `server.py:9826` | Комментарий к решению (MTG-12). |
-| `meeting.decisions.detach` | `h_meeting_decisions_detach` | `—` | `server.py:9922` | Регистрация решения совещания со сквозным номером (MTG-11 §14.1). |
-| `meeting.decisions.get` | `h_meeting_decisions_get` | `meetings/view` | `server.py:9763` | Карточка решения MTG-12: основные сведения, поручения, связи, документы, история. |
-| `meeting.decisions.link` | `h_meeting_decisions_link` | `—` | `server.py:9843` | Связанные объекты решения (MTG-12): проекты, задачи, риски. |
-| `meeting.decisions.list` | `h_meeting_decisions_list` | `meetings/view` | `server.py:9715` | Реестр решений MTG-11: все решения совещаний с фильтрами и сводкой. |
-| `meeting.decisions.status` | `h_meeting_decisions_status` | `—` | `server.py:9794` | Статус решения (MTG-11 §14.4). «Исполнено» — только при выполненных обязательных действиях. |
-| `meeting.decisions.unlink` | `h_meeting_decisions_unlink` | `—` | `server.py:9866` | — |
-| `meeting.decisions.update` | `h_meeting_decisions_update` | `—` | `server.py:9771` | Правка карточки решения. Существенные условия принятого решения переводят его в «Изменено». |
+| `meeting.decisions.attach` | `h_meeting_decisions_attach` | `—` | `server.py:9888` | Документы решения (MTG-12): документ M09 с фиксацией версии либо ссылка ЛВС. |
+| `meeting.decisions.check` | `h_meeting_decisions_check` | `meetings/view` | `server.py:9820` | Проверка готовности решения к статусу «Исполнено» (обязательные действия и результат). |
+| `meeting.decisions.comment` | `h_meeting_decisions_comment` | `—` | `server.py:9831` | Комментарий к решению (MTG-12). |
+| `meeting.decisions.detach` | `h_meeting_decisions_detach` | `—` | `server.py:9927` | Регистрация решения совещания со сквозным номером (MTG-11 §14.1). |
+| `meeting.decisions.get` | `h_meeting_decisions_get` | `meetings/view` | `server.py:9768` | Карточка решения MTG-12: основные сведения, поручения, связи, документы, история. |
+| `meeting.decisions.link` | `h_meeting_decisions_link` | `—` | `server.py:9848` | Связанные объекты решения (MTG-12): проекты, задачи, риски. |
+| `meeting.decisions.list` | `h_meeting_decisions_list` | `meetings/view` | `server.py:9720` | Реестр решений MTG-11: все решения совещаний с фильтрами и сводкой. |
+| `meeting.decisions.status` | `h_meeting_decisions_status` | `—` | `server.py:9799` | Статус решения (MTG-11 §14.4). «Исполнено» — только при выполненных обязательных действиях. |
+| `meeting.decisions.unlink` | `h_meeting_decisions_unlink` | `—` | `server.py:9871` | — |
+| `meeting.decisions.update` | `h_meeting_decisions_update` | `—` | `server.py:9776` | Правка карточки решения. Существенные условия принятого решения переводят его в «Изменено». |
 | `meeting.delete` | `h_meeting_delete` | `meetings/delete` | `server.py:4050` | Правило повторения совещания (для записей прежних версий — значения по умолчанию). |
 | `meeting.materials.add` | `h_meeting_material_add` | `meetings/edit` | `server.py:4269` | Предварительные материалы совещания (§2.5): документ M09 либо ссылка (ЛВС/внешний ресурс). |
 | `meeting.materials.check` | `h_meeting_material_check` | `meetings/view` | `server.py:8958` | Проверка актуальности версий (§10.3): обновление исходного документа не меняет комплект незаметно. |
@@ -344,13 +344,13 @@
 | `meeting.rights.get` | `h_meeting_rights_get` | `meetings/view` | `server.py:2992` | Экран «Права участия» (ТТ-2 §2.14): матрица роли×права применительно к конкретному совещанию. |
 | `meeting.rights.override` | `h_meeting_rights_override` | `—` | `server.py:3019` | Точечное наложение права M16 конкретному участнику совещания (независимо от роли, §2.14). |
 | `meeting.rights.set` | `h_meeting_rights_set` | `—` | `server.py:2998` | Назначение роли участия на совещании независимо от должностной роли (§2.14). role=\"\" — снять назначение. |
-| `meeting.run.commit` | `h_meeting_run_commit` | `—` | `server.py:9340` | Фиксация рассмотрения: черновик переносится в поля вопроса с записью в историю. |
-| `meeting.run.draft` | `h_meeting_run_draft` | `—` | `server.py:9323` | Автосохранение черновика рассмотрения по вопросу (§11.3): текст не теряется при обрыве связи. |
-| `meeting.run.finish` | `h_meeting_run_finish` | `—` | `server.py:9386` | «Завершить» (§11.4): нерассмотренные вопросы требуют подтверждения, статус «Проведено». |
-| `meeting.run.goto` | `h_meeting_run_goto` | `—` | `server.py:9244` | «Следующий вопрос» / «Предыдущий вопрос» (§11.4) либо выбор вопроса в списке слева. |
-| `meeting.run.item.done` | `h_meeting_run_item_done` | `—` | `server.py:9351` | «Отметить рассмотренным» (§11.4): статус, время завершения, фактический результат. |
-| `meeting.run.start` | `h_meeting_run_start` | `—` | `server.py:9216` | «Начать» (§11.4): фиксируется время начала, первый вопрос переводится в рассмотрение. |
-| `meeting.run.state` | `h_meeting_run_state` | `meetings/view` | `server.py:9209` | Рабочая форма проведения MTG-08: вопросы, рассмотрение, материалы, решения и поручения. |
+| `meeting.run.commit` | `h_meeting_run_commit` | `—` | `server.py:9345` | Фиксация рассмотрения: черновик переносится в поля вопроса с записью в историю. |
+| `meeting.run.draft` | `h_meeting_run_draft` | `—` | `server.py:9328` | Автосохранение черновика рассмотрения по вопросу (§11.3): текст не теряется при обрыве связи. |
+| `meeting.run.finish` | `h_meeting_run_finish` | `—` | `server.py:9391` | «Завершить» (§11.4): нерассмотренные вопросы требуют подтверждения, статус «Проведено». |
+| `meeting.run.goto` | `h_meeting_run_goto` | `—` | `server.py:9249` | «Следующий вопрос» / «Предыдущий вопрос» (§11.4) либо выбор вопроса в списке слева. |
+| `meeting.run.item.done` | `h_meeting_run_item_done` | `—` | `server.py:9356` | «Отметить рассмотренным» (§11.4): статус, время завершения, фактический результат. |
+| `meeting.run.start` | `h_meeting_run_start` | `—` | `server.py:9221` | «Начать» (§11.4): фиксируется время начала, первый вопрос переводится в рассмотрение. |
+| `meeting.run.state` | `h_meeting_run_state` | `meetings/view` | `server.py:9214` | Рабочая форма проведения MTG-08: вопросы, рассмотрение, материалы, решения и поручения. |
 | `meeting.series.generate` | `h_meeting_series_generate` | `meetings/edit` | `server.py:4483` | Создание очередных совещаний серии отдельными карточками (§2.5). |
 | `meeting.series.list` | `h_meeting_series_list` | `meetings/view` | `server.py:4537` | Состав серии: каждое проведённое мероприятие — самостоятельная карточка и протокол. |
 | `meeting.series.skip` | `h_meeting_series_skip` | `meetings/edit` | `server.py:4500` | Пропуск даты серии: существующая карточка отменяется, будущая дата не создаётся (§2.5). |
@@ -369,10 +369,10 @@
 | `model.verify` | `h` | `—` | `deep_docs.py:378` | Верификация модели по эталонному примеру (расчётный эталон, ТТ-2 §29). |
 | `model.versions` | `h` | `—` | `deep_calc.py:435` | — |
 | `net.status` | `h` | `—` | `deep_sync.py:87` | Пульс сервера: клиент определяет потерю связи и расхождение ревизий. |
-| `notif.list` | `h_notif_list` | `—` | `server.py:10114` | — |
-| `notif.prefs` | `h_notif_prefs` | `—` | `server.py:10133` | — |
-| `notif.read` | `h_notif_read` | `—` | `server.py:10120` | — |
-| `notif.tick` | `h_notif_tick` | `admin/edit` | `server.py:10179` | Немедленный цикл планировщика (M14 «Диагностика», приёмочные испытания). |
+| `notif.list` | `h_notif_list` | `—` | `server.py:10119` | — |
+| `notif.prefs` | `h_notif_prefs` | `—` | `server.py:10138` | — |
+| `notif.read` | `h_notif_read` | `—` | `server.py:10125` | — |
+| `notif.tick` | `h_notif_tick` | `admin/edit` | `server.py:10184` | Немедленный цикл планировщика (M14 «Диагностика», приёмочные испытания). |
 | `prefs.get` | `h` | `—` | `deep_plan.py:1457` | — |
 | `prefs.set` | `h` | `—` | `deep_plan.py:1465` | — |
 | `proj.attrs` | `h` | `portfolio/edit` | `deep_plan.py:711` | — |
@@ -410,9 +410,9 @@
 | `rcal.delete` | `h` | `—` | `deep_res.py:539` | — |
 | `rcal.list` | `h` | `resources/view` | `deep_res.py:476` | — |
 | `rcal.save` | `h` | `resources/edit` | `deep_res.py:481` | — |
-| `reminder.list` | `h_reminder_list` | `—` | `server.py:10159` | — |
-| `reminder.remove` | `h_reminder_remove` | `—` | `server.py:10168` | — |
-| `reminder.set` | `h_reminder_set` | `—` | `server.py:10144` | — |
+| `reminder.list` | `h_reminder_list` | `—` | `server.py:10164` | — |
+| `reminder.remove` | `h_reminder_remove` | `—` | `server.py:10173` | — |
+| `reminder.set` | `h_reminder_set` | `—` | `server.py:10149` | — |
 | `report.approve` | `h_report_approve` | `reports/approve` | `server.py:6179` | — |
 | `report.save` | `h_report_save` | `reports/create` | `server.py:6167` | — |
 | `res.card` | `h` | `—` | `deep_res.py:400` | — |
