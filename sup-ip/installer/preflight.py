@@ -47,6 +47,27 @@ LEVELS = ("ok", "info", "warn", "error")
 LEVEL_RU = {"ok": "OK", "info": "СВЕДЕНИЯ", "warn": "ПРЕДУПРЕЖДЕНИЕ", "error": "ОШИБКА"}
 
 
+ARCH64 = ("AMD64", "ARM64", "IA64")
+
+
+def machine64(win=None, environ=None, machine=None):
+    """64-разрядная ли ОС. Номер сборки Windows об этом не говорит (аудит: ложное «x64»).
+
+    Порядок: PROCESSOR_ARCHITEW6432 (32-битный процесс на 64-битной ОС), затем
+    PROCESSOR_ARCHITECTURE, затем архитектура машины. Значение X86 при отсутствии
+    ARCHITEW6432 означает 32-разрядную ОС."""
+    environ = os.environ if environ is None else environ
+    ew = (environ.get("PROCESSOR_ARCHITEW6432") or "").upper()
+    if ew in ARCH64:
+        return True
+    arch = (environ.get("PROCESSOR_ARCHITECTURE") or "").upper()
+    if arch in ARCH64:
+        return True
+    if arch == "X86":
+        return False
+    return (machine or platform.machine() or "").endswith("64")
+
+
 def windows_release(build, major=10):
     """Редакция Windows по номеру сборки (ТЗ §7.2). Возвращает (название, поддерживается, пояснение)."""
     try:
@@ -359,7 +380,7 @@ def collect(opts):
     env = {
         "platform": sys.platform,
         "win": win,
-        "machine64": platform.machine().endswith("64") or win.get("build") is not None,
+        "machine64": machine64(win),
         "free_mb": _free_mb(opts.get("target") or root),
         "target": opts.get("target") or root,
         "min_free_mb": opts.get("min_free_mb") or (

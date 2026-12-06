@@ -374,6 +374,9 @@ jobs:
                     '--hidden-import','psycopg2','--hidden-import','cryptography',
                     '--hidden-import','dashboards','--hidden-import','deployment')
           if (Test-Path 'assets') { $args += @('--add-data','assets;assets') }
+          # Проверки совместимости площадки (ТЗ §7.2) должны ехать внутри EXE: в one-file
+          # сборке рядом с EXE каталога installer нет, модуль ищется в sys._MEIPASS.
+          if (Test-Path 'installer/preflight.py') { $args += @('--add-data','installer/preflight.py;installer') }
           if (Test-Path 'docgen.py') { $args += @('--hidden-import','docgen') }
           python -m PyInstaller @args server.py
           Copy-Item ..\README.md installer\README.md

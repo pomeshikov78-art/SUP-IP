@@ -41,7 +41,7 @@ except ImportError:
     docgen = None
 
 APP_NAME = "СУП-ИП"
-VERSION = "1.37.1"
+VERSION = "1.38.0"
 BASE_DIR = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 STATIC_DIR = os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))), "static")
 MAX_USERS_ONLINE = 10
@@ -11726,7 +11726,17 @@ def main():
         p = load_config() if not args.port else {"port": args.port}
         sys.exit(run_preflight_cli(args, p))
     if args.install or args.install_auto:
-        sys.exit(run_install(args.install_auto))
+        if not LOG_STATE["ready"]:
+            log_init()
+        try:
+            sys.exit(run_install(args.install_auto))
+        except SystemExit:
+            raise
+        except Exception as e:
+            SETUP_LOG.error("Мастер установки: необработанная ошибка\n%s", traceback.format_exc())
+            print("ОШИБКА: установка прервана внутренней ошибкой: %s" % e)
+            print("Подробности в журнале настройки: %s" % os.path.join(LOG_DIR, "setup.log"))
+            sys.exit(4)
     if args.service:
         sys.exit(service_command(args.service))
     cfg = load_config()
@@ -12127,6 +12137,37 @@ def _pg_ensure(dsn_super, app_db, app_user, app_pass, report):
     finally:
         conn.close()
 
+def install_app_pass(value):
+    """Пароль роли БД для мастера установки: (пароль, заменён ли заданный).
+
+    install.ini от установщика раньше содержал стандартный `app_pass=supip`; рабочий
+    профиль такой пароль запрещает (DEFAULT_SECRET), и установка обрывалась. Теперь
+    стандартный или слишком короткий пароль заменяется сгенерированным — он попадает
+    в saved-конфигурацию, а в журнал нет."""
+    v = (value or "").strip()
+    if not v or v.lower() in WEAK_DB_SECRETS or len(v) < 12 or len(set(v)) < 4:
+        return secrets.token_urlsafe(24), bool(v)
+    return v, False
+
+
+def install_abort(report, code, text):
+    """Прервать установку с диагностикой: строка в setup.log, отчёт и понятный код возврата.
+
+    Раньше часть отказов (например, пароль администратора не прошёл политику) только
+    печаталась в консоль: журнал v1.37.0 обрывался на проверках площадки, и причину
+    остановки установки установить было нельзя."""
+    msg = "ОШИБКА: " + text
+    report.append(msg)
+    SETUP_LOG.error("%s", text)
+    try:
+        path = install_report_write(report)
+        report.append("Отчёт: %s" % path)
+    except Exception as e:  # отчёт — диагностика, а не условие установки
+        SETUP_LOG.warning("Отчёт об установке не сохранён: %s", e)
+    print("\n".join(report))
+    return code
+
+
 def install_report_write(lines):
     os.makedirs(DATA_DIR, exist_ok=True)
     p = os.path.join(DATA_DIR, "install-report.txt")
@@ -12157,19 +12198,40 @@ def ensure_initial_admin(db, password):
         conn.rollback(); raise
     finally: db.put(conn)
 
-def load_preflight():
-    """Загрузить проверки совместимости из installer/preflight.py (без установки пакета).
+def preflight_paths():
+    """Кандидаты расположения installer/preflight.py, в порядке поиска.
 
-    Модуль лежит в поставке рядом с server.py, поэтому одинаково доступен и в
-    скриптовом запуске, и внутри единого EXE (installer/ входит в поставку)."""
+    В сборке PyInstaller `--onefile` поставка распаковывается в sys._MEIPASS, поэтому
+    рядом с EXE модуля нет: сначала смотрим ресурсы EXE, затем каталог программы
+    (офлайн-поставка и скриптовый запуск) и, наконец, каталог самого server.py."""
+    cands = []
+    meipass = getattr(sys, "_MEIPASS", "")
+    if meipass:
+        cands.append(os.path.join(meipass, "installer", "preflight.py"))
+    cands.append(os.path.join(BASE_DIR, "installer", "preflight.py"))
+    here = os.path.dirname(os.path.abspath(__file__))
+    if here != BASE_DIR:
+        cands.append(os.path.join(here, "installer", "preflight.py"))
+    out = []
+    for p in cands:
+        if p not in out:
+            out.append(p)
+    return out
+
+
+def load_preflight():
+    """Загрузить проверки совместимости из installer/preflight.py (без установки пакета)."""
     import importlib.util
-    path = os.path.join(BASE_DIR, "installer", "preflight.py")
-    if not os.path.isfile(path):
+    paths = preflight_paths()
+    path = next((p for p in paths if os.path.isfile(p)), None)
+    if path is None:
+        LOG.warning("Проверки совместимости: модуль не найден; искали: %s", ", ".join(paths))
         return None
     try:
         spec = importlib.util.spec_from_file_location("supip_preflight", path)
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
+        LOG.info("Проверки совместимости загружены: %s", path)
         return mod
     except Exception as e:
         LOG.warning("Проверки совместимости не загружены: %s", e)
@@ -12252,12 +12314,12 @@ def run_install(auto_path=None):
         wv = sys.getwindowsversion()
         ok = wv.major >= 10
         report.append("ОС: Windows %d.%d x%s — %s" % (wv.major, wv.build, "64" if platform.machine().endswith("64") else "32", "совместима" if ok else "ТРЕБУЕТСЯ Windows 10/11 x64"))
-        if not ok: print("ОШИБКА: требуется Windows 10/11 x64"); return 2
+        if not ok: return install_abort(report, 2, "требуется Windows 10/11 x64")
     else:
         report.append("ОС: %s (режим разработки; целевая платформа — Windows 10/11 x64)" % platform.system())
     free_gb = shutil.disk_usage(BASE_DIR).free / 2**30
     report.append("Свободно на диске: %.1f ГБ — %s" % (free_gb, "достаточно" if free_gb >= 1 else "МАЛО (<1 ГБ)"))
-    if free_gb < 1: print("ОШИБКА: недостаточно дискового пространства"); return 2
+    if free_gb < 1: return install_abort(report, 2, "недостаточно дискового пространства (<1 ГБ)")
     # 2. Параметры
     pg_host = ask("pg_host", "Адрес PostgreSQL", "127.0.0.1")
     pg_port = ask("pg_port", "Порт PostgreSQL", "5432")
@@ -12266,6 +12328,7 @@ def run_install(auto_path=None):
     app_db = ask("app_db", "Имя БД приложения", "supip")
     app_user = ask("app_user", "Роль приложения", "supip")
     app_pass = ask("app_pass", "Пароль роли приложения", secrets.token_urlsafe(18))
+    app_pass, app_pass_replaced = install_app_pass(app_pass)
     port = ask("port", "Порт веб-сервера", "8443" if sys.platform == "win32" else "8000")
     bind = ask("host", "Адрес прослушивания (0.0.0.0 — вся ЛВС)", "0.0.0.0")
     https = True  # рабочий профиль не допускает HTTP
@@ -12285,14 +12348,19 @@ def run_install(auto_path=None):
         print("\n".join(report))
         return 2
     admin_pass = ask("admin_pass", "Пароль администратора приложения (логин admin)", "")
-    try: password_policy(admin_pass)
-    except RpcError as e: print("ОШИБКА: %s" % e); return 2
+    try:
+        password_policy(admin_pass)
+    except RpcError as e:
+        return install_abort(report, 2, "пароль администратора не принят политикой (%s). "
+                                        "Задайте не короче 12 символов, буквы и цифры" % e)
     try:
         check_dsn_secret("host=%s port=%s dbname=%s user=%s password=%s" % (pg_host, pg_port, app_db, app_user, app_pass))
     except RpcError as e:
-        report.append("ОШИБКА конфигурации: %s" % e)
-        report.append("Задайте пароль роли приложения (app_pass), отличный от стандартного")
-        print("\n".join(report)); install_report_write(report); return 2
+        return install_abort(report, 2, "конфигурация БД: %s. Задайте пароль роли приложения "
+                                        "(app_pass), отличный от стандартного" % e)
+    if app_pass_replaced:
+        report.append("Пароль роли PostgreSQL: стандартный или короткий заменён сгенерированным "
+                      "(сохранён в файле конфигурации)")
     # 3. Роль и БД
     dsn_super = "host=%s port=%s dbname=postgres user=%s password=%s" % (pg_host, pg_port, pg_super, pg_super_pass)
     try:

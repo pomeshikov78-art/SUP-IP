@@ -8,7 +8,10 @@
   * полнота реестра: ID, модуль, приоритет, основание ТТ-2, метод проверки у каждого требования;
   * существование всех ссылок на код: операции RPC, таблицы схемы, экраны Views, наборы испытаний;
   * привязка дефектов к фрагментам исходников (перепроверка наблюдений аудита);
-  * свидетельства: статус «Подтверждено» и «Закрыт» только по меткам TR:/FIX: в наборах;
+  * свидетельства: «Подтверждено» у критерия только по реестру допущенных связей
+    (tools/coverage_verified.json), у экранов и системных требований — по меткам TR:/FIX:;
+  * реестр допущенных связей: связи объявлены в проверках или допущены ревью, кандидаты
+    не засчитываются, порог ≥95 % действует только для M00, M01 и M17;
   * согласованность документов завершения с машинным реестром (trace-hash);
   * покрытие M00–M17, MTG-01…18, DASH-01…17, AT-01…20, T-001…030, этапов 0…7.
 TR: AT-01
@@ -205,6 +208,52 @@ def main():
     check("SYS-03 не подтверждён без Windows-протокола",
           sys03.get("status") != TB.ST_DONE or any("windows" in f.lower() for f in sys03.get("evidence", [])),
           sys03.get("evidence"))
+
+    print("== Реестр допущенных связей (L-07) ==")
+    regp = os.path.join(ROOT, "tools", "coverage_verified.json")
+    check("реестр допущенных связей tools/coverage_verified.json существует", os.path.isfile(regp))
+    cov = json.load(open(regp, encoding="utf-8")) if os.path.isfile(regp) else {}
+    check("схема реестра допущенных связей актуальна", cov.get("schema") == 2, cov.get("schema"))
+    adm = cov.get("admitted") or {}
+    cand = cov.get("candidates") or {}
+    rej = cov.get("rejected") or {}
+    check("реестр допускает связи только объявлением в проверке или решением ревью",
+          {v.get("rule") for v in adm.values()} <= {"declared", "review"},
+          sorted({str(v.get("rule")) for v in adm.values()}))
+    check("у каждой допущенной связи указана причина и набор",
+          all(v.get("reason") and (v.get("checks") or v.get("rule") == "review") for v in adm.values()),
+          [k for k, v in adm.items() if not v.get("reason")][:5])
+    check("реестр ссылается на последний протокол приёмки",
+          cov.get("protocol") == "docs/protocols/acceptance-latest.json", cov.get("protocol"))
+    # Критерии приёмки AC-/TP- подтверждаются только реестром; системные критерии ST-/MTG-
+    # (глава 15 ТТ-2) — меткой TR в наборе испытаний, как экранные и системные требования.
+    bad = [r["id"] for r in reqs if r.get("kind") == "criteria" and r["status"] == TB.ST_DONE
+           and r["id"].startswith(("AC-", "TP-")) and r["id"] not in adm]
+    check("«Подтверждено» у критерия AC/TP только по допущенной связи", not bad, bad[:5])
+    bad = [rid for rid in rej if byid.get(rid, {}).get("status") == TB.ST_DONE]
+    check("отклонённые ложные связи не подтверждены", not bad, bad[:5])
+    bad = [rid for rid, v in cand.items() if v.get("checks") and rid.startswith(("AC-", "TP-"))
+           and byid.get(rid, {}).get("status") == TB.ST_DONE]
+    check("кандидаты не засчитаны как подтверждённые", not bad, bad[:5])
+    check("известная ложная связь AC-M02-06 отклонена",
+          "AC-M02-06" in rej and byid.get("AC-M02-06", {}).get("status") != TB.ST_DONE,
+          byid.get("AC-M02-06", {}).get("status"))
+    check("сводка реестра согласована с требованиями",
+          (reg.get("coverage") or {}).get("admitted") == len(adm)
+          and reg["totals"]["confirmed"] == sum(1 for r in reqs if r["status"] == TB.ST_DONE),
+          ((reg.get("coverage") or {}).get("admitted"), len(adm), reg["totals"]["confirmed"]))
+
+    def share(mod):
+        rs = [r for r in reqs if r.get("module") == mod]
+        return 100.0 * sum(1 for r in rs if r["status"] == TB.ST_DONE) / max(1, len(rs))
+
+    for mod in ("M00", "M01", "M17"):
+        check("%s: подтверждено не менее 95 %%" % mod, share(mod) >= 95.0, round(share(mod), 1))
+    others = [m for m in reg["stats"] if m not in ("M00", "M01", "M17")
+              and any(r.get("kind") == "criteria" for r in reqs if r.get("module") == m)]
+    check("порог 95 % заявлен только для M00, M01 и M17 (без подгонки остальных)",
+          [m for m in others if share(m) >= 95.0] == [],
+          [m for m in others if share(m) >= 95.0])
 
     print("== Дорожная карта и приёмка ==")
     stages = reg["stages"]

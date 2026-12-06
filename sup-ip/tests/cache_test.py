@@ -51,11 +51,23 @@ def main():
 
     def compare(label):
         for u in users():
-            got = cached_bytes(u)
-            db.invalidate_state_cache()
-            ref = cached_bytes(u)
-            check("%s: кэш == БД (%s)" % (label, u["login"]), got == ref, "len %d vs %d" % (len(got), len(ref)))
-            check("%s: повторный кэш (%s)" % (label, u["login"]), cached_bytes(u) == ref)
+            # Сверка атомарна: иначе фоновый планировщик уведомлений успевает записать
+            # между чтением кэша и пересборкой, и проверка плавает (наблюдалось
+            # «len 74725 vs 74725» — совпадала длина, менялось содержимое уведомлений).
+            with db.wlock:
+                got = cached_bytes(u)
+                db.invalidate_state_cache()
+                ref = cached_bytes(u)
+                again = cached_bytes(u)
+            diff = ""
+            if got != ref:
+                i = next((n for n in range(min(len(got), len(ref))) if got[n] != ref[n]), -1)
+                if i >= 0:
+                    diff = " · расхождение с байта %d: %r / %r" % (
+                        i, got[max(0, i - 40):i + 40], ref[max(0, i - 40):i + 40])
+            check("%s: кэш == БД (%s)" % (label, u["login"]), got == ref,
+                  "len %d vs %d%s" % (len(got), len(ref), diff))
+            check("%s: повторный кэш (%s)" % (label, u["login"]), again == ref)
 
     def write(fn):
         with db.wlock:

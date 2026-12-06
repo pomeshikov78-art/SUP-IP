@@ -268,7 +268,8 @@ def check(path, required=True):
         raise SystemExit("повреждённые файлы поставки: " + ', '.join(bad[:5]))
     names = {rel for rel, _, _ in entries}
     for need in (('server.py', 'static/index.html', 'installer/setup_full.ps1',
-                  'installer/uninstall.ps1', 'requirements.txt', 'run.bat') if required else ()):
+                  'installer/uninstall.ps1', 'installer/preflight.py',
+                  'requirements.txt', 'run.bat') if required else ()):
         if need not in names:
             raise SystemExit(f"в поставке нет обязательного файла: {need}")
     return entries

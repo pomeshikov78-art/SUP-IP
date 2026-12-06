@@ -90,11 +90,40 @@ def main():
     # записи о запуске ищем по всему файлу: журнал пополняется и «хвост» их уже не содержит
     c, full, _ = adm.req("GET", "/api/logs/supip.log")
     text = full if isinstance(full, str) else "\n".join(r.get("lines", []))
-    check("журнал содержит запись о запуске сервера", "СЕРВЕР ЗАПУЩЕН" in text, text[-300:])
-    check("журнал содержит запуск планировщика уведомлений", "Планировщик уведомлений запущен" in text)
+
+    def rotated(name):
+        """Содержимое ротированного журнала: запись о запуске остаётся в архиве.
+
+        Журнал ротируется по размеру (supip.log.1…), поэтому запись «СЕРВЕР ЗАПУЩЕН»
+        и маска строки подключения живут в текущем файле только до первого оборота.
+        Проверка ищет их в текущем файле и, если нужно, в последнем архиве — иначе
+        она ложно падала после ротации (наблюдалось на приёмке 1.38.0).
+        """
+        c2, body, _ = adm.req("GET", "/api/logs/" + name)
+        return body if isinstance(body, str) else ""
+
+    def find(marker, fallback="password=***"):
+        if marker in text and fallback in text:
+            return "supip.log", text
+        c3, info, _ = adm.req("GET", "/api/logs")
+        for f in reversed((info or {}).get("files") or []):
+            name = f.get("name") or ""
+            if name == "supip.log" or not name.startswith("supip.log."):
+                continue
+            body = rotated(name)
+            if marker in body or fallback in body:
+                return name, body
+        return "", text
+
+    src, start_text = find("СЕРВЕР ЗАПУЩЕН")
+    check("журнал содержит запись о запуске сервера", "СЕРВЕР ЗАПУЩЕН" in start_text, src)
+    check("журнал содержит запуск планировщика уведомлений",
+          "Планировщик уведомлений запущен" in start_text, src)
     check("строки журнала с отметкой времени и уровнем",
           bool(re.search(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} (INFO|WARNING|ERROR|DEBUG|CRITICAL)", text, re.M)))
-    check("пароль подключения в журнал не пишется", "password=supip" not in text and "password=***" in text)
+    check("пароль подключения в журнал не пишется",
+          "password=supip" not in text and "password=supip" not in start_text
+          and "password=***" in start_text, src)
     check("HTTP-запросы журналируются", "HTTP" in text and "/api/login" in text)
     check("вход пользователя зафиксирован", "ВХОД: admin" in text)
 
