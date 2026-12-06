@@ -41,7 +41,7 @@ except ImportError:
     docgen = None
 
 APP_NAME = "СУП-ИП"
-VERSION = "1.35.0"
+VERSION = "1.36.0"
 BASE_DIR = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 STATIC_DIR = os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))), "static")
 MAX_USERS_ONLINE = 10
@@ -839,6 +839,10 @@ def sparse_state_obj(kind, obj):
 # Поэтому: сырые строки кэшируются на ревизию и разделяются между пользователями,
 # готовый JSON — на пару (пользователь, ревизия), число одновременных сборок ограничено.
 STATE_CACHE_MAX = 4      # записей готового JSON в LRU (≈4 × 5 МБ на целевом объёме §9.1)
+COLL_CACHE_MAX = 32      # расширенные коллекции снимка (M11 стоимость и др.) на (пользователь, ревизия)
+_PHASE_LOG_S = float(os.environ.get("SUPIP_PHASE_LOG_S") or 0)
+SLOW_LOG_S = float(os.environ.get("SUPIP_SLOW_LOG_S") or 1.0)   # порог журнала медленных запросов
+POOL_WAIT_S = 20.0       # ожидание свободного соединения пула вместо мгновенного отказа
 STATE_BUILD_PARALLEL = 2 # одновременных сборок снимка — по числу ядер (ограничение пиковой памяти)
 
 class RawJSON:
@@ -898,16 +902,32 @@ def verify_audit_rows(rows, initial_prev=""):
 
 class DB:
     def __init__(self, dsn):
-        self.pool = psycopg2.pool.ThreadedConnectionPool(1, 24, dsn)   # этап 3: запас на параллельные чтения
+        # 32 соединения: запрос берёт соединение на сессию и ещё одно на обработчик, поэтому
+        # профиль §9.1 (10 пользователей) занимает до 20; 24 давали «pool exhausted» на пике.
+        self.pool = psycopg2.pool.ThreadedConnectionPool(1, 32, dsn)   # этап 3: запас на параллельные чтения
         self.wlock = threading.Lock()
         self._state_lock = threading.Lock()
         self._state_cache = collections.OrderedDict()
+        # Стоимость по проектам и прочие расширенные коллекции считаются по всем задачам сразу:
+        # без кэша каждый сброс снимка (а он случается на каждую запись) повторял эту работу.
+        self._coll_cache = collections.OrderedDict()
+        # Справочники и хвост журнала: ключ — (вид, ревизия). Пользователи, роли, настройки и
+        # права совещаний кэшируются по ревизии содержимого, события — по ревизии журнала.
+        self._aux_cache = collections.OrderedDict()
+        # «Ревизия содержимого»: последняя ревизия, которая изменила данные, а не только журнал.
+        # Коллекции дельты кэшируются по ней, поэтому записи в журнал M15 не сбрасывают их у всех.
+        self._content_rev = 0
+        # Ревизия стоимости M11: комментарии и вложения часы не меняют, поэтому расчёт
+        # стоимости (0,17 с на 10 000 задач) не повторяется на каждое обсуждение.
+        self._cost_rev = 0
+        self._pending_content = False
         # Этап 4: кольцевой журнал изменений по ревизиям для дельта-синхронизации.
         self._change_log = collections.OrderedDict()
         self._pending_changes = {}
         self._pending_safe = False   # (user_id, rev) -> bytes
         self._rows_cache = None                         # (rev, {kind: rows})
         self._frag_cache = None                         # (rev, {kind: {id: bytes JSON}})
+        self._rows_dirty = False                        # строки изменены, кэш нужно перечитать/пропатчить
         self._rows_event = None                         # single-flight: загрузка строк одним потоком
         self._rows_loading_rev = None
         self._build_sem = threading.BoundedSemaphore(STATE_BUILD_PARALLEL)
@@ -935,7 +955,10 @@ class DB:
         Безопасно и при откате транзакции — теряется только кэш, не корректность."""
         with self._state_lock:
             self._state_cache.clear()
+            self._coll_cache.clear()
+            self._aux_cache = {}
             self._rows_cache = None
+            self._rows_dirty = False
             self._frag_cache = None
             # Сырой SQL/восстановление не описаны поэлементно: клиент должен получить полный снимок.
             self._change_log.clear()
@@ -945,14 +968,43 @@ class DB:
         """Сброс кэша строк/снимков после точечной записи сущности. Журнал дельты сохраняется."""
         with self._state_lock:
             self._state_cache.clear()
+            self._coll_cache.clear()
             self._rows_cache = None
+            self._rows_dirty = False
             self._frag_cache = None
+            self._pending_content = True
     def _invalidate_json(self):
         """Сброс только готовых снимков: состав строк не изменился (например, запись аудита),
         но содержимое снимка изменилось. Строки справочников остаются в кэше."""
         with self._state_lock:
             self._state_cache.clear()
-    def get(self): return self.pool.getconn()
+            # Хвост журнала кэшируется на ревизию, а запись в журнал ревизию не поднимает
+            # (отказы прав и чтения пишутся отдельным соединением). Без сброса этого кэша
+            # новый событие не попадало бы в снимок до следующей записи.
+            self._aux_cache = {k: v for k, v in self._aux_cache.items()
+                               if k[0] not in ("events", "events_tail")}
+            # Коллекции дельты (каталог, права, настройки, панели) от журнала не зависят:
+            # события передаются в дельте отдельным полем. Их кэш сохраняется.
+    def get(self):
+        """Соединение из пула с коротким ожиданием.
+
+        Пик одновременных запросов не должен превращаться в ошибку «connection pool exhausted»:
+        подождать освобождения дешевле, чем отказать пользователю. Ожидание ограничено, чтобы
+        зависший обработчик не заблокировал сервер навсегда.
+        """
+        deadline = time.time() + POOL_WAIT_S
+        t0 = time.time()
+        while True:
+            try:
+                c = self.pool.getconn()
+                if time.time() - t0 >= 0.2:
+                    LOG.warning("Пул: соединение ожидалось %.2f с", time.time() - t0)
+                return c
+            except psycopg2.pool.PoolError:
+                if time.time() >= deadline:
+                    LOG.error("Пул соединений исчерпан: ожидание %.1f с истекло", POOL_WAIT_S)
+                    raise
+                time.sleep(0.02)
     def put(self, c): self.pool.putconn(c)
     def row2obj(self, kind, row):
         if kind in ("dashboard", "metric"):
@@ -1030,6 +1082,23 @@ class DB:
             pc.execute("SELECT %s FROM %s WHERE type='directive' ORDER BY %s"
                        % (", ".join(c for _, c, _ in fields), table, oc))
             return [dict(zip(names, r)) for r in pc.fetchall()]
+    def _invalidate_entity(self):
+        """Сброс зависимых кэшей после изменения одной сущности.
+
+        Кэш сырых строк не выбрасывается: он помечается грязным, и после фиксации
+        транзакции строки правятся точечно (patch_rows_cache). Полное перечитывание
+        10 000 задач на каждое сохранение — это 0,4 с на целевом объёме §9.1.
+        """
+        with self._state_lock:
+            self._state_cache.clear()
+            # Фрагменты JSON (по одному на сущность) не выбрасываем: при фиксации записи
+            # patch_rows_cache переносит их на новую ревизию, снимая только изменённые.
+            # Иначе каждая запись заставляла заново сериализовать 10 000 задач.
+            # Кэш справочников (пользователи, роли, настройки, права совещаний) не чистим:
+            # его ключ — ревизия содержимого, а запись её поднимает, поэтому на новой ревизии
+            # справочники собираются заново.
+            self._rows_dirty = True
+
     def save_ent(self, cur, kind, o, bump_rev=True):
         """Запись сущности. При обновлении ревизия растёт (оптимистичная блокировка, этап 3);
         bump_rev=False — техническая нормализация старых записей без изменения смысла данных."""
@@ -1046,12 +1115,12 @@ class DB:
         cur.execute(f"SELECT revision FROM {table} WHERE id=%s", (o["id"],))
         r = cur.fetchone()
         if r: o["revision"] = r["revision"] if isinstance(r, dict) else r[0]
-        self._invalidate_rows()
+        self._invalidate_entity()
         self._pending_changes[(kind, o["id"])] = False
     def del_ent(self, cur, kind, id_):
         table, _ = ENT[kind]
         cur.execute(f"DELETE FROM {table} WHERE id=%s", (id_,))
-        self._invalidate_rows()
+        self._invalidate_entity()
         self._pending_changes[(kind, id_)] = True
     def settings(self, cur):
         cur.execute("SELECT data FROM settings WHERE id=1")
@@ -1066,6 +1135,8 @@ class DB:
         with self._state_lock:
             self._change_log[v] = {"entities": self._pending_changes, "safe": self._pending_safe}
             while len(self._change_log) > 128: self._change_log.popitem(last=False)
+            self._change_log[v]["content"] = bool(self._pending_changes or self._pending_content)
+            self._pending_content = False
             self._pending_changes = {}
             self._pending_safe = False
         return v
@@ -1075,6 +1146,9 @@ class DB:
         with self._state_lock:
             self._pending_changes = {}
             self._pending_safe = action in DELTA_SAFE_ACTIONS
+            # Содержимое меняет почти любая запись: модули углубления пишут собственные
+            # таблицы напрямую, поэтому «нет save_ent» не значит «нет изменений».
+            self._pending_content = action not in JOURNAL_ONLY_ACTIONS
 
     def delta_since(self, cur, user, known):
         """Дельта с ревизии known для пользователя. None => нужен полный снимок.
@@ -1091,10 +1165,13 @@ class DB:
             if any(not e["safe"] for e in entries): return None
             changed = {}
             for e in entries: changed.update(e["entities"])
+        _t1 = time.time()
         perms = self.settings(cur)["perms"]
         role_perms = role_perms_of(self, cur, user)
         policy = access_policy(self, cur, user)
+        _t2 = time.time()
         changed_out, removed_out = {}, {}
+        changed_kinds = {kind for (kind, _id) in changed}
         for (kind, id_), deleted in changed.items():
             key = STATE_KEYS[kind]
             if deleted:
@@ -1118,18 +1195,101 @@ class DB:
                 continue
             if kind == "template": obj = tpl_pub(obj)
             changed_out.setdefault(key, []).append(sparse_state_obj(kind, obj))
-        cols = self._delta_collections(cur, user, policy, role_perms)
+        _t3 = time.time()
+        cols = self._delta_collections(cur, user, policy, role_perms, rev, changed_kinds)
+        _t4 = time.time()
+        self._last_parts = (rev - known, _t2 - _t1, _t3 - _t2, _t4 - _t3,
+                            len(changed_out), sum(len(v) for v in changed_out.values()))
         return {"same": False, "rev": rev, "changed": changed_out, "removed": removed_out, "collections": cols}
 
-    def _delta_collections(self, cur, user, policy, role_perms):
-        """Малые коллекции полного снимка; сущности и meetingTasks в дельту не входят
-        (безопасные операции не меняют связи совещание→задача)."""
+    def _cached_aux(self, cur, kind, loader, rev=None):
+        """Строки, одинаковые для всех ролей, — одни на ревизию (журнал, каталог сотрудников).
+        Фильтрация по правам идёт после чтения; само чтение 800 событий с jsonb повторялось
+        на каждый ответ дельты каждому пользователю."""
+        if rev is None: rev = self.rev(cur)
+        cache = getattr(self, "_aux_cache", None)
+        if cache is None:
+            cache = self._aux_cache = {}
+        hit = cache.get((kind, rev))
+        if hit is not None:
+            return hit
+        hit = cache[(kind, rev)] = loader()
+        while len(cache) > 32:
+            cache.pop(next(iter(cache)))
+        return hit
+
+    def _events_rows(self, cur):
+        def load():
+            cur.execute("SELECT id,seq,ts,cat,level,user_id,module,action,obj,obj_id,details,correlation_id,prev_hash,hash FROM events ORDER BY seq DESC LIMIT 800")
+            return cur.fetchall()
+        return self._cached_aux(cur, "events", load)
+
+    def _events_tail(self, cur, user, role_perms):
+        """Последние события журнала M15 для снимка: фильтр по правам модуля и по роли.
+        Одна реализация на полный снимок и дельту — иначе дельта после операций, которые
+        пишут только журнал (формирование отчёта), теряла бы новые события."""
         me_id = user["id"]
+        # Фильтр по правам и роли — 800 строк на каждый запрос. Результат зависит только от
+        # ревизии журнала и пользователя, поэтому кэшируется: в профиле §9.1 десять клиентов
+        # пересобирали один и тот же список по десять раз за раунд.
+        perms_key = (me_id, user["role"], tuple(sorted((m, tuple(v)) for m, v in role_perms.items())))
+        def load_tail():
+            return self._events_tail_uncached(self._events_rows(cur), user, role_perms)
+        return self._cached_aux(cur, "events_tail", load_tail, (self.rev(cur), perms_key))
+
+    def _events_tail_uncached(self, rows, user, role_perms):
+        me_id = user["id"]
+        events = []
+        for r in rows:
+            if "view" not in role_perms.get(r["module"], []): continue
+            if user["role"] not in ("admin", "head") and r["user_id"] != me_id: continue
+            e = {"id":r["id"],"ts":r["ts"],"cat":r["cat"],"level":r["level"],"user":r["user_id"],"module":r["module"],
+                 "action":r["action"],"obj":r["obj"],"objId":r["obj_id"],"details":r["details"],
+                 "seq":r["seq"],"correlationId":r["correlation_id"],"prevHash":r["prev_hash"],"hash":r["hash"]}
+            if user["role"] not in ("admin", "head"): e["details"] = {k:v for k,v in (e["details"] or {}).items() if k not in ("ip","login","password","token")}
+            events.append(e)
+        return events
+
+    def _delta_collections(self, cur, user, policy, role_perms, rev, changed_kinds=None):
+        """Малые коллекции полного снимка; сущности и meetingTasks в дельту не входят
+        (безопасные операции не меняют связи совещание→задача).
+
+        Дорогая часть (каталог сотрудников, матрица прав M16, настройки, роли, панели)
+        зависит только от «ревизии содержимого»: операция может поднять ревизию, изменив
+        лишь журнал M15 (например, формирование отчёта). Такая операция не должна заставлять
+        все сессии заново собирать коллекции — иначе на профиле §9.1 десять отчётов в раунде
+        превращались в десять полных пересборок у каждого клиента.
+        """
+        me_id = user["id"]
+        # Стоимость M11 строится по задачам, проектам и списаниям. Если операция их не
+        # касалась, клиент сохраняет прежнее значение.
+        skip_cost = changed_kinds is not None and not (set(changed_kinds) & {"task", "project", "time"})
+        core = self._delta_core(cur, user, policy, role_perms, skip_cost)
+        s = dict(core)
+        s["events"] = self._events_tail(cur, user, role_perms)
+        items, unread = notif_list(self, cur, me_id, 100)
+        s["notifications"], s["notifUnread"] = items, unread
+        if user["role"] in ("admin", "head"):
+            cur.execute("SELECT id,owner_type,owner_id,user_id,offset_min,fire_at,sent_at FROM reminders ORDER BY fire_at")
+        else:
+            cur.execute("SELECT id,owner_type,owner_id,user_id,offset_min,fire_at,sent_at FROM reminders WHERE user_id=%s ORDER BY fire_at", (me_id,))
+        s["reminders"] = [dict(r) for r in cur.fetchall()]
+        return s
+
+    def _delta_core(self, cur, user, policy, role_perms, skip_cost):
+        """Коллекции, зависящие от содержимого (не от журнала), с кэшем на (пользователь, содержимое)."""
+        me_id = user["id"]
+        key = (me_id, self._content_rev, bool(skip_cost))
+        with self._state_lock:
+            hit = self._coll_cache.get(key)
+            if hit is not None:
+                self._coll_cache.move_to_end(key)
+                return hit
         s = {"v": 4, "me": me_id,
              "server": {"name": APP_NAME, "version": VERSION, "db": "PostgreSQL", "profile": RUN_PROFILE}}
         full_directory = user["role"] in ("admin", "head") or "edit" in role_perms.get("resources", [])
         users = []
-        for x in self.users_public(cur):
+        for x in self._cached_aux(cur, "users", lambda: self.users_public(cur), self._content_rev):
             public = {k:x[k] for k in ("id","name","role","position","department","color")}
             public["customRole"] = x.get("customRole"); public["roleName"] = x.get("roleName")
             if full_directory or x["id"] == me_id:
@@ -1138,19 +1298,9 @@ class DB:
         s["users"] = users
         s["access"] = {"scope": policy["scope"], "projects": sorted(policy["projects"]) if policy["projects"] is not None else None}
         s["roles"] = {**{k: {"name": v} for k, v in ROLES.items()},
-                      **{k: {"name": c["name"], "base": c["base"]} for k, c in custom_roles_of(self, cur).items()}}
-        cur.execute("SELECT id,seq,ts,cat,level,user_id,module,action,obj,obj_id,details,correlation_id,prev_hash,hash FROM events ORDER BY seq DESC LIMIT 800")
-        events = []
-        for r in cur.fetchall():
-            if "view" not in role_perms.get(r["module"], []): continue
-            if user["role"] not in ("admin", "head") and r["user_id"] != me_id: continue
-            e = {"id":r["id"],"ts":r["ts"],"cat":r["cat"],"level":r["level"],"user":r["user_id"],"module":r["module"],
-                 "action":r["action"],"obj":r["obj"],"objId":r["obj_id"],"details":r["details"],
-                 "seq":r["seq"],"correlationId":r["correlation_id"],"prevHash":r["prev_hash"],"hash":r["hash"]}
-            if user["role"] not in ("admin", "head"): e["details"] = {k:v for k,v in (e["details"] or {}).items() if k not in ("ip","login","password","token")}
-            events.append(e)
-        s["events"] = events
-        full_settings = self.settings(cur)
+                      **{k: {"name": c["name"], "base": c["base"]}
+                         for k, c in self._cached_aux(cur, "roles", lambda: custom_roles_of(self, cur), self._content_rev).items()}}
+        full_settings = self._cached_aux(cur, "settings", lambda: self.settings(cur), self._content_rev)
         if user["role"] == "admin": s["settings"] = full_settings
         else:
             s["settings"] = {k:full_settings[k] for k in ("wip","sessionMin","loadWarn","loadOver","dicts","dirControl","modulesDisabled","auditRetentionDays") if k in full_settings}
@@ -1158,24 +1308,45 @@ class DB:
             _wp = full_settings.get("widgets", {})
             s["settings"]["widgets"] = {me_id: _wp[me_id]} if me_id in _wp else {}
             s["settings"]["notifPrefs"] = {me_id: full_settings.get("notifPrefs", {}).get(me_id, {})}
-        s["meetperms"] = meet_perms_of(self, cur)
+        s["meetperms"] = self._cached_aux(cur, "meetperms", lambda: meet_perms_of(self, cur), self._content_rev)
         s["meetmy"] = meet_my(self, cur, user)
-        items, unread = notif_list(self, cur, me_id, 100)
-        s["notifications"], s["notifUnread"] = items, unread
-        if user["role"] in ("admin", "head"):
-            cur.execute("SELECT id,owner_type,owner_id,user_id,offset_min,fire_at,sent_at FROM reminders ORDER BY fire_at")
-        else:
-            cur.execute("SELECT id,owner_type,owner_id,user_id,offset_min,fire_at,sent_at FROM reminders WHERE user_id=%s ORDER BY fire_at", (me_id,))
-        s["reminders"] = [dict(r) for r in cur.fetchall()]
-        s.update(self._builder_collections(cur,user))
+        s.update(self._builder_collections(cur, user, self._content_rev, skip_cost=skip_cost))
+        with self._state_lock:
+            self._coll_cache[key] = s
+            while len(self._coll_cache) > COLL_CACHE_MAX * 4:
+                self._coll_cache.popitem(last=False)
         return s
-    def _builder_collections(self, cur, user):
+
+    def _builder_collections(self, cur, user, rev=None, skip_cost=False):
+        """Расширенные коллекции снимка с кэшем на (пользователь, ревизия).
+
+        Коллекции зависят и от роли (видимость), и от данных, поэтому ключ двойной. Кэш
+        сбрасывается там же, где сбрасывается снимок: любая запись меняет и коллекции.
+        Без него стоимость M11 пересчитывалась по всем 10 000 задач на каждую запись.
+        """
+        if rev is None: rev = self.rev(cur)
+        skip = ("cost",) if skip_cost else ()
+        key = (user["id"], rev, bool(skip_cost))
+        with self._state_lock:
+            hit = self._coll_cache.get(key)
+            if hit is not None:
+                self._coll_cache.move_to_end(key)
+                return dict(hit)
         import dashboards as builder
+        import deepcore
         out = {"dashboards":[builder.get(self,cur,user,x["id"]) for x in self.all_ent(cur,"dashboard") if builder.visible(self,cur,user,x)],
                "metrics":builder.metric_rows(self,cur,user), "dashboardCatalog":builder.catalog(self,cur,user)}
-        for ext in STATE_EXTENSIONS:
-            out.update(ext(self, cur, user))
-        return out
+        token = deepcore.SKIP_COLLECTIONS.set(frozenset(skip))
+        try:
+            for ext in STATE_EXTENSIONS:
+                out.update(ext(self, cur, user))
+        finally:
+            deepcore.SKIP_COLLECTIONS.reset(token)
+        with self._state_lock:
+            self._coll_cache[key] = out
+            while len(self._coll_cache) > COLL_CACHE_MAX:
+                self._coll_cache.popitem(last=False)
+        return dict(out)
     def rev(self, cur):
         cur.execute("SELECT v FROM meta WHERE k='rev'"); return int(cur.fetchone()["v"])
     def audit_backfill(self, cur):
@@ -1218,6 +1389,88 @@ class DB:
             LOG.critical("M15 AUDIT_UNAVAILABLE: cat=%s module=%s action=%s error=%s", cat, module, action, e.pgcode or type(e).__name__)
             raise RpcError("Журнал аудита недоступен; операция не выполнена", "Журналирование", 503, "AUDIT_UNAVAILABLE")
         self._invalidate_json()
+    def patch_rows_cache(self, cur, rev, action=None):
+        """Переносит кэш строк на новую ревизию без перечитывания 10 000 задач.
+
+        Запись меняет одну-две сущности, но сбрасывала кэш целиком: следующая дельта
+        или снимок заново читали весь реестр (0,4 с на целевом объёме §9.1) — и это
+        повторялось на каждое сохранение. Здесь строки правятся точечно: изменённые
+        сущности перечитываются по id, остальные переиспользуются.
+        Удаление/вставка в список — с сохранением порядка по коду (как в all_ent).
+        Если вид неизвестен, кэш просто сбрасывается: корректность важнее скорости.
+        """
+        with self._state_lock:
+            c = self._rows_cache
+            pending = dict(self._pending_changes)
+            safe = self._pending_safe
+            entry = self._change_log.get(rev) or {}
+            if not pending:
+                # bump() уже перенёс состав изменений в журнал ревизий и очистил счётчик.
+                pending = dict(entry.get("entities") or {})
+                safe = bool(entry.get("safe")) or safe
+            # Ревизия содержимого двигается только после фиксации транзакции: иначе другой
+            # поток мог бы закэшировать коллекции по новой ревизии, увидев старые данные.
+            if entry.get("content") or self._pending_content:
+                self._content_rev = rev
+                self._pending_content = False
+                if action not in COST_NEUTRAL_ACTIONS:
+                    self._cost_rev = rev
+        if c is None:
+            with self._state_lock:
+                self._rows_dirty = True
+            return
+        prev_rev, prev_rows = c
+        if prev_rev != rev - 1:
+            return
+        if not pending:
+            # Операция не изменила ни одной сущности (например, отчёт или аудит):
+            # строки те же, копировать их незачем — переносим кэш на новую ревизию.
+            if safe or action in DELTA_SAFE_ACTIONS:
+                with self._state_lock:
+                    if self._rows_cache is c and not self._rows_dirty:
+                        self._rows_cache = (rev, prev_rows)
+            return
+        rows = {k: list(v) for k, v in prev_rows.items()}
+        for (kind, id_), deleted in pending.items():
+            if kind not in rows:
+                with self._state_lock:
+                    if self._rows_cache is c:
+                        self._rows_cache = None
+                        self._rows_dirty = False
+                return
+            lst = rows[kind]
+            i = next((j for j, o in enumerate(lst) if o.get("id") == id_), -1)
+            if deleted:
+                if i >= 0: del lst[i]
+                continue
+            obj = self.get_ent(cur, kind, id_)
+            if obj is None:
+                if i >= 0: del lst[i]
+                continue
+            if i >= 0:
+                lst[i] = obj
+            else:
+                import bisect
+                key = obj.get("code") or obj.get("id")
+                pos = bisect.bisect_left([o.get("code") or o.get("id") for o in lst], key)
+                lst.insert(pos, obj)
+        with self._state_lock:
+            if self._rows_cache is c:
+                self._rows_cache = (rev, rows)
+                self._rows_dirty = False
+                fc = self._frag_cache
+                if fc is not None and fc[0] == prev_rev:
+                    moved = {}
+                    for kind, frags in fc[1].items():
+                        d = dict(frags)
+                        for (k, id_), _del in pending.items():
+                            if k == kind:
+                                d.pop(id_, None)
+                        moved[kind] = d
+                    self._frag_cache = (rev, moved)
+                else:
+                    self._frag_cache = None
+
     def _state_rows(self, cur, rev):
         """Сырые строки справочников на ревизию — одни на всех пользователей.
         ACL применяется позже фильтром, поэтому совместное использование строк безопасно:
@@ -1229,7 +1482,7 @@ class DB:
             owner = False
             with self._state_lock:
                 c = self._rows_cache
-                if c is not None and c[0] == rev:
+                if c is not None and c[0] == rev and not self._rows_dirty:
                     return c[1]
                 if self._rows_event is not None and self._rows_loading_rev == rev:
                     ev = self._rows_event
@@ -1246,6 +1499,7 @@ class DB:
                         for kind in STATE_KEYS}
                 with self._state_lock:
                     self._rows_cache = (rev, rows)
+                    self._rows_dirty = False
                 return rows
             finally:
                 with self._state_lock:
@@ -1357,17 +1611,7 @@ class DB:
         s["access"] = {"scope": policy["scope"], "projects": sorted(policy["projects"]) if policy["projects"] is not None else None}
         s["roles"] = {**{k: {"name": v} for k, v in ROLES.items()},
                       **{k: {"name": c["name"], "base": c["base"]} for k, c in custom_roles_of(self, cur).items()}}
-        cur.execute("SELECT id,seq,ts,cat,level,user_id,module,action,obj,obj_id,details,correlation_id,prev_hash,hash FROM events ORDER BY seq DESC LIMIT 800")
-        events = []
-        for r in cur.fetchall():
-            if "view" not in role_perms.get(r["module"], []): continue
-            if user["role"] not in ("admin", "head") and r["user_id"] != me_id: continue
-            e = {"id":r["id"],"ts":r["ts"],"cat":r["cat"],"level":r["level"],"user":r["user_id"],"module":r["module"],
-                 "action":r["action"],"obj":r["obj"],"objId":r["obj_id"],"details":r["details"],
-                 "seq":r["seq"],"correlationId":r["correlation_id"],"prevHash":r["prev_hash"],"hash":r["hash"]}
-            if user["role"] not in ("admin", "head"): e["details"] = {k:v for k,v in (e["details"] or {}).items() if k not in ("ip","login","password","token")}
-            events.append(e)
-        s["events"] = events
+        s["events"] = self._events_tail(cur, user, role_perms)
         full_settings = self.settings(cur)
         if user["role"] == "admin": s["settings"] = full_settings
         else:
@@ -1391,7 +1635,7 @@ class DB:
         s["reminders"] = [dict(r) for r in cur.fetchall()]
         cur.execute("SELECT id,meeting_id,decision_id,task_id,ts,by_user FROM meeting_tasks ORDER BY ts")
         s["meetingTasks"] = [dict(r) for r in cur.fetchall() if r["meeting_id"] in visible["meeting"] and r["task_id"] in visible["task"]]
-        s.update(self._builder_collections(cur,user))
+        s.update(self._builder_collections(cur, user, self._content_rev))
         return s
 
 # ---------------- Демо-данные (эталонный набор) ----------------
@@ -8790,6 +9034,10 @@ def store_material_file(db, user, mid, mat_id, v, name, body):
                 if len(body) > MAX_FILE: raise RpcError("Файл больше 25 МБ", "Файл", 413, "FILE_TOO_BIG")
                 if not body: raise RpcError("Пустой файл не загружается")
                 sha = hashlib.sha256(body).hexdigest()
+                # Материал лежит внутри сущности совещания: без сброса кэша строк ответ на
+                # загрузку возвращал прежний материал (stored=false, size=0), а клиент,
+                # опрашивающий состояние по ревизии, не видел файл до следующей записи.
+                db.invalidate_state_cache()
                 x["fileName"] = (name or x["fileName"] or "material.bin")[:200]
                 x["size"] = len(body); x["stored"] = True; x["status"] = "Актуален"; x["sha256"] = sha
                 if not x.get("name"): x["name"] = x["fileName"]
@@ -8799,6 +9047,7 @@ def store_material_file(db, user, mid, mat_id, v, name, body):
                          "Совещание", m["id"], {"code": m["code"], "materialId": x["id"], "name": x["fileName"],
                                                 "size": len(body), "v": x["v"],
                                                 "event": "MEETING_MATERIAL_FILE_UPLOADED"})
+                db.bump(cur)
                 atomic_publish_file(file_path(x["id"], x["v"]), body, conn.commit)
                 return db.state_json(cur, user)
         except Exception:
@@ -10067,8 +10316,8 @@ def notification_cycle_cur(db, cur):
 # Шаг 2 фонового цикла обходится страницами по NOTIF_CYCLE_BATCH задач: на целевом объёме
 # ТТ-2 §9.1 (10 000 задач) сплошной обход удерживал глобальную блокировку записи ~5 с,
 # и интерактивное сохранение карточки выходило за порог 2 с (класс save).
-NOTIF_CYCLE_BATCH = 100
-NOTIF_CYCLE_PAUSE = 0.05
+NOTIF_CYCLE_BATCH = int(os.environ.get("SUPIP_NOTIF_BATCH") or 100)
+NOTIF_CYCLE_PAUSE = float(os.environ.get("SUPIP_NOTIF_PAUSE") or 0.05)
 
 def notification_step(db, fn, publish=False, prior=0):
     """Один шаг фонового цикла — отдельная короткая транзакция под блокировкой записи.
@@ -10171,7 +10420,19 @@ DELTA_SAFE_ACTIONS = {
     "directive.reschedule.request", "directive.reschedule.decide", "directive.extend",
     "directive.escalate", "directive.report", "resource.update", "builder.set", "builder.preset",
     "notif.prefs", "admin.sys", "client.log",
+    # Отчёт по поручениям ничего не меняет, кроме собственного снимка (save=true) и записи
+    # журнала M15. Раньше он поднимал ревизию и возвращал полный снимок ~5 МБ на каждый вызов:
+    # на целевом объёме §9.1 десять вызовов отчёта съедали весь бюджет задержек профиля.
+    "directive.report",
 }
+# Операции, которые меняют только журнал M15: их ревизия не считается изменением содержимого,
+# поэтому кэш коллекций дельты (каталог, права, настройки, панели) остаётся годным у всех сессий.
+JOURNAL_ONLY_ACTIONS = {"directive.report"}
+# Операции, которые не меняют исходные данные стоимости (часы, прогресс, ставки):
+# обсуждение задачи. Стоимость M11 пересчитывается на ревизию содержимого — если
+# комментарий её не двигает, десять сессий §9.1 не платят 0,17 с за каждое сообщение.
+COST_NEUTRAL_ACTIONS = {"task.comment"}
+
 # Префикс операции → сущность для оптимистичной блокировки (expectedRevision).
 REV_KIND = {"project": "project", "task": "task", "risk": "risk", "time": "time", "meeting": "meeting",
             "doc": "doc", "calc": "calc", "template": "template", "calendar": "calEvent", "report": "report",
@@ -10224,6 +10485,7 @@ def check_revision(db, cur, action, payload):
                        % (cur_rev, exp), "409 · Конфликт версий", 409, "CONFLICT")
 
 def dispatch(db, user, action, payload):
+    _t0 = time.time()
     ctx = payload.get("auditContext") if isinstance(payload, dict) else None
     ctx = ctx if isinstance(ctx, dict) else {}
     cid = str(ctx.get("correlationId") or ctx.get("requestId") or secrets.token_hex(12))[:100]
@@ -10233,6 +10495,9 @@ def dispatch(db, user, action, payload):
         return _dispatch_inner(db, user, action, payload, cid)
     finally:
         audit_context_reset(ctx_token)
+        _dt = time.time() - _t0
+        if _dt >= SLOW_LOG_S:
+            LOG.warning("Медленная операция: %s · %s · %.2f с", action, user.get("login"), _dt)
 
 def _dispatch_inner(db, user, action, payload, correlation_id):
     delta_req = isinstance(payload, dict) and payload.pop("_delta", False)
@@ -10284,17 +10549,27 @@ def _dispatch_inner(db, user, action, payload, correlation_id):
         with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
             try:
                 rev_before = db.rev(cur)
+                t_enter = time.time()
                 with db.wlock:
+                    t_locked = time.time()
                     check_revision(db, cur, action, payload)
                     db.begin_write(action)
                     result, m = h(db, cur, user, payload or {})
                     db.bump(cur)
                     conn.commit()
+                t_done = time.time()
+                db.patch_rows_cache(cur, db.rev(cur), action)
+                t_patch = time.time()
                 LOG.info("RPC %s · %s · OK · %.0f мс", action, user.get("login"), (time.time() - t0) * 1000)
                 if delta_req:
                     try: known = int(client_rev) if client_rev is not None else rev_before
                     except (TypeError, ValueError): known = rev_before
                     delta = db.delta_since(cur, user, known)
+                    if _PHASE_LOG_S and time.time() - t0 >= _PHASE_LOG_S:
+                        _p = getattr(db, "_last_parts", None) or ()
+                        LOG.warning("Фазы %s · ждали блокировку %.2f · мутация %.2f · патч %.2f · дельта %.2f · %s",
+                                    action, t_locked - t_enter, t_done - t_locked, t_patch - t_done,
+                                    time.time() - t_patch, _p)
                     if delta is not None and not delta.get("same"):
                         return {"ok": True, "result": result, "msg": m, "rev": delta["rev"], "delta": delta}
                 return {"ok": True, "result": result, "msg": m, "rev": db.rev(cur), "state": db.state_json(cur, user)}
@@ -11019,6 +11294,13 @@ class App(http.server.BaseHTTPRequestHandler):
             LOG.info("HTTP %s", line)
 
     # --- утилиты ответа ---
+    def _log_slow(self, method, path, t0, action=None):
+        """Медленный запрос — в журнал: без этого «плавающие» задержки §9.1 нечем объяснить."""
+        dt = time.time() - t0
+        if dt >= SLOW_LOG_S:
+            LOG.warning("Медленный запрос: %s %s%s · %.2f с", method, path,
+                        (" · " + action) if action else "", dt)
+
     def _headers(self, status, ctype, length, extra=None):
         self.send_response(status)
         self.send_header("Content-Type", ctype)
@@ -11073,9 +11355,14 @@ class App(http.server.BaseHTTPRequestHandler):
 
     # --- маршруты ---
     def do_GET(self):
+        t0 = time.time()
         try:
             path = urllib.parse.urlparse(self.path).path
-            if path.startswith("/api/"): return self.api_get(path)
+            if path.startswith("/api/"):
+                try:
+                    return self.api_get(path)
+                finally:
+                    self._log_slow("GET", path, t0)
             return self.serve_static(path)
         except RpcError as e:
             self.send_json({"ok": False, "error": {"code": e.code, "title": e.title, "message": str(e)}}, e.status)
@@ -11094,6 +11381,7 @@ class App(http.server.BaseHTTPRequestHandler):
             raise RpcError("Межсайтовый запрос отклонён", "Безопасность", 403, "CSRF_ORIGIN")
 
     def do_POST(self):
+        t0 = time.time()
         try:
             self.check_post_origin()
             path = urllib.parse.urlparse(self.path).path
@@ -11538,7 +11826,8 @@ def main():
     print("=" * 62)
     LOG.info("СЕРВЕР ЗАПУЩЕН: %s://%s:%d · файловое хранилище %s · журнал %s (уровень %s)",
              scheme, host, port, FILES_DIR, LOG_DIR, LOG_STATE["level"])
-    threading.Thread(target=notification_worker, args=(db,), daemon=True).start()
+    if not os.environ.get("SUPIP_NO_SCHED"):
+        threading.Thread(target=notification_worker, args=(db,), daemon=True).start()
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

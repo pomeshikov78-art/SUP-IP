@@ -126,12 +126,18 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--out', required=True)
     ap.add_argument('--only', default='', help='имена наборов через запятую')
+    ap.add_argument('--exclude', default='',
+                    help='наборы, которые не запускаются на этой машине (например, UI/E2E без '
+                         'puppeteer); попадают в протокол отдельным списком и в конвейере CI')
     ap.add_argument('--timeout', type=int, default=1800)
     args = ap.parse_args()
     only = set(x.strip() for x in args.only.split(',') if x.strip())
-    suites = [(n, c) for n, c in DEFAULT_SUITES if not only or n in only]
+    exclude = set(x.strip() for x in args.exclude.split(',') if x.strip())
+    suites = [(n, c) for n, c in DEFAULT_SUITES
+              if (not only or n in only) and n not in exclude]
     out = {'started_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
-           'environment': environment(), 'suites': {}}
+           'environment': environment(), 'suites': {},
+           'excluded': sorted(exclude)}
     if only and Path(args.out).exists():
         prev = json.loads(Path(args.out).read_text(encoding='utf-8'))
         out['suites'] = prev.get('suites', {})

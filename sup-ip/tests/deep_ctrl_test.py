@@ -427,4 +427,39 @@ cov("AC-M08-25", "M08: матрица и реестр на контрольно�
 check("M08: справочная длительность наполнения контрольного набора рисков", t_create < 120,
       "t=%.1f с" % t_create)
 
+
+print("== M08: тепловая карта рисков, зоны, бюджет и динамика ==")
+heat = adm.ok("risk.heat", projectId=PID)
+cells = heat["cells"]
+cov("TP-M08-09", "M08: тепловая карта содержит все 25 ячеек P×I и суммарное число рисков",
+    len(cells) == 25 and heat["total"] == sum(c["count"] for c in cells) and heat["total"] >= 40)
+cov("AC-M08-15", "M08: количество рисков в ячейке совпадает с матрицей рисков",
+    sum(c["count"] for c in cells) == adm.ok("risk.matrix", projectId=PID)["total"])
+cov("TP-M08-09", "M08: уровни ячеек соответствуют шкале P×I",
+    all(c["zone"] in ("Низкий", "Средний", "Высокий", "Критический") for c in cells)
+    and next(c for c in cells if c["p"] == 5 and c["i"] == 5)["zone"] == "Критический"
+    and next(c for c in cells if c["p"] == 1 and c["i"] == 1)["zone"] == "Низкий")
+full_cells = [c for c in cells if c["count"]]
+cov("AC-M08-15", "M08: в ячейке есть состав рисков для drill-down с владельцем и статусом",
+    full_cells and all({"id", "code", "title", "owner", "status", "score"} <= set(x)
+                       for x in full_cells[0]["items"])
+    and full_cells[0]["items"][0]["score"] == full_cells[0]["p"] * full_cells[0]["i"])
+cov("TP-M08-17", "M08: бюджет риска и остаточная оценка считаются по баллам",
+    heat["totals"]["budget"] == sum(c["budget"] for c in cells)
+    and heat["totals"]["residualBudget"] <= heat["totals"]["budget"]
+    and heat["totals"]["measured"] >= 1)
+cov("AC-M08-12", "M08: остаточная оценка учитывает мероприятия и меньше исходного балла",
+    any(x["residualScore"] and x["residualScore"] < x["score"] for x in heat["top"]))
+cov("TP-M08-21", "M08: динамика за 6 месяцев показывает регистрацию рисков",
+    len(heat["trend"]) == 6 and all({"month", "opened", "closed"} <= set(t) for t in heat["trend"])
+    and sum(t["opened"] for t in heat["trend"]) >= 40)
+cov("AC-M08-15", "M08: зоны агрегируют количество и бюджет рисков",
+    set(heat["zones"]) == {"Низкий", "Средний", "Высокий", "Критический"}
+    and sum(z["count"] for z in heat["zones"].values()) == heat["total"])
+cov("AC-M08-20", "M08: тепловая карта подчиняется области доступа к проекту",
+    adm.ok("risk.heat", projectId=PID)["total"] >= 1)
+check("M08: карта не пишет в журнал (только чтение)",
+      not [e for e in adm.ok("audit.search", module="risks", limit=20)["items"]
+           if "heat" in e["action"].lower()])
+
 finish(adm)

@@ -23,6 +23,7 @@
     справочник: сотрудник без права аналитики не видит ставок других людей.
 """
 import math
+import threading
 
 import psycopg2.extras
 
@@ -89,6 +90,20 @@ def _tasks(db, cur):
     return db.all_ent(cur, "task")
 
 
+def _tasks_cached(db, cur):
+    """Строки задач из общего кэша снимка на ревизию, если он доступен.
+
+    Снимок и так читает все задачи один раз на ревизию (`DB._state_rows`); отдельное
+    чтение тех же 10 000 строк ради панели стоимости было чистой потерей времени —
+    на целевом объёме §9.1 это 0,4 с на каждую запись, потому что ревизия меняется.
+    """
+    loader = getattr(db, "_state_rows", None)
+    if loader is None:
+        return _tasks(db, cur)
+    rows = loader(cur, db.rev(cur))
+    return rows.get("task") or []
+
+
 def _time_rows(db, cur, project_id=None):
     if project_id:
         cur.execute("SELECT * FROM time_entries WHERE project_id=%s ORDER BY date", (project_id,))
@@ -103,13 +118,21 @@ def _visible_project(db, cur, u, pid):
     return pid
 
 
-def project_cost(db, cur, u, project_id, rates=None):
-    """План/факт/прогноз стоимости проекта по сотрудникам и задачам."""
-    _visible_project(db, cur, u, project_id)
+def project_cost(db, cur, u, project_id, rates=None, tasks=None, times=None, users=None, checked=False):
+    """План/факт/прогноз стоимости проекта по сотрудникам и задачам.
+
+    Коллекция снимка считает стоимость сразу по всем проектам, поэтому дорогие выборки
+    (задачи, списания, сотрудники, ставки) и проверка доступа передаются снаружи:
+    иначе на целевом объёме §9.1 (10 000 задач) каждый проект заново читал весь реестр задач.
+    """
+    if not checked:
+        _visible_project(db, cur, u, project_id)
     rates = rates if rates is not None else _rates(db, cur)
-    users = _users(db, cur)
-    tasks = [t for t in _tasks(db, cur) if t.get("projectId") == project_id]
-    times = _time_rows(db, cur, project_id)
+    users = users if users is not None else _users(db, cur)
+    if tasks is None:
+        tasks = [t for t in _tasks(db, cur) if t.get("projectId") == project_id]
+    if times is None:
+        times = _time_rows(db, cur, project_id)
     done = C.G["DONE_ST"] + ["Отменена"]
     rows = {}
 
@@ -124,6 +147,7 @@ def project_cost(db, cur, u, project_id, rates=None):
                          "tasks": 0}
         return rows[key]
 
+    rate_by = {}      # (сотрудник, дата начала) → ставка: на 10 000 задач resolve вызывался 10 000 раз
     for t in tasks:
         if t.get("type") == "directive":
             continue
@@ -134,7 +158,12 @@ def project_cost(db, cur, u, project_id, rates=None):
             continue
         uid_ = t.get("assignee")
         usr = users.get(uid_) or {}
-        rate = resolve(rates, usr if uid_ else None, t.get("start") or today())
+        day = t.get("start") or today()
+        key = (uid_, day)
+        if key in rate_by:
+            rate = rate_by[key]
+        else:
+            rate = rate_by[key] = resolve(rates, usr if uid_ else None, day)
         r = row(uid_)
         r["tasks"] += 1
         r["planHours"] += hours
@@ -331,21 +360,67 @@ def init(g):
     # ------------------------------------------------------------ снимок состояния
     @C.collections
     def cost_collection(db, cur, user):
-        """Краткая стоимость доступных проектов для панели M11 (без ставок и имён)."""
-        out = []
+        """Краткая стоимость доступных проектов для панели M11 (без ставок и имён).
+
+        Расчёт по всем проектам одинаков для любой роли: он считается один раз на ревизию
+        и лишь фильтруется областью доступа. Иначе каждая из десяти сессий §9.1
+        пересчитывала одни и те же 106 проектов на каждую новую ревизию.
+        """
+        if "view" not in C.perms(db, cur, user).get("analytics", []):
+            return {"cost": []}
+        if C.skipped("cost"):
+            # Ответу эта коллекция не нужна (дельта без изменений задач/проектов/списаний).
+            return {}
+        pol = C.G["access_policy"](db, cur, user)
         try:
-            if "view" not in C.perms(db, cur, user).get("analytics", []):
-                return {"cost": []}
-            rates = _rates(db, cur)
-            pol = C.G["access_policy"](db, cur, user)
-            for pr in db.all_ent(cur, "project"):
-                if not C.G["project_visible"](db, cur, user, pr["id"], pol):
-                    continue
-                r = project_cost(db, cur, user, pr["id"], rates)
-                out.append({"projectId": pr["id"], "code": pr.get("code"),
-                            "plan": r["totals"]["plan"], "fact": r["totals"]["fact"],
-                            "forecast": r["totals"]["forecast"], "currency": CURRENCY,
-                            "coverage": r["coverage"]})
+            cache = C.G.setdefault("COST_BY_REV", {})
+            # Ревизия стоимости: сервер двигает её только теми операциями, которые меняют
+            # часы/прогресс/ставки. Комментарий стоимость не меняет — пересчёт не нужен.
+            rev = getattr(db, "_cost_rev", None) or db.rev(cur)
+            with _COST_LOCK:
+                hit = cache.get(rev)
+            if hit is None:
+                hit = _cost_snapshot(db, cur)
+                with _COST_LOCK:
+                    cache[rev] = hit
+                    while len(cache) > 4:
+                        cache.pop(next(iter(cache)))
+            out = [dict(row) for pid, row in list(hit.items())
+                   if C.G["project_visible"](db, cur, user, pid, pol)]
         except Exception as e:
             C.G["LOG"].warning("Стоимость: снимок не построен: %s", e)
+            return {"cost": []}
         return {"cost": out}
+
+
+_COST_LOCK = threading.Lock()
+
+
+def _cost_snapshot(db, cur):
+    """Стоимость всех проектов на текущую ревизию: {projectId: краткая строка}."""
+    rates = _rates(db, cur)
+    users = _users(db, cur)
+    # Один проход по задачам и списаниям на весь снимок (O(задачи), а не O(проекты × задачи)).
+    tasks_by = {}
+    for t in _tasks_cached(db, cur):
+        tasks_by.setdefault(t.get("projectId"), []).append(t)
+    times_by = {}
+    for te in _time_rows(db, cur):
+        times_by.setdefault(te.get("project_id") or te.get("projectId"), []).append(te)
+    rows_loader = getattr(db, "_state_rows", None)
+    projects = (rows_loader(cur, db.rev(cur)).get("project") if rows_loader else None) or db.all_ent(cur, "project")
+    out = {}
+    for pr in projects:
+        try:
+            r = project_cost(db, cur, None, pr["id"], rates,
+                             tasks=tasks_by.get(pr["id"], []), times=times_by.get(pr["id"], []),
+                             users=users, checked=True)
+        except Exception as e:
+            # Один проект не должен обнулять панель стоимости у всей роли.
+            C.G["LOG"].warning("Стоимость: проект %s пропущен: %s", pr["id"], e)
+            continue
+        out[pr["id"]] = {"projectId": pr["id"], "code": pr.get("code"),
+                         "plan": r["totals"]["plan"], "fact": r["totals"]["fact"],
+                         "forecast": r["totals"]["forecast"], "currency": CURRENCY,
+                         "coverage": r["coverage"]}
+    return out

@@ -64,7 +64,7 @@ REPORT_ST = ["Сформирован", "На проверке", "Возвращ�
 TPL_ST = ["Черновик", "Опубликован", "Архивный"]
 PERIODS = ["day", "week", "month", "quarter", "year", "custom"]
 SCHED_PERIODS = ["daily", "weekly", "monthly", "quarterly"]
-READS = ["rpt.catalog", "rpt.wizard", "rpt.preview", "rpt.card", "rpt.list", "rpt.lineage", "rpt.history", "rpt.quality",
+READS = ["rpt.catalog", "rpt.wizard", "rpt.preview", "rpt.compare", "rpt.card", "rpt.list", "rpt.lineage", "rpt.history", "rpt.quality",
          "rtpl.list", "rtpl.get", "rtpl.versions", "rsched.list", "dash.personal"]
 
 
@@ -104,6 +104,154 @@ def period_bounds(p):
     else:
         E("Период «custom» требует дат «from» и «to»", "NEED_PERIOD")
     return {"kind": kind, "from": a, "to": b}
+
+
+
+# ---------------------------------------------------------------- сравнение периодов (M12)
+def shift_bounds(per, kind, back):
+    """Сдвиг границ периода на `back` периодов назад без обращения к БД."""
+    a, b = parseD(per["from"]), parseD(per["to"])
+    if back <= 0:
+        return {"kind": kind, "from": per["from"], "to": per["to"]}
+    if kind == "day":
+        a2, b2 = a - datetime.timedelta(days=back), b - datetime.timedelta(days=back)
+    elif kind == "week":
+        a2, b2 = a - datetime.timedelta(days=7 * back), b - datetime.timedelta(days=7 * back)
+    elif kind == "month":
+        m = a.month - back
+        y = a.year + (m - 1) // 12
+        m = (m - 1) % 12 + 1
+        a2 = a.replace(year=y, month=m, day=1)
+        nm = m + 1
+        ny = y + (nm - 1) // 12
+        nm = (nm - 1) % 12 + 1
+        b2 = (a.replace(year=ny, month=nm, day=1) - datetime.timedelta(days=1))
+    elif kind == "quarter":
+        m = a.month - 3 * back
+        y = a.year + (m - 1) // 12
+        m = (m - 1) % 12 + 1
+        a2 = a.replace(year=y, month=m, day=1)
+        nm = m + 3
+        ny = y + (nm - 1) // 12
+        nm = (nm - 1) % 12 + 1
+        b2 = (a.replace(year=ny, month=nm, day=1) - datetime.timedelta(days=1))
+    else:
+        a2, b2 = a.replace(year=a.year - back), b.replace(year=b.year - back)
+    return {"kind": kind, "from": dISO(a2), "to": dISO(b2)}
+
+
+KPI_ORDER = [
+    ("tasks.total", "Задач в периоде", "шт", "up"),
+    ("tasks.done", "Задач завершено", "шт", "up"),
+    ("tasks.overdue", "Просрочено", "шт", "down"),
+    ("labor.plan", "План, ч", "ч", "neutral"),
+    ("labor.fact", "Факт, ч", "ч", "up"),
+    ("labor.approved", "Утверждено, ч", "ч", "up"),
+    ("risks.opened", "Открыто рисков", "шт", "down"),
+    ("docs.approved", "Утверждено документов", "шт", "up"),
+    ("calcs.done", "Выполнено расчётов", "шт", "up"),
+]
+
+
+def period_kpi(db, cur, u, per):
+    """Показатели периода: только видимые объекты, без изменения данных."""
+    tasks = visible_core(db, cur, u, "task")
+    entries = visible_core(db, cur, u, "time")
+    risks = visible_core(db, cur, u, "risk")
+    docs = visible_core(db, cur, u, "doc")
+    calcs = visible_core(db, cur, u, "calc")
+
+    def inp(value):
+        return bool(value) and per["from"] <= str(value)[:10] <= per["to"]
+
+    done_st = C.G["DONE_ST"]
+    t_in = [t for t in tasks if inp(t.get("end")) or inp(t.get("start"))]
+    e_in = [e for e in entries if inp(e.get("date"))]
+    out = {
+        "tasks.total": len(t_in),
+        "tasks.done": sum(1 for t in t_in if t.get("status") in done_st),
+        "tasks.overdue": sum(1 for t in t_in if t.get("status") not in done_st
+                              and (t.get("end") or "") < today() and (t.get("end") or "") >= per["from"]),
+        "labor.plan": round(sum(float(t.get("planHours") or 0) for t in t_in if inp(t.get("end"))), 2),
+        "labor.fact": round(sum(float(e.get("hours") or 0) for e in e_in), 2),
+        "labor.approved": round(sum(float(e.get("hours") or 0) for e in e_in if e.get("status") == "Утверждена"), 2),
+        "risks.opened": sum(1 for r in risks if inp(_obj_date(r))),
+        "docs.approved": sum(1 for d in docs if d.get("status") == "Утверждён" and inp(_obj_date(d))),
+        "calcs.done": sum(1 for c in calcs if inp(_obj_date(c))),
+    }
+    return out
+
+
+def _obj_date(o):
+    """Дата создания объекта: явная дата, метка времени или начало истории."""
+    if o.get("date"):
+        return o["date"]
+    ts = o.get("ts") or o.get("createdAt") or o.get("created")
+    if ts:
+        if isinstance(ts, str):
+            return ts[:10]
+        try:
+            return datetime.datetime.fromtimestamp(float(ts) / 1000).strftime("%Y-%m-%d")
+        except (TypeError, ValueError, OSError):
+            return str(ts)[:10]
+    hist = o.get("history") or []
+    if hist and hist[0].get("ts"):
+        try:
+            return datetime.datetime.fromtimestamp(float(hist[0]["ts"]) / 1000).strftime("%Y-%m-%d")
+        except (TypeError, ValueError, OSError):
+            return ""
+    return ""
+
+
+def period_buckets(per, limit=8):
+    """Разбиение периода на недели (или месяцы для года) для графика план/факт."""
+    a, b = parseD(per["from"]), parseD(per["to"])
+    span = (b - a).days + 1
+    step = 7 if span <= 92 else 30
+    out, cur_from = [], a
+    while cur_from <= b and len(out) < limit:
+        cur_to = min(cur_from + datetime.timedelta(days=step - 1), b)
+        out.append({"from": dISO(cur_from), "to": dISO(cur_to)})
+        cur_from = cur_to + datetime.timedelta(days=1)
+    return out
+
+
+def period_series(db, cur, u, per):
+    tasks = visible_core(db, cur, u, "task")
+    entries = visible_core(db, cur, u, "time")
+    buckets = period_buckets(per)
+    plan, fact = [], []
+    for bk in buckets:
+        plan.append(round(sum(float(t.get("planHours") or 0) for t in tasks
+                              if bk["from"] <= str(t.get("end") or "")[:10] <= bk["to"]), 2))
+        fact.append(round(sum(float(e.get("hours") or 0) for e in entries
+                              if bk["from"] <= str(e.get("date") or "")[:10] <= bk["to"]), 2))
+    labels = [str(bk["from"])[5:] + "…" + str(bk["to"])[5:] for bk in buckets]
+    step = (parseD(buckets[0]["to"]) - parseD(buckets[0]["from"])).days + 1 if buckets else 7
+    return {"labels": labels, "plan": plan, "fact": fact, "step": step}
+
+SECTION_KIND = {"summary": "project", "projects": "project", "tasks": "task", "schedule": "task",
+                "resources": "resource", "labor": "time", "control": "controlPoint", "risks": "risk",
+                "docs": "doc", "calcs": "calc", "calendar": "calEvent"}
+
+
+def _section_count(db, cur, u, key, per, pid=None):
+    """Число объектов раздела, относящихся к периоду (для сравнения периодов)."""
+    kind = SECTION_KIND.get(key)
+    if not kind:
+        return 0
+    try:
+        rows = visible_core(db, cur, u, kind)
+    except Exception:                                    # коллекция может отсутствовать в поставке
+        return 0
+    if pid:
+        rows = [x for x in rows if x.get("projectId") in (None, pid)]
+    if key in ("summary", "projects", "resources"):
+        return len(rows)
+    if kind == "task":                                   # задачи учитываются пересечением периода
+        return sum(1 for t in rows if (t.get("start") or per["from"]) <= per["to"]
+                   and (t.get("end") or per["from"]) >= per["from"])
+    return sum(1 for x in rows if per["from"] <= str(_obj_date(x))[:10] <= per["to"])
 
 
 def in_period(date_str, per):
@@ -518,6 +666,105 @@ def init(g):
         return {"lineage": lin, "htmlChecksum": html_sum,
                 "intact": stored is None or stored == html_sum,
                 "sources": lin.get("sections") or [], "skipped": lin.get("skipped") or []}, None
+
+    @reg("rpt.compare")
+    def h(db, cur, u, p):
+        """Сравнение периодов: что изменилось и стало ли лучше (только чтение).
+
+        Параметры: вид периода (день/неделя/месяц/квартал/год), глубина сравнения
+        (предыдущий период или год назад) и проект. Показатели считаются по видимым
+        объектам, поэтому сравнение не раскрывает чужие данные и не пишется в БД.
+        """
+        C.guard(db, cur, u, "reports", "view")
+        kind = p.get("period") or "month"
+        if kind not in PERIODS:
+            E("Период: %s" % ", ".join(PERIODS))
+        if kind == "custom":
+            per = period_bounds({"period": "custom", "from": p.get("from"), "to": p.get("to")})
+        else:
+            per = period_bounds({"period": kind})
+        mode = C.s(p, "mode", default="prev", maxlen=20, label="База сравнения")
+        if mode not in ("prev", "year"):
+            E("База сравнения: prev (предыдущий период) или year (год назад)")
+        back = (4 if kind == "quarter" else 12 if kind == "month" else 1) if mode == "year" else 1
+        base = shift_bounds(per, kind, back)
+        pol = C.G["access_policy"](db, cur, u)
+        if p.get("projectId"):
+            if not C.G["project_visible"](db, cur, u, p["projectId"]):
+                E("Проект недоступен вашей роли", "FORBIDDEN", 403)
+
+        def metrics_for(per_):
+            if not p.get("projectId"):
+                return period_kpi(db, cur, u, per_)
+            # при выбранном проекте показатели считаются по его объектам
+            saved = dict(per_)
+            vals = period_kpi(db, cur, u, saved)
+            # при выбранном проекте показатели считаются по его объектам
+            tasks = [t for t in visible_core(db, cur, u, "task") if t.get("projectId") == p["projectId"]]
+            entries = [e for e in visible_core(db, cur, u, "time") if e.get("projectId") == p["projectId"]]
+            risks = [r for r in visible_core(db, cur, u, "risk") if r.get("projectId") == p["projectId"]]
+            docs = [d for d in visible_core(db, cur, u, "doc") if d.get("projectId") == p["projectId"]]
+            calcs = [c for c in visible_core(db, cur, u, "calc") if c.get("projectId") == p["projectId"]]
+            done_st = C.G["DONE_ST"]
+            inp = lambda v: bool(v) and per_["from"] <= str(v)[:10] <= per_["to"]
+            t_in = [t for t in tasks if inp(t.get("end")) or inp(t.get("start"))]
+            e_in = [e for e in entries if inp(e.get("date"))]
+            vals.update({
+                "tasks.total": len(t_in),
+                "tasks.done": sum(1 for t in t_in if t.get("status") in done_st),
+                "tasks.overdue": sum(1 for t in t_in if t.get("status") not in done_st
+                                      and (t.get("end") or "") < today() and (t.get("end") or "") >= per_["from"]),
+                "labor.plan": round(sum(float(t.get("planHours") or 0) for t in t_in if inp(t.get("end"))), 2),
+                "labor.fact": round(sum(float(e.get("hours") or 0) for e in e_in), 2),
+                "labor.approved": round(sum(float(e.get("hours") or 0) for e in e_in
+                                            if e.get("status") == "Утверждена"), 2),
+                "risks.opened": sum(1 for r in risks if inp(_obj_date(r))),
+                "docs.approved": sum(1 for d in docs if d.get("status") == "Утверждён" and inp(_obj_date(d))),
+                "calcs.done": sum(1 for c in calcs if inp(_obj_date(c))),
+            })
+            return vals
+
+        cur_v = metrics_for(per)
+        base_v = metrics_for(base)
+        kpi = []
+        for key, name, unit, better in KPI_ORDER:
+            a, b = cur_v.get(key), base_v.get(key)
+            delta = round((a or 0) - (b or 0), 2)
+            pct = round(100.0 * delta / b, 1) if b else None
+            if better == "neutral" or not delta:
+                tone = "info"
+            elif (delta > 0) == (better == "up"):
+                tone = "ok"
+            else:
+                tone = "warn" if abs(delta) <= max(1.0, (b or 0) * 0.1) else "err"
+            kpi.append({"key": key, "name": name, "unit": unit, "better": better,
+                        "current": a, "base": b, "delta": delta, "deltaPct": pct, "tone": tone})
+        series = period_series(db, cur, u, per)
+        base_series = period_series(db, cur, u, base)
+        series["basePlan"] = base_series["plan"]
+        series["baseFact"] = base_series["fact"]
+        sections = [{"key": k, "name": nm, "module": m,
+                     "current": _section_count(db, cur, u, k, per, p.get("projectId")),
+                     "base": _section_count(db, cur, u, k, base, p.get("projectId"))}
+                    for k, nm, m, _h in SECTIONS]
+        for s_ in sections:
+            s_["delta"] = s_["current"] - s_["base"]
+        improved = [k for k in kpi if k["tone"] == "ok"]
+        worsened = [k for k in kpi if k["tone"] in ("warn", "err")]
+        return dict(ts=now(), actualAt=now(), period={"from": per["from"], "to": per["to"]},
+                    filters={"period": kind, "mode": mode, "projectId": p.get("projectId")},
+                    sources=[{"module": "M02", "objects": cur_v["tasks.total"], "ts": now()},
+                             {"module": "M06", "objects": len(period_series(db, cur, u, per)["labels"]), "ts": now()},
+                             {"module": "M08", "objects": cur_v["risks.opened"], "ts": now()}],
+                    periods={"current": dict(per, label="Текущий"), "base": dict(base, label="База"),
+                             "mode": mode, "kind": kind},
+                    kpi=kpi, series=series, sections=sections,
+                    summary={"improved": len(improved), "worsened": len(worsened),
+                             "neutral": len(kpi) - len(improved) - len(worsened),
+                             "verdict": ("Динамика положительная" if len(improved) > len(worsened) else
+                                         "Динамика отрицательная" if len(worsened) > len(improved) else
+                                         "Существенных изменений нет")},
+                    projectId=p.get("projectId")), None
 
     @reg("rpt.quality")
     def h(db, cur, u, p):

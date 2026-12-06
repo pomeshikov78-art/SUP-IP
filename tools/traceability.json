@@ -1,9 +1,9 @@
 {
  "app": "СУП-ИП",
- "version": "1.35.0",
+ "version": "1.36.0",
  "schema": 1,
  "baseline": {
-  "commit": "ca7526b2f682c75d54e20862f35f9d61893bc43a",
+  "commit": "7ef20b8db92c81c1d4527cd78c649af9539b9ee9",
   "source": "uploads/ТТ-2.docx",
   "criteria": 943
  },
@@ -8801,16 +8801,21 @@
     "users"
    ],
    "tests": [
-    "deep_res_test.py"
+    "deep_res_test.py",
+    "deep_ui_test.js"
    ],
    "view": "resources",
    "verify": "Расчётный эталон + API-испытание",
    "checks": [
-    "M05: плановая загрузка рассчитывается по назначениям"
+    "M05: плановая загрузка рассчитывается по назначениям",
+    "M05: сценарий предупреждает о новой перегрузке принимающего",
+    "M05: допущения сценария объясняют границы расчёта",
+    "допущения сценария перечислены рядом с результатом"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "deep_res_test.py"
+    "deep_res_test.py",
+    "deep_ui_test.js"
    ],
    "tests_planned": [],
    "release": "",
@@ -8978,7 +8983,8 @@
    "view": "resources",
    "verify": "Расчётный эталон + API-испытание",
    "checks": [
-    "M05: ресурсная матрица отображает загрузку по дням периода"
+    "M05: ресурсная матрица отображает загрузку по дням периода",
+    "M05: сценарий не меняет матрицу загрузки в БД"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
@@ -10089,16 +10095,20 @@
     "users"
    ],
    "tests": [
-    "deep_res_test.py"
+    "deep_res_test.py",
+    "deep_ui_test.js"
    ],
    "view": "resources",
    "verify": "API-испытание",
    "checks": [
-    "M05: перегрузка и пересечение назначений требуют подтверждения"
+    "M05: перегрузка и пересечение назначений требуют подтверждения",
+    "M05: сценарий снимает перегрузку у отдающего пропорционально доле",
+    "цена решения по ресурсам видна числами: часы, перегрузки до и после"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "deep_res_test.py"
+    "deep_res_test.py",
+    "deep_ui_test.js"
    ],
    "tests_planned": [],
    "release": "",
@@ -10328,16 +10338,20 @@
     "users"
    ],
    "tests": [
-    "deep_res_test.py"
+    "deep_res_test.py",
+    "deep_ui_test.js"
    ],
    "view": "resources",
    "verify": "API-испытание",
    "checks": [
-    "M05: сценарий перераспределения создаётся с фиксацией базовых версий"
+    "M05: сценарий перераспределения создаётся с фиксацией базовых версий",
+    "M05: сценарий перераспределения строится по двум ресурсам без записи в БД",
+    "вкладка «Перераспределение» присутствует в модуле ресурсов"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "deep_res_test.py"
+    "deep_res_test.py",
+    "deep_ui_test.js"
    ],
    "tests_planned": [],
    "release": "",
@@ -10362,16 +10376,21 @@
     "users"
    ],
    "tests": [
-    "deep_res_test.py"
+    "deep_res_test.py",
+    "deep_ui_test.js"
    ],
    "view": "resources",
    "verify": "API-испытание",
    "checks": [
-    "M05: сравнение сценария с планом не изменяет реальные назначения"
+    "M05: сравнение сценария с планом не изменяет реальные назначения",
+    "M05: сравнение текущего плана и сценария показывает часы до и после",
+    "M05: уменьшение доли передачи уменьшает число переносимых часов",
+    "сценарий позволяет выбрать отдающего, принимающего и долю передачи"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "deep_res_test.py"
+    "deep_res_test.py",
+    "deep_ui_test.js"
    ],
    "tests_planned": [],
    "release": "",
@@ -10642,7 +10661,9 @@
    "view": "resources",
    "verify": "API-испытание",
    "checks": [
-    "M05: руководитель проекта не изменяет реестр ресурсов"
+    "M05: руководитель проекта не изменяет реестр ресурсов",
+    "M05: сценарий проверяет ресурсы и запрещает передачу самому себе",
+    "M05: сценарий уважает область доступа роли"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
@@ -15751,17 +15772,23 @@
     "risks"
    ],
    "tests": [
-    "acceptance_gaps_test.py"
+    "acceptance_gaps_test.py",
+    "deep_ctrl_test.py",
+    "deep_ui_test.js"
    ],
    "view": "risks",
    "verify": "Расчётный эталон + API-испытание",
    "checks": [
     "AC-M08-12 остаточный риск p вне диапазона отклонён",
-    "AC-M08-12 остаточный риск рассчитан отдельно"
+    "AC-M08-12 остаточный риск рассчитан отдельно",
+    "M08: остаточная оценка учитывает мероприятия и меньше исходного балла",
+    "клик по ячейке раскрывает состав рисков (drill-down)"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "acceptance_gaps_test.py"
+    "acceptance_gaps_test.py",
+    "deep_ctrl_test.py",
+    "deep_ui_test.js"
    ],
    "tests_planned": [],
    "release": "",
@@ -15869,16 +15896,22 @@
     "risks"
    ],
    "tests": [
-    "deep_ctrl_test.py"
+    "deep_ctrl_test.py",
+    "deep_ui_test.js"
    ],
    "view": "risks",
    "verify": "E2E (интерфейс) + API-испытание",
    "checks": [
-    "M08: матрица рисков 5×5 отображает значения в правильных ячейках"
+    "M08: матрица рисков 5×5 отображает значения в правильных ячейках",
+    "M08: количество рисков в ячейке совпадает с матрицей рисков",
+    "M08: в ячейке есть состав рисков для drill-down с владельцем и статусом",
+    "M08: зоны агрегируют количество и бюджет рисков",
+    "тепловая карта P×I показывает количество рисков в каждой ячейке"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "deep_ctrl_test.py"
+    "deep_ctrl_test.py",
+    "deep_ui_test.js"
    ],
    "tests_planned": [],
    "release": "",
@@ -16076,7 +16109,8 @@
    "verify": "API-испытание",
    "checks": [
     "M08: матрица прав на риски отражает разграничение по ролям",
-    "M08: наблюдатель не изменяет реестр рисков"
+    "M08: наблюдатель не изменяет реестр рисков",
+    "M08: тепловая карта подчиняется области доступа к проекту"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
@@ -16622,16 +16656,21 @@
     "risks"
    ],
    "tests": [
-    "deep_ctrl_test.py"
+    "deep_ctrl_test.py",
+    "deep_ui_test.js"
    ],
    "view": "risks",
    "verify": "E2E (интерфейс) + API-испытание",
    "checks": [
-    "M08: матрица рисков 5×5 отображает значения в правильных ячейках"
+    "M08: матрица рисков 5×5 отображает значения в правильных ячейках",
+    "M08: тепловая карта содержит все 25 ячеек P×I и суммарное число рисков",
+    "M08: уровни ячеек соответствуют шкале P×I",
+    "вкладка «Матрица и динамика» присутствует в модуле рисков"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "deep_ctrl_test.py"
+    "deep_ctrl_test.py",
+    "deep_ui_test.js"
    ],
    "tests_planned": [],
    "release": "",
@@ -16935,16 +16974,20 @@
     "risks"
    ],
    "tests": [
-    "deep_ctrl_test.py"
+    "deep_ctrl_test.py",
+    "deep_ui_test.js"
    ],
    "view": "risks",
    "verify": "Расчётный эталон + API-испытание",
    "checks": [
-    "M08: остаточный риск рассчитывается и сохраняется"
+    "M08: остаточный риск рассчитывается и сохраняется",
+    "M08: бюджет риска и остаточная оценка считаются по баллам",
+    "зоны риска и бюджет риска в баллах отображаются рядом с картой"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "deep_ctrl_test.py"
+    "deep_ctrl_test.py",
+    "deep_ui_test.js"
    ],
    "tests_planned": [],
    "release": "",
@@ -17091,16 +17134,20 @@
     "risks"
    ],
    "tests": [
-    "deep_ctrl_test.py"
+    "deep_ctrl_test.py",
+    "deep_ui_test.js"
    ],
    "view": "risks",
    "verify": "API-испытание",
    "checks": [
-    "M08: история оценок и статусов риска доступна"
+    "M08: история оценок и статусов риска доступна",
+    "M08: динамика за 6 месяцев показывает регистрацию рисков",
+    "динамика регистрации и закрытия рисков строится по месяцам"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "deep_ctrl_test.py"
+    "deep_ctrl_test.py",
+    "deep_ui_test.js"
    ],
    "tests_planned": [],
    "release": "",
@@ -27313,17 +27360,24 @@
     "reports"
    ],
    "tests": [
-    "deep_reports_test.py"
+    "deep_reports_test.py",
+    "deep_ui_test.js"
    ],
    "view": "reports",
    "verify": "API-испытание",
    "checks": [
     "M13: мастер принимает выбор периода",
-    "M13: отчёт формируется за заданный период"
+    "M13: отчёт формируется за заданный период",
+    "M13: границы сравниваемых периодов не пересекаются и упорядочены",
+    "M13: показатели периода содержат текущее значение, базу и разницу",
+    "M13: направление «лучше/хуже» учитывает смысл показателя",
+    "сравнение показывает выбранный период и базу сравнения",
+    "переключение периода пересчитывает сравнение"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "deep_reports_test.py"
+    "deep_reports_test.py",
+    "deep_ui_test.js"
    ],
    "tests_planned": [],
    "release": "",
@@ -27424,7 +27478,8 @@
    "view": "reports",
    "verify": "API-испытание",
    "checks": [
-    "M13: недоступные данные исключаются из отчёта"
+    "M13: недоступные данные исключаются из отчёта",
+    "M13: сравнение учитывает права — проект вне области доступа отклоняется"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
@@ -27559,16 +27614,20 @@
     "reports"
    ],
    "tests": [
-    "deep_reports_test.py"
+    "deep_reports_test.py",
+    "deep_ui_test.js"
    ],
    "view": "reports",
    "verify": "API-испытание",
    "checks": [
-    "M13: графические блоки отчёта формируются"
+    "M13: графические блоки отчёта формируются",
+    "M13: сравнение отдаёт недельный ряд план/факт для графиков",
+    "разделы отчётов сопоставлены по наполнению периодов"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "deep_reports_test.py"
+    "deep_reports_test.py",
+    "deep_ui_test.js"
    ],
    "tests_planned": [],
    "release": "",
@@ -28127,16 +28186,19 @@
     "reports"
    ],
    "tests": [
-    "api_test.py"
+    "api_test.py",
+    "deep_reports_test.py"
    ],
    "view": "reports",
    "verify": "API-испытание",
    "checks": [
-    "report.save"
+    "report.save",
+    "M13: сравнение периодов не создаёт отчёт и не меняет журнал"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "api_test.py"
+    "api_test.py",
+    "deep_reports_test.py"
    ],
    "tests_planned": [],
    "release": "",
@@ -28586,16 +28648,22 @@
     "reports"
    ],
    "tests": [
-    "deep_reports_test.py"
+    "deep_reports_test.py",
+    "deep_ui_test.js"
    ],
    "view": "reports",
    "verify": "API-испытание",
    "checks": [
-    "M13: мастер принимает выбор периода"
+    "M13: мастер принимает выбор периода",
+    "M13: сравнение периодов доступно за месяц, квартал и год",
+    "M13: база сравнения — предыдущий период или тот же период год назад",
+    "вкладка «Сравнение периодов» присутствует в модуле отчётов",
+    "показатели периода выводятся с базой и разницей «было → стало»"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "deep_reports_test.py"
+    "deep_reports_test.py",
+    "deep_ui_test.js"
    ],
    "tests_planned": [],
    "release": "",
@@ -29045,16 +29113,21 @@
     "reports"
    ],
    "tests": [
-    "deep_reports_test.py"
+    "deep_reports_test.py",
+    "deep_ui_test.js"
    ],
    "view": "reports",
    "verify": "API-испытание",
    "checks": [
-    "M13: графические блоки отчёта формируются"
+    "M13: графические блоки отчёта формируются",
+    "M13: разделы отчётов сопоставлены по наполнению периодов",
+    "M13: сводка сравнения объясняет динамику словами",
+    "план и факт периода показаны графиком по неделям"
    ],
    "protocol": "acceptance-latest.json",
    "evidence": [
-    "deep_reports_test.py"
+    "deep_reports_test.py",
+    "deep_ui_test.js"
    ],
    "tests_planned": [],
    "release": "",

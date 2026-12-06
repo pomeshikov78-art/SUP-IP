@@ -29,7 +29,7 @@ DEV_STATUS = ["Выявлено", "Назначено", "В работе", "Ус
 CA_STATUS = ["Назначено", "В работе", "Выполнено", "Проверено", "Просрочено", "Отменено"]
 ESC_LEVELS = {1: "Ответственный", 2: "Руководитель проекта", 3: "Руководитель подразделения"}
 READS = ["cp.list", "cp.card", "dev.list", "dev.card", "ca.list", "ctl.stages", "ctl.docs", "ctl.panel",
-         "ctl.integrity", "risk.card", "risk.matrix", "risk.rights", "risk.catalog", "risk.list",
+         "ctl.integrity", "risk.card", "risk.matrix", "risk.heat", "risk.rights", "risk.catalog", "risk.list",
          "risk.history", "risk.duplicates", "risk.compare", "risk.overdue", "risk.integrity"]
 RISK_STATUS = ["Открыт", "В обработке", "Закрыт", "Реализовался", "Архивный"]
 RISK_TRANS = {"Открыт": ["В обработке", "Закрыт", "Реализовался"],
@@ -857,6 +857,93 @@ def init(g):
                           for z in scales["zones"]},
                 "thresholds": th, "scales": scales, "ts": now()}, None
 
+    @reg("risk.heat")
+    def h(db, cur, u, p):
+        """Тепловая карта рисков: ячейки P×I, зоны, бюджет риска и динамика.
+
+        В отличие от `risk.matrix` (только счётчики), здесь по каждой ячейке отдаётся
+        состав рисков для drill-down, остаточная оценка после мероприятий, бюджет риска
+        (сумма баллов) и динамика по месяцам. Расчёт только читает данные.
+        """
+        C.guard(db, cur, u, "risks", "view")
+        policy = g["access_policy"](db, cur, u)
+        rows = [r for r in db.all_ent(cur, "risk") if g["object_visible"](db, cur, u, "risk", r, policy)]
+        if p.get("projectId"):
+            if not g["project_visible"](db, cur, u, p["projectId"]):
+                E("Проект недоступен вашей роли", "FORBIDDEN", 403)
+            rows = [r for r in rows if r.get("projectId") == p["projectId"]]
+        scales = risk_scales(db, cur)
+        th = scales["thresholds"]
+        day = today()
+        include_closed = bool(p.get("includeClosed"))
+
+        def residual_score(r):
+            res = r.get("residual") or {}
+            if not res.get("p") or not res.get("i"):
+                return None
+            return int(res["p"]) * int(res["i"])
+
+        def item(r):
+            return {"id": r["id"], "code": r["code"], "title": r["title"],
+                    "projectId": r.get("projectId"), "owner": r.get("owner"),
+                    "p": r["p"], "i": r["i"], "score": r["p"] * r["i"],
+                    "zone": risk_zone(r["p"], r["i"], th),
+                    "residualScore": residual_score(r), "status": r["status"],
+                    "review": r.get("review") or "",
+                    "reviewLate": bool(r.get("review") and r["review"] < day and r["status"] != "Закрыт"),
+                    "measures": len(r.get("measures") or []),
+                    "measuresDone": len([m for m in (r.get("measures") or []) if m.get("done")])}
+
+        live = [r for r in rows if include_closed or r["status"] != "Закрыт"]
+        cells = []
+        for pp in range(1, 6):
+            for ii in range(1, 6):
+                items = [item(r) for r in live if r["p"] == pp and r["i"] == ii]
+                items.sort(key=lambda x: (-x["score"], x["code"]))
+                cells.append({"p": pp, "i": ii, "zone": risk_zone(pp, ii, th), "score": pp * ii,
+                              "count": len(items), "items": items,
+                              "budget": sum(x["score"] for x in items),
+                              "residualBudget": sum(x["residualScore"] for x in items if x["residualScore"])})
+        zones = {}
+        for z in scales["zones"]:
+            zc = [c for c in cells if c["zone"] == z]
+            zones[z] = {"count": sum(c["count"] for c in zc), "cells": len([c for c in zc if c["count"]]),
+                        "budget": sum(c["budget"] for c in zc),
+                        "residualBudget": sum(c["residualBudget"] for c in zc)}
+        total = sum(c["count"] for c in cells)
+        measured = [r for r in live if residual_score(r) is not None]
+        trend = []
+        this_month = parseD(day).replace(day=1)
+        for back in range(5, -1, -1):
+            first = this_month
+            for _ in range(back):
+                first = (first - datetime.timedelta(days=1)).replace(day=1)
+            nxt = (first + datetime.timedelta(days=32)).replace(day=1)
+            key = dISO(first)[:7]
+            opened = closed = realized = 0
+            for r in rows:
+                created = _risk_date(r)
+                if created and first <= parseD(created) < nxt:
+                    opened += 1
+                if r.get("closedAt") and first <= datetime.datetime.fromtimestamp(r["closedAt"] / 1000).date() < nxt:
+                    closed += 1
+                if r.get("realizedAt") and first <= datetime.datetime.fromtimestamp(r["realizedAt"] / 1000).date() < nxt:
+                    realized += 1
+            trend.append({"month": key, "opened": opened, "closed": closed, "realized": realized})
+        top = sorted([item(r) for r in live], key=lambda x: (-x["score"], x["code"]))[:6]
+        return {"cells": cells, "zones": zones, "total": total,
+                "totals": {"open": sum(1 for r in live if r["status"] not in ("Закрыт", "Реализовался")),
+                           "closed": sum(1 for r in rows if r["status"] == "Закрыт"),
+                           "realized": sum(1 for r in rows if r["status"] == "Реализовался"),
+                           "lateReview": len([1 for r in live if r.get("review") and r["review"] < day
+                                              and r["status"] != "Закрыт"]),
+                           "budget": sum(c["budget"] for c in cells),
+                           "residualBudget": sum(c["residualBudget"] for c in cells),
+                           "measured": len(measured),
+                           "reduced": len([r for r in measured if residual_score(r) < r["p"] * r["i"]])},
+                "trend": trend, "top": top, "scales": scales, "thresholds": th,
+                "projectId": p.get("projectId"), "ts": now()}, None
+
     @reg("risk.rights")
     def h(db, cur, u, p):
         C.guard(db, cur, u, "risks", "view")
@@ -1194,6 +1281,20 @@ def risk_scales(db, cur):
             "p": s.get("pLabels") or ["Маловероятно", "Маловероятный", "Возможный", "Вероятный", "Почти достоверный"],
             "i": s.get("iLabels") or ["Незначительное", "Малое", "Умеренное", "Значительное", "Критическое"],
             "zones": ["Низкий", "Средний", "Высокий", "Критический"]}
+
+
+def _risk_date(r):
+    """Дата регистрации риска: первая запись истории или метка создания."""
+    hist = r.get("history") or []
+    ts = (hist[0].get("ts") if hist else None) or r.get("createdAt") or r.get("ts")
+    if not ts:
+        return ""
+    if isinstance(ts, str):
+        return ts[:10]
+    try:
+        return datetime.datetime.fromtimestamp(float(ts) / 1000).strftime("%Y-%m-%d")
+    except (TypeError, ValueError, OSError):
+        return ""
 
 
 def risk_zone(p, i, th=None):

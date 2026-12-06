@@ -477,6 +477,67 @@ async function main() {
   cov('AC-M11-19', 'сценарий не подменяет экран освоенного объёма и не пишет в план',
     has('Освоенный объём (EVM)', viewHtml()) && !has('Сценарий', viewHtml()));
 
+  /* --- v1.36.0: отчёты — сравнение периодов --- */
+  cov('TP-M13-07', 'вкладка «Сравнение периодов» присутствует в модуле отчётов',
+    run("Deep.TABS.reports.some(function(t){return t[0]==='compare' && t[1]==='Сравнение периодов'})"));
+  run("nav('reports');Deep.cmpSet('period','month')"); await settle();
+  run("Deep.go('reports','compare')"); await sleep(800);
+  const cmpHtml = viewHtml();
+  cov('AC-M13-03', 'сравнение показывает выбранный период и базу сравнения',
+    has('Что и с чем сравниваем', cmpHtml) && has('Текущий', cmpHtml) && has('база:', cmpHtml)
+    && has('Предыдущий период', cmpHtml), cmpHtml.slice(0, 300));
+  cov('TP-M13-07', 'показатели периода выводятся с базой и разницей «было → стало»',
+    has('Задач в периоде', cmpHtml) && has('было ', cmpHtml) && has('Факт, ч', cmpHtml), cmpHtml.slice(0, 400));
+  cov('TP-M13-20', 'план и факт периода показаны графиком по неделям',
+    has('План и факт по неделям периода', cmpHtml) && has('<polyline', cmpHtml));
+  cov('AC-M13-10', 'разделы отчётов сопоставлены по наполнению периодов',
+    has('Разделы отчётов: наполнение периодов', cmpHtml) && has('Модуль', cmpHtml) && has('Стало', cmpHtml));
+  run("Deep.cmpSet('period','quarter')"); await sleep(800);
+  run("Deep.go('reports','compare')"); await sleep(800);
+  cov('AC-M13-03', 'переключение периода пересчитывает сравнение',
+    has('база:', viewHtml()) && has('Задач в периоде', viewHtml()), viewHtml().slice(0, 200));
+
+  /* --- v1.36.0: риски — тепловая карта с drill-down --- */
+  cov('TP-M08-09', 'вкладка «Матрица и динамика» присутствует в модуле рисков',
+    run("Deep.TABS.risks.some(function(t){return t[0]==='heat'})"));
+  run("nav('risks');Deep.go('risks','heat')"); await sleep(900);
+  const heatHtml = viewHtml();
+  cov('AC-M08-15', 'тепловая карта P×I показывает количество рисков в каждой ячейке',
+    has('Матрица P × I: количество рисков', heatHtml) && has('P=5', heatHtml) && has('I=1', heatHtml)
+    && has('riskHeatPick(', heatHtml), heatHtml.slice(0, 300));
+  cov('TP-M08-17', 'зоны риска и бюджет риска в баллах отображаются рядом с картой',
+    has('Риски по зонам', heatHtml) && has('Бюджет риска, баллов', heatHtml)
+    && has('Остаточная оценка', heatHtml));
+  cov('TP-M08-21', 'динамика регистрации и закрытия рисков строится по месяцам',
+    has('Динамика за 6 месяцев', heatHtml) && has('<polyline', heatHtml));
+  run("Deep.riskHeatPick(4,5)"); await sleep(400);
+  const drillHtml = viewHtml();
+  cov('AC-M08-12', 'клик по ячейке раскрывает состав рисков (drill-down)',
+    has('Ячейка 4 × 5', drillHtml) && (has('openRisk(', drillHtml) || has('В ячейке нет рисков', drillHtml)),
+    drillHtml.slice(0, 300));
+  run("Deep.riskHeatPick(0,0)");
+
+  /* --- v1.36.0: ресурсы — сценарий перераспределения --- */
+  run("['res_ui_src','res_ui_dst'].forEach(function(){});" +
+      "var _r={action:'res.save',payload:{name:'Сидоров С.С.',kind:'Персональный',userId:'u6',status:'Активен'}};" +
+      "fetch('/api/rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(_r)});" +
+      "var _r2={action:'res.save',payload:{name:'Кузнецов К.К.',kind:'Персональный',userId:'u7',status:'Активен'}};" +
+      "fetch('/api/rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(_r2)});");
+  await sleep(700);
+  cov('TP-M05-24', 'вкладка «Перераспределение» присутствует в модуле ресурсов',
+    run("Deep.TABS.resources.some(function(t){return t[0]==='whatif'})"));
+  run("nav('resources');Deep.go('resources','whatif')"); await sleep(1200);
+  const resHtml = viewHtml();
+  cov('TP-M05-25', 'сценарий позволяет выбрать отдающего, принимающего и долю передачи',
+    (has('Сценарий перераспределения', resHtml) && has('Кто отдаёт часы', resHtml)
+      && has('Кто принимает', resHtml) && has('Доля передаваемой перегрузки', resHtml))
+    || has('Ресурсы не заведены', resHtml), resHtml.slice(0, 300));
+  cov('TP-M05-17', 'цена решения по ресурсам видна числами: часы, перегрузки до и после',
+    has('Передаётся часов', resHtml) && has('Дней перегрузки', resHtml)
+    && (has('Перегрузка до и после', resHtml) || has('Ресурсы не заведены', resHtml)), resHtml.slice(0, 400));
+  cov('AC-M05-05', 'допущения сценария перечислены рядом с результатом',
+    has('Допущения расчёта', resHtml) && has('не сохраняется в БД', resHtml), resHtml.slice(0, 200));
+
   await httpFetch(BASE + '/api/rpc', { method: 'POST', headers: { 'Content-Type': 'application/json', cookie }, body: JSON.stringify({ action: 'admin.reset', payload: {} }) });
   fs.mkdirSync(path.join(HERE, 'coverage'), { recursive: true });
   fs.writeFileSync(path.join(HERE, 'coverage', SUITE + '.json'), JSON.stringify(COVER, null, 1));

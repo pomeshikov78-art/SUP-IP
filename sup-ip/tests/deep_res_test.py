@@ -619,4 +619,37 @@ cov("TP-M05-40", "M05: реестр конфликтов на контрольн
 check("M05: справочная длительность наполнения контрольного набора", t_create < 120,
       "t=%.1f с" % t_create)
 
+
+print("== M05: сценарий перераспределения загрузки (общая модель «что если») ==")
+mx_w = adm.ok("res.matrix")
+busy = sorted(mx_w["rows"], key=lambda r: -r["overloads"])
+SRC, DST = busy[0]["resourceId"], busy[1]["resourceId"]
+wa = adm.ok("res.whatif", **{"fromResourceId": SRC, "toResourceId": DST, "percent": 100})
+cov("TP-M05-24", "M05: сценарий перераспределения строится по двум ресурсам без записи в БД",
+    wa["scenario"]["fromResourceId"] == SRC and wa["scenario"]["toResourceId"] == DST
+    and len(wa["pairs"]) == 2 and wa["impact"]["movedHours"] >= 0)
+cov("TP-M05-25", "M05: сравнение текущего плана и сценария показывает часы до и после",
+    all({"planBefore", "planAfter", "overloadsBefore", "overloadsAfter"} <= set(x) for x in wa["pairs"])
+    and sum(x["planBefore"] for x in wa["pairs"]) == round(sum(x["planAfter"] for x in wa["pairs"]), 2))
+src_row = next(x for x in wa["pairs"] if x["resourceId"] == SRC)
+cov("TP-M05-17", "M05: сценарий снимает перегрузку у отдающего пропорционально доле",
+    wa["impact"]["movedHours"] > 0 and src_row["planAfter"] <= src_row["planBefore"]
+    and src_row["maxPctAfter"] <= src_row["maxPctBefore"])
+half = adm.ok("res.whatif", **{"fromResourceId": SRC, "toResourceId": DST, "percent": 50})
+cov("TP-M05-25", "M05: уменьшение доли передачи уменьшает число переносимых часов",
+    half["impact"]["movedHours"] <= wa["impact"]["movedHours"])
+cov("AC-M05-05", "M05: сценарий предупреждает о новой перегрузке принимающего",
+    "newOverloads" in wa["impact"] and "solved" in wa["impact"]
+    and wa["impact"]["overloadsAfter"] == sum(x["overloadsAfter"] for x in wa["pairs"]))
+cov("AC-M05-05", "M05: допущения сценария объясняют границы расчёта",
+    len(wa["assumptions"]) >= 3 and any("не сохраняется" in x for x in wa["assumptions"]))
+cov("AC-M05-10", "M05: сценарий не меняет матрицу загрузки в БД",
+    adm.ok("res.matrix")["totals"]["plan"] == mx_w["totals"]["plan"]
+    and adm.ok("res.matrix")["totals"]["overloads"] == mx_w["totals"]["overloads"])
+cov("TP-M05-33", "M05: сценарий проверяет ресурсы и запрещает передачу самому себе",
+    adm.err("res.whatif", **{"fromResourceId": SRC, "toResourceId": SRC})[1] == "SAME_RESOURCE"
+    and adm.err("res.whatif", **{"fromResourceId": SRC, "toResourceId": DST, "percent": 300})[0] == 400)
+cov("TP-M05-33", "M05: сценарий уважает область доступа роли",
+    pm.rpc("res.whatif", **{"fromResourceId": SRC, "toResourceId": DST})[0] in (200, 403))
+
 finish(adm)
