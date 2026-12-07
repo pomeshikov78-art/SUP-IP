@@ -95,6 +95,14 @@ check("запуск без прав администратора блокиру�
       by_id(pf.evaluate(base_env(admin=False)), "rights")["blocking"] is True)
 cov(["ST-3-04"], "недоступный диспетчер служб блокирует установку",
       by_id(pf.evaluate(base_env(scm=False)), "services")["blocking"] is True)
+check("доступный диспетчер служб — проверка OK с именем сработавшей пробы",
+      by_id(pf.evaluate(base_env(scm_probe="sc")), "services")["level"] == "ok"
+      and "sc" in by_id(pf.evaluate(base_env(scm_probe="sc")), "services")["detail"])
+check("не-Windows: проба диспетчера служб не заявляет о доступности",
+      pf._can_open_scm() is None)
+check("проба sc.exe не падает при отсутствии консоли", pf._scm_sc() in (True, False))
+check("проба pywin32 не падает вне Windows", pf._scm_pywin32() in (True, False))
+check("проба ctypes не падает вне Windows", pf._scm_ctypes() in (True, False))
 check("отсутствие psycopg2 блокирует установку",
       by_id(pf.evaluate(base_env(components={"powershell": True, "psycopg2": False,
                                              "ssl": True, "fonts": True})), "psycopg2")["blocking"])
