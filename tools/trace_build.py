@@ -6,7 +6,9 @@
   * критерии приёмки, извлечённые из ТТ-2.docx (tools/tt2_extract.py);
   * курируемые системные требования, экраны M16/M17, дефекты, этапы (tools/trace_core.py);
   * ручные уточнения статусов (tools/trace_overlay.json);
-  * свидетельства испытаний — метки «TR: <ID>» и «FIX: BUG-xxx» в наборах tests/.
+  * свидетельства испытаний — реестр допущенных связей (tools/coverage_verified.json)
+    для критериев и метки «TR: <ID>» / «FIX: BUG-xxx» в наборах tests/ для экранных
+    и системных требований.
 
 Результат:
   tools/traceability.json          — машинный реестр (проверяется tests/traceability_test.py);
@@ -35,6 +37,7 @@ DOCS = os.path.join(ROOT, "docs")
 OUT_JSON = os.path.join(HERE, "traceability.json")
 OVERLAY = os.path.join(HERE, "trace_overlay.json")
 COVER = os.path.join(HERE, "coverage_map.json")
+REGISTRY = os.path.join(HERE, "coverage_verified.json")
 ACCEPT = os.path.join(DOCS, "protocols", "acceptance-latest.json")
 
 ST_OPEN = "Не подтверждено"
@@ -90,9 +93,24 @@ def cover_specs(spec):
     return out
 
 
+def coverage_registry():
+    """Реестр допущенных связей: какие требования подтверждаются проверками поимённо."""
+    if not os.path.isfile(REGISTRY):
+        return {}
+    try:
+        return json.load(open(REGISTRY, encoding="utf-8"))
+    except Exception:
+        return {}
+
+
 def evidence():
-    """Свидетельства: TR/FIX для системных/экранных/дефектов; для AC/TP —
-    только протокол конкретных проверок из coverage_map.json."""
+    """Свидетельства требований.
+
+    Критерии подтверждаются только реестром допущенных связей: связь должна быть
+    объявлена в имени проверки (или допущена ревью) и зелёной в последнем протоколе.
+    Наличие сопоставленной зелёной проверки само по себе свидетельством не является.
+    Экранные и системные требования подтверждаются меткой «TR: <ID>» в наборе tests/.
+    """
     ev = {}
     if os.path.isdir(TESTS_DIR):
         for fn in sorted(os.listdir(TESTS_DIR)):
@@ -106,27 +124,31 @@ def evidence():
                 for tok in re.split(r"[,\s]+", m.group(1).strip()):
                     tok = tok.strip().rstrip(".")
                     if re.match(r"^(?:AC|TP|ST|SYS|SEC|DATA|OPS|PERF|LOG|MTG|DASH|BUG|AT)-[A-Za-z0-9.\-]+$", tok):
-                        # AC/TP не подтверждаются файловой меткой набора.
                         if tok.startswith(("AC-", "TP-")):
                             continue
                         ev.setdefault(tok, [])
                         if fn not in ev[tok]:
                             ev[tok].append(fn)
-    cmap, runs = coverage_map(), acceptance_runs()
-    for rid, spec in cmap.items():
-        pairs = cover_specs(spec)
-        if not pairs or not all(checks for _, checks in pairs):
+    reg, runs = coverage_registry(), acceptance_runs()
+    for rid, item in (reg.get("admitted") or {}).items():
+        parts = item.get("parts") or ([{"suite": item.get("suite") or "",
+                                        "checks": list(item.get("checks") or [])}]
+                                      if item.get("checks") else [])
+        if not parts:
+            if item.get("rule") == "review":
+                ev.setdefault(rid, []).append("ревью связей")
             continue
-        ok = True
-        for suite, checks in pairs:
-            got = runs.get(suite, {})
-            if not all(got.get(c) is True for c in checks):
-                ok = False
+        ok, suites = True, []
+        for part in parts:
+            suite, checks = part.get("suite") or "", list(part.get("checks") or [])
+            got = runs.get(suite)
+            if not checks or got is None or not all(got.get(c) is True for c in checks):
+                ok = False          # связь допущена, но проверки в последнем прогоне не зелёные
                 break
+            suites.append(suite)
         if ok:
-            ev.setdefault(rid, [])
-            for suite, _ in pairs:
-                if suite not in ev[rid]:
+            for suite in suites:
+                if suite not in ev.setdefault(rid, []):
                     ev[rid].append(suite)
     return ev
 
@@ -162,6 +184,10 @@ def build(version, commit):
         overlay = json.load(open(OVERLAY, encoding="utf-8"))
     reqs = []
 
+    registry = coverage_registry()
+    cand = registry.get("candidates") or {}
+    rejected = registry.get("rejected") or {}
+
     def finish(r):
         o = overlay.get(r["id"], {})
         r.update({k: v for k, v in o.items() if k in ("status", "tests", "note", "release", "priority")})
@@ -176,6 +202,16 @@ def build(version, commit):
                             names.append(c)
                 r["checks"] = names
                 r["protocol"] = os.path.basename(ACCEPT)
+        if r.get("kind") == "criteria":
+            item = (registry.get("admitted") or {}).get(r["id"])
+            if item:
+                r["coverage"] = {"rule": item.get("rule", ""), "reason": item.get("reason", "")}
+            elif r["id"] in rejected:
+                r["coverage"] = {"rule": "reject", "reason": rejected[r["id"]]}
+            elif r["id"] in cand:
+                r["coverage"] = {"rule": "candidate", "reason": cand[r["id"]].get("reason", "")}
+                if not r.get("note"):
+                    r["note"] = "Связь-кандидат: %s" % cand[r["id"]].get("reason", "")
         if e:
             r["evidence"] = e
             r["status"] = ST_DONE
@@ -234,8 +270,17 @@ def build(version, commit):
                            for a, b, c, d, e, f in TC.ACCEPT],
                tasks=[dict(id=a, stage=b, title=c, priority=d) for a, b, c, d in TC.TASKS],
                stats=stats,
+               coverage=dict(
+                   registry="tools/coverage_verified.json",
+                   protocol=os.path.basename(ACCEPT),
+                   rules=(registry.get("rules") or {}),
+                   admitted=len(registry.get("admitted") or {}),
+                   rejected=len(registry.get("rejected") or {}),
+                   candidates=len(registry.get("candidates") or {}),
+                   by_rule=sorted({v.get("rule", "") for v in (registry.get("admitted") or {}).values()})),
                totals=dict(requirements=len(reqs),
                            confirmed=sum(1 for r in reqs if r["status"] == ST_DONE),
+                           candidates=sum(1 for r in reqs if (r.get("coverage") or {}).get("rule") == "candidate"),
                            acceptance_done=sum(1 for a in TC.ACCEPT if ev.get(a[0])),
                            defects=len(defects),
                            defects_open=sum(1 for d in defects if d["status"] == "Открыт"),
@@ -257,13 +302,17 @@ def render_matrix(reg):
          "Источник требований: `uploads/ТТ-2.docx` (ред. 3.0 + 3.1 + техпроект M00–M17).",
          "Реестр: `tools/traceability.json`. Проверка: `sup-ip/tests/traceability_test.py`.", "",
          "Каждое требование имеет идентификатор, ссылку на пункт ТТ-2, привязку к модулю, операциям API,",
-         "таблицам БД и экрану, метод проверки и статус. Статус «Подтверждено» присваивается только при",
-         "наличии свидетельства испытания — метки `TR: <ID>` в наборе `sup-ip/tests/`.", "",
+         "таблицам БД и экрану, метод проверки и статус. Статус «Подтверждено» присваивается только по",
+         "реестру допущенных связей `tools/coverage_verified.json`: связь объявлена в имени проверки",
+         "(или допущена ревью с причиной) и зелёная в последнем протоколе. Для экранных и системных",
+         "требований свидетельством служит метка `TR: <ID>` в наборе `sup-ip/tests/`.", "",
          "## 1. Сводка", "",
          "| Показатель | Значение |", "|---|---|",
          "| Требований в реестре | %d |" % t["requirements"],
          "| Подтверждено испытаниями | %d (%.1f %%) |" % (t["confirmed"], 100.0 * t["confirmed"] / max(1, t["requirements"])),
          "| Критериев приёмки из ТТ-2 | %d |" % reg["baseline"]["criteria"],
+         "| Допущено связей реестром | %d |" % (reg.get("coverage") or {}).get("admitted", 0),
+         "| Связей-кандидатов к разбору | %d |" % (reg.get("coverage") or {}).get("candidates", 0),
          "| Дефектов открыто | %d (P0: %d) |" % (t["defects_open"], t["p0_open"]),
          "| Baseline commit | `%s` |" % reg["baseline"]["commit"][:12], "",
          "## 2. Покрытие по модулям", "",
@@ -302,12 +351,14 @@ def render_matrix(reg):
             continue
         name = TC.MODULES.get(mid, {}).get("name", {"SYS": "Системные испытания", "VIS": "Визуальный интерфейс"}.get(mid, mid))
         L += ["### %s · %s (%d)" % (mid, name, len(rows)), "",
-              "| ID | Проверка | Ожидаемый результат | Метод | Приоритет | Статус | Свидетельство |",
-              "|---|---|---|---|---|---|---|"]
+              "| ID | Проверка | Ожидаемый результат | Метод | Приоритет | Статус | Связь | Свидетельство |",
+              "|---|---|---|---|---|---|---|---|"]
         for r in rows:
-            L.append("| %s | %s | %s | %s | %s | %s | %s |" %
+            cov = (r.get("coverage") or {}).get("rule") or "—"
+            L.append("| %s | %s | %s | %s | %s | %s | %s | %s |" %
                      (r["id"], r["title"].replace("|", "/"), (r.get("expect") or "").replace("|", "/"),
-                      r["verify"], r["priority"], r["status"], ", ".join(r["evidence"]) or "—"))
+                      r["verify"], r["priority"], r["status"], cov,
+                      ", ".join(r["evidence"]) or "—"))
         L.append("")
     return "\n".join(L) + "\n"
 
@@ -381,7 +432,8 @@ def render_plan(reg):
     L += ["", "## 6. Правило приёмки", "",
           "Обязательный объём не принимается при незакрытых дефектах P0/P1. Для каждого требования",
           "необходимы: реализация, испытание, результат и протокол. Статус «Подтверждено» в матрице",
-          "присваивается автоматически по метке `TR:` в наборе испытаний — заявление в README",
+          "присваивается по реестру допущенных связей: имя проверки объявляет ID требования и проверка",
+          "зелёная в последнем протоколе либо связь допущена решением ревью; заявление в README",
           "свидетельством не считается.", "",
           "Численные пороги (ТТ-2 §9.1): открытие типовой страницы, карточки проекта и задачи — до 2 с;",
           "поиск — до 3 с; сохранение объекта — до 2 с; стандартный отчёт — до 10 с; канбан — до 3 с;",
@@ -417,8 +469,9 @@ def main():
         with open(os.path.join(a.out, name), "w", encoding="utf-8") as f:
             f.write(text)
     t = reg["totals"]
-    print("Реестр трассируемости: %d требований, подтверждено %d (%.1f %%)" %
-          (t["requirements"], t["confirmed"], 100.0 * t["confirmed"] / max(1, t["requirements"])))
+    print("Реестр трассируемости: %d требований, подтверждено %d (%.1f %%), кандидатов %d" %
+          (t["requirements"], t["confirmed"], 100.0 * t["confirmed"] / max(1, t["requirements"]),
+           t.get("candidates", 0)))
     print("Дефектов: %d, открыто %d (P0: %d)" % (t["defects"], t["defects_open"], t["p0_open"]))
     print("Документы: %s" % ", ".join(os.listdir(a.out)))
 

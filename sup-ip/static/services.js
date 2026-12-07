@@ -36,19 +36,25 @@
     report: ['M13', 'Отчёты'], calc: ['M10', 'Расчёты'], time: ['M06', 'Трудозатраты'],
     calEvent: ['M12', 'Календарь'], dashboard: ['M17', 'Панели'], user: ['M14', 'Сотрудники']
   };
+  /* P1 аудита v1.38.0: раньше здесь хранились строки JavaScript-кода, которые
+     исполнялись через eval с подстановкой идентификатора объекта. Теперь сопоставление
+     ведёт прямо к функции интерфейса: исполняемых строк нет, инъекция через
+     идентификатор невозможна. */
   var OPENERS = {
-    project: function (id) { return 'openProject(\'' + id + '\')'; },
-    task: function (id) { return 'openTask(\'' + id + '\')'; },
-    directive: function (id) { return 'openTask(\'' + id + '\')'; },
-    doc: function (id) { return 'openDoc(\'' + id + '\')'; },
-    risk: function (id) { return 'openRisk(\'' + id + '\')'; },
-    calc: function (id) { return 'openCalc(\'' + id + '\')'; },
-    meeting: function (id) { return 'openMeeting(\'' + id + '\')'; },
-    report: function () { return 'nav(\'reports\')'; },
-    calEvent: function () { return 'nav(\'calendar\')'; },
-    dashboard: function () { return 'nav(\'dash\')'; },
-    user: function () { return 'nav(\'admin\')'; }
+    project: 'openProject', task: 'openTask', directive: 'openTask', doc: 'openDoc',
+    risk: 'openRisk', calc: 'openCalc', meeting: 'openMeeting'
   };
+  var NAVS = { report: 'reports', calEvent: 'calendar', dashboard: 'dash', user: 'admin' };
+
+  /* Функции интерфейса объявлены в index.html как глобальные (function openProject…) —
+     берём их из window, а если их там нет (модельный набор), ищем в объекте App. */
+  function uiFn(name) {
+    if (!name) return null;
+    if (typeof window !== 'undefined' && typeof window[name] === 'function') return window[name];
+    var a = appObj();
+    if (a && typeof a[name] === 'function') return a[name].bind(a);
+    return null;
+  }
 
   /* App объявлен как const в index.html: он доступен по области видимости,
      но не как свойство window. Обращаемся через безопасную проверку typeof. */
@@ -78,10 +84,13 @@
   function goTo(item) {
     if (typeof window === 'undefined') return;
     if (!item || !item.kind || !item.id) return;
-    var f = OPENERS[item.kind];
     try {
-      if (f) (0, eval)(f(item.id));
-      else if (window.nav) window.nav('dash');
+      var f = uiFn(OPENERS[item.kind]);
+      if (f) f(item.id);
+      else {
+        var nav = uiFn('nav');
+        if (nav) nav(NAVS[item.kind] || 'dash');
+      }
       var pop = typeof document !== 'undefined' ? document.getElementById('search-pop') : null;
       if (pop) pop.innerHTML = '';
     } catch (e) { /* переход не должен ломать поиск */ }
@@ -91,8 +100,7 @@
   S.groupHtml = function (group) {
     var meta = KINDS[group.kind] || ['', group.title];
     var items = (group.items || []).map(function (it, i) {
-      return '<div class="si" data-kind="' + esc(it.kind) + '" data-id="' + esc(it.id) + '"' +
-        ' onclick="Services.pick(\'' + esc(it.kind) + '\',\'' + esc(it.id) + '\')">' +
+      return '<div class="si" data-kind="' + esc(it.kind) + '" data-id="' + esc(it.id) + '">' +
         '<span class="svc-code">' + esc(meta[0]) + '</span><span>' + esc(it.title || it.code) + '</span>' +
         '<small>' + esc([it.code, it.status, it.snippet].filter(Boolean).join(' · ').slice(0, 120)) + '</small></div>';
     }).join('');
@@ -141,6 +149,7 @@
         tookMs: r.tookMs || 0, truncated: (r.total || 0) > (r.items || []).length, query: r.query };
       S.data = view;
       pop.innerHTML = S.paletteHtml(view);
+      S.bindItems();
       if (r.items && r.items.length) rpc('search.history.add', { query: S.q }).then(function () { });
       return r;
     });
@@ -148,6 +157,7 @@
 
   /* Поиск из шапки клиента: замена локального поиска серверным (ACL на сервере). */
   S.bindHeader = function () {
+    S.bindItems();
     var a = appObj();
     if (!a) return false;
     a.search = function (q) {
@@ -166,6 +176,26 @@
   S.pick = function (kind, id) {
     goTo({ kind: kind, id: id });
     S.close();
+  };
+
+  /* P1 аудита: значения kind/id больше не вставляются в onclick — клики по результатам
+     обрабатываются одним делегированным слушателем по data-атрибутам. */
+  S.bindItems = function () {
+    if (S.itemsBound || typeof document === 'undefined') return S.itemsBound;
+    document.addEventListener('click', function (e) {
+      var el = e.target && e.target.closest ? e.target.closest('.si[data-kind][data-id]') : null;
+      if (el) {
+        e.preventDefault();
+        return S.pick(el.getAttribute('data-kind'), el.getAttribute('data-id'));
+      }
+      var hist = e.target && e.target.closest ? e.target.closest('.si[data-query]') : null;
+      if (hist) {
+        e.preventDefault();
+        return S.results(hist.getAttribute('data-query'));
+      }
+    });
+    S.itemsBound = true;
+    return true;
   };
 
   S.close = function () {
@@ -195,6 +225,7 @@
         '<button class="btn sm" onclick="Services.historyPanel()">История</button></div>' +
         '<div class="search-pop svc-inline">' + (r.groups && r.groups.length ? r.groups.map(S.groupHtml).join('') :
           '<div class="svc-empty">Ничего не найдено</div>') + '</div></div>');
+      S.bindItems();
       return r;
     });
   };
@@ -228,7 +259,7 @@
   S.historyHtml = function (items) {
     if (!items || !items.length) return '<div class="svc-empty">История пуста</div>';
     return items.map(function (h) {
-      return '<div class="si" onclick="Services.results(\'' + esc(h.q).replace(/'/g, '\\\'') + '\')">' +
+      return '<div class="si" data-query="' + esc(h.q) + '">' +
         '<span class="svc-code">↺</span><span>' + esc(h.q) + '</span></div>';
     }).join('');
   };

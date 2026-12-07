@@ -511,9 +511,13 @@ cov("TP-M12-15", "M12: поддерживаются правила daily/weekly/
 
 print("== M12: рабочие дни, часовые пояса, напоминания ==")
 wd_feed = adm.ok("cal.feed", mode="week", anchor=D(0), resourceId=R5["id"])
+# Праздник D(3) задан в календаре ресурса (RC5/RCI), поэтому ожидание — пятидневка без него:
+# иначе проверка зависела бы от дня недели, в который выпал прогон.
+def wd_expect(iso):
+    return wd5(iso) and iso != D(3)
 cov("AC-M12-14", "M12: календарь учитывает рабочие и нерабочие дни ресурса",
-    all(wd_feed["dayInfo"][d]["workday"] == wd5(d) for d in wd_feed["dayInfo"])
-    and wd_feed["workdays"] == sum(1 for d in wd_feed["dayInfo"] if wd5(d)))
+    all(wd_feed["dayInfo"][d]["workday"] == wd_expect(d) for d in wd_feed["dayInfo"])
+    and wd_feed["workdays"] == sum(1 for d in wd_feed["dayInfo"] if wd_expect(d)))
 tz = adm.ok("cal.feed", mode="day", anchor=D(2), tzOffset=180)
 e1_tz = next(x for x in tz["items"] if x["id"] == E1["id"])
 cov("AC-M12-15", "M12: время события пересчитывается в часовой пояс пользователя",

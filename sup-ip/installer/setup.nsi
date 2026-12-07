@@ -9,9 +9,9 @@
 Unicode true
 ManifestDPIAware true
 !ifndef VERSION
-  !define VERSION "1.37.1"
+  !define VERSION "1.39.0"
 !endif
-; Суффикс имени файла: makensis -DSUFFIX=-Arena даёт SUP-IP-Setup-full-1.37.1-Arena.exe
+; Суффикс имени файла: makensis -DSUFFIX=-Arena даёт SUP-IP-Setup-full-1.39.0-Arena.exe
 ; (единый установщик «всё в одном», tools/build_full_installer.py собирает его без NSIS).
 !ifndef SUFFIX
   !define SUFFIX ""
@@ -430,7 +430,7 @@ Function ConfigPage
   Pop $0
   ${NSD_CreateText} 0 78u 30% 12u "8443"
   Pop $Port
-  ${NSD_CreateLabel} 0 98u 60% 12u "Пароль администратора приложения (логин admin):"
+  ${NSD_CreateLabel} 0 98u 60% 12u "Пароль администратора приложения (логин admin), 12+ символов, буквы и цифры:"
   Pop $0
   ${NSD_CreatePassword} 0 112u 60% 12u ""
   Pop $AdminPass
@@ -454,8 +454,23 @@ Function ConfigPageLeave
     MessageBox MB_ICONEXCLAMATION "Укажите пароль суперпользователя PostgreSQL."
     Abort
   ${EndIf}
+  ; Пароль администратора приложения: рабочий профиль требует 12+ символов, буквы и цифры.
+  ; Раньше пустое поле молча подменялось на «demo», мастер падал на политике пароля и
+  ; завершался без записи причины в журнал — установка выглядела оборванной.
   ${If} $AdminPass == ""
-    StrCpy $AdminPass "demo"
+    MessageBox MB_ICONEXCLAMATION "Укажите пароль администратора приложения: не короче 12 символов, буквы и цифры."
+    Abort
+  ${EndIf}
+  StrLen $0 $AdminPass
+  ${If} $0 < 12
+    MessageBox MB_ICONEXCLAMATION "Пароль администратора слишком короткий: нужно не меньше 12 символов, буквы и цифры."
+    Abort
+  ${EndIf}
+  ${If} $AdminPass == "demo"
+  ${OrIf} $AdminPass == "supip"
+  ${OrIf} $AdminPass == "password"
+    MessageBox MB_ICONEXCLAMATION "Такой пароль запрещён политикой: выберите другой, не короче 12 символов."
+    Abort
   ${EndIf}
   ${If} $Port < 1
     MessageBox MB_ICONEXCLAMATION "Некорректный порт."
@@ -645,7 +660,9 @@ Section "Настройка" SEC_CONFIG
   FileWrite $0 "pg_super_pass=$PgPass$\r$\n"
   FileWrite $0 "app_db=supip$\r$\n"
   FileWrite $0 "app_user=supip$\r$\n"
-  FileWrite $0 "app_pass=supip$\r$\n"
+  ; Пароль роли приложения не задаётся: мастер сгенерирует стойкий и сохранит его в supip.ini
+  ; (стандартный «supip» рабочий профиль отклоняет — установка обрывалась на DEFAULT_SECRET).
+
   FileWrite $0 "port=$Port$\r$\n"
   FileWrite $0 "host=0.0.0.0$\r$\n"
   FileWrite $0 "https=$UseHttps$\r$\n"

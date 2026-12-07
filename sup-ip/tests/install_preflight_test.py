@@ -95,6 +95,14 @@ check("запуск без прав администратора блокиру�
       by_id(pf.evaluate(base_env(admin=False)), "rights")["blocking"] is True)
 cov(["ST-3-04"], "недоступный диспетчер служб блокирует установку",
       by_id(pf.evaluate(base_env(scm=False)), "services")["blocking"] is True)
+check("доступный диспетчер служб — проверка OK с именем сработавшей пробы",
+      by_id(pf.evaluate(base_env(scm_probe="sc")), "services")["level"] == "ok"
+      and "sc" in by_id(pf.evaluate(base_env(scm_probe="sc")), "services")["detail"])
+check("не-Windows: проба диспетчера служб не заявляет о доступности",
+      pf._can_open_scm() is None)
+check("проба sc.exe не падает при отсутствии консоли", pf._scm_sc() in (True, False))
+check("проба pywin32 не падает вне Windows", pf._scm_pywin32() in (True, False))
+check("проба ctypes не падает вне Windows", pf._scm_ctypes() in (True, False))
 check("отсутствие psycopg2 блокирует установку",
       by_id(pf.evaluate(base_env(components={"powershell": True, "psycopg2": False,
                                              "ssl": True, "fonts": True})), "psycopg2")["blocking"])
@@ -172,6 +180,83 @@ check("сценарий настройки ставит PostgreSQL из встр
     "postgresql-setup.exe" in ps1 and "--mode" in ps1)
 check("сценарий настройки создаёт службу Windows, HTTPS и учётную запись администратора",
     "--install-auto" in ps1 and "admin_pass" in ps1 and "service" in ps1)
+
+print("== Поставка: preflight внутри EXE и разрядность ОС (аудит 1.37.x) ==")
+# 1. Модуль проверок площадки должен ехать внутри one-file EXE: рядом с EXE каталога
+#    installer нет, поставка распаковывается в sys._MEIPASS.
+check("сборка EXE включает installer/preflight.py в поставку",
+    "installer\\preflight.py;installer" in read(os.path.join(APP, "build_exe.bat")),
+    read(os.path.join(APP, "build_exe.bat")))
+ci = read(os.path.join(ROOT, ".github", "workflows", "build.yml"))
+check("конвейер собирает EXE с тем же составом (preflight.py)",
+    "'--add-data','installer/preflight.py;installer'" in ci)
+check("поиск модуля проверок начинается с ресурсов EXE (_MEIPASS)",
+    "def preflight_paths()" in src_server
+    and src_server.index('getattr(sys, "_MEIPASS", "")', src_server.index("def preflight_paths()"))
+        < src_server.index('BASE_DIR, "installer", "preflight.py"', src_server.index("def preflight_paths()")))
+check("при отсутствии модуля в журнал пишется список путей поиска",
+    "модуль не найден; искали" in src_server)
+
+# 2. Живая проверка порядка поиска: модуль находится и из каталога программы, и из «_MEIPASS».
+import tempfile  # noqa: E402
+import shutil  # noqa: E402
+spec_server = importlib.util.spec_from_file_location("supip_server_pf", os.path.join(APP, "server.py"))
+srv_pf = importlib.util.module_from_spec(spec_server)
+spec_server.loader.exec_module(srv_pf)
+tmp = tempfile.mkdtemp(prefix="pf_meipass_")
+try:
+    os.makedirs(os.path.join(tmp, "installer"))
+    shutil.copy(os.path.join(APP, "installer", "preflight.py"), os.path.join(tmp, "installer", "preflight.py"))
+    old_base, old_meipass = srv_pf.BASE_DIR, getattr(sys, "_MEIPASS", None)
+    srv_pf.BASE_DIR = os.path.join(tmp, "no_such_dir")
+    sys._MEIPASS = tmp
+    try:
+        located = srv_pf.preflight_paths()[0]
+        mod = srv_pf.load_preflight()
+        check("модуль проверок загружается из распакованных ресурсов EXE",
+              located.startswith(tmp) and mod is not None and hasattr(mod, "collect"))
+        sys._MEIPASS = os.path.join(tmp, "empty")
+        srv_pf.BASE_DIR = APP
+        check("при отсутствии в _MEIPASS модуль берётся из каталога программы",
+              srv_pf.load_preflight() is not None)
+    finally:
+        srv_pf.BASE_DIR = old_base
+        if old_meipass is None:
+            del sys._MEIPASS
+        else:
+            sys._MEIPASS = old_meipass
+finally:
+    shutil.rmtree(tmp, ignore_errors=True)
+
+# 3. Разрядность: номер сборки Windows ничего не доказывает (ложное «x64» на x86).
+check("x86-система определяется как 32-разрядная", pf.machine64({}, {"PROCESSOR_ARCHITECTURE": "x86"}, "x86") is False)
+check("AMD64 определяется как 64-разрядная", pf.machine64({}, {"PROCESSOR_ARCHITECTURE": "AMD64"}, "x86") is True)
+check("ARM64 определяется как 64-разрядная", pf.machine64({}, {"PROCESSOR_ARCHITECTURE": "ARM64"}, "arm64") is True)
+check("32-битный процесс на 64-битной ОС — это 64-разрядная система",
+      pf.machine64({}, {"PROCESSOR_ARCHITEW6432": "AMD64", "PROCESSOR_ARCHITECTURE": "x86"}, "x86") is True)
+check("номер сборки Windows не подменяет проверку разрядности",
+      "win.get(\"build\") is not None" not in read(os.path.join(APP, "installer", "preflight.py")))
+
+print("== Мастер установки: причина отказа всегда попадает в журнал (аудит 1.37.x) ==")
+# Журнал v1.37.0 обрывался на проверках площадки: пароль администратора не прошёл политику,
+# а мастер только печатал ошибку в консоль и выходил с кодом 2.
+check("отказ мастера пишется в setup.log и в отчёт об установке",
+    "def install_abort(" in src_server and "SETUP_LOG.error" in src_server
+    and src_server.count("install_abort(report") >= 4)
+check("необработанный сбой мастера логируется с трассировкой и кодом 4",
+    "Мастер установки: необработанная ошибка" in src_server and "sys.exit(4)" in src_server)
+check("пароль администратора проверяется политикой с записью причины",
+    "пароль администратора не принят политикой" in src_server)
+check("стандартный пароль роли БД заменяется сгенерированным",
+    "def install_app_pass(" in src_server and "DEFAULT_SECRET" in src_server)
+check("мастер не подставляет пароль «demo» и не пишет app_pass=supip",
+    'StrCpy $AdminPass "demo"' not in read(os.path.join(APP, "installer", "setup.nsi"))
+    and 'app_pass=supip' not in read(os.path.join(APP, "installer", "setup.nsi")))
+nsi = read(os.path.join(APP, "installer", "setup.nsi"))
+check("мастер установки NSIS отклоняет короткий и известный пароль администратора",
+    "StrLen $0 $AdminPass" in nsi and "Пароль администратора слишком короткий" in nsi)
+check("поставка единого установщика требует preflight.py в своём составе",
+    "installer/preflight.py" in read(os.path.join(ROOT, "tools", "build_full_installer.py")))
 
 print("== ТЗ 7.4: служба Windows и диагностика ==")
 cov(["ST-3-04", "ST-3-05"], "служба ставится с автозапуском", "SERVICE_AUTO_START" in src_server)

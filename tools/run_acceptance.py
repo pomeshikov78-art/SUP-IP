@@ -28,6 +28,7 @@ NODE = os.environ.get('NODE', 'node')
 
 DEFAULT_SUITES = [
     ('builder_test.py', [PY, 'tests/builder_test.py']),
+    ('coverage_m00_m01_m17_test.py', [PY, 'tests/coverage_m00_m01_m17_test.py']),
     ('builder_e2e.js', [NODE, 'tests/builder_e2e.js']),
     ('e2e_flow_test.py', [PY, 'tests/e2e_flow_test.py']),
     ('protocol_test.py', [PY, 'tests/protocol_test.py']),

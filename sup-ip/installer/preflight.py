@@ -47,6 +47,27 @@ LEVELS = ("ok", "info", "warn", "error")
 LEVEL_RU = {"ok": "OK", "info": "СВЕДЕНИЯ", "warn": "ПРЕДУПРЕЖДЕНИЕ", "error": "ОШИБКА"}
 
 
+ARCH64 = ("AMD64", "ARM64", "IA64")
+
+
+def machine64(win=None, environ=None, machine=None):
+    """64-разрядная ли ОС. Номер сборки Windows об этом не говорит (аудит: ложное «x64»).
+
+    Порядок: PROCESSOR_ARCHITEW6432 (32-битный процесс на 64-битной ОС), затем
+    PROCESSOR_ARCHITECTURE, затем архитектура машины. Значение X86 при отсутствии
+    ARCHITEW6432 означает 32-разрядную ОС."""
+    environ = os.environ if environ is None else environ
+    ew = (environ.get("PROCESSOR_ARCHITEW6432") or "").upper()
+    if ew in ARCH64:
+        return True
+    arch = (environ.get("PROCESSOR_ARCHITECTURE") or "").upper()
+    if arch in ARCH64:
+        return True
+    if arch == "X86":
+        return False
+    return (machine or platform.machine() or "").endswith("64")
+
+
 def windows_release(build, major=10):
     """Редакция Windows по номеру сборки (ТЗ §7.2). Возвращает (название, поддерживается, пояснение)."""
     try:
@@ -131,11 +152,13 @@ def evaluate(env):
     if is_win:
         if env.get("scm"):
             out.append(_chk("services", "Создание служб Windows", "ok",
-                            "диспетчер служб доступен, служба СУП-ИП может быть создана"))
+                            "диспетчер служб доступен (%s), служба СУП-ИП может быть создана"
+                            % (env.get("scm_probe") or "api")))
         else:
             out.append(_chk("services", "Создание служб Windows", "error",
-                            "диспетчер служб недоступен: закройте политики, запрещающие "
-                            "создание служб, или обратитесь к администратору", blocking=True))
+                            "диспетчер служб недоступен (пробы ctypes, pywin32 и sc.exe "
+                            "не прошли): закройте политики, запрещающие создание служб, "
+                            "или обратитесь к администратору", blocking=True))
     else:
         out.append(_chk("services", "Создание служб Windows", "info",
                         "на Linux используется systemd/run.sh"))
@@ -290,14 +313,16 @@ def _is_admin():
         return False
 
 
-def _can_open_scm():
-    if sys.platform != "win32":
-        return False
+def _scm_ctypes():
+    """Проба 1: OpenSCManagerW через ctypes с полными прототипами (64-битные HANDLE)."""
     try:
         import ctypes
         from ctypes import wintypes
-        adv = ctypes.windll.advapi32
+        adv = ctypes.WinDLL("advapi32", use_last_error=True)
+        adv.OpenSCManagerW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.DWORD]
         adv.OpenSCManagerW.restype = wintypes.HANDLE
+        adv.CloseServiceHandle.argtypes = [wintypes.HANDLE]
+        adv.CloseServiceHandle.restype = wintypes.BOOL
         h = adv.OpenSCManagerW(None, None, 0x0001)   # SC_MANAGER_CONNECT
         if not h:
             return False
@@ -305,6 +330,47 @@ def _can_open_scm():
         return True
     except Exception:
         return False
+
+
+def _scm_pywin32():
+    """Проба 2: pywin32 (едет внутрь EXE установщика)."""
+    try:
+        import win32service
+        h = win32service.OpenSCManager(None, None, win32service.SC_MANAGER_CONNECT)
+        win32service.CloseServiceHandle(h)
+        return True
+    except Exception:
+        return False
+
+
+def _scm_sc():
+    """Проба 3: сам диспетчер служб отвечает на запрос `sc query`.
+
+    Нужна потому, что пробы через API зависят от прав процесса и версии ctypes: на
+    приёмке Windows в CI (v1.38.0) OpenSCManager отказывал при живом диспетчере, и
+    предпроверка блокировала корректную установку.
+    """
+    try:
+        import subprocess
+        r = subprocess.run(["sc.exe", "query", "type=", "service", "state=", "all"],
+                           capture_output=True, timeout=10,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        return r.returncode == 0
+    except Exception:
+        return False
+
+
+def _can_open_scm():
+    """Доступность диспетчера служб: имя сработавшей пробы либо None."""
+    if sys.platform != "win32":
+        return None
+    for name, probe in (("ctypes", _scm_ctypes), ("pywin32", _scm_pywin32), ("sc", _scm_sc)):
+        try:
+            if probe():
+                return name
+        except Exception:
+            continue
+    return None
 
 
 def _check_db(dsn):
@@ -354,18 +420,20 @@ def collect(opts):
         except Exception:
             win = {}
     cert, key = opts.get("cert"), opts.get("key")
+    _scm = _can_open_scm()
     components = {"powershell": _powershell_present(), "psycopg2": _has_psycopg2(),
                   "ssl": _has_ssl(), "fonts": os.path.isdir(os.path.join(root, "assets", "fonts"))}
     env = {
         "platform": sys.platform,
         "win": win,
-        "machine64": platform.machine().endswith("64") or win.get("build") is not None,
+        "machine64": machine64(win),
         "free_mb": _free_mb(opts.get("target") or root),
         "target": opts.get("target") or root,
         "min_free_mb": opts.get("min_free_mb") or (
             MIN_FREE_FULL_MB if (_payload(root).get("postgres")) else MIN_FREE_MB),
         "admin": _is_admin(),
-        "scm": _can_open_scm(),
+        "scm": bool(_scm),
+        "scm_probe": _scm,
         "components": components,
         "port": port,
         "port_free": _port_free(opts.get("bind") or "0.0.0.0", port),
