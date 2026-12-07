@@ -131,7 +131,17 @@ def build_readiness(ver, tr, reqs, defects, stages, acceptance, verified, proto,
     lim_open = [x for x in limits if x.get("status") == "открыто"]
     lim_part = [x for x in limits if x.get("status") == "частично закрыто"]
     env = proto.get("environment") or {}
-    verdict = "готов к опытной эксплуатации" if n_failed == 0 and not p_open else "не готов"
+    # Вердикт не может быть «готов», если открыт P0-критерий приёмки: иначе документ
+    # объявляет готовность, которую сам же и опровергает в разделе 4.
+    at_p0_open = [a["id"] for a in acceptance
+                  if a.get("status") != "Подтверждено" and a.get("priority") == "P0"]
+    if n_failed or p_open:
+        verdict = "не готов"
+    elif at_p0_open:
+        verdict = ("испытания пройдены; к опытной эксплуатации — после закрытия P0-критериев "
+                   "приёмки (%s)" % ", ".join(at_p0_open))
+    else:
+        verdict = "готов к опытной эксплуатации"
 
     L = []
     L.append("# Отчёт о готовности СУП-ИП %s" % ver)

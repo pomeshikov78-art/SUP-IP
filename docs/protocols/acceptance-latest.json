@@ -1,5 +1,5 @@
 {
-  "started_at": "2026-12-07T22:37:17Z",
+  "started_at": "2026-12-07T22:45:54Z",
   "environment": {
     "platform": "Linux-6.1.158+-x86_64-with-glibc2.36",
     "python": "3.11.2",
@@ -11620,7 +11620,7 @@
       "passed": 39,
       "failed": 0,
       "seconds": 0.0,
-      "ran_at": "2026-12-07T22:37:20Z",
+      "ran_at": "2026-12-07T22:45:54Z",
       "checks": [
         {
           "name": "документ существует: АРХИТЕКТУРА.md",
@@ -11828,8 +11828,8 @@
       "returncode": 0,
       "passed": 284,
       "failed": 0,
-      "seconds": 1.3,
-      "ran_at": "2026-12-07T22:37:21Z",
+      "seconds": 1.4,
+      "ran_at": "2026-12-07T22:45:56Z",
       "checks": [
         {
           "name": "реестр tools/traceability.json существует",
@@ -13263,7 +13263,7 @@
       "passed": 49,
       "failed": 0,
       "seconds": 0.1,
-      "ran_at": "2026-12-07T22:37:22Z",
+      "ran_at": "2026-12-07T22:45:56Z",
       "checks": [
         {
           "name": "tools/limitations.json существует",
@@ -22880,7 +22880,7 @@
       "passed": 62,
       "failed": 0,
       "seconds": 0.2,
-      "ran_at": "2026-12-07T22:37:22Z",
+      "ran_at": "2026-12-07T22:45:56Z",
       "checks": [
         {
           "name": "сигнатура следа — 16 байт",
@@ -23197,7 +23197,7 @@
     }
   },
   "excluded": [],
-  "merged_from": "2026-12-07T22:36:29Z",
-  "finished_at": "2026-12-07T22:37:22Z",
+  "merged_from": "2026-12-07T22:37:17Z",
+  "finished_at": "2026-12-07T22:45:56Z",
   "ok": true
 }
