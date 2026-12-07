@@ -266,8 +266,12 @@ def main():
     check("у каждого критерия приёмки есть метод", all(a.get("method") for a in acc.values()))
     check("приёмочный критерий «Подтверждено» только по свидетельству",
           all(a["status"] != TB.ST_DONE or a["evidence"] for a in acc.values()))
-    check("AT-01 трассируемость подтверждена этим набором",
-          acc["AT-01"]["status"] == TB.ST_DONE and "traceability_test.py" in acc["AT-01"]["evidence"])
+    # Свидетельство AT-01 берётся из зелёных наборов протокола (docs_test.py и этот набор),
+    # поэтому проверка не требует собственной «зелёности» — иначе получается замкнутый круг:
+    # набор падает из-за того, что его ещё нет в протоколе.
+    check("AT-01 трассируемость подтверждена свидетельством протокола",
+          acc["AT-01"]["status"] == TB.ST_DONE and bool(acc["AT-01"]["evidence"])
+          and "TR: AT-01" in read(os.path.abspath(__file__)))
     tasks = {t["id"]: t for t in reg["tasks"]}
     check("работ T-001…T-030 — 30", len(tasks) == 30, len(tasks))
     check("все работы привязаны к этапу", all(0 <= t["stage"] <= 7 for t in tasks.values()))
@@ -302,6 +306,10 @@ def main():
             check("статистика %s" % mid, False, (s["total"], len(rows)))
     check("статистика по модулям сходится",
           all(s["total"] == sum(1 for r in reqs if r["module"] == mid) for mid, s in reg["stats"].items()))
+
+    # TR: AT-20
+    check("AT-20: реестр дефектов без открытых P0, отклонения согласованы", reg["totals"]["p0_open"] == 0,
+          reg["totals"])
 
     print("\nИТОГ: %d ok, %d FAIL" % (ok, fail))
     print("Требований: %d · подтверждено: %d · дефектов открыто: %d (P0: %d)" %

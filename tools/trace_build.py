@@ -112,6 +112,7 @@ def evidence():
     Экранные и системные требования подтверждаются меткой «TR: <ID>» в наборе tests/.
     """
     ev = {}
+    reg, runs = coverage_registry(), acceptance_runs()
     if os.path.isdir(TESTS_DIR):
         for fn in sorted(os.listdir(TESTS_DIR)):
             if not (fn.endswith(".py") or fn.endswith(".js")):
@@ -120,16 +121,24 @@ def evidence():
                 txt = open(os.path.join(TESTS_DIR, fn), encoding="utf-8").read()
             except Exception:
                 continue
-            for m in re.finditer(r"\b(?:TR|FIX):\s*([A-Za-z0-9\-,.\s]+)", txt):
-                for tok in re.split(r"[,\s]+", m.group(1).strip()):
-                    tok = tok.strip().rstrip(".")
+            # Метка читается до конца строки: иначе «FIX: BUG-016\nTR» съедает
+            # следующую метку и требование теряет свидетельство (AT-01 в docs_test.py).
+            for m in re.finditer(r"\b(?:TR|FIX):[ \t]*([^\n]+)", txt):
+                # Пояснение после «#» отбрасывается: там ID упоминаются в тексте
+                # («TR: SYS-02 # SYS-03 требует Windows-протокола») и свидетельством не являются.
+                for tok in re.split(r"[,\s]+", m.group(1).split("#")[0].strip()):
+                    tok = tok.strip().rstrip(".;:")
                     if re.match(r"^(?:AC|TP|ST|SYS|SEC|DATA|OPS|PERF|LOG|MTG|DASH|BUG|AT)-[A-Za-z0-9.\-]+$", tok):
                         if tok.startswith(("AC-", "TP-")):
+                            continue
+                        # Критерий приёмки AT-* засчитывается только набором, который
+                        # зелёный в последнем протоколе: метка в непройденном файле —
+                        # не свидетельство (правило L-07 распространено на AT).
+                        if tok.startswith("AT-") and fn not in runs:
                             continue
                         ev.setdefault(tok, [])
                         if fn not in ev[tok]:
                             ev[tok].append(fn)
-    reg, runs = coverage_registry(), acceptance_runs()
     for rid, item in (reg.get("admitted") or {}).items():
         parts = item.get("parts") or ([{"suite": item.get("suite") or "",
                                         "checks": list(item.get("checks") or [])}]

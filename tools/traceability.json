@@ -1,9 +1,9 @@
 {
  "app": "СУП-ИП",
- "version": "1.39.0",
+ "version": "1.40.0",
  "schema": 1,
  "baseline": {
-  "commit": "31257f5121e865e80f097fff1fd394540830dfd8",
+  "commit": "fd59181c33cc14c3b27e1fa886ead3c3d4ac03fb",
   "source": "uploads/ТТ-2.docx",
   "criteria": 943
  },
@@ -36171,14 +36171,16 @@
     "api_test.py",
     "cache_test.py",
     "concurrency_test.py",
-    "schema_test.py"
+    "schema_test.py",
+    "validation_test.py"
    ],
    "verify": "Архитектурный обзор + интеграционные испытания",
    "release": "v1.23.0",
    "kind": "system",
    "evidence": [
     "cache_test.py",
-    "concurrency_test.py"
+    "concurrency_test.py",
+    "validation_test.py"
    ],
    "tests_planned": [],
    "note": ""
@@ -37566,6 +37568,7 @@
    "priority": "P0",
    "release": "v1.20.0",
    "evidence": [
+    "docs_test.py",
     "traceability_test.py"
    ],
    "status": "Подтверждено"
@@ -37577,8 +37580,10 @@
    "method": "API security tests",
    "priority": "P0",
    "release": "v1.21.0",
-   "evidence": [],
-   "status": "Открыт"
+   "evidence": [
+    "security_test.py"
+   ],
+   "status": "Подтверждено"
   },
   {
    "id": "AT-03",
@@ -37587,8 +37592,10 @@
    "method": "API integration tests",
    "priority": "P0",
    "release": "v1.21.0",
-   "evidence": [],
-   "status": "Открыт"
+   "evidence": [
+    "security_test.py"
+   ],
+   "status": "Подтверждено"
   },
   {
    "id": "AT-04",
@@ -37627,8 +37634,10 @@
    "method": "Upgrade test",
    "priority": "P0",
    "release": "v1.28.0",
-   "evidence": [],
-   "status": "Открыт"
+   "evidence": [
+    "deployment_test.py"
+   ],
+   "status": "Подтверждено"
   },
   {
    "id": "AT-08",
@@ -37647,8 +37656,10 @@
    "method": "Load test",
    "priority": "P1",
    "release": "v1.23.0",
-   "evidence": [],
-   "status": "Открыт"
+   "evidence": [
+    "load_test.py"
+   ],
+   "status": "Подтверждено"
   },
   {
    "id": "AT-10",
@@ -37747,8 +37758,10 @@
    "method": "Document review",
    "priority": "P0",
    "release": "v1.29.0",
-   "evidence": [],
-   "status": "Открыт"
+   "evidence": [
+    "docs_test.py"
+   ],
+   "status": "Подтверждено"
   },
   {
    "id": "AT-20",
@@ -37757,8 +37770,10 @@
    "method": "Defect review",
    "priority": "P0",
    "release": "v1.29.0",
-   "evidence": [],
-   "status": "Открыт"
+   "evidence": [
+    "traceability_test.py"
+   ],
+   "status": "Подтверждено"
   }
  ],
  "tasks": [
@@ -38126,7 +38141,7 @@
   "requirements": 992,
   "confirmed": 178,
   "candidates": 802,
-  "acceptance_done": 1,
+  "acceptance_done": 7,
   "defects": 16,
   "defects_open": 0,
   "p0_open": 0

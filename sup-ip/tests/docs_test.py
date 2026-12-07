@@ -69,6 +69,18 @@ def main():
     tb = read(ROOT / 'tools/trace_build.py')
     check('trace_build использует acceptance-latest.json', 'acceptance-latest.json' in tb)
     check('AC/TP не подтверждаются файловой TR-меткой', 'tok.startswith(("AC-", "TP-"))' in tb)
+    print('== Критерий приёмки AT-19: комплект документов и версии ==')
+    # TR: AT-19
+    need = ['Руководство_пользователя.docx', 'Руководство_администратора.docx', 'ПМИ.docx',
+            'ПРОТОКОЛ-ИСПЫТАНИЙ.docx', 'РЕЕСТР-ОГРАНИЧЕНИЙ.docx', 'ОТЧЁТ-О-ГОТОВНОСТИ.md',
+            'СООТВЕТСТВИЕ-ТТ-2.md', 'РЕЕСТР-ОГРАНИЧЕНИЙ.md']
+    check('AT-19: комплект документов поставки на месте',
+          all((DOCS / n).exists() for n in need), [n for n in need if not (DOCS / n).exists()])
+    ver = re.search(r'^VERSION = "([0-9.]+)"', read(APP / 'server.py'), re.M).group(1)
+    check('AT-19: версия README совпадает со сборкой', ver in read(ROOT / 'README.md'), ver)
+    check('AT-19: отчёты о готовности и соответствии ссылаются на текущую версию',
+          all(ver in read(DOCS / n) for n in ('ОТЧЁТ-О-ГОТОВНОСТИ.md', 'СООТВЕТСТВИЕ-ТТ-2.md')), ver)
+
     print('\nИТОГО: %d ok, %d FAIL' % (PASS, FAIL))
     return 1 if FAIL else 0
 

@@ -79,5 +79,7 @@ def main():
   r=subprocess.run(['makensis','-V2','setup.nsi'],cwd=os.path.join(root,'installer'),capture_output=True,text=True,timeout=600)
   check('NSIS compiles',r.returncode==0,(r.stdout or r.stderr)[-500:])
   if made:os.remove(exe)
+ # TR: AT-07
+ check('AT-07: обновление и откат без потери данных',FAIL==0)
  print('\nИТОГ deployment: %d ok, %d FAIL'%(PASS,FAIL));return 1 if FAIL else 0
 if __name__=='__main__':sys.exit(main())

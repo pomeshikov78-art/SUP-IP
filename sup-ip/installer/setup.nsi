@@ -6,10 +6,24 @@
 ;   2) офлайн-установщик PostgreSQL с диска/флешки (или включённый в пакет);
 ;   3) уже установленный локальный либо внешний сервер PostgreSQL в ЛВС.
 ; Журнал установки пишется всегда: %TEMP%\SUP-IP-Setup.log → $INSTDIR\data\logs\installer.log
+;
+; Автоматизированная установка (развёртывание парком, CI-приёмка):
+;   SUP-IP-Setup-full.exe /S /PGMODE=exist /PGSUPERPASS=*** /ADMINPASS=*** /PORT=8443 /HTTPS=1
+;   /PGMODE=auto|file|exist   источник PostgreSQL (auto — загрузка из сети, file — офлайн-файл)
+;   /PGFILE=<путь>            офлайн-установщик PostgreSQL (для /PGMODE=file)
+;   /PGHOST= /PGPORT=         адрес существующей СУБД (для /PGMODE=exist)
+;   /PGSUPERPASS=             пароль суперпользователя PostgreSQL
+;   /PORT= /ADMINPASS=        порт веб-сервера и пароль администратора приложения (12+ символов)
+;   /HTTPS=0|1                включить HTTPS с самоподписанным сертификатом (по умолчанию 1)
+;   /REPAIR                   восстановить файлы программы, не трогая БД и данные
+;   /ALLOWDOWNGRADE           разрешить установку версии ниже установленной
+; В тихом режиме диалоги не показываются: причина отказа пишется в журнал и в код возврата
+; (2 — неверные параметры, 3 — нет источника СУБД, 4 — недопустимый пароль администратора,
+;  5 — нет установки для восстановления, 7 — понижение версии).
 Unicode true
 ManifestDPIAware true
 !ifndef VERSION
-  !define VERSION "1.39.0"
+  !define VERSION "1.40.0"
 !endif
 ; Суффикс имени файла: makensis -DSUFFIX=-Arena даёт SUP-IP-Setup-full-1.39.0-Arena.exe
 ; (единый установщик «всё в одном», tools/build_full_installer.py собирает его без NSIS).
@@ -42,7 +56,9 @@ SetCompressor /SOLID lzma
 !include "WinVer.nsh"
 !include "x64.nsh"
 !include "FileFunc.nsh"
+!include "WordFunc.nsh"
 !insertmacro GetTime
+!insertmacro VersionCompare
 !define MUI_ABORTWARNING
 !insertmacro MUI_PAGE_DIRECTORY
 Page custom PgPage PgPageLeave
@@ -74,7 +90,10 @@ Var TxtFile
 Var TxtHost
 Var TxtPort
 Var Bundled
-
+Var Repair           ; 1 — восстановление файлов без изменения данных
+Var AllowDown        ; 1 — разрешено понижение версии
+Var PgModeReq        ; режим СУБД, заданный ключом /PGMODE=
+Var InstalledVer     ; версия установленной копии (HKLM)\n
 ; ---------- Журнал установки (ТЗ §15: контроль и разбор ошибок) ----------
 !macro LOG MSG
   Push $R0
@@ -188,6 +207,17 @@ FunctionEnd
   Pop $R9
 !macroend
 
+; Отказ установки: причина всегда в журнале; в тихом режиме диалог не показывается,
+; иначе автоматизированная установка «повиснет» на невидимом окне.
+!macro FAILMSG MSG CODE
+  !insertmacro LOG "ОТКАЗ: ${MSG}"
+  SetErrorLevel ${CODE}
+  ${IfNot} ${Silent}
+    MessageBox MB_ICONSTOP "${MSG}$\r$\n$\r$\nЖурнал: $TEMP\SUP-IP-Setup.log"
+  ${EndIf}
+  Abort
+!macroend
+
 ; Метка порядка байтов для нового журнала UTF-16LE
 !macro LOG_BOM
   Push $9
@@ -226,6 +256,14 @@ Function .onInit
   StrCpy $PgInstaller ""
   StrCpy $Bundled ""
   StrCpy $PgFound "не обнаружен"
+  ; значения по умолчанию для тихого режима (в обычном их задаёт мастер)
+  StrCpy $Repair "0"
+  StrCpy $AllowDown "0"
+  StrCpy $PgModeReq ""
+  StrCpy $Port "8443"
+  StrCpy $UseHttps "1"
+  StrCpy $PgPass ""
+  StrCpy $AdminPass ""
   ; офлайн-пакет: включён в установщик либо лежит рядом с ним
   !ifdef PG_BUNDLED
     StrCpy $PgInstaller "$INSTDIR\installer\postgresql-setup.exe"
@@ -236,8 +274,132 @@ Function .onInit
     StrCpy $PgInstaller "$EXEDIR\postgresql-setup.exe"
     StrCpy $Bundled "1"
   ${EndIf}
+  ; ключи командной строки разбираются после автоопределения: явные значения главнее
+  Call ParseCommandLine
   Call DetectPostgres
   !insertmacro LOG "Обнаружен PostgreSQL: $PgFound (служба: $PgService)"
+  ; ключ /PGMODE= главнее автоматического определения
+  ${If} $PgModeReq != ""
+    StrCpy $PgMode $PgModeReq
+    !insertmacro LOG "Режим СУБД задан ключом установки: $PgMode"
+  ${EndIf}
+
+  ; Защита от понижения версии: откат файлов поверх более новой установки ломает схему БД.
+  ReadRegStr $InstalledVer HKLM "Software\SUP-IP" "Version"
+  ${If} $InstalledVer != ""
+    ${VersionCompare} "$InstalledVer" "${VERSION}" $0
+    !insertmacro LOG "Установленная версия: $InstalledVer (сравнение с ${VERSION}: $0)"
+    ${If} $0 == 1
+      ${AndIf} $AllowDown != "1"
+      !insertmacro FAILMSG "На этом компьютере установлена более новая версия ($InstalledVer). Установка ${VERSION} понизит версию; если это действительно нужно, запустите установщик с ключом /ALLOWDOWNGRADE." 7
+    ${EndIf}
+  ${EndIf}
+  ${If} $Repair == "1"
+    ${IfNot} ${FileExists} "$INSTDIR\SUP-IP.exe"
+      !insertmacro FAILMSG "Восстановление невозможно: в $INSTDIR нет установленной программы." 5
+    ${EndIf}
+    !insertmacro LOG "Режим восстановления: файлы программы будут заменены, БД и данные сохранены"
+  ${EndIf}
+FunctionEnd
+
+; ---------- Разбор ключей командной строки (ТЗ §7.3: установка парком и автотестами) ----------
+Function ParseCommandLine
+  ${GetParameters} $R0
+  ${GetOptions} "$R0" "/PGMODE=" $R1
+  ${IfNot} ${Errors}
+    ${If} $R1 == "auto"
+    ${OrIf} $R1 == "file"
+    ${OrIf} $R1 == "exist"
+      StrCpy $PgModeReq "$R1"
+      !insertmacro LOG "Ключ /PGMODE=$R1"
+    ${Else}
+      !insertmacro FAILMSG "Недопустимое значение ключа /PGMODE=$R1 (ожидается auto, file или exist)." 2
+    ${EndIf}
+  ${EndIf}
+  ${GetOptions} "$R0" "/PGFILE=" $R1
+  ${IfNot} ${Errors}
+    StrCpy $PgInstaller "$R1"
+    StrCpy $Bundled "1"
+    StrCpy $PgModeReq "file"
+    !insertmacro LOG "Ключ /PGFILE=$R1"
+  ${EndIf}
+  ${GetOptions} "$R0" "/PGHOST=" $R1
+  ${IfNot} ${Errors}
+    StrCpy $PgHost "$R1"
+    !insertmacro LOG "Ключ /PGHOST=$R1"
+  ${EndIf}
+  ${GetOptions} "$R0" "/PGPORT=" $R1
+  ${IfNot} ${Errors}
+    StrCpy $PgPort "$R1"
+    !insertmacro LOG "Ключ /PGPORT=$R1"
+  ${EndIf}
+  ${GetOptions} "$R0" "/PGSUPERPASS=" $R1
+  ${IfNot} ${Errors}
+    StrCpy $PgPass "$R1"
+    !insertmacro LOG "Ключ /PGSUPERPASS=***"
+  ${EndIf}
+  ${GetOptions} "$R0" "/PORT=" $R1
+  ${IfNot} ${Errors}
+    StrCpy $Port "$R1"
+    !insertmacro LOG "Ключ /PORT=$R1"
+  ${EndIf}
+  ${GetOptions} "$R0" "/ADMINPASS=" $R1
+  ${IfNot} ${Errors}
+    StrCpy $AdminPass "$R1"
+    !insertmacro LOG "Ключ /ADMINPASS=***"
+  ${EndIf}
+  ${GetOptions} "$R0" "/HTTPS=" $R1
+  ${IfNot} ${Errors}
+    ${If} $R1 == "0"
+      StrCpy $UseHttps "0"
+    ${ElseIf} $R1 == "1"
+      StrCpy $UseHttps "1"
+    ${Else}
+      !insertmacro FAILMSG "Недопустимое значение ключа /HTTPS=$R1 (ожидается 0 или 1)." 2
+    ${EndIf}
+    !insertmacro LOG "Ключ /HTTPS=$UseHttps"
+  ${EndIf}
+  ${GetOptions} "$R0" "/REPAIR" $R1
+  ${IfNot} ${Errors}
+    StrCpy $Repair "1"
+    !insertmacro LOG "Ключ /REPAIR"
+  ${EndIf}
+  ${GetOptions} "$R0" "/ALLOWDOWNGRADE" $R1
+  ${IfNot} ${Errors}
+    StrCpy $AllowDown "1"
+    !insertmacro LOG "Ключ /ALLOWDOWNGRADE"
+  ${EndIf}
+
+  ; в тихом режиме страницы мастера не показываются — параметры проверяются здесь
+  ${If} ${Silent}
+    !insertmacro LOG "Тихий режим: параметры проверяются без диалогов"
+    ${If} $Port < 1
+      !insertmacro FAILMSG "Некорректный порт веб-сервера: $Port." 2
+    ${EndIf}
+    ${If} $Port > 65535
+      !insertmacro FAILMSG "Порт должен быть в диапазоне 1–65535, получено $Port." 2
+    ${EndIf}
+    ${If} $PgPass == ""
+      !insertmacro FAILMSG "Не задан пароль суперпользователя PostgreSQL: добавьте /PGSUPERPASS=<пароль>." 3
+    ${EndIf}
+    ${If} $PgModeReq == "file"
+      ${IfNot} ${FileExists} "$PgInstaller"
+        !insertmacro FAILMSG "Офлайн-установщик PostgreSQL не найден: $PgInstaller (ключ /PGFILE=)." 3
+      ${EndIf}
+    ${EndIf}
+    ${If} $AdminPass == ""
+      !insertmacro FAILMSG "Не задан пароль администратора приложения: добавьте /ADMINPASS=<пароль>, не короче 12 символов." 4
+    ${EndIf}
+    StrLen $0 $AdminPass
+    ${If} $0 < 12
+      !insertmacro FAILMSG "Пароль администратора короче 12 символов." 4
+    ${EndIf}
+    ${If} $AdminPass == "demo"
+    ${OrIf} $AdminPass == "supip"
+    ${OrIf} $AdminPass == "password"
+      !insertmacro FAILMSG "Пароль администратора запрещён политикой (demo/supip/password)." 4
+    ${EndIf}
+  ${EndIf}
 FunctionEnd
 
 ; Поиск установленного PostgreSQL: службы, реестр EDB, каталоги Program Files
@@ -524,6 +686,12 @@ Section "Файлы программы" SEC_FILES
   CreateDirectory "$INSTDIR"
   CreateDirectory "$INSTDIR\data"
   CreateDirectory "$INSTDIR\data\logs"
+  ${If} $Repair == "1"
+    !insertmacro LOG "--- Режим восстановления: файлы программы, данные не затрагиваются ---"
+    !insertmacro RUN "Восстановление: остановка службы" '"$INSTDIR\SUP-IP.exe" --service stop'
+    Sleep 2000
+    Goto files_copy
+  ${EndIf}
   IfFileExists "$INSTDIR\SUP-IP.exe" 0 fresh
     !insertmacro RUN "Обновление: резервная копия БД" '"$INSTDIR\SUP-IP.exe" --backup-now'
     ${If} $0 != 0
@@ -538,6 +706,7 @@ Section "Файлы программы" SEC_FILES
     !insertmacro RUN "Обновление: остановка службы" '"$INSTDIR\SUP-IP.exe" --service stop'
     Sleep 2000
   fresh:
+  files_copy:
   SetOutPath "$INSTDIR"
   File "..\dist\SUP-IP.exe"
   ; README.md и CHANGELOG.md копируются в installer/ шагом сборки (CI/release).
@@ -549,6 +718,16 @@ Section "Файлы программы" SEC_FILES
     File "postgresql-setup.exe"
     !ifdef PG_BUNDLED
       StrCpy $PgInstaller "$INSTDIR\installer\postgresql-setup.exe"
+      ; целостность поставки: установщик СУБД занимает ~350 МБ; обрезанный файл
+      ; обнаруживается до запуска, а не посреди тихой установки PostgreSQL
+      FileOpen $4 "$INSTDIR\installer\postgresql-setup.exe" r
+      FileSeek $4 0 END $5
+      FileClose $4
+      IntOp $1 $5 / 1048576
+      !insertmacro LOG "Офлайн-пакет PostgreSQL: $1 МБ ($5 байт)"
+      ${If} $5 < 209715200
+        !insertmacro FAILMSG "Офлайн-пакет PostgreSQL в установщике повреждён ($1 МБ вместо ~350 МБ). Скачайте SUP-IP-Setup-full.exe заново." 3
+      ${EndIf}
     !endif
     !insertmacro LOG "В пакет включён офлайн-установщик PostgreSQL"
   !endif
@@ -652,6 +831,11 @@ SectionEnd
 
 Section "Настройка" SEC_CONFIG
   !insertmacro LOG "--- Раздел: мастер настройки ядра ---"
+  ${If} $Repair == "1"
+    !insertmacro LOG "Восстановление: БД, схема и служба не пересоздаются"
+    !insertmacro RUN "Восстановление: запуск службы" '"$INSTDIR\SUP-IP.exe" --service start'
+    Goto config_shortcuts
+  ${EndIf}
   FileOpen $0 "$INSTDIR\install.ini" w
   FileWrite $0 "[install]$\r$\n"
   FileWrite $0 "pg_host=$PgHost$\r$\n"
@@ -688,6 +872,7 @@ Section "Настройка" SEC_CONFIG
     Abort
   ${EndIf}
   Delete "$INSTDIR\install.ini" ; пароль суперпользователя не хранится на диске
+  config_shortcuts:
   !insertmacro RUN "Проверка работоспособности" '"$INSTDIR\SUP-IP.exe" --health'
   ${If} $0 == 0
     !insertmacro LOG "Проверка работоспособности: сервер отвечает, установка исправна"
@@ -747,6 +932,12 @@ Section "Uninstall"
   RMDir /r "$INSTDIR\installer"
   RMDir /r "$SMPROGRAMS\SUP-IP"
   DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\SUP-IP"
+  ; Тихий режим: диалог не показывается (иначе удаление «висит» на невидимом окне),
+  ; действует выбор по умолчанию — данные сохраняются.
+  ${If} ${Silent}
+    !insertmacro LOG "Тихое удаление: данные сохраняются (по умолчанию)"
+    Goto keepdata
+  ${EndIf}
   MessageBox MB_YESNO|MB_DEFBUTTON2|MB_ICONQUESTION "Удалить также данные (БД PostgreSQL, файлы документов, резервные копии, журналы)?$\r$\nПо умолчанию данные СОХРАНЯЮТСЯ." IDYES deldata IDNO keepdata
   deldata:
     RMDir /r "$INSTDIR\data"
@@ -757,6 +948,9 @@ Section "Uninstall"
     DetailPrint "Данные сохранены: $INSTDIR\data и БД PostgreSQL."
     !insertmacro LOG "Данные сохранены"
   done:
+  ${If} ${FileExists} "$INSTDIR\data\logs"
+    CopyFiles /SILENT "$TEMP\SUP-IP-Uninstall.log" "$INSTDIR\data\logs\uninstaller.log"
+  ${EndIf}
   DeleteRegKey HKLM "Software\SUP-IP"
   RMDir "$INSTDIR"
   !insertmacro LOG "Удаление завершено"

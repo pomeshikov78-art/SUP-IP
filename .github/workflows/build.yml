@@ -655,6 +655,33 @@ jobs:
             Write-Host ("::error title=Windows-приёмка упала (rc=$rc)::" + $flat)
           }
           exit $rc
+      - name: Артефакт установщика
+        uses: actions/download-artifact@v4
+        with:
+          name: SUP-IP-windows-x64
+          path: artifact
+      - name: Приёмка установщика в тихом режиме (установка/восстановление/удаление)
+        shell: pwsh
+        timeout-minutes: 25
+        working-directory: sup-ip
+        # Проверяется сама поставка: параметры /S, служба, /REPAIR без потери данных,
+        # отказ при неполных параметрах и тихое удаление с сохранением данных.
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP "installer-acceptance.log"
+          $setup = Get-ChildItem -Path ..\artifact -Recurse -Filter "SUP-IP-Setup-*.exe" |
+                   Where-Object { $_.Name -notlike "*-full-*" } | Select-Object -First 1
+          if (-not $setup) { Write-Host "::error title=установщик не найден::в артефакте нет SUP-IP-Setup-*.exe"; exit 2 }
+          & .\tests\installer_silent_acceptance.ps1 -Installer $setup.FullName -PgPort 5432 `
+              -SuperPassword postgres -AdminPassword SupipAccept2026 -Port 8443 *>&1 |
+            ForEach-Object { $_ | Out-Host; "$_" | Add-Content -Path $log }
+          $rc = $LASTEXITCODE
+          if ($rc -ne 0) {
+            $lines = if (Test-Path $log) { Get-Content $log -Tail 30 } else { @("журнала нет") }
+            $flat = ($lines -join " | ")
+            if ($flat.Length -gt 1400) { $flat = $flat.Substring(0, 1400) }
+            Write-Host ("::error title=Приёмка установщика упала (rc=$rc)::" + $flat)
+          }
+          exit $rc
       - name: Протокол Windows-приёмки
         if: always()
         shell: pwsh

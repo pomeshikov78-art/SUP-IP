@@ -50,6 +50,10 @@ DEFAULT_SUITES = [
     ('deployment_test.py', [PY, 'tests/deployment_test.py']),
     ('templates_test.py', [PY, 'tests/templates_test.py']),
     ('docs_test.py', [PY, 'tests/docs_test.py']),
+    # Реестр требований и дефектов проверяется в общем протоколе: критерий AT-20
+    # (реестр дефектов) засчитывается только зелёным набором, а не меткой в файле.
+    ('traceability_test.py', [PY, 'tests/traceability_test.py']),
+    ('readiness_report_test.py', [PY, 'tests/readiness_report_test.py']),
     ('acceptance_gaps_test.py', [PY, 'tests/acceptance_gaps_test.py']),
     ('acceptance_m14_m15_test.py', [PY, 'tests/acceptance_m14_m15_test.py']),
     ('acceptance_core_test.py', [PY, 'tests/acceptance_core_test.py']),
@@ -162,8 +166,13 @@ def main():
               'Для чистых замеров: SUPIP_SCHED_PERIOD=21600.' % period, flush=True)
     if only and Path(args.out).exists():
         prev = json.loads(Path(args.out).read_text(encoding='utf-8'))
+        # Дополняющий прогон (например, нагрузка на изолированном стенде): результаты
+        # остальных наборов берутся из предыдущего протокола, excluded сохраняется.
         out['suites'] = prev.get('suites', {})
+        out['excluded'] = prev.get('excluded', []) or out['excluded']
         out['merged_from'] = prev.get('started_at')
+        print('Дополнение протокола %s: наборы %s' % (prev.get('started_at'), ', '.join(sorted(only))),
+              flush=True)
     failed = 0
     for name, cmd in suites:
         t0 = time.time()
