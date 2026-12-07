@@ -1,0 +1,5 @@
+# Фиксированные версии инструментов сборки и CI (не нужны для работы сервера).
+-r requirements.txt
+pyinstaller==6.16.0
+cryptography==46.0.3
+pywin32==311 ; sys_platform == "win32"

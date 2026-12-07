@@ -151,6 +151,12 @@ pf2 = adm.ok("time.planfact", **{"from": D(-10), "to": D(5)})
 row2 = next(r for r in pf2["rows"] if r["taskId"] == T2["id"])
 cov("AC-M06-17", "M06: нулевой план не приводит к делению на ноль",
     row2["plan"] == 0 and row2["deviationPct"] is None)
+# Норма дня превышается явно (1 + 3 + 8 = 12 ч), а не за счёт записей, оставшихся от прошлых
+# прогонов: раньше проверка проходила лишь когда неделя WEEK_FROM уже была заполнена.
+big = ex.ok("time.create", date=WEEK_FROM, hours=8, taskId=T4["id"], act="Расчёты и моделирование",
+            confirm=True)
+ex.ok("time.status", id=big["id"], to="Отправлена")
+adm.ok("time.status", id=big["id"], to="Утверждена", comment="Принято")
 over = ex.ok("time.overrun", date=WEEK_FROM)
 cov(["TP-M06-21", "TP-M06-22", "AC-M06-08"], "M06: контроль превышения формирует предупреждения по нормам",
     over["total"] >= 1 and any(w["type"] == "dayNorm" for w in over["warnings"]))
@@ -197,11 +203,13 @@ cov("TP-M06-31", "M06: одновременное редактирование �
     stale[0] == 409 and stale[1] in ("REVISION_CONFLICT", "CONFLICT", "STALE_REVISION"))
 
 print("== M06: табель, закрытие периода, корректировка ==")
-SH = ex.ok("sheet.create", date=D(-1), kind="week")
+# Табель — за ту же неделю, что и записи: привязка к D(-1) ломала проверку, если прогон
+# попадал на понедельник (вчерашний день уже в предыдущей неделе).
+SH = ex.ok("sheet.create", date=WEEK_FROM, kind="week")
 cov(["TP-M06-10", "AC-M06-09"], "M06: табель создаётся за период с итогами часов",
     SH["status"] == "Заполнен" and SH["hours"] > 0 and SH["norm"] > 0)
 cov("TP-M06-10", "M06: повторный табель за тот же период не создаётся",
-    ex.err("sheet.create", date=D(-1), kind="week")[1] == "SHEET_EXISTS")
+    ex.err("sheet.create", date=WEEK_FROM, kind="week")[1] == "SHEET_EXISTS")
 E4 = ex.ok("time.create", date=WEEK_FROM, hours=1, taskId=T1["id"], act="Расчёты и моделирование",
            confirm=True)
 filled = ex.ok("sheet.fill", id=SH["id"])

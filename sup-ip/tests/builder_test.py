@@ -18,7 +18,9 @@ def main():
  global BASE
  a=argparse.ArgumentParser();a.add_argument('--base',default='http://127.0.0.1:8000');args=a.parse_args();protocol_test.BASE=args.base.rstrip('/')
  adm=Client();adm.login('admin');adm.rpc('admin.reset')
- pm=Client();pm.login('volkova');exe=Client();exe.login('novikov');other=Client();exe.login('orlov');other.login('novikov')
+ # P2 аудита: каждый клиент входит ровно один раз. Раньше exe входил novikov, затем
+ # тем же объектом orlov (первая сессия оставалась в БД), а other входил после exe.
+ pm=Client();pm.login('volkova');exe=Client();exe.login('orlov');other=Client();other.login('novikov')
  print('DASH-01/03/05/13: catalog, creation, templates')
  s,cat,e=call(adm,'dashboard.catalog');check('catalog accessible',s==200,e);check('48 widget types / 9 categories',len(cat['widgets'])==48 and len({w['category'] for w in cat['widgets']})==9)
  check('23 offline templates',len(cat['templates'])==23);check('19 source adapters',len(cat['sources'])==19)
@@ -27,7 +29,21 @@ def main():
  s,x,e=call(adm,'dashboard.create',name='',category='персональный');check('empty name rejected',s==400)
  s,x,e=call(adm,'dashboard.create',name='SQL',category='персональный');check('unknown source rejected',call(adm,'dashboard.widget',id=x['id'],op='add',type='number',source='users; DROP TABLE users')[0]==400)
  s,x,e=call(adm,'dashboard.copy',id=did);check('copy has independent definition',s==200 and x['id']!=did and x['versions']==[],e)
- s,x,e=call(adm,'dashboard.favorite',id=did);check('favorite personal',adm.res('dashboard.favorite',{'id':did})['favorites']==[])
+ s,fav,e=call(adm,'dashboard.favorite',id=did)
+ # P2 аудита: прежняя проверка сравнивала результат двух переключений и не подтверждала,
+ # что первое действительно добавило панель в избранное.
+ # favorites — список пользователей, добавивших панель в избранное
+ check('favorite adds panel',s==200 and 'u1' in (fav or {}).get('favorites',[]),(s,e))
+ s,fav2,e=call(adm,'dashboard.favorite',id=did)
+ check('favorite toggles back',s==200 and 'u1' not in (fav2 or {}).get('favorites',[]),(s,e))
+ s,_f,e=call(adm,'dashboard.favorite',id=did)          # вернуть панель в избранное (u1)
+ s,own,e=call(pm,'dashboard.create',name='Панель РП',category='персональный')
+ s_own,pf,e=call(pm,'dashboard.favorite',id=(own or {}).get('id'))
+ s_a,adm_fav,e_a=call(adm,'dashboard.get',id=did)
+ # избранное хранится по пользователю: у панели РП только u3, у панели администратора только u1
+ check('favorite is personal',
+       s_own==200 and (pf or {}).get('favorites')==['u3'] and (adm_fav or {}).get('favorites')==['u1'],
+       (pf, (adm_fav or {}).get('favorites')))
  print('DASH-02/04/06: grid and widget lifecycle')
  s,w,e=call(adm,'dashboard.widget',id=did,op='add',type='number',title='Задачи',w=6,h=2);check('add KPI',s==200,e);wid=w['widgets'][-1]['id']
  for width in (3,4,6,8,12): check('width '+str(width),call(adm,'dashboard.widget',id=did,op='update',widgetId=wid,w=width)[0]==200)
@@ -88,7 +104,8 @@ def main():
  s,m,e=call(adm,'meeting.create',title='Версии протокола',type='Техническое',date='2026-12-02',time='10:00',chair='u2',secretary='u3',attendees=['u4']);mid=m['id'];adm.rpc('meeting.conduct',{'id':mid})
  adm.rpc('protocol.route',{'id':mid,'route':[{'user':'u3','role':'Организатор','sections':['decisions']},{'user':'u4','role':'Согласующий','sections':['agenda']}]})
  adm.rpc('protocol.send',{'id':mid});adm.rpc('protocol.review',{'id':mid,'decision':'Согласовано'})
- sec=Client();sec.login('volkova');sec.rpc('protocol.review',{'id':mid,'decision':'Согласовано'});Client().login('lebedev')
+ # P2 аудита: безымянный клиент входил lebedev и терялся, оставляя лишнюю сессию.
+ sec=Client();sec.login('volkova');sec.rpc('protocol.review',{'id':mid,'decision':'Согласовано'})
  le=Client();le.login('lebedev');le.rpc('protocol.review',{'id':mid,'decision':'Согласовано'});adm.rpc('protocol.approve',{'id':mid})
  adm.rpc('protocol.newVersion',{'id':mid})
  adm.rpc('meeting.decision.add',{'id':mid,'text':'Новое существенное решение','resp':'u5','due':'2026-12-10'})

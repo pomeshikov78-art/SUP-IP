@@ -49,6 +49,24 @@ def main():
             conn.commit(); return b
         finally: db.put(conn)
 
+    VOLATILE = ("sync",)
+
+    def norm(b):
+        """Снимок без полей, которые меняются от самого чтения.
+
+        `sync.cursor`/`pending` отражают, сколько событий сессия уже забрала: чтение снимка
+        само сдвигает курсор в БД, поэтому байтовая сверка кэша с пересборкой плавала
+        (наблюдалось «cursor 83108 vs 83113» при одинаковой длине). Для сверки содержимого
+        эти поля обнуляются; их числовой тип проверяется отдельно.
+        """
+        try:
+            d = json.loads(b.decode("utf-8"))
+        except Exception:
+            return b
+        if isinstance(d, dict) and isinstance(d.get("sync"), dict):
+            d["sync"] = {k: (0 if k in ("cursor", "pending") else v) for k, v in d["sync"].items()}
+        return json.dumps(d, ensure_ascii=False, sort_keys=True).encode("utf-8")
+
     def compare(label):
         for u in users():
             # Сверка атомарна: иначе фоновый планировщик уведомлений успевает записать
@@ -59,15 +77,21 @@ def main():
                 db.invalidate_state_cache()
                 ref = cached_bytes(u)
                 again = cached_bytes(u)
+            # Сверка содержимого — по нормализованным байтам, затем отдельно типы курсора.
+            same = norm(got) == norm(ref)
             diff = ""
-            if got != ref:
+            if not same:
+                got, ref = norm(got), norm(ref)
                 i = next((n for n in range(min(len(got), len(ref))) if got[n] != ref[n]), -1)
                 if i >= 0:
                     diff = " · расхождение с байта %d: %r / %r" % (
                         i, got[max(0, i - 40):i + 40], ref[max(0, i - 40):i + 40])
-            check("%s: кэш == БД (%s)" % (label, u["login"]), got == ref,
+            check("%s: кэш == БД (%s)" % (label, u["login"]), same,
                   "len %d vs %d%s" % (len(got), len(ref), diff))
-            check("%s: повторный кэш (%s)" % (label, u["login"]), again == ref)
+            check("%s: повторный кэш (%s)" % (label, u["login"]), norm(again) == norm(ref))
+            sync = json.loads(again.decode("utf-8")).get("sync") or {}
+            check("%s: курсор синхронизации — число (%s)" % (label, u["login"]),
+                  isinstance(sync.get("cursor"), int) and isinstance(sync.get("pending"), int), sync)
 
     def write(fn):
         with db.wlock:

@@ -10,7 +10,16 @@
 БД:      параметры подключения — аргументы --pg-* или переменные SUPIP_PG* / стандартные PG*.
 """
 import argparse, base64, calendar, configparser, datetime, hashlib, hmac, json, logging, logging.handlers, math, os, platform, re, secrets, shutil, ssl, subprocess, sys, threading, time, traceback, urllib.parse, urllib.request
-import http.server, socketserver, ipaddress, tempfile, zipfile
+import http.server, socketserver, ipaddress, socket, tempfile, zipfile
+try:                                  # HTTP-слой: статика и пул потоков (первый шаг разделения)
+    import supip_web
+except ModuleNotFoundError:           # server.py грузят по пути (тесты, PyInstaller) — каталога нет в sys.path
+    import importlib.util
+    _web_spec = importlib.util.spec_from_file_location(
+        "supip_web", os.path.join(os.path.dirname(os.path.abspath(__file__)), "supip_web.py"))
+    supip_web = importlib.util.module_from_spec(_web_spec)
+    _web_spec.loader.exec_module(supip_web)
+    sys.modules.setdefault("supip_web", supip_web)
 import collections
 import contextvars
 from http.cookies import SimpleCookie
@@ -41,7 +50,7 @@ except ImportError:
     docgen = None
 
 APP_NAME = "СУП-ИП"
-VERSION = "1.38.0"
+VERSION = "1.39.0"
 BASE_DIR = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 STATIC_DIR = os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))), "static")
 MAX_USERS_ONLINE = 10
@@ -49,6 +58,15 @@ MAX_BODY = 32 * 1024 * 1024
 MAX_FILE = 25 * 1024 * 1024
 MAX_RESTORE = 100 * 1024 * 1024 * 1024  # потоковый лимит комплекта восстановления (ТТ-2: 100 ГБ хранилища)
 DAY = 86400
+# ---------------- Пределы HTTP-слоя (P1/P3 аудита, вынесены в supip_web) ----------------
+# Один поток на соединение без ограничений позволял удерживать потоки медленными
+# запросами. Теперь: тайм-аут чтения сокета, отдельный (долгий) тайм-аут для загрузки
+# комплекта восстановления и семафор одновременных запросов — лишние получают 503.
+HTTP_READ_TIMEOUT = int(os.environ.get("SUPIP_HTTP_TIMEOUT", "30"))
+HTTP_UPLOAD_TIMEOUT = int(os.environ.get("SUPIP_HTTP_UPLOAD_TIMEOUT", "900"))
+MAX_CONCURRENT_REQUESTS = int(os.environ.get("SUPIP_HTTP_CONCURRENCY", "64"))
+STREAM_LIMIT = 1024 * 1024          # статика крупнее 1 МиБ отдаётся потоково
+STATIC_CACHE_MAX_AGE = 300         # версионированные JS/CSS: 5 минут + must-revalidate/ETag
 
 # ---------------- Справочники и константы ядра ----------------
 ROLES = {
@@ -1911,15 +1929,37 @@ def api_num(p, key, default=None, lo=None, hi=None, label=None):
         if default is None: raise RpcError("Не заполнено поле «%s»" % (label or key))
         return default
     if isinstance(v, bool): raise RpcError("Поле «%s»: ожидается число" % (label or key))
-    if isinstance(v, (int, float)): v = float(v)
-    elif isinstance(v, str):
-        try: v = float(v.strip().replace(",", "."))
-        except ValueError: raise RpcError("Поле «%s»: ожидается число" % (label or key))
-    else: raise RpcError("Поле «%s»: ожидается число" % (label or key))
+    try:
+        if isinstance(v, (int, float)): v = float(v)
+        elif isinstance(v, str):
+            text = v.strip().replace(",", ".")
+            if len(text) > 64:          # строка-простыня не превращается в число
+                raise ValueError("слишком длинное число")
+            v = float(text)
+        else: raise RpcError("Поле «%s»: ожидается число" % (label or key))
+    except (OverflowError, ValueError) as e:
+        # P2 аудита: очень большое целое (10**400) давало OverflowError → HTTP 500.
+        raise RpcError("Поле «%s»: число вне допустимого диапазона" % (label or key),
+                       "Проверка значений", 400, "NUMBER_RANGE") from e
     if not math.isfinite(v): raise RpcError("Поле «%s»: число должно быть конечным" % (label or key))
     if lo is not None and v < lo: raise RpcError("Поле «%s»: значение не меньше %s" % (label or key, lo))
     if hi is not None and v > hi: raise RpcError("Поле «%s»: значение не больше %s" % (label or key, hi))
     return v
+
+def http_int(value, label, lo=0, hi=None, code="BAD_PARAM"):
+    """Единый разбор целых из заголовков и query-параметров: 400 вместо 500.
+
+    P2 аудита: int(Content-Length) в маршруте восстановления и int(tail) в выгрузке
+    журналов были не защищены — нечисловое значение давало внутреннюю ошибку.
+    """
+    try:
+        n = int(str(value).strip() or 0)
+    except (TypeError, ValueError):
+        raise RpcError("Некорректное значение «%s»" % label, "Запрос", 400, code)
+    if n < lo or (hi is not None and n > hi):
+        raise RpcError("Значение «%s» вне допустимого диапазона" % label, "Запрос", 400, "BAD_RANGE")
+    return n
+
 
 def api_str(p, key, default="", maxlen=4000, label=None, required=False):
     v = p.get(key, default)
@@ -11302,12 +11342,8 @@ def restore_backup_zip(db, user, path, token=None):
                 db.put(conn)
 
 # ---------------- HTTP-слой ----------------
-MIME = {".html":"text/html; charset=utf-8", ".js":"text/javascript; charset=utf-8", ".css":"text/css; charset=utf-8",
-        ".svg":"image/svg+xml", ".png":"image/png", ".jpg":"image/jpeg", ".ico":"image/x-icon",
-        ".woff2":"font/woff2", ".json":"application/json; charset=utf-8", ".txt":"text/plain; charset=utf-8",
-        ".docx":"application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        ".xlsx":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        ".pdf":"application/pdf", ".csv":"text/csv; charset=utf-8"}
+MIME = supip_web.MIME   # единый словарь типов; историческое имя сохранено для совместимости
+
 
 class App(http.server.BaseHTTPRequestHandler):
     server_version = "SUP-IP/" + VERSION
@@ -11330,13 +11366,35 @@ class App(http.server.BaseHTTPRequestHandler):
             LOG.warning("Медленный запрос: %s %s%s · %.2f с", method, path,
                         (" · " + action) if action else "", dt)
 
-    def _headers(self, status, ctype, length, extra=None):
+    def setup(self):
+        super().setup()
+        # P1 аудита: без тайм-аута чтения медленный клиент удерживал поток бесконечно.
+        try: self.connection.settimeout(HTTP_READ_TIMEOUT)
+        except OSError: pass
+
+    def internal_error(self, method, e):
+        """HTTP 500 без утечки внутренних подробностей (P2 аудита).
+
+        Клиент получает нейтральный текст и код инцидента, по которому администратор
+        находит полную запись (сообщение, traceback) в защищённом журнале.
+        """
+        inc = os.urandom(6).hex()
+        LOG.error("%s %s · ВНУТРЕННЯЯ ОШИБКА [%s]: %s\n%s", method, self.path, inc, e, traceback.format_exc())
+        try:
+            self.send_json({"ok": False, "error": {"code": "INTERNAL", "title": "Ошибка сервера",
+                                                   "incident": inc,
+                                                   "message": "Внутренняя ошибка сервера. Код инцидента %s — "
+                                                              "сообщите администратору." % inc}}, 500)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+    def _headers(self, status, ctype, length, extra=None, cache=None):
         self.send_response(status)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(length))
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "same-origin")
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", cache or "no-store")
         for k, v in (extra or {}).items(): self.send_header(k, v)
         self.end_headers()
 
@@ -11366,9 +11424,7 @@ class App(http.server.BaseHTTPRequestHandler):
             return None
 
     def body(self):
-        try: n = int(self.headers.get("Content-Length") or 0)
-        except ValueError: raise RpcError("Некорректный Content-Length", "Запрос", 400, "BAD_LENGTH")
-        if n < 0: raise RpcError("Некорректный Content-Length", "Запрос", 400, "BAD_LENGTH")
+        n = http_int(self.headers.get("Content-Length") or 0, "Content-Length", 0, MAX_BODY, "BAD_LENGTH")
         if n > MAX_BODY: raise RpcError("Тело запроса слишком велико", "Запрос", 413, "BODY_TOO_BIG")
         return self.rfile.read(n) if n else b""
 
@@ -11396,9 +11452,11 @@ class App(http.server.BaseHTTPRequestHandler):
         except RpcError as e:
             self.send_json({"ok": False, "error": {"code": e.code, "title": e.title, "message": str(e)}}, e.status)
         except (BrokenPipeError, ConnectionResetError): pass
+        except socket.timeout:
+            self.send_json({"ok": False, "error": {"code": "TIMEOUT", "title": "Время ожидания истекло",
+                                                   "message": "Запрос не передан полностью за %d с" % HTTP_READ_TIMEOUT}}, 408)
         except Exception as e:
-            LOG.error("GET %s · ВНУТРЕННЯЯ ОШИБКА: %s\n%s", self.path, e, traceback.format_exc())
-            self.send_json({"ok": False, "error": {"code": "INTERNAL", "title": "Ошибка сервера", "message": str(e)}}, 500)
+            self.internal_error("GET", e)
 
     def check_post_origin(self):
         origin = self.headers.get("Origin")
@@ -11455,8 +11513,10 @@ class App(http.server.BaseHTTPRequestHandler):
                 ctype = (self.headers.get("Content-Type") or "").split(";")[0].lower()
                 if ctype not in ("application/json", "application/zip", "application/octet-stream"):
                     raise RpcError("Требуется application/json или application/zip", "Запрос", 415, "RESTORE_TYPE")
-                n = int(self.headers.get("Content-Length") or 0)
-                if n <= 0: raise RpcError("Пустой комплект восстановления", "Восстановление")
+                n = http_int(self.headers.get("Content-Length") or 0, "Content-Length", 1,
+                             MAX_RESTORE, "BAD_LENGTH")
+                try: self.connection.settimeout(HTTP_UPLOAD_TIMEOUT)
+                except OSError: pass
                 if n > MAX_RESTORE: raise RpcError("Комплект восстановления слишком велик", "Восстановление", 413, "BODY_TOO_BIG")
                 # Комплект (БД+файлы) может превышать MAX_BODY обычных RPC — принимаем потоково до MAX_RESTORE.
                 tmp = tempfile.NamedTemporaryFile(prefix="restore-upload-", suffix=".bin", dir=DATA_DIR, delete=False)
@@ -11483,8 +11543,11 @@ class App(http.server.BaseHTTPRequestHandler):
             self.send_json({"ok": False, "error": {"code": e.code, "title": e.title, "message": str(e)}}, e.status,
                            clear_cookie=(e.code == "NO_SESSION"))
         except (BrokenPipeError, ConnectionResetError): pass
+        except socket.timeout:
+            self.send_json({"ok": False, "error": {"code": "TIMEOUT", "title": "Время ожидания истекло",
+                                                   "message": "Запрос не передан полностью за %d с" % HTTP_READ_TIMEOUT}}, 408)
         except Exception as e:
-            self.send_json({"ok": False, "error": {"code": "INTERNAL", "title": "Ошибка сервера", "message": str(e)}}, 500)
+            self.internal_error("POST", e)
 
     def export_response(self, db, u, p):
         """Выгрузка документа (ТЗ §25): DOCX/XLSX/PDF/CSV/HTML с серверной проверкой прав и аудитом."""
@@ -11542,7 +11605,7 @@ class App(http.server.BaseHTTPRequestHandler):
             finally: db.put(conn)
             name = urllib.parse.unquote(path[len("/api/logs/"):])
             q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
-            tail = int((q.get("tail") or ["0"])[0])
+            tail = http_int((q.get("tail") or ["0"])[0], "tail", 0, 20000)
             if tail:
                 body = "\n".join(log_tail(name, tail)).encode("utf-8")
             else:
@@ -11665,26 +11728,16 @@ class App(http.server.BaseHTTPRequestHandler):
         raise RpcError("Неизвестный маршрут", "API", 404, "NOT_FOUND")
 
     def serve_static(self, path):
-        if path in ("/", ""): path = "/index.html"
-        rel = os.path.normpath(urllib.parse.unquote(path)).lstrip("/\\")
-        full = os.path.abspath(os.path.join(STATIC_DIR, rel))
-        # Путь на другом диске даёт ValueError в commonpath — это заведомо выход за каталог
-        # статики, отвечаем 404 (обход каталога закрыт).
-        try:
-            inside = os.path.commonpath([full, os.path.abspath(STATIC_DIR)]) == os.path.abspath(STATIC_DIR)
-        except ValueError:
-            inside = False
-        if not inside or not os.path.isfile(full):
-            body = "404 · Не найдено".encode("utf-8")
-            return self._headers(404, "text/plain; charset=utf-8", len(body)) or self.wfile.write(body)
-        ctype = MIME.get(os.path.splitext(full)[1].lower(), "application/octet-stream")
-        with open(full, "rb") as f: data = f.read()
-        self._headers(200, ctype, len(data))
-        self.wfile.write(data)
+        """Отдача интерфейса вынесена в supip_web.static_response (см. модуль и его тесты)."""
+        return supip_web.static_response(self, path, STATIC_DIR, STREAM_LIMIT, STATIC_CACHE_MAX_AGE)
 
-class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
-    daemon_threads = True
-    allow_reuse_address = True
+class Server(supip_web.Server):
+    """Сервер приложения: пул потоков и предел одновременных запросов — в supip_web.Server."""
+
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault("concurrency", MAX_CONCURRENT_REQUESTS)
+        super().__init__(*args, **kwargs)
+
 
 def main():
     global TLS_ON, CONFIG_PATH

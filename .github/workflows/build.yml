@@ -50,7 +50,11 @@ jobs:
         with:
           node-version: '22'
       - name: Зависимости
-        run: python -m pip install --upgrade pip psycopg2-binary
+        # Версии закреплены (requirements.txt): результат прогона не зависит от того,
+        # какая сборка psycopg2 оказалась свежей в PyPI на момент запуска.
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r sup-ip/requirements.txt
       - name: Запуск сервера
         working-directory: sup-ip
         # Стенд штатный: фоновый планировщик работает с обычным интервалом 30 с. Наборы,
@@ -362,7 +366,11 @@ jobs:
           python-version: '3.11'
           architecture: 'x64'
       - name: Зависимости сборки
-        run: python -m pip install --upgrade pip pyinstaller psycopg2-binary pywin32 cryptography
+        # requirements-ci.txt закрепляет pyinstaller/pywin32/cryptography: поставка собирается
+        # воспроизводимо, а не «последним, что было в индексе».
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r sup-ip/requirements-ci.txt
       - name: Сборка SUP-IP.exe (PyInstaller, one-file)
         working-directory: sup-ip
         shell: pwsh
