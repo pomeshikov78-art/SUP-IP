@@ -121,11 +121,19 @@ Ok "повторная установка с полными параметрам
 
 Write-Host "== Тихое удаление: данные сохраняются =="
 & (Join-Path $dir "uninstall.exe") /S | Out-Null
-Start-Sleep -Seconds 5
+# Деинсталлятор копирует себя во временный каталог и возвращает управление сразу:
+# ждём факта, а не фиксированную паузу (иначе проверка гоняется с удалением файлов).
+$gone = $false
+for ($i = 0; $i -lt 20; $i++) {
+  if (-not (Test-Path (Join-Path $dir "SUP-IP.exe"))) { $gone = $true; break }
+  Start-Sleep -Seconds 2
+}
 Ok "служба удалена" ($null -eq (Get-Service -Name "SUP-IP" -ErrorAction SilentlyContinue))
-Ok "файлы программы удалены" (-not (Test-Path (Join-Path $dir "SUP-IP.exe")))
+Ok "файлы программы удалены" $gone
 Ok "данные сохранены" (Test-Path (Join-Path $dir "data\logs\supip.log"))
-Ok "журнал удаления записан" (Test-Path (Join-Path $dir "data\logs\uninstaller.log"))
+$ulog = Join-Path $dir "data\logs\uninstaller.log"
+for ($i = 0; $i -lt 10 -and -not (Test-Path $ulog); $i++) { Start-Sleep -Seconds 1 }
+Ok "журнал удаления записан" (Test-Path $ulog)
 Ok "каталог данных пригоден для повторной установки" (Test-Path (Join-Path $dir "data"))
 
 Write-Host ""

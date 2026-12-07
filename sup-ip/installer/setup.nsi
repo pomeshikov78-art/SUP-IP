@@ -145,13 +145,23 @@ Var InstalledVer     ; версия установленной копии (HKLM)
 !macro APPEND_OUT UN
 Function ${UN}AppendCmdOutput
   Push $R7
+  Push $R6
   Push $R5
   Push $R4
   Push $0
   ${If} ${FileExists} "$TEMP\supip-out.txt"
     ; журнал закрывается на время дописывания внешним процессом и открывается заново
     FileClose $LogFile
-    StrCpy $R7 "$$b=[IO.File]::ReadAllBytes('$TEMP\supip-out.txt');try{$$t=(New-Object System.Text.UTF8Encoding($$false,$$true)).GetString($$b)}catch{$$t=[Text.Encoding]::GetEncoding(866).GetString($$b)};[IO.File]::AppendAllText('$LogPath',$$t,[Text.Encoding]::Unicode)"
+    ; Пароли не должны попадать в журнал даже транзитом через вывод мастера:
+    ; подготовленные замены собираются в $R6 (пустые значения не подставляются).
+    StrCpy $R6 ""
+    ${If} $PgPass != ""
+      StrCpy $R6 "$R6.Replace('$PgPass','***')"
+    ${EndIf}
+    ${If} $AdminPass != ""
+      StrCpy $R6 "$R6.Replace('$AdminPass','***')"
+    ${EndIf}
+    StrCpy $R7 "$$b=[IO.File]::ReadAllBytes('$TEMP\supip-out.txt');try{$$t=(New-Object System.Text.UTF8Encoding($$false,$$true)).GetString($$b)}catch{$$t=[Text.Encoding]::GetEncoding(866).GetString($$b)};$$t=$$t$R6;[IO.File]::AppendAllText('$LogPath',$$t,[Text.Encoding]::Unicode)"
     nsExec::ExecToStack 'powershell -NoProfile -ExecutionPolicy Bypass -Command "$R7"'
     Pop $0
     Pop $R5
@@ -177,6 +187,7 @@ Function ${UN}AppendCmdOutput
   Pop $0
   Pop $R4
   Pop $R5
+  Pop $R6
   Pop $R7
 FunctionEnd
 !macroend
@@ -243,6 +254,9 @@ FunctionEnd
 
 Function .onInit
   SetRegView 64
+  ; Программа ставится для всех пользователей (служба, общие ярлыки): без этого
+  ; $SMPROGRAMS/$DESKTOP указывают в профиль администратора, и ярлыки «теряются».
+  SetShellVarContext all
   StrCpy $LogPath "$TEMP\SUP-IP-Setup.log"
   !insertmacro LOG_NEW "$TEMP\SUP-IP-Setup.log" "$TEMP\SUP-IP-Setup.prev.log"
   !insertmacro LOG "==================================================="
@@ -909,6 +923,12 @@ Section "Настройка" SEC_CONFIG
   ${Else}
     !insertmacro LOG "УСТАНОВКА ЗАВЕРШЕНА С ПРЕДУПРЕЖДЕНИЕМ: порт $Port · служба не поднята (код $0) · ярлыки созданы"
   ${EndIf}
+  ; Копия журнала делалась до записи итога — дописываем её ещё раз, иначе в
+  ; data\logs\installer.log нет строки о завершении и ярлыках.
+  FileClose $LogFile
+  CopyFiles /SILENT "$TEMP\SUP-IP-Setup.log" "$INSTDIR\data\logs\installer.log"
+  FileOpen $LogFile "$LogPath" a
+  FileSeek $LogFile 0 END
 SectionEnd
 
 Function .onInstFailed
@@ -919,13 +939,21 @@ Function .onInstFailed
 FunctionEnd
 
 Section "Uninstall"
+  SetShellVarContext all
   StrCpy $LogPath "$TEMP\SUP-IP-Uninstall.log"
   !insertmacro LOG_NEW "$TEMP\SUP-IP-Uninstall.log" "$TEMP\SUP-IP-Uninstall.prev.log"
   !insertmacro LOG "Удаление СУП-ИП ${VERSION}"
   !insertmacro URUN "Остановка службы" '"$INSTDIR\SUP-IP.exe" --service stop'
   !insertmacro URUN "Удаление службы" '"$INSTDIR\SUP-IP.exe" --service remove'
   !insertmacro URUN "Удаление правила брандмауэра" 'netsh advfirewall firewall delete rule name=SUP-IP'
+  ; Служба останавливается асинхронно, EXE может быть ещё занят: без паузы Delete
+  ; молча не срабатывает и «удаление» оставляет файлы программы.
+  Sleep 3000
   Delete "$INSTDIR\SUP-IP.exe"
+  ${If} ${FileExists} "$INSTDIR\SUP-IP.exe"
+    Sleep 5000
+    Delete "$INSTDIR\SUP-IP.exe"
+  ${EndIf}
   Delete "$INSTDIR\README.md"
   Delete "$INSTDIR\CHANGELOG.md"
   Delete "$INSTDIR\uninstall.exe"
@@ -948,11 +976,12 @@ Section "Uninstall"
     DetailPrint "Данные сохранены: $INSTDIR\data и БД PostgreSQL."
     !insertmacro LOG "Данные сохранены"
   done:
-  ${If} ${FileExists} "$INSTDIR\data\logs"
-    CopyFiles /SILENT "$TEMP\SUP-IP-Uninstall.log" "$INSTDIR\data\logs\uninstaller.log"
-  ${EndIf}
   DeleteRegKey HKLM "Software\SUP-IP"
   RMDir "$INSTDIR"
   !insertmacro LOG "Удаление завершено"
+  ; Копия делается только после закрытия журнала: открытый файл CopyFiles не копирует.
   FileClose $LogFile
+  ${If} ${FileExists} "$INSTDIR\data\logs"
+    CopyFiles /SILENT "$TEMP\SUP-IP-Uninstall.log" "$INSTDIR\data\logs\uninstaller.log"
+  ${EndIf}
 SectionEnd
