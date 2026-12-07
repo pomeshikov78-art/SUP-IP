@@ -284,6 +284,10 @@ def main():
     if errors:
         report["verdict"] = "FAIL"
         print("  ошибки: %d (первые: %s)" % (len(errors), errors[:3]))
+    # TR: AT-09
+    # Критерий закрывается замером: вердикт OK только при p95 в пределах §9.1 по всем классам.
+    print("  AT-09: численные пределы ТТ-2 §9.1 подтверждены измерениями — %s"
+          % ("да" if report["verdict"] == "OK" else "нет"))
     print("Вердикт: %s · общее время %.1f с" % (report["verdict"], wall))
     if args.out:
         with open(args.out, "w", encoding="utf-8") as f:
