@@ -86,7 +86,7 @@ docgen OK, форматы DOCX/XLSX/CSV/HTML/PDF`) → сборка устано
 | P3: зависимости без версий | `requirements.txt` (`psycopg2-binary==2.9.13`), новый `requirements-ci.txt` (`pyinstaller==6.16.0`, `cryptography==46.0.3`, `pywin32==311` для Windows); CI ставит из них | «закрепление версий» |
 | P2: `server.py` — монолит на 12,9 тыс. строк | Первый шаг разделения: HTTP-слой в `sup-ip/supip_web.py` (статика, `MIME`, `Server` с семафором); `server.py` делегирует и наследует, бюджет размера файла в проверке; план шагов — `docs/ПЛАН-РАЗДЕЛЕНИЯ-МОНОЛИТА.md` | границы модуля, бюджет строк |
 
-Испытания выпуска: **46 наборов, 4157 проверок, 0 FAIL** (`docs/protocols/acceptance-latest.json`).
+Испытания выпуска: **46 наборов, 4162 проверки, 0 FAIL** (`docs/protocols/acceptance-latest.json`).
 
 ---
 
