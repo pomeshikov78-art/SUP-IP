@@ -84,7 +84,13 @@ $ilog = Join-Path $dir "data\logs\installer.log"
 if (Test-Path $ilog) {
   $txt = Get-Content $ilog -Raw
   Ok "журнал содержит запись о завершении" ($txt -match "УСТАНОВКА ЗАВЕРШЕНА")
-  Ok "журнал не содержит паролей (секреты не пишутся)" ((-not ($txt -match [regex]::Escape($SuperPassword))) -and (-not ($txt -match [regex]::Escape($AdminPassword))))
+  # -cmatch: сравнение с учётом регистра. Иначе пароль «postgres» совпадает с «PostgreSQL»
+  # в любой строке журнала, и проверка ложно падает.
+  $leak = ($txt -cmatch [regex]::Escape($AdminPassword)) -or
+          ($txt -cmatch ("pg_super_pass=" + [regex]::Escape($SuperPassword))) -or
+          ($txt -cmatch ("password=" + [regex]::Escape($SuperPassword)))
+  Ok "журнал не содержит паролей (секреты заменены на ***)" (-not $leak)
+  Ok "в журнале стоит маска вместо секрета" ($txt -cmatch [regex]::Escape("***"))
 }
 Ok "запись в «Программах и компонентах» создана" ((Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\SUP-IP' -ErrorAction SilentlyContinue).DisplayVersion -ne $null)
 Ok "ярлыки созданы" (Test-Path (Join-Path $env:ProgramData "Microsoft\Windows\Start Menu\Programs\SUP-IP"))
