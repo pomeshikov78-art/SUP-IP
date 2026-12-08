@@ -1,90 +1,90 @@
 [
-  {
-    "id": "L-01",
-    "title": "Чистовая установка, обновление и откат подтверждены на Windows Server 2022 в CI (служба, копия, откат, удаление, тихая установка установщика); отдельного протокола на чистой Windows 10/11 x64 нет",
-    "impact": "P2",
-    "status": "частично закрыто",
-    "plan": "Прогон того же сценария на эталонном ПК с Windows 11 x64 и приложение протокола к ПМИ",
-    "evidence": "windows-acceptance (GitHub Actions), tests/installer_silent_acceptance.ps1"
-  },
-  {
-    "id": "L-02",
-    "title": "Нагрузка ТТ-2 §9.1 выполнена в контуре 1 ГиБ / 2 CPU (cgroup)",
-    "impact": "—",
-    "status": "закрыто",
-    "plan": "Протокол docs/protocols/load-acceptance.json, environment зафиксирован",
-    "evidence": "tests/load_test.py"
-  },
-  {
-    "id": "L-03",
-    "title": "Восстановление на чистой БД выполнено, роль supip имеет CREATEDB",
-    "impact": "—",
-    "status": "закрыто",
-    "plan": "Сценарии D–F набора schema_test.py",
-    "evidence": "tests/schema_test.py"
-  },
-  {
-    "id": "L-04",
-    "title": "Критерии M11 и M13 имеют целевые проверки",
-    "impact": "—",
-    "status": "закрыто",
-    "plan": "Карта покрытия tools/coverage_map.json",
-    "evidence": "tests/deep_analytics_test.py, tests/deep_reports_test.py"
-  },
-  {
-    "id": "L-05",
-    "title": "Откат БД при смене схемы выполняется восстановлением копии вручную: автоматический откат возможен только при совпадении схемы",
-    "impact": "P1",
-    "status": "открыто",
-    "plan": "Мастер обновления: проверка схемы до миграции и сценарий «откатить копию» одной командой",
-    "evidence": "tests/deployment_test.py, tests/schema_test.py"
-  },
-  {
-    "id": "L-06",
-    "title": "PDF-выгрузки зависят от шрифтов в assets/fonts: без них верстка отличается от эталонной",
-    "impact": "P2",
-    "status": "открыто",
-    "plan": "Контроль комплектности поставки и подстановка встроенного шрифта",
-    "evidence": "tools/build_full_installer.py (проверка assets/fonts)"
-  },
-  {
-    "id": "L-07",
-    "title": "Покрытие критериев ТТ-2 учитывается реестром допущенных связей, а не «зелёной проверкой»",
-    "impact": "—",
-    "status": "закрыто",
-    "plan": "tools/coverage_verified.json, протокол docs/protocols/acceptance-latest.json",
-    "evidence": "tools/coverage_review.py, tests/coverage_m00_m01_m17_test.py"
-  },
-  {
-    "id": "L-08",
-    "title": "Браузерные наборы (e2e.js, acceptance_ui_test.js, builder_e2e.js) исполняются в CI с Chromium; в среде без браузера наборы пропускаются с явной пометкой",
-    "impact": "—",
-    "status": "закрыто",
-    "plan": "Шаг конвейера с puppeteer и пофайловым запуском",
-    "evidence": "tests/e2e.js, tests/acceptance_ui_test.js, tests/builder_e2e.js"
-  },
-  {
-    "id": "L-09",
-    "title": "Экранная приёмка углубления проверяет разметку и правила адаптивной вёрстки, а не пиксельную геометрию",
-    "impact": "P2",
-    "status": "открыто",
-    "plan": "Снимки экрана 1366×768 и 1920×1080 в браузерном контуре",
-    "evidence": "tests/deep_ui_test.js"
-  },
-  {
-    "id": "L-10",
-    "title": "Файловое хранилище на целевом объёме 100 ГБ не моделируется демо-набором",
-    "impact": "P2",
-    "status": "открыто",
-    "plan": "Отдельный прогон на стенде с целевым объёмом файлов и проверкой времени резервного копирования",
-    "evidence": "tests/schema_test.py, tests/load_test.py"
-  },
-  {
-    "id": "L-11",
-    "title": "Полный установщик со встроенным PostgreSQL (≈385 МБ) собирается только по тегу версии; тихая приёмка в CI покрывает компактный установщик с внешней СУБД, ветка «офлайн-СУБД внутри» проверяется на приёмочном ПК",
-    "impact": "P2",
-    "status": "открыто",
-    "plan": "Собирать полный установщик в каждом прогоне и запускать его приёмку на Windows-раннере",
-    "evidence": ".github/workflows/build.yml, tests/installer_silent_acceptance.ps1"
-  }
+ {
+  "id": "L-01",
+  "title": "Чистовая установка, обновление и откат подтверждены на Windows Server 2022 в CI (служба, копия, откат, удаление, тихая установка установщика); отдельного протокола на чистой Windows 10/11 x64 нет",
+  "impact": "P2",
+  "status": "частично закрыто",
+  "plan": "Прогон того же сценария на эталонном ПК с Windows 11 x64 и приложение протокола к ПМИ",
+  "evidence": "windows-acceptance (GitHub Actions), tests/installer_silent_acceptance.ps1"
+ },
+ {
+  "id": "L-02",
+  "title": "Нагрузка ТТ-2 §9.1 выполнена в контуре 1 ГиБ / 2 CPU (cgroup)",
+  "impact": "—",
+  "status": "закрыто",
+  "plan": "Протокол docs/protocols/load-acceptance.json, environment зафиксирован",
+  "evidence": "tests/load_test.py"
+ },
+ {
+  "id": "L-03",
+  "title": "Восстановление на чистой БД выполнено, роль supip имеет CREATEDB",
+  "impact": "—",
+  "status": "закрыто",
+  "plan": "Сценарии D–F набора schema_test.py",
+  "evidence": "tests/schema_test.py"
+ },
+ {
+  "id": "L-04",
+  "title": "Критерии M11 и M13 имеют целевые проверки",
+  "impact": "—",
+  "status": "закрыто",
+  "plan": "Карта покрытия tools/coverage_map.json",
+  "evidence": "tests/deep_analytics_test.py, tests/deep_reports_test.py"
+ },
+ {
+  "id": "L-05",
+  "title": "Откат обновления выполняется одной командой к автоматической копии перед миграцией; ручного восстановления БД больше не требуется",
+  "impact": "P1",
+  "status": "закрыто",
+  "plan": "server.py: pre_migrate_backup (копия перед миграцией) + rollback_db и вход --rollback-db <файл>; копия «до отката» создаётся автоматически, метка схемы приводится к версии копии",
+  "evidence": "tests/rollback_test.py, tests/deployment_test.py, tests/schema_test.py"
+ },
+ {
+  "id": "L-06",
+  "title": "PDF-выгрузки зависят от шрифтов в assets/fonts: без них верстка отличается от эталонной",
+  "impact": "P2",
+  "status": "открыто",
+  "plan": "Контроль комплектности поставки и подстановка встроенного шрифта",
+  "evidence": "tools/build_full_installer.py (проверка assets/fonts)"
+ },
+ {
+  "id": "L-07",
+  "title": "Покрытие критериев ТТ-2 учитывается реестром допущенных связей, а не «зелёной проверкой»",
+  "impact": "—",
+  "status": "закрыто",
+  "plan": "tools/coverage_verified.json, протокол docs/protocols/acceptance-latest.json",
+  "evidence": "tools/coverage_review.py, tests/coverage_m00_m01_m17_test.py"
+ },
+ {
+  "id": "L-08",
+  "title": "Браузерные наборы (e2e.js, acceptance_ui_test.js, builder_e2e.js) исполняются в CI с Chromium; в среде без браузера наборы пропускаются с явной пометкой",
+  "impact": "—",
+  "status": "закрыто",
+  "plan": "Шаг конвейера с puppeteer и пофайловым запуском",
+  "evidence": "tests/e2e.js, tests/acceptance_ui_test.js, tests/builder_e2e.js"
+ },
+ {
+  "id": "L-09",
+  "title": "Экранная приёмка углубления проверяет разметку и правила адаптивной вёрстки, а не пиксельную геометрию",
+  "impact": "P2",
+  "status": "открыто",
+  "plan": "Снимки экрана 1366×768 и 1920×1080 в браузерном контуре",
+  "evidence": "tests/deep_ui_test.js"
+ },
+ {
+  "id": "L-10",
+  "title": "Файловое хранилище на целевом объёме 100 ГБ не моделируется демо-набором",
+  "impact": "P2",
+  "status": "открыто",
+  "plan": "Отдельный прогон на стенде с целевым объёмом файлов и проверкой времени резервного копирования",
+  "evidence": "tests/schema_test.py, tests/load_test.py"
+ },
+ {
+  "id": "L-11",
+  "title": "Полный установщик со встроенным PostgreSQL (≈385 МБ) собирается только по тегу версии; тихая приёмка в CI покрывает компактный установщик с внешней СУБД, ветка «офлайн-СУБД внутри» проверяется на приёмочном ПК",
+  "impact": "P2",
+  "status": "открыто",
+  "plan": "Собирать полный установщик в каждом прогоне и запускать его приёмку на Windows-раннере",
+  "evidence": ".github/workflows/build.yml, tests/installer_silent_acceptance.ps1"
+ }
 ]

@@ -50,7 +50,7 @@ except ImportError:
     docgen = None
 
 APP_NAME = "СУП-ИП"
-VERSION = "1.40.0"
+VERSION = "1.41.0"
 BASE_DIR = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 STATIC_DIR = os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))), "static")
 MAX_USERS_ONLINE = 10
@@ -10672,6 +10672,9 @@ def _dispatch_inner(db, user, action, payload, correlation_id):
 # ---------------- Сессии и аутентификация ----------------
 DATA_DIR = os.path.join(BASE_DIR, "data")
 FILES_DIR = os.path.join(DATA_DIR, "files")
+BACKUP_DIR = os.path.join(DATA_DIR, "backups")
+# Служебная учётная запись для операций обслуживания (копия, откат) вне сеанса пользователя.
+SYSTEM_USER = {"id": "system", "login": "system", "name": "Служба обслуживания", "role": "admin"}
 COOKIE = "supip_sid"
 TLS_ON = False
 RUN_PROFILE = "production"
@@ -11132,6 +11135,100 @@ def make_backup_zip(db, user, path):
                 return manifest
         finally:
             db.put(conn)
+
+def _zip_bundle(tables, cfg, files, path, schema=None, kind=None):
+    """Запись ZIP-комплекта (tables/config/manifest/files) с SHA-256 в manifest."""
+    tables_raw = json.dumps(tables, ensure_ascii=False, sort_keys=True, default=str).encode("utf-8")
+    cfg_raw = json.dumps(cfg, ensure_ascii=False, sort_keys=True).encode("utf-8")
+    manifest = {"format": "supip-backup-zip", "version": 1, "app": APP_NAME, "appVersion": VERSION,
+                "schema": SCHEMA_VERSION if schema is None else int(schema), "ts": now_ms(),
+                "tables": _sha_bytes(tables_raw), "config": _sha_bytes(cfg_raw),
+                "files": {f["name"]: {"size": f["size"], "sha256": f["sha256"]} for f in files}}
+    if kind:
+        manifest["kind"] = kind
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    tmp = path + ".tmp-" + secrets.token_hex(6)
+    with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("tables.json", tables_raw)
+        z.writestr("config.json", cfg_raw)
+        z.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, sort_keys=True).encode("utf-8"))
+        for f in files:
+            z.write(f["path"], "files/" + f["name"])
+    os.replace(tmp, path)
+    return manifest
+
+
+def pre_migrate_backup(db, cur, schema_from):
+    """Копия «до миграции» (L-05): данные, файлы и конфигурация без аудита и смены ревизии.
+
+    Создаётся ДО применения миграций, поэтому откат к ней возвращает состояние
+    прежней версии без участия человека: `SUP-IP.exe --rollback-db <файл>`.
+    """
+    tables = _backup_tables(cur)
+    cfg = _backup_config()
+    files = _backup_files(cur)
+    os.makedirs(BACKUP_DIR, exist_ok=True)
+    stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    path = os.path.join(BACKUP_DIR, "pre-migrate-schema%d-%s.zip" % (schema_from, stamp))
+    manifest = _zip_bundle(tables, cfg, files, path, schema=schema_from, kind="pre-migrate")
+    return path, manifest
+
+
+def rollback_db(db, path):
+    """Откат БД, файлов и конфигурации к комплекту (L-05).
+
+    Порядок: проверка комплекта → копия текущего состояния («до отката») →
+    восстановление → метка схемы приводится к версии копии, чтобы следующий
+    запуск программы применил миграции заново. Код возврата разбирается в CLI.
+    """
+    if not path or not os.path.isfile(path):
+        raise RpcError("Файл резервной копии не найден: %s" % (path or "—"), "Откат БД", 400, "BACKUP_BAD")
+    manifest = {}
+    is_zip = zipfile.is_zipfile(path)
+    if is_zip:
+        with zipfile.ZipFile(path) as z:
+            if "manifest.json" not in z.namelist():
+                raise RpcError("В комплекте нет manifest.json — это не копия СУП-ИП", "Откат БД", 400, "BACKUP_BAD")
+            manifest = json.loads(z.read("manifest.json").decode("utf-8"))
+    else:
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except Exception:
+            raise RpcError("Некорректный файл резервной копии (ожидается ZIP или JSON комплекта)",
+                           "Откат БД", 400, "BACKUP_BAD")
+        manifest = data.get("manifest") or {}
+    schema = int(manifest.get("schema") or 0)
+    if schema > SCHEMA_VERSION:
+        raise RpcError("Копия снята более новой версией (схема %d > %d): откат несовместим"
+                       % (schema, SCHEMA_VERSION), "Откат БД", 409, "BACKUP_VERSION")
+    os.makedirs(BACKUP_DIR, exist_ok=True)
+    safety = os.path.join(BACKUP_DIR, "before-rollback-%s.zip" % datetime.datetime.now().strftime("%Y%m%d-%H%M%S"))
+    # Копия текущего состояния: сам откат тоже обратим.
+    make_backup_zip(db, dict(SYSTEM_USER), safety)
+    if is_zip:
+        restore_backup_zip(db, dict(SYSTEM_USER), path, token=None)
+    else:
+        with open(path, encoding="utf-8") as f:
+            restore_backup(db, dict(SYSTEM_USER), json.load(f), token=None)
+    conn = db.get()
+    try:
+        with conn.cursor() as cur:
+            if schema > 0:
+                cur.execute("INSERT INTO meta(k,v) VALUES('schema',%s) ON CONFLICT (k) DO UPDATE SET v=%s",
+                            (str(schema), str(schema)))
+            cur.execute("INSERT INTO meta(k,v) VALUES('rollback_at',%s) ON CONFLICT (k) DO UPDATE SET v=%s",
+                        (str(now_ms()), str(now_ms())))
+            cur.execute("INSERT INTO meta(k,v) VALUES('rollback_from',%s) ON CONFLICT (k) DO UPDATE SET v=%s",
+                        (os.path.basename(path), os.path.basename(path)))
+        conn.commit()
+    finally:
+        db.put(conn)
+    LOG.warning("Откат БД выполнен к копии %s (схема %s, версия %s); копия прежнего состояния: %s",
+                os.path.basename(path), schema, manifest.get("appVersion"), os.path.basename(safety))
+    return {"schema": schema, "appVersion": manifest.get("appVersion"), "safety": safety,
+            "files": len(manifest.get("files") or {})}
+
 
 def _validate_restore_tables(tables):
     if not isinstance(tables, dict): raise RpcError("Некорректный файл резервной копии", "Восстановление")
@@ -11760,6 +11857,8 @@ def main():
     ap.add_argument("--service", metavar="ACTION", help="служба Windows: install|remove|start|stop|restart|status|run")
     ap.add_argument("--migrate", action="store_true", help="применить миграции БД и выйти")
     ap.add_argument("--backup-now", action="store_true", help="создать резервную копию и выйти")
+    ap.add_argument("--rollback-db", metavar="FILE",
+                    help="откатить БД, файлы и конфигурацию к ZIP/JSON-комплекту (копия «до отката» создаётся автоматически)")
     ap.add_argument("--health", action="store_true", help="диагностика: БД, файловое хранилище, порт")
     ap.add_argument("--version", action="store_true", help="показать версию и выйти")
     ap.add_argument("--selftest", action="store_true", help="проверка целостности поставки (без БД): клиент, зависимости, ресурсы")
@@ -11804,12 +11903,18 @@ def main():
     cert = args.cert or cfg["cert"] or None
     key = args.key or cfg["key"] or None
     global RUN_PROFILE
+    # Обслуживающие команды (копия, откат) работают без профиля запуска и сертификатов:
+    # они выполняются на остановленной службе и не поднимают сервер.
+    offline = args.backup_now or bool(args.rollback_db)
+    offline_cmd = "--rollback-db" if args.rollback_db else "--backup-now"
+    # Сообщение о сбое остаётся предметным: администратор ищет в журнале именно свою команду.
+    offline_msg = "Откат не выполнен" if args.rollback_db else "Резервная копия не создана"
     try:
-        RUN_PROFILE = 'demo' if args.backup_now else validate_runtime(cfg, host, cert, key)
+        RUN_PROFILE = 'demo' if offline else validate_runtime(cfg, host, cert, key)
     except RpcError as e:
-        if args.backup_now:
-            LOG.warning("Резервная копия не создана: конфигурация недоступна (%s)", str(e))
-            print("Резервная копия не создана: %s\nПри первой установке это нормально — данных ещё нет; при обновлении проверьте конфигурацию и PostgreSQL." % str(e))
+        if offline:
+            LOG.warning("Команда %s не выполнена: конфигурация недоступна (%s)", offline_cmd, str(e))
+            print("%s: %s\nПри первой установке это нормально — данных ещё нет; при обновлении проверьте конфигурацию и PostgreSQL." % (offline_msg, str(e)))
             print("Журнал: %s" % os.path.join(LOG_DIR, "supip.log")); sys.exit(3)
         LOG.critical("Конфигурация запуска отклонена: %s", str(e))
         print("Не удалось запустить сервер: %s\nЗапустите мастер установки: SUP-IP.exe --install (или run.bat)." % str(e))
@@ -11819,10 +11924,10 @@ def main():
     try:
         db = DB(dsn)
     except Exception as e:
-        if args.backup_now:
-            LOG.warning("Резервная копия не создана: PostgreSQL недоступен (%s)", e)
-            print("Резервная копия не создана: PostgreSQL недоступен.\n"
-                  "При первой установке это нормально — данных ещё нет; при обновлении проверьте службу PostgreSQL.")
+        if offline:
+            LOG.warning("Команда %s не выполнена: PostgreSQL недоступен (%s)", offline_cmd, e)
+            print("%s: PostgreSQL недоступен.\n"
+                  "При первой установке это нормально — данных ещё нет; при обновлении проверьте службу PostgreSQL." % offline_msg)
             print("Журнал: %s" % os.path.join(LOG_DIR, "supip.log"))
             sys.exit(3)
         LOG.critical("PostgreSQL недоступен: %s\n%s", e, traceback.format_exc())
@@ -11895,6 +12000,24 @@ def main():
         p = os.path.join(DATA_DIR, "backups", "supip-backup-%s.zip" % datetime.datetime.now().strftime("%Y%m%d-%H%M%S"))
         make_backup_zip(db, dict(admin), p)
         print("Резервный комплект (БД + файлы + конфигурация + SHA-256): %s" % p)
+        sys.exit(0)
+    if args.rollback_db:
+        try:
+            res = rollback_db(db, args.rollback_db)
+        except RpcError as e:
+            print("Откат не выполнен: %s" % e)
+            print("Код %d. Журнал: %s" % (2 if e.status == 400 else 3, os.path.join(LOG_DIR, "supip.log")))
+            sys.exit(2 if e.status == 400 else 3)
+        except Exception as e:
+            LOG.error("Откат БД не выполнен: %s", traceback.format_exc())
+            print("Откат не выполнен: %s" % e)
+            print("Код 4. Журнал: %s" % os.path.join(LOG_DIR, "supip.log"))
+            sys.exit(4)
+        print("Откат выполнен: данные, файлы и конфигурация из комплекта %s" % os.path.basename(args.rollback_db))
+        print("  схема БД в копии: %s · версия программы в копии: %s · файлов: %d"
+              % (res["schema"], res["appVersion"], res["files"]))
+        print("  копия состояния до отката: %s" % res["safety"])
+        print("  следующий запуск применит миграции до текущей схемы (%d) и снова снимет копию." % SCHEMA_VERSION)
         sys.exit(0)
     if args.migrate:
         print("Миграции применены; схема актуальна."); sys.exit(0)
@@ -12068,6 +12191,12 @@ def migrate(db):
             cur.execute("SELECT v FROM meta WHERE k='schema'")
             r = cur.fetchone(); cur_ver = int(r["v"]) if r else 0
             applied = []
+            pending = [v for v in sorted(MIGRATIONS) if v > cur_ver]
+            if pending and cur_ver > 0:
+                # L-05: обновление схемы без копии «до миграции» не начинается —
+                # иначе откат возможен только вручную и не всегда.
+                path, _man = pre_migrate_backup(db, cur, cur_ver)
+                LOG.info("Копия перед миграцией %s создана: %s", pending, path)
             for ver in sorted(MIGRATIONS):
                 if ver > cur_ver:
                     for sql in MIGRATIONS[ver]: cur.execute(sql)

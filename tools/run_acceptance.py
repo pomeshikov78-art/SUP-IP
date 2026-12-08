@@ -48,6 +48,9 @@ DEFAULT_SUITES = [
     ('docgen_test.py', [PY, 'tests/docgen_test.py']),
     ('setup_test.py', [PY, 'tests/setup_test.py']),
     ('deployment_test.py', [PY, 'tests/deployment_test.py']),
+    # Откат БД/файлов одной командой (L-05): проверяется на живой БД, поэтому DSN
+    # берётся из окружения так же, как в schema_test.py и integrity_test.py.
+    ('rollback_test.py', [PY, 'tests/rollback_test.py']),
     ('templates_test.py', [PY, 'tests/templates_test.py']),
     ('docs_test.py', [PY, 'tests/docs_test.py']),
     # Реестр требований и дефектов проверяется в общем протоколе: критерий AT-20
