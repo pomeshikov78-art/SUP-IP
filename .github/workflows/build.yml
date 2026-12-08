@@ -255,6 +255,11 @@ jobs:
             echo "::error title=deep_ui_test.js упал (rc=${rc})::${detail}"
           fi
           exit $fail
+      - name: Откат БД и файлов одной командой (L-05)
+        working-directory: sup-ip
+        # Живая БД нужна: набор создаёт комплект, портит данные, откатывает их
+        # и сверяет метку схемы. Коды возврата CLI проверяются отдельными процессами.
+        run: python3 tests/rollback_test.py --dsn "host=127.0.0.1 port=5432 dbname=supip user=supip password=supip"
       - name: Проверки площадки установки и служба (ТЗ §7.1–7.4)
         working-directory: sup-ip
         run: python3 tests/install_preflight_test.py
