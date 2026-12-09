@@ -118,6 +118,26 @@ check('документация проекта не затенена README пр
 check('сценарии установки разложены как installer/*.ps1',
       'installer/setup_full.ps1' in names and 'installer/full/setup_full.ps1' not in names)
 check('пути поставки уникальны', len(names) == len(items), (len(names), len(items)))
+# Регрессия: wheels/runtime/postgresql-setup.exe добавляются явно и не должны
+# дублироваться общим обходом sup-ip/ (баг приводил к падению сборки standalone_offline).
+_whl = APP / 'installer' / 'wheels' / '_regress.whl'
+_rt = APP / 'installer' / 'runtime' / 'python' / '_regress.txt'
+_whl.parent.mkdir(parents=True, exist_ok=True)
+_rt.parent.mkdir(parents=True, exist_ok=True)
+_whl.write_bytes(b'PK\x03\x04regress')
+_rt.write_text('regress', encoding='utf-8')
+try:
+    _items2 = B.collect()
+    _names2 = [rel for _, rel in _items2]
+    check('крупные компоненты не дублируются при наличии wheels/runtime',
+          len(set(_names2)) == len(_names2),
+          [r for r in set(_names2) if _names2.count(r) > 1][:3])
+    check('wheels и runtime попадают в поставку ровно один раз',
+          _names2.count('installer/wheels/_regress.whl') == 1
+          and _names2.count('installer/runtime/python/_regress.txt') == 1)
+finally:
+    _whl.unlink(missing_ok=True)
+    _rt.unlink(missing_ok=True)
 
 print('== C. Оболочка установщика ==')
 c = src(STUB_C)

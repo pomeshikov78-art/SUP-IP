@@ -90,7 +90,15 @@ def map_app(rel: str) -> str:
 def collect(profile='sources_kit'):
     """[(путь на диске, путь внутри поставки)] в порядке упаковки."""
     items = []
-    items += [(disk, map_app(rel)) for disk, rel in iter_tree(APP, '')]  # server.py, static/, tests/, ...
+    # Крупные компоненты (wheels, runtime/python, postgresql-setup.exe) добавляются
+    # явно ниже из installer/ — исключаем их из общего обхода sup-ip/, иначе путь
+    # попадает в поставку дважды и сборка падает на контроле уникальности.
+    _explicit = ('installer/wheels/', 'installer/runtime/')
+    for disk, rel in iter_tree(APP, ''):  # server.py, static/, tests/, ...
+        m = map_app(rel)
+        if m.startswith(_explicit) or m == 'installer/postgresql-setup.exe':
+            continue
+        items.append((disk, m))
     items += list(iter_tree(ROOT / 'docs', 'docs'))
     items += list(iter_tree(ROOT / 'tools', 'tools'))
     items += list(iter_tree(ROOT / 'versions', 'versions'))
@@ -138,19 +146,40 @@ def collect(profile='sources_kit'):
     return out
 
 
-def payload_bytes(items):
-    chunks = []
+def write_payload(f, items, hasher=None):
+    """Потоковая упаковка поставки в открытый файл: файлы читаются порциями по 1 МиБ,
+    поэтому автономный профиль с PostgreSQL (~360 МБ) не требует памяти на весь payload.
+    Формат записи не меняется: <HQ len(name),len(data)> + name + data. Возвращает размер."""
     total = 0
     for disk, rel in items:
-        data = disk.read_bytes()
         name = rel.encode('utf-8')
         if len(name) > 512:
             raise SystemExit(f"Слишком длинный путь в поставке: {rel}")
-        chunks.append(struct.pack('<HQ', len(name), len(data)))
-        chunks.append(name)
-        chunks.append(data)
-        total += 10 + len(name) + len(data)
-    return b''.join(chunks), total
+        dlen = disk.stat().st_size
+        hdr = struct.pack('<HQ', len(name), dlen)
+        f.write(hdr)
+        f.write(name)
+        if hasher is not None:
+            hasher.update(hdr)
+            hasher.update(name)
+        with open(disk, 'rb') as src:
+            while True:
+                b = src.read(1 << 20)
+                if not b:
+                    break
+                f.write(b)
+                if hasher is not None:
+                    hasher.update(b)
+        total += 10 + len(name) + dlen
+    return total
+
+
+def payload_bytes(items):
+    """Совместимая обёртка для малых наборов (испытания формата): упаковка в память."""
+    import io
+    buf = io.BytesIO()
+    total = write_payload(buf, items)
+    return buf.getvalue(), total
 
 
 def find_zig():
@@ -210,8 +239,6 @@ def build(profile='sources_kit'):
     print(f"СУП-ИП {ver} · схема БД {sch} · сборка единого установщика")
     items = collect(profile)
     print(f"  файлов в поставке: {len(items)}")
-    payload, psize = payload_bytes(items)
-    print(f"  размер поставки: {psize / 2**20:.2f} МиБ (без сжатия: файлы распаковываются как есть)")
     stub = build_stub()
     stub_data = stub.read_bytes()
     if stub_data[:2] != b'MZ':
@@ -219,13 +246,19 @@ def build(profile='sources_kit'):
     offset = len(stub_data)
     DIST.mkdir(parents=True, exist_ok=True)
     out = DIST / EXE_NAME
+    h = hashlib.sha256()
     with open(out, 'wb') as f:
         f.write(stub_data)
-        f.write(payload)
+        h.update(stub_data)
+        psize = write_payload(f, items, h)
         f.write(MAGIC)
-        f.write(struct.pack('<QQ', offset, psize))
+        h.update(MAGIC)
+        foot = struct.pack('<QQ', offset, psize)
+        f.write(foot)
+        h.update(foot)
+    print(f"  размер поставки: {psize / 2**20:.2f} МиБ (без сжатия: файлы распаковываются как есть)")
     assert out.stat().st_size == offset + psize + FOOTER
-    digest = sha256(out)
+    digest = h.hexdigest()
     (DIST / (EXE_NAME + '.sha256')).write_text(f"{digest}  {EXE_NAME}\n", encoding='utf-8')
     manifest = {
         'product': 'СУП-ИП', 'version': ver, 'schemaVersion': sch, 'profile': profile,
@@ -268,21 +301,29 @@ def check(path, required=True):
         if off + length + FOOTER != size:
             raise SystemExit("размеры в следе не совпадают с файлом")
         f.seek(off)
-        data = f.read(length)
-    manifest_path = path.with_suffix('.manifest.json')
+        # Потоковый разбор: тело каждого файла хешируется порциями по 1 МиБ и не
+        # удерживается в памяти — автономный профиль (~360 МБ PostgreSQL) проверяется
+        # без загрузки всего payload в ОЗУ.
+        entries = []
+        pos = 0
+        while pos < length:
+            nlen, dlen = struct.unpack('<HQ', f.read(10))
+            pos += 10
+            rel = f.read(nlen).decode('utf-8')
+            pos += nlen
+            hh = hashlib.sha256()
+            remaining = dlen
+            while remaining:
+                b = f.read(min(1 << 20, remaining))
+                if not b:
+                    raise SystemExit("поставка оборвана: " + rel)
+                hh.update(b)
+                remaining -= len(b)
+            pos += dlen
+            entries.append((rel, hh.hexdigest(), dlen))
     # Path('...exe').with_suffix → заменяет .exe; собираем имя вручную.
     manifest_path = path.parent / (path.name + '.manifest.json')
     manifest = json.loads(manifest_path.read_text(encoding='utf-8')) if manifest_path.is_file() else {}
-    entries = []
-    pos = 0
-    while pos < len(data):
-        nlen, dlen = struct.unpack_from('<HQ', data, pos)
-        pos += 10
-        rel = data[pos:pos + nlen].decode('utf-8')
-        pos += nlen
-        body = data[pos:pos + dlen]
-        pos += dlen
-        entries.append((rel, hashlib.sha256(body).hexdigest(), dlen))
     bad = [rel for rel, digest, _ in entries
            if manifest.get('entries', {}).get(rel, digest) != digest]
     print(f"  проверка: файлов {len(entries)} · совпало с описью {len(entries) - len(bad)} · расхождений {len(bad)}")

@@ -18,3 +18,8 @@ supip.ini
 sup-ip/core
 core
 *.core
+
+# компоненты автономной сборки (скачиваются/готовятся при сборке, в git не хранятся)
+sup-ip/installer/wheels/
+sup-ip/installer/runtime/
+sup-ip/installer/postgresql-setup.exe
