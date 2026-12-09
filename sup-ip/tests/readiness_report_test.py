@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Отчёты о готовности и соответствии ТТ-2, установщик в тихом режиме (v1.40.0).
+"""Отчёты о готовности и соответствии ТТ-2, установщик в тихом режиме (версия — из server.py).
 
 Проверяется:
   * генератор отчётов берёт числа из реестра и протокола, а не из литералов;
@@ -156,7 +156,7 @@ def main():
     check("отчёты лежат в docs", all(os.path.isfile(os.path.join(DOCS, n)) for n in
                                      ("ОТЧЁТ-О-ГОТОВНОСТИ.md", "СООТВЕТСТВИЕ-ТТ-2.md",
                                       "РЕЕСТР-ОГРАНИЧЕНИЙ.md")))
-    check("CHANGELOG содержит запись v1.40.0", "## v1.40.0" in read(os.path.join(ROOT, "CHANGELOG.md")))
+    check("CHANGELOG содержит запись текущей версии", ("## v" + ver) in read(os.path.join(ROOT, "CHANGELOG.md")), ver)
 
     print("\nИТОГ: %d ok, %d FAIL" % (PASS, FAIL))
     return 1 if FAIL else 0

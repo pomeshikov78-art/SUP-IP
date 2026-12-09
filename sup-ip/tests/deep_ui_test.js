@@ -28,10 +28,14 @@ function check(name, cond, extra) {
   return !!cond;
 }
 function cov(ids, name, cond, extra) {
-  const r = check(name, cond, extra);
-  (Array.isArray(ids) ? ids : [ids]).forEach(id => {
+  // ID требования включается в имя проверки — правило «declared» реестра
+  // (tools/coverage_review.py): связь объявляется самим испытанием.
+  const list = Array.isArray(ids) ? ids : [ids];
+  const label = list.join('/') + ' · ' + name;
+  const r = check(label, cond, extra);
+  list.forEach(id => {
     const spec = COVER[id] || (COVER[id] = { suite: SUITE + '.js', checks: [] });
-    if (spec.checks.indexOf(name) < 0) spec.checks.push(name);
+    if (spec.checks.indexOf(label) < 0) spec.checks.push(label);
   });
   return r;
 }

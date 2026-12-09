@@ -117,6 +117,16 @@ def main():
     check("dict index вне диапазона → 400", s == 400, (s, j.get("error")))
     s, j = adm.rpc("admin.dict.remove", **{"dict": "projCats", "index": -1})
     check("dict index=-1 → 400", s == 400, (s, j.get("error")))
+    s, j = adm.rpc("admin.dict.add", **{"dict": "projCats", "value": "Приёмочная категория"})
+    _, st = adm.req("GET", "/api/state")
+    cats = (st.get("state") or {}).get("settings", {}).get("dicts", {}).get("projCats", [])
+    check("AC-M14-16 значение справочника добавляется", s == 200 and "Приёмочная категория" in cats, (s, cats))
+    if "Приёмочная категория" in cats:
+        s2, j2 = adm.rpc("admin.dict.remove", **{"dict": "projCats", "index": cats.index("Приёмочная категория")})
+        _, st2 = adm.req("GET", "/api/state")
+        cats2 = (st2.get("state") or {}).get("settings", {}).get("dicts", {}).get("projCats", [])
+        check("AC-M14-16 значение справочника деактивируется",
+              s2 == 200 and "Приёмочная категория" not in cats2, (s2, cats2))
 
     print("== Дробные и неконечные числа ==")
     s, j = adm.rpc("project.update", id=pid, budgetHours=10.5)

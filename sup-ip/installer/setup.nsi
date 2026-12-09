@@ -18,8 +18,12 @@
 ;   /REPAIR                   восстановить файлы программы, не трогая БД и данные
 ;   /ALLOWDOWNGRADE           разрешить установку версии ниже установленной
 ; В тихом режиме диалоги не показываются: причина отказа пишется в журнал и в код возврата
-; (2 — неверные параметры, 3 — нет источника СУБД, 4 — недопустимый пароль администратора,
-;  5 — нет установки для восстановления, 7 — понижение версии).
+; (2 — неверные параметры/площадка, 3 — нет источника СУБД, 4 — недопустимый пароль
+;  администратора, 5 — нет установки для восстановления, 6 — отказ мастера настройки
+;  или сервер не поднят, 7 — понижение версии). Все отказы секций идут через FAILMSG.
+; /REPAIR не требует /PGSUPERPASS и /ADMINPASS: восстановление не трогает БД и пароли.
+; Секреты маскируются единой точкой MASK_SECRETS (журнал команды, вывод, fallback);
+; install.ini и supip-cmd.bat удаляются сразу после использования, в т.ч. при отказе.
 Unicode true
 ManifestDPIAware true
 !ifndef VERSION
@@ -115,6 +119,76 @@ Var InstalledVer     ; версия установленной копии (HKLM)
   Pop $R0
 !macroend
 
+; ---------- Маскирование секретов: единая точка (P1 аудита v1.40.0) ----------
+; Прежняя версия логировала сырую команду (CMD: ... --superpassword "<пароль>"),
+; а маскирование PowerShell применялось только к выводу и обходилось fallback-путём.
+; Теперь маска накладывается средствами NSIS на журнал команды, на вывод и на fallback.
+; Замена подстроки: $R0 — текст (результат там же), $R1 — искомое, $R2 — замена.
+; Сравнение регистрозависимое (S==): пароль — регистрозависимая строка.
+!macro STR_REPLACE UN
+Function ${UN}StrReplace
+  Push $R3
+  Push $R4
+  Push $R5
+  Push $R6
+  Push $R7
+  StrLen $R3 $R1
+  StrLen $R4 $R0
+  StrCpy $R5 0
+  StrCpy $R6 ""
+  ${If} $R3 == 0
+    Goto sr_done
+  ${EndIf}
+  sr_loop:
+  ${If} $R5 >= $R4
+    Goto sr_done
+  ${EndIf}
+  StrCpy $R7 $R0 $R3 $R5
+  ${If} $R7 S== $R1
+    StrCpy $R6 "$R6$R2"
+    IntOp $R5 $R5 + $R3
+  ${Else}
+    StrCpy $R7 $R0 1 $R5
+    StrCpy $R6 "$R6$R7"
+    IntOp $R5 $R5 + 1
+  ${EndIf}
+  Goto sr_loop
+  sr_done:
+  StrCpy $R0 $R6
+  Pop $R7
+  Pop $R6
+  Pop $R5
+  Pop $R4
+  Pop $R3
+FunctionEnd
+!macroend
+!insertmacro STR_REPLACE ""
+!insertmacro STR_REPLACE "un."
+
+; Маскирует регистр REG паролем PostgreSQL и администратора (непустые значения).
+!macro MASK_SECRETS UN REG
+  Push $R0
+  Push $R1
+  Push $R2
+  ${If} $PgPass != ""
+    StrCpy $R0 "${REG}"
+    StrCpy $R1 "$PgPass"
+    StrCpy $R2 "***"
+    Call ${UN}StrReplace
+    StrCpy ${REG} $R0
+  ${EndIf}
+  ${If} $AdminPass != ""
+    StrCpy $R0 "${REG}"
+    StrCpy $R1 "$AdminPass"
+    StrCpy $R2 "***"
+    Call ${UN}StrReplace
+    StrCpy ${REG} $R0
+  ${EndIf}
+  Pop $R2
+  Pop $R1
+  Pop $R0
+!macroend
+
 ; Выполнение команды с записью в журнал: результат (код возврата) остаётся в $0.
 ; Вывод команды пишется в файл и перекодируется в UTF-16LE: nsExec обрезает длинные
 ; строки и смешивает кодировки (CP1251 + UTF-8) — журнал становился нечитаемым.
@@ -124,7 +198,11 @@ Var InstalledVer     ; версия установленной копии (HKLM)
   Push $R9
   Push $R8
   StrCpy $R9 '${CMD}'
+  ; Журнал команды — только маскированный; сырая команда остаётся лишь в bat.
+  Push $R9
+  !insertmacro MASK_SECRETS "" $R9
   !insertmacro LOG "  CMD: $R9"
+  Pop $R9
   FileOpen $R8 "$TEMP\supip-cmd.bat" w
   ; bat пишется в системной кодовой странице: chcp 65001 сломал бы кириллические пути
   FileWrite $R8 "@echo off$\r$\nset PYTHONIOENCODING=utf-8$\r$\n"
@@ -135,13 +213,17 @@ Var InstalledVer     ; версия установленной копии (HKLM)
   Pop $0
   Pop $R9
   !insertmacro LOG "  КОД: $0"
+  Delete "$TEMP\supip-cmd.bat"   ; секрет не остаётся во временном файле после запуска
   !insertmacro LOG "  ВЫВОД:"
   Call AppendCmdOutput
   Pop $R8
   Pop $R9
 !macroend
 
-; Дописывание вывода команды в журнал в единой кодировке (UTF-8 либо OEM → UTF-16LE)
+; Дописывание вывода команды в журнал в единой кодировке (UTF-8 либо OEM → UTF-16LE).
+; P1 аудита v1.40.0: секреты больше не подставляются в выражение PowerShell (кавычка
+; в пароле ломала маскирование, и fallback писал вывод без маски). PowerShell только
+; перекодирует файл; маскирование — построчно средствами NSIS, на обоих путях.
 !macro APPEND_OUT UN
 Function ${UN}AppendCmdOutput
   Push $R7
@@ -152,34 +234,41 @@ Function ${UN}AppendCmdOutput
   ${If} ${FileExists} "$TEMP\supip-out.txt"
     ; журнал закрывается на время дописывания внешним процессом и открывается заново
     FileClose $LogFile
-    ; Пароли не должны попадать в журнал даже транзитом через вывод мастера:
-    ; подготовленные замены собираются в $R6 (пустые значения не подставляются).
-    StrCpy $R6 ""
-    ${If} $PgPass != ""
-      StrCpy $R6 "$R6.Replace('$PgPass','***')"
-    ${EndIf}
-    ${If} $AdminPass != ""
-      StrCpy $R6 "$R6.Replace('$AdminPass','***')"
-    ${EndIf}
-    StrCpy $R7 "$$b=[IO.File]::ReadAllBytes('$TEMP\supip-out.txt');try{$$t=(New-Object System.Text.UTF8Encoding($$false,$$true)).GetString($$b)}catch{$$t=[Text.Encoding]::GetEncoding(866).GetString($$b)};$$t=$$t$R6;[IO.File]::AppendAllText('$LogPath',$$t,[Text.Encoding]::Unicode)"
+    StrCpy $R7 "$$b=[IO.File]::ReadAllBytes('$TEMP\supip-out.txt');try{$$t=(New-Object System.Text.UTF8Encoding($$false,$$true)).GetString($$b)}catch{$$t=[Text.Encoding]::GetEncoding(866).GetString($$b)};[IO.File]::WriteAllText('$TEMP\supip-out-utf16.txt',$$t,(New-Object System.Text.UnicodeEncoding($$false,$$false)))"
     nsExec::ExecToStack 'powershell -NoProfile -ExecutionPolicy Bypass -Command "$R7"'
     Pop $0
     Pop $R5
-    FileOpen $LogFile "$LogPath" a
-    ${If} $0 != 0
-      ; резервный путь: построчное чтение средствами NSIS (без перекодировки)
-      FileOpen $R4 "$TEMP\supip-out.txt" r
-      read_out:
-        FileRead $R4 $R5
+    ${If} $0 == 0
+      ${AndIf} ${FileExists} "$TEMP\supip-out-utf16.txt"
+      FileOpen $R4 "$TEMP\supip-out-utf16.txt" r
+      ap_loop:
+        FileReadUTF16LE $R4 $R5
         ${If} $R5 == ""
-          Goto read_done
+          Goto ap_done
         ${EndIf}
+        !insertmacro MASK_SECRETS "${UN}" $R5
         FileSeek $LogFile 0 END
         FileWriteUTF16LE $LogFile "    $R5"
-        Goto read_out
-      read_done:
+        Goto ap_loop
+      ap_done:
+      FileClose $R4
+      Delete "$TEMP\supip-out-utf16.txt"
+    ${Else}
+      ; резервный путь: построчное чтение исходного файла — тоже с маскированием
+      FileOpen $R4 "$TEMP\supip-out.txt" r
+      ap_raw:
+        FileRead $R4 $R5
+        ${If} $R5 == ""
+          Goto ap_rawdone
+        ${EndIf}
+        !insertmacro MASK_SECRETS "${UN}" $R5
+        FileSeek $LogFile 0 END
+        FileWriteUTF16LE $LogFile "    $R5"
+        Goto ap_raw
+      ap_rawdone:
       FileClose $R4
     ${EndIf}
+    FileOpen $LogFile "$LogPath" a
   ${Else}
     FileSeek $LogFile 0 END
     FileWriteUTF16LE $LogFile "    (вывод отсутствует)$\r$\n"
@@ -201,7 +290,11 @@ FunctionEnd
   Push $R9
   Push $R8
   StrCpy $R9 '${CMD}'
+  ; Журнал команды — только маскированный (единая точка MASK_SECRETS).
+  Push $R9
+  !insertmacro MASK_SECRETS "un." $R9
   !insertmacro LOG "  CMD: $R9"
+  Pop $R9
   FileOpen $R8 "$TEMP\supip-cmd.bat" w
   ; bat пишется в системной кодовой странице: chcp 65001 сломал бы кириллические пути
   FileWrite $R8 "@echo off$\r$\nset PYTHONIOENCODING=utf-8$\r$\n"
@@ -212,6 +305,7 @@ FunctionEnd
   Pop $0
   Pop $R9
   !insertmacro LOG "  КОД: $0"
+  Delete "$TEMP\supip-cmd.bat"   ; секрет не остаётся во временном файле после запуска
   !insertmacro LOG "  ВЫВОД:"
   Call un.AppendCmdOutput
   Pop $R8
@@ -387,33 +481,86 @@ Function ParseCommandLine
   ; в тихом режиме страницы мастера не показываются — параметры проверяются здесь
   ${If} ${Silent}
     !insertmacro LOG "Тихий режим: параметры проверяются без диалогов"
+    ; Порт — только цифры: целочисленное сравнение NSIS приняло бы «8443abc» за 8443
+    ; и пропустило мусор в install.ini (P3 аудита v1.40.0).
+    StrCpy $R0 "$Port"
+    Call IsDigits
+    ${If} $R0 != "1"
+      !insertmacro FAILMSG "Некорректный порт веб-сервера: $Port (ожидаются только цифры)." 2
+    ${EndIf}
     ${If} $Port < 1
       !insertmacro FAILMSG "Некорректный порт веб-сервера: $Port." 2
     ${EndIf}
     ${If} $Port > 65535
       !insertmacro FAILMSG "Порт должен быть в диапазоне 1–65535, получено $Port." 2
     ${EndIf}
-    ${If} $PgPass == ""
-      !insertmacro FAILMSG "Не задан пароль суперпользователя PostgreSQL: добавьте /PGSUPERPASS=<пароль>." 3
+    StrCpy $R0 "$PgPort"
+    Call IsDigits
+    ${If} $R0 != "1"
+      !insertmacro FAILMSG "Некорректный порт PostgreSQL: $PgPort (ожидаются только цифры)." 2
     ${EndIf}
-    ${If} $PgModeReq == "file"
-      ${IfNot} ${FileExists} "$PgInstaller"
-        !insertmacro FAILMSG "Офлайн-установщик PostgreSQL не найден: $PgInstaller (ключ /PGFILE=)." 3
+    ${If} $PgPort < 1
+    ${OrIf} $PgPort > 65535
+      !insertmacro FAILMSG "Порт PostgreSQL должен быть в диапазоне 1–65535, получено $PgPort." 2
+    ${EndIf}
+    ; P2 аудита v1.40.0: /REPAIR заменяет только файлы программы — БД и пароль
+    ; администратора не трогаются, поэтому пароли для восстановления не требуются.
+    ${If} $Repair != "1"
+      ${If} $PgPass == ""
+        !insertmacro FAILMSG "Не задан пароль суперпользователя PostgreSQL: добавьте /PGSUPERPASS=<пароль>." 3
+      ${EndIf}
+      ${If} $PgModeReq == "file"
+        ${IfNot} ${FileExists} "$PgInstaller"
+          !insertmacro FAILMSG "Офлайн-установщик PostgreSQL не найден: $PgInstaller (ключ /PGFILE=)." 3
+        ${EndIf}
+      ${EndIf}
+      ${If} $AdminPass == ""
+        !insertmacro FAILMSG "Не задан пароль администратора приложения: добавьте /ADMINPASS=<пароль>, не короче 12 символов." 4
+      ${EndIf}
+      StrLen $0 $AdminPass
+      ${If} $0 < 12
+        !insertmacro FAILMSG "Пароль администратора короче 12 символов." 4
+      ${EndIf}
+      ${If} $AdminPass == "demo"
+      ${OrIf} $AdminPass == "supip"
+      ${OrIf} $AdminPass == "password"
+        !insertmacro FAILMSG "Пароль администратора запрещён политикой (demo/supip/password)." 4
       ${EndIf}
     ${EndIf}
-    ${If} $AdminPass == ""
-      !insertmacro FAILMSG "Не задан пароль администратора приложения: добавьте /ADMINPASS=<пароль>, не короче 12 символов." 4
-    ${EndIf}
-    StrLen $0 $AdminPass
-    ${If} $0 < 12
-      !insertmacro FAILMSG "Пароль администратора короче 12 символов." 4
-    ${EndIf}
-    ${If} $AdminPass == "demo"
-    ${OrIf} $AdminPass == "supip"
-    ${OrIf} $AdminPass == "password"
-      !insertmacro FAILMSG "Пароль администратора запрещён политикой (demo/supip/password)." 4
-    ${EndIf}
   ${EndIf}
+FunctionEnd
+
+; $R0 — текст на входе; на выходе "1" (непустой, только цифры) либо "0".
+Function IsDigits
+  Push $R1
+  Push $R2
+  Push $R3
+  Push $R4
+  StrLen $R1 $R0
+  StrCpy $R2 0
+  StrCpy $R3 "1"
+  ${If} $R1 == 0
+    StrCpy $R3 "0"
+    Goto id_done
+  ${EndIf}
+  id_loop:
+  ${If} $R2 >= $R1
+    Goto id_done
+  ${EndIf}
+  StrCpy $R4 $R0 1 $R2
+  ${If} $R4 S< "0"
+  ${OrIf} $R4 S> "9"
+    StrCpy $R3 "0"
+    Goto id_done
+  ${EndIf}
+  IntOp $R2 $R2 + 1
+  Goto id_loop
+  id_done:
+  StrCpy $R0 $R3
+  Pop $R4
+  Pop $R3
+  Pop $R2
+  Pop $R1
 FunctionEnd
 
 ; Поиск установленного PostgreSQL: службы, реестр EDB, каталоги Program Files
@@ -661,24 +808,22 @@ FunctionEnd
 
 Section "Проверки" SEC_CHECK
   !insertmacro LOG "--- Раздел: проверки совместимости ---"
+  ; P1 аудита v1.40.0: отказы — только через FAILMSG (журнал + код возврата,
+  ; без диалога в тихом режиме). Голый MessageBox без /SD показывается и в /S
+  ; и вешал автоматизированную установку на невидимом окне.
   ${IfNot} ${AtLeastWin10}
-    !insertmacro LOG "ОТКАЗ: требуется Windows 10/11 x64"
-    MessageBox MB_ICONSTOP "Требуется Windows 10/11 x64.$\r$\nЖурнал: $TEMP\SUP-IP-Setup.log"
-    Abort
+    !insertmacro FAILMSG "Требуется Windows 10/11 x64." 2
   ${EndIf}
   ${If} ${RunningX64}
   ${Else}
-    !insertmacro LOG "ОТКАЗ: 32-разрядная Windows"
-    MessageBox MB_ICONSTOP "Требуется 64-разрядная Windows.$\r$\nЖурнал: $TEMP\SUP-IP-Setup.log"
-    Abort
+    !insertmacro FAILMSG "Требуется 64-разрядная Windows." 2
   ${EndIf}
   System::Call 'kernel32::GetDiskFreeSpaceExW(t "$WINDIR", *l .r1, , )'
   System::Int64Op $1 / 1048576
   Pop $2
   !insertmacro LOG "Свободно на системном диске: $2 МБ"
   ${If} $2 < 1024
-    MessageBox MB_ICONSTOP "Недостаточно места на диске (нужно ≥ 1 ГБ).$\r$\nЖурнал: $TEMP\SUP-IP-Setup.log"
-    Abort
+    !insertmacro FAILMSG "Недостаточно места на диске (нужно ≥ 1 ГБ)." 2
   ${EndIf}
 SectionEnd
 
@@ -709,9 +854,7 @@ Section "Файлы программы" SEC_FILES
   IfFileExists "$INSTDIR\SUP-IP.exe" 0 fresh
     !insertmacro RUN "Обновление: резервная копия БД" '"$INSTDIR\SUP-IP.exe" --backup-now'
     ${If} $0 != 0
-      !insertmacro LOG "ОТКАЗ: резервная копия обязательна перед обновлением (код $0)"
-      MessageBox MB_ICONSTOP "Обновление остановлено: резервная копия БД не создана (код $0).$\r$\nЗапустите PostgreSQL и повторите установку. Журнал: $INSTDIR\data\logs\installer.log"
-      Abort
+      !insertmacro FAILMSG "Обновление остановлено: резервная копия БД не создана (код $0). Запустите PostgreSQL и повторите установку." 6
     ${EndIf}
     CreateDirectory "$INSTDIR\rollback"
     CopyFiles /SILENT "$INSTDIR\SUP-IP.exe" "$INSTDIR\rollback\SUP-IP.exe"
@@ -774,9 +917,7 @@ Section "PostgreSQL" SEC_PG
       !insertmacro RUN "Повторная загрузка (PowerShell)" 'powershell -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; Invoke-WebRequest -Uri ${PG_URL} -OutFile "$TEMP\postgresql-setup.exe""'
     ${EndIf}
     ${IfNot} ${FileExists} "$TEMP\postgresql-setup.exe"
-      !insertmacro LOG "ОТКАЗ: установщик PostgreSQL не загружен"
-      MessageBox MB_ICONSTOP "Не удалось скачать PostgreSQL (нет интернета или доступ запрещён).$\r$\n$\r$\nСкачайте на любом ПК с интернетом файл$\r$\npostgresql-16.x-windows-x64.exe (enterprisedb.com/downloads/postgres-postgresql-downloads),$\r$\nперенесите на этот ПК и в установщике выберите «Установить из офлайн-файла».$\r$\n$\r$\nЖурнал: $TEMP\SUP-IP-Setup.log"
-      Abort
+      !insertmacro FAILMSG "Не удалось скачать PostgreSQL (нет интернета или доступ запрещён). Скачайте postgresql-16.x-windows-x64.exe на ПК с интернетом и запустите установку с /PGMODE=file /PGFILE=<путь> либо используйте SUP-IP-Setup-full.exe с встроенным пакетом." 3
     ${EndIf}
     FileOpen $4 "$TEMP\postgresql-setup.exe" r
     FileSeek $4 0 END $5
@@ -789,9 +930,7 @@ Section "PostgreSQL" SEC_PG
         !insertmacro LOG "Загрузка неполна — используется офлайн-пакет из установщика"
         StrCpy $PgMode "file"
       ${Else}
-        !insertmacro LOG "ОТКАЗ: загруженный файл неполон ($1 МБ)"
-        MessageBox MB_ICONSTOP "Загруженный файл PostgreSQL повреждён или неполон ($1 МБ).$\r$\nПовторите установку или используйте офлайн-файл (SUP-IP-Setup-full.exe).$\r$\nЖурнал: $TEMP\SUP-IP-Setup.log"
-        Abort
+        !insertmacro FAILMSG "Загруженный файл PostgreSQL повреждён или неполон ($1 МБ). Повторите установку или используйте офлайн-файл (SUP-IP-Setup-full.exe)." 3
       ${EndIf}
     ${EndIf}
     StrCpy $PgInstaller "$TEMP\postgresql-setup.exe"
@@ -813,9 +952,7 @@ Section "PostgreSQL" SEC_PG
   DetailPrint "Тихая установка PostgreSQL (2–5 минут)…"
   !insertmacro RUN "Установка PostgreSQL из $PgInstaller" '"$PgInstaller" --mode unattended --unattendedmodeui none --superpassword "$PgPass" --serverport $PgPort --servicename postgresql-x64-${PG_VER} --disable-components stackbuilder'
   ${If} $0 != 0
-    !insertmacro LOG "ОТКАЗ: установка PostgreSQL · код $0"
-    MessageBox MB_ICONSTOP "Установка PostgreSQL завершилась с кодом $0.$\r$\nПодробности в журнале: $TEMP\SUP-IP-Setup.log$\r$\n$\r$\nЧастые причины: пароль не соответствует политике сложности, порт $PgPort занят, требуется перезагрузка."
-    Abort
+    !insertmacro FAILMSG "Установка PostgreSQL завершилась с кодом $0. Частые причины: пароль не соответствует политике сложности, порт $PgPort занят, требуется перезагрузка." 3
   ${EndIf}
   StrCpy $PgService "postgresql-x64-${PG_VER}"
   StrCpy $PgHost "127.0.0.1"
@@ -834,9 +971,7 @@ Section "PostgreSQL" SEC_PG
     ${EndIf}
     IntOp $2 $2 + 1
     ${If} $2 > 40
-      !insertmacro LOG "ОТКАЗ: PostgreSQL не отвечает на $PgHost:$PgPort"
-      MessageBox MB_ICONSTOP "PostgreSQL не отвечает на $PgHost:$PgPort.$\r$\nПроверьте службу и параметры подключения.$\r$\nЖурнал: $TEMP\SUP-IP-Setup.log"
-      Abort
+      !insertmacro FAILMSG "PostgreSQL не отвечает на $PgHost:$PgPort. Проверьте службу и параметры подключения." 3
     ${EndIf}
     Sleep 3000
     Goto pg_wait
@@ -867,25 +1002,29 @@ Section "Настройка" SEC_CONFIG
   FileWrite $0 "admin_pass=$AdminPass$\r$\n"
   FileWrite $0 "service=1$\r$\n"
   FileClose $0
+  ; P1 аудита v1.40.0: на время жизни install.ini (секреты в открытом виде) —
+  ; доступ только группе Администраторы (SID S-1-5-32-544, не зависит от локали).
+  nsExec::ExecToLog 'icacls "$INSTDIR\install.ini" /inheritance:r /grant:r *S-1-5-32-544:F'
+  Pop $0
   !insertmacro RUN "Мастер настройки: БД · схема · HTTPS · служба · брандмауэр" '"$INSTDIR\SUP-IP.exe" --install-auto "$INSTDIR\install.ini"'
+  ; Секреты удаляются сразу после возврата мастера — на ЛЮБОМ пути (прежняя версия
+  ; оставляла install.ini с паролями на диске при отказе установки).
+  Delete "$INSTDIR\install.ini"
   ${If} $0 == 4
     !insertmacro LOG "ВНИМАНИЕ: мастер настройки завершён, но служба не подняла сервер (код 4)"
     !insertmacro RUN "Повторный запуск службы СУП-ИП" '"$INSTDIR\SUP-IP.exe" --service start'
     !insertmacro RUN "Повторная проверка работоспособности" '"$INSTDIR\SUP-IP.exe" --health'
     ${If} $0 != 0
-      MessageBox MB_ICONEXCLAMATION "Программа установлена и настроена, но сервер пока не отвечает (код $0).$\r$\n$\r$\nЗапустите службу: меню «Пуск» → СУП-ИП → «Запуск сервера»,$\r$\nили в командной строке от администратора: sc start SUP-IP$\r$\nЗатем проверьте: SUP-IP.exe --health$\r$\n$\r$\nОтчёт: $INSTDIR\data\install-report.txt$\r$\nЖурналы: $INSTDIR\data\logs\installer.log, setup.log, supip.log"
       !insertmacro LOG "СЕРВЕР НЕ ПОДНЯТ: откат программы"
       Call RestoreProgram
+      !insertmacro FAILMSG "Программа установлена и настроена, но сервер не отвечает (код $0). Запустите службу: sc start SUP-IP; проверка: SUP-IP.exe --health. Отчёт: $INSTDIR\data\install-report.txt; журналы: installer.log, setup.log, supip.log." 6
     ${Else}
       !insertmacro LOG "Служба поднята повторным запуском — сервер отвечает"
     ${EndIf}
   ${ElseIf} $0 != 0
-    !insertmacro LOG "ОТКАЗ: мастер настройки · код $0"
     Call RestoreProgram
-    MessageBox MB_ICONSTOP "Настройка не завершена (код $0).$\r$\n$\r$\nОтчёт: $INSTDIR\data\install-report.txt$\r$\nЖурнал установки: $INSTDIR\data\logs\installer.log$\r$\nЖурнал настройки: $INSTDIR\data\logs\setup.log$\r$\n$\r$\nПришлите эти файлы для разбора ошибки."
-    Abort
+    !insertmacro FAILMSG "Настройка не завершена (код $0). Отчёт: $INSTDIR\data\install-report.txt; журналы: installer.log, setup.log. Пришлите эти файлы для разбора ошибки." 6
   ${EndIf}
-  Delete "$INSTDIR\install.ini" ; пароль суперпользователя не хранится на диске
   config_shortcuts:
   !insertmacro RUN "Проверка работоспособности" '"$INSTDIR\SUP-IP.exe" --health'
   ${If} $0 == 0
@@ -933,6 +1072,8 @@ SectionEnd
 
 Function .onInstFailed
   !insertmacro LOG "УСТАНОВКА ПРЕРВАНА (см. записи выше)"
+  Delete "$INSTDIR\install.ini"   ; секреты не остаются на диске при отказе установки
+  Delete "$TEMP\supip-cmd.bat"
   FileClose $LogFile
   CreateDirectory "$INSTDIR\data\logs"
   CopyFiles /SILENT "$TEMP\SUP-IP-Setup.log" "$INSTDIR\data\logs\installer.log"
@@ -980,6 +1121,18 @@ Section "Uninstall"
   RMDir "$INSTDIR"
   !insertmacro LOG "Удаление завершено"
   ; Копия делается только после закрытия журнала: открытый файл CopyFiles не копирует.
+  FileClose $LogFile
+  ${If} ${FileExists} "$INSTDIR\data\logs"
+    CopyFiles /SILENT "$TEMP\SUP-IP-Uninstall.log" "$INSTDIR\data\logs\uninstaller.log"
+  ${EndIf}
+SectionEnd
+opyFiles не копирует.
+  FileClose $LogFile
+  ${If} ${FileExists} "$INSTDIR\data\logs"
+    CopyFiles /SILENT "$TEMP\SUP-IP-Uninstall.log" "$INSTDIR\data\logs\uninstaller.log"
+  ${EndIf}
+SectionEnd
+ журнала: открытый файл CopyFiles не копирует.
   FileClose $LogFile
   ${If} ${FileExists} "$INSTDIR\data\logs"
     CopyFiles /SILENT "$TEMP\SUP-IP-Uninstall.log" "$INSTDIR\data\logs\uninstaller.log"

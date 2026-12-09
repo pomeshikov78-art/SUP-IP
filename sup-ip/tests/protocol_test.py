@@ -44,6 +44,13 @@ class Client:
         c, j = self.req("POST", "/api/login", {"login": login, "password": password})
         self.state = j.get("state")
         return c, j
+    def logout(self):
+        """Завершение сессии (P2 аудита v1.40.0: тестовые клиенты не выходили,
+        загрязняя стенд при повторных прогонах). Вызывается в finally набора."""
+        try:
+            return self.req("POST", "/api/logout", {})
+        except Exception:
+            return None, {}
     def rpc(self, action, payload=None):
         c, j = self.req("POST", "/api/rpc", {"action": action, "payload": payload or {}})
         if j.get("state"): self.state = j["state"]

@@ -142,7 +142,9 @@ T4 = adm.ok("task.create", projectId=PID, title=MARK + " задача с мал�
             priority="Средний", start=D(-10), end=D(5), planHours=1, initialStatus="Готова к выполнению")
 zero = ex.ok("time.create", date=WEEK_FROM, hours=1, taskId=T2["id"], act="Расчёты и моделирование")
 ex.ok("time.status", id=zero["id"], to="Отправлена")
-adm.ok("time.status", id=zero["id"], to="Утверждена", comment="Принято")
+z_app = adm.ok("time.status", id=zero["id"], to="Утверждена", comment="Принято")
+cov("TP-M06-13", "M06: запись трудозатрат подтверждается руководителем",
+    z_app["status"] == "Утверждена" and z_app.get("approvedBy") == "u1")
 over_entry = ex.ok("time.create", date=WEEK_FROM, hours=3, taskId=T4["id"], act="Расчёты и моделирование",
                    confirm=True)
 ex.ok("time.status", id=over_entry["id"], to="Отправлена")

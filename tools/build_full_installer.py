@@ -37,6 +37,10 @@ WORK = DIST / 'build'
 EXE_NAME = 'SUP-IP-Setup-full-Arena.exe'
 MAGIC = b'SUP-IP-FULL-01\0\0'
 FOOTER = 32
+# Закреплённый источник и контрольная сумма офлайн-пакета PostgreSQL (P1 аудита v1.40.0):
+# подменённый или битый пакет отклоняется до упаковки, а не по размеру на площадке.
+PG_URL = 'https://get.enterprisedb.com/postgresql/postgresql-16.4-1-windows-x64.exe'
+PG_SHA256 = 'f4bf0ac4b33471f18aad7d1d9cc52613003f3a3a612aae167366bf7f7840b2bc'
 
 SKIP_DIRS = {'data', '__pycache__', '.pytest_cache', 'node_modules', '.mypy_cache',
              '.ruff_cache', '.git', 'coverage_tmp', '.venv', 'venv'}
@@ -83,7 +87,7 @@ def map_app(rel: str) -> str:
     return rel
 
 
-def collect():
+def collect(profile='sources_kit'):
     """[(путь на диске, путь внутри поставки)] в порядке упаковки."""
     items = []
     items += [(disk, map_app(rel)) for disk, rel in iter_tree(APP, '')]  # server.py, static/, tests/, ...
@@ -103,8 +107,26 @@ def collect():
             items += got
     pg = APP / 'installer' / 'postgresql-setup.exe'
     if pg.is_file():
+        digest = sha256(pg)
+        if digest != PG_SHA256:
+            raise SystemExit("postgresql-setup.exe повреждён или подменён: SHA-256 %s != закреплённого %s"
+                             % (digest, PG_SHA256))
         items.append((pg, 'installer/postgresql-setup.exe'))
-        print("  + installer/postgresql-setup.exe (офлайн-установка PostgreSQL)")
+        print("  + installer/postgresql-setup.exe (офлайн-установка PostgreSQL, SHA-256 сверен)")
+    if profile == 'standalone_offline':
+        # P1 аудита v1.40.0: автономный профиль не допускает системных зависимостей —
+        # отсутствие обязательного компонента останавливает сборку с понятной причиной.
+        missing = []
+        if not any(r.startswith('installer/runtime/python/') for _, r in items):
+            missing.append('Python (installer/runtime/python)')
+        if not any(r.startswith('installer/wheels/') for _, r in items):
+            missing.append('wheels (installer/wheels)')
+        if not pg.is_file():
+            missing.append('PostgreSQL (installer/postgresql-setup.exe)')
+        if missing:
+            raise SystemExit("Профиль standalone_offline: обязательные компоненты отсутствуют: "
+                             + '; '.join(missing)
+                             + ". Положите их в installer/ или собирайте профиль sources_kit.")
     # Уникальность путей внутри поставки.
     seen = {}
     out = []
@@ -183,10 +205,10 @@ def sha256(path: Path, limit=None):
     return h.hexdigest()
 
 
-def build():
+def build(profile='sources_kit'):
     ver, sch = version(), schema_version()
     print(f"СУП-ИП {ver} · схема БД {sch} · сборка единого установщика")
-    items = collect()
+    items = collect(profile)
     print(f"  файлов в поставке: {len(items)}")
     payload, psize = payload_bytes(items)
     print(f"  размер поставки: {psize / 2**20:.2f} МиБ (без сжатия: файлы распаковываются как есть)")
@@ -206,7 +228,7 @@ def build():
     digest = sha256(out)
     (DIST / (EXE_NAME + '.sha256')).write_text(f"{digest}  {EXE_NAME}\n", encoding='utf-8')
     manifest = {
-        'product': 'СУП-ИП', 'version': ver, 'schemaVersion': sch,
+        'product': 'СУП-ИП', 'version': ver, 'schemaVersion': sch, 'profile': profile,
         'file': EXE_NAME, 'size': out.stat().st_size, 'sha256': digest,
         'payloadOffset': offset, 'payloadSize': psize,
         'files': len(items),
@@ -280,6 +302,8 @@ def main():
     ap.add_argument('--check', metavar='EXE', nargs='?', const=str(DIST / EXE_NAME),
                     help='проверить готовый установщик (разбор поставки и сверка SHA-256)')
     ap.add_argument('--stub-only', action='store_true', help='собрать только оболочку')
+    ap.add_argument('--profile', choices=('sources_kit', 'standalone_offline'), default='sources_kit',
+                    help='профиль поставки: standalone_offline требует Python/wheels/PostgreSQL внутри')
     a = ap.parse_args()
     if a.check:
         print(f"Проверка: {a.check}")
@@ -289,7 +313,7 @@ def main():
     if a.stub_only:
         print(f"Оболочка: {build_stub(force=True)}")
         return 0
-    build()
+    build(a.profile)
     print("ГОТОВО")
     return 0
 

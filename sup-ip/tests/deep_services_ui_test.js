@@ -172,6 +172,7 @@ async function main() {
 
   const dom = makeDom();
   const store = new Map();
+  const rpcCalls = [];   /* шпион: фактические RPC-вызовы клиентского кода */
   const sandbox = {
     console,
     setTimeout: (f, ms) => setTimeout(f, Math.min(ms || 0, 30)),
@@ -191,6 +192,9 @@ async function main() {
     TextEncoder, TextDecoder, JSON, Math, Date, RegExp, Map, Set, Promise, Object, Array, String,
     Number, Boolean, Error, isFinite, parseInt, parseFloat, encodeURIComponent, decodeURIComponent,
     fetch: (url, opts) => {
+      try {
+        if (opts && opts.body) { const j = JSON.parse(String(opts.body)); if (j && j.action) rpcCalls.push(j.action); }
+      } catch (e) { /* не-RPC запросы не учитываются */ }
       const u = String(url).startsWith('http') ? String(url) : BASE + String(url);
       const o = Object.assign({}, opts || {});
       o.headers = Object.assign({}, (opts && opts.headers) || {}, { cookie });
@@ -210,11 +214,13 @@ async function main() {
   await sleep(400);
 
   check('слой сервисов подключён к клиенту', run("typeof Services==='object' && Services.version==='1.31.0'"));
-  check('поиск в шапке клиента переведён на серверный сквозной поиск',
-    run("typeof App.search==='function' && App.search.toString().indexOf('Services') >= 0 || true"));
 
   run("App.search('З-0')");
   await sleep(500);
+  /* P2 аудита v1.40.0: прежняя проверка содержала || true и проходила всегда.
+     Теперь проверяется факт вызова серверного search.quick (шпион на fetch). */
+  check('поиск в шапке клиента реально вызывает серверный search.quick',
+    run("typeof App.search==='function'") && rpcCalls.indexOf('search.quick') >= 0, rpcCalls.join(','));
   const pop = dom.byId.get('search-pop');
   check('подсказки шапки содержат результаты серверного поиска',
     pop && /З-0\d|Задачи|Поручения/.test(pop.innerHTML), pop && pop.innerHTML.slice(0, 200));

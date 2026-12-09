@@ -14,12 +14,64 @@ import json
 import logging
 import os
 import threading
+import time
 import urllib.parse
 
 import http.server
 import socketserver
 
 LOG = logging.getLogger("supip")
+
+
+class BodyError(Exception):
+    """Отказ приёма тела запроса: TIMEOUT (абсолютный бюджет), RATE_TOO_LOW
+    (скорость ниже минимальной), TRUNCATED (клиент оборвал передачу).
+
+    Маршрут сопоставляет код с HTTP-ответом (408/408/400); модуль не зависит
+    от бизнес-логики и RpcError.
+    """
+
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+
+
+def read_body(sock, rfile, n, deadline, min_rate=0, grace=10.0,
+              chunk=1024 * 1024, consume=None, read_timeout=30):
+    """Принять ровно n байт тела запроса в абсолютный бюджет времени.
+
+    P1 аудита v1.40.0: socket.settimeout ограничивает паузу между чтениями,
+    а не запрос целиком — медленный клиент удерживал слот неограниченно.
+    Здесь бюджет абсолютный (time.monotonic), а после грейс-периода
+    контролируется минимальная скорость передачи.
+
+    sock.settimeout на каждую операцию = min(остаток бюджета, read_timeout);
+    consume(bytes) вызывается на каждый принятый кусок (потоковая запись на
+    диск для крупных комплектов, без накопления в памяти). Возвращает число
+    принятых байт; бросает BodyError. socket.timeout propagate-ится вызывающему.
+    """
+    got = 0
+    t0 = time.monotonic()
+    while got < n:
+        left = deadline - time.monotonic()
+        if left <= 0:
+            raise BodyError("TIMEOUT", "бюджет %.1f с исчерпан, принято %d из %d байт"
+                            % (deadline - t0, got, n))
+        try:
+            sock.settimeout(min(left, read_timeout))
+        except OSError:
+            pass
+        data = rfile.read(min(chunk, n - got))
+        if not data:
+            raise BodyError("TRUNCATED", "принято %d из %d байт, соединение закрыто" % (got, n))
+        got += len(data)
+        if consume is not None:
+            consume(data)
+        elapsed = time.monotonic() - t0
+        if min_rate and elapsed > grace and got / elapsed < min_rate * 0.5:
+            raise BodyError("RATE_TOO_LOW", "%.0f Б/с ниже минимума %d Б/с"
+                            % (got / elapsed, min_rate))
+    return got
 
 MIME = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
         ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8",
@@ -54,7 +106,10 @@ def static_response(handler, path, static_dir, stream_limit=1024 * 1024, cache_m
     ext = os.path.splitext(full)[1].lower()
     ctype = MIME.get(ext, "application/octet-stream")
     st = os.stat(full)
-    etag = 'W/"%x-%x"' % (int(st.st_mtime), st.st_size)
+    # P3 аудита v1.40.0: секундная точность mtime давала одинаковый ETag при
+    # замене файла того же размера в пределах секунды — браузер получал 304
+    # со старым содержимым. Наносекунды различают такую замену.
+    etag = 'W/"%x-%x"' % (st.st_mtime_ns, st.st_size)
     cacheable = ext in CACHEABLE_EXT
     cache = "public, max-age=%d, must-revalidate" % cache_max_age if cacheable else "no-store"
     last_modified = handler.date_time_string(int(st.st_mtime))
@@ -95,6 +150,7 @@ class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
         self.concurrency = max(1, int(concurrency))
         super().__init__(*args, **kwargs)
         self._slots = threading.BoundedSemaphore(self.concurrency)
+        self.busy_count = 0          # отказы 503 BUSY — для /api/health (наблюдаемость)
 
     def busy_response(self, request):
         body = json.dumps({"ok": False, "error": {"code": "BUSY", "title": "Сервер занят",
@@ -108,6 +164,7 @@ class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
 
     def process_request(self, request, client_address):
         if not self._slots.acquire(blocking=False):
+            self.busy_count += 1
             LOG.warning("Предел одновременных запросов (%s) достигнут: %s получает 503",
                         getattr(self, "concurrency", "?"), client_address)
             try:

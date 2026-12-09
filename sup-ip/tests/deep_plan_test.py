@@ -75,6 +75,15 @@ child2 = mk("подзадача 2", parent=stage["id"], planHours=40)
 t = mk("основная задача")
 adm.ok("task.status", id=t["id"], to="В работе")
 cov("TP-M02-04", "M02: один ответственный исполнитель задачи", t["assignee"] == "u5")
+cov(["TP-M02-01", "TP-M03-01"], "M02: задача создаётся с обязательными полями",
+    all(t.get(k) for k in ("id", "code", "title", "projectId", "assignee", "start", "end")))
+cov(["AC-M02-01", "TP-M02-02"], "M02: ID и код задачи уникальны",
+    t["id"] != child1["id"] and t["code"] != child1["code"] and t["code"] != stage["code"])
+no_title = adm.err("task.create", projectId=PID, assignee="u5", priority="Средний",
+                   start=D(1), end=D(5), planHours=5)
+cov("AC-M02-02", "M02: создание задачи без названия запрещено", no_title[0] == 400)
+cov(["AC-M02-11", "TP-M03-07"], "M02: подзадачи образуют корректную иерархию",
+    child1["parent"] == stage["id"] and child2["parent"] == stage["id"])
 co = adm.ok("task.coassignees", id=t["id"], ids=["u6", "u7", "u6"])
 cov(["AC-M02-05", "TP-M02-05"], "M02: соисполнители сохраняются без дублирования",
     co["coassignees"] == ["u6", "u7"])
@@ -83,6 +92,19 @@ cov("TP-M03-04", "M02/M03: ответственный один, соисполн
 cov("TP-M03-05", "M03: назначение нескольких соисполнителей из карточки", len(co["coassignees"]) == 2)
 unknown_user = adm.err("task.coassignees", id=t["id"], ids=["u999"])
 cov("TP-M03-06", "M02/M05: несуществующий сотрудник не назначается", unknown_user[0] in (400, 404))
+
+print("== M02: загрузка назначенного сотрудника ==")
+adm.ok("admin.user.create", name="Нагрузочный Пробный", login="loadprobe", role="exec")
+probe = next(x for x in adm.state()["users"] if x["login"] == "loadprobe")
+adm.ok("task.create", projectId=PID, title=MARK + " нагрузка 1", assignee=probe["id"],
+       priority="Средний", start=D(1), end=D(3), planHours=40, initialStatus="Готова к выполнению")
+s_lp, j_lp = adm.rpc("task.create", projectId=PID, title=MARK + " нагрузка 2", assignee=probe["id"],
+                     priority="Средний", start=D(1), end=D(3), planHours=40, initialStatus="Готова к выполнению")
+lp_sub = ((j_lp.get("msg") or {}).get("sub") or "")
+cov("TP-M02-06", "M02: перегрузка назначенного сотрудника выявляется и предупреждает",
+    s_lp == 200 and "агрузка" in lp_sub and "порога" in lp_sub, lp_sub)
+cov("TP-M02-06", "M02: предупреждение о загрузке не блокирует назначение",
+    s_lp == 200 and (j_lp.get("result") or {}).get("assignee") == probe["id"])
 adm.ok("task.attrs", id=t["id"], section=2,
        data={"estimateHours": 30, "refinedHours": 24, "boundsReason": "В границах проекта"})
 adm.ok("task.attrs", id=t["id"], section=3, data={"progressMethod": "subtasks", "workDone": "Расчёт выполнен"})
@@ -93,6 +115,11 @@ cov("TP-M04-23", "M02/M04: плановые и фактические сроки
     "actualStart" in tc["planning"] and "start" in tc["planning"])
 cov("TP-M03-03", "M02/M03: этап задачи принадлежит выбранному проекту",
     tc["general"]["projectId"] == PID)
+cmt = adm.ok("task.comment", id=t["id"], text="Замечание к сроку выполнения")
+last_c = cmt["comments"][-1]
+cov("AC-M02-17", "M02: комментарий сохраняет автора, дату и текст",
+    last_c.get("text") == "Замечание к сроку выполнения" and bool(last_c.get("user"))
+    and isinstance(last_c.get("ts"), int) and last_c["ts"] > 0)
 
 print("== M02: иерархия WBS и зависимости ==")
 chain_root = mk("цепочка WBS")
@@ -105,18 +132,22 @@ for i in range(25):
         depth_ok = True
         break
     deep_parent = kid[1]["result"]["id"]
-cov("TP-M02-08", "M02: глубина WBS ограничена 20 уровнями", depth_ok)
+cov(["TP-M02-08", "TP-M03-08"], "M02: глубина WBS ограничена 20 уровнями", depth_ok)
 cyc = upd_err(stage["id"], parent=child1["id"])
-cov("TP-M02-09", "M02: циклическая иерархия WBS запрещена", cyc[1] in ("CYCLE", "VALIDATION"))
+cov(["TP-M02-09", "TP-M03-09"], "M02: циклическая иерархия WBS запрещена", cyc[1] in ("CYCLE", "VALIDATION"))
 for typ in ("SS", "FF", "SF"):
     dep_t = mk("зависимость " + typ)
     r = upd(dep_t["id"], deps=[{"id": t["id"], "type": typ, "lag": 2}])
-    cov("TP-M02-13", "M02: зависимость типа %s создаётся" % typ,
+    more = {"SS": ["AC-M04-06", "TP-M04-11"], "FF": ["AC-M04-07", "TP-M04-12"],
+            "SF": ["AC-M04-08", "TP-M04-13"]}[typ]
+    cov(["TP-M02-13", "TP-M03-13"] + more, "M02: зависимость типа %s создаётся" % typ,
         r["deps"][0]["type"] == typ and r["deps"][0]["lag"] == 2)
 a1 = mk("цикл А")
 a2 = mk("цикл Б", deps=[{"id": a1["id"], "type": "FS", "lag": 0}])
+cov(["TP-M02-12", "TP-M03-12", "AC-M04-05", "TP-M04-10"], "M02: зависимость FS создаётся с указанием предшественника",
+    a2["deps"][0]["type"] == "FS" and a2["deps"][0]["id"] == a1["id"])
 cyc2 = upd_err(a1["id"], deps=[{"id": a2["id"], "type": "FS", "lag": 0}])
-cov("TP-M02-14", "M02: циклические зависимости запрещены", cyc2[1] in ("CYCLE", "VALIDATION"))
+cov(["TP-M02-14", "AC-M02-12", "TP-M03-14", "AC-M04-09", "TP-M04-14"], "M02: циклические зависимости запрещены", cyc2[1] in ("CYCLE", "VALIDATION"))
 
 print("== M02: просрочка, прогресс, workflow ==")
 late = mk("просроченная", start=D(-10), end=D(-2))
@@ -126,13 +157,13 @@ cov(["AC-M02-08", "TP-M02-21", "TP-M03-21"], "M02: признак просроч
 adm.ok("task.progress", id=child1["id"], value=100)
 adm.ok("task.progress", id=child2["id"], value=50)
 calc = adm.ok("task.progress.calc", id=stage["id"], method="subtasks")
-cov(["AC-M02-09", "TP-M03-11"], "M02/M03: прогресс родителя рассчитан по подзадачам", calc["progress"] == 80)
+cov(["AC-M02-09", "TP-M03-11", "TP-M02-11"], "M02/M03: прогресс родителя рассчитан по подзадачам", calc["progress"] == 80)
 manual = adm.err("task.progress.calc", id=t["id"], method="manual")
 cov("AC-M02-09", "M02: ручной метод прогресса не пересчитывается автоматически", manual[0] == 400)
 bad_tr = adm.err("task.status", id=t["id"], to="Закрыта")
-cov("TP-M02-15", "M02: недопустимый переход статуса запрещён", bad_tr[0] == 400)
+cov(["TP-M02-15", "TP-M03-15"], "M02: недопустимый переход статуса запрещён", bad_tr[0] == 400)
 no_res = adm.err("task.status", id=t["id"], to="На проверке")
-cov("TP-M02-15", "M02: перевод «На проверке» требует результата", no_res[1] == "NEED_RESULT")
+cov(["TP-M02-15", "TP-M02-16"], "M02: перевод «На проверке» требует результата", no_res[1] == "NEED_RESULT")
 blk = adm.err("task.status", id=t["id"], to="Заблокирована")
 cov("TP-M03-19", "M03: блокировка требует обязательной причины", blk[1] == "NEED_BLOCK_REASON")
 blk_ok = adm.ok("task.status", id=t["id"], to="Заблокирована", blockReason="Нет комплектующих")
@@ -160,6 +191,8 @@ adm.ok("task.criterion.check", id=t["id"], criterionId="c1", result="Подтв�
 adm.ok("task.criterion.check", id=t["id"], criterionId="c2", result="Подтверждено")
 accepted = adm.ok("task.accept", id=t["id"], comment="Результат принят")
 cov("AC-M02-13", "M02: приёмка после подтверждения обязательных критериев", accepted["status"] == "Принята")
+ex_reopen = ex.err("task.reopen", id=t["id"], reason="Попытка исполнителя")
+cov("AC-M02-16", "M02: повторное открытие требует специального права", ex_reopen[0] == 403)
 reopened = adm.ok("task.reopen", id=t["id"], reason="Замечания заказчика", resetCriteria=True)
 cov("AC-M02-14", "M02: возврат на доработку с сохранением причины",
     reopened["status"] == "Возвращена на доработку"
@@ -181,6 +214,11 @@ cov("AC-M02-18", "M02: вложение-ссылка на документ M09 �
 tc2 = adm.ok("task.card", id=t["id"])
 cov(["TP-M02-32", "TP-M03-32"], "M02/M03: карточка показывает связанные документы и риски",
     any(a["docId"] == doc["id"] for a in tc2["attachments"]) and "dependencies" in tc2)
+new_end = D(12)
+upd(child1["id"], end=new_end)
+hist_end = adm.ok("task.history", id=child1["id"])["history"]
+cov("AC-M02-06", "M02: новая дата срока фиксируется в истории задачи",
+    any(h.get("field") == "end" and h.get("after") == new_end and h.get("by") for h in hist_end))
 hist = adm.ok("task.history", id=t["id"])
 cov(["TP-M02-31", "TP-M03-31", "TP-M02-22", "TP-M03-22"], "M02/M03: история изменений задачи сохраняется",
     isinstance(hist["history"], list) and len(hist["history"]) >= 3 and hist["readonly"] is True)
@@ -237,17 +275,22 @@ cov(["TP-M02-23", "TP-M03-23"], "M02/M03: задача M02 отображает�
     any(any(c2["id"] == bc1["id"] for c2 in c["cards"]) for c in view["columns"]))
 t3 = bc1
 moved = adm.ok("board.move", id=b["id"], taskId=t3["id"], columnId="work")
-cov("AC-M03-05", "M03: перемещение карточки меняет единую задачу M02",
+cov(["AC-M03-05", "AC-M03-06", "AC-M03-23"], "M03: перемещение карточки меняет единую задачу M02",
     moved["status"] == "В работе" and task(t3["id"])["status"] == "В работе")
+mv_hist = adm.ok("task.history", id=t3["id"])["history"]
+cov("TP-M02-31", "M02: перемещение карточки по доске сохраняется в истории",
+    any(h.get("field") == "kanban.move" and h.get("after") == "В работе" for h in mv_hist))
 t4 = bc2
 wip = adm.err("board.move", id=b["id"], taskId=t4["id"], columnId="work")
-cov("TP-M02-26", "M02/M03: WIP-лимит колонки блокирует перемещение", wip[1] == "WIP_FULL")
+cov(["TP-M02-26", "AC-M03-08"], "M02/M03: WIP-лимит колонки блокирует перемещение", wip[1] == "WIP_FULL")
 bad_move = adm.err("board.move", id=b["id"], taskId=t4["id"], columnId="done")
-cov(["TP-M02-25", "TP-M03-25"], "M02/M03: недопустимое перемещение карточки запрещено", bad_move[0] == 400)
+cov(["TP-M02-25", "TP-M03-25", "AC-M03-07"], "M02/M03: недопустимое перемещение карточки запрещено", bad_move[0] == 400)
 lanes = adm.ok("board.save", id=b2["id"], expectedRevision=b2["revision"], swimlane="assignee")
 lv = adm.ok("board.view", id=b2["id"])
-cov(["AC-M03-12", "TP-M02-27", "TP-M03-27"], "M03: группировка дорожек по исполнителю",
-    lv["swimlane"] == "assignee" and len(lv["lanes"]) >= 1)
+cov(["AC-M03-12", "TP-M02-27", "TP-M03-27"], "M03: группировка дорожек по исполнителю и проекту доски",
+    lv["swimlane"] == "assignee" and len(lv["lanes"]) >= 1 and b["projectId"] == BP
+    and all(c["projectId"] == BP for col in lv["columns"] for c in col["cards"])
+    and all(l["key"] in ("u5", "Не назначен") for l in lv["lanes"]))
 sorted_board = adm.ok("board.save", id=lanes["id"], expectedRevision=lanes["revision"], sort="end")
 cov("AC-M03-14", "M03: сортировка карточек по сроку сохраняется", sorted_board["sort"] == "end")
 prefs = adm.ok("board.prefs", data={"filters": {"assignee": "u5"}, "sort": "priority", "boardId": b["id"]})
@@ -280,7 +323,7 @@ cov(["AC-M04-02", "TP-M04-02"], "M04: структура WBS отображае�
 cov(["TP-M04-16", "AC-M04-12"], "M04: резервы времени рассчитаны сетевым методом",
     all(x["totalFloat"] >= 0 for x in plan["rows"]) and any(x["totalFloat"] > 0 for x in plan["rows"]))
 paths = adm.ok("gantt.paths", projectId=PID)
-cov("AC-M04-11", "M04: отображаются все критические пути",
+cov(["AC-M04-11", "AC-M04-10"], "M04: отображаются все критические пути",
     isinstance(paths["paths"], list) and len(paths["paths"]) >= 1)
 ctx = adm.ok("gantt.context", id=t["id"])
 cov("TP-M04-24", "M04: контекстная панель показывает ресурсы, риски и отклонения задачи",
@@ -296,12 +339,16 @@ edit_ok = adm.ok("gantt.edit", id=a1["id"], start=D(2), end=D(8), confirm=True, 
 cov(["AC-M04-04", "AC-M04-25"], "M04/M02: изменение даты выполняется через задачу M02",
     edit_ok["task"]["end"] == D(8) and task(a1["id"])["end"] == D(8))
 bl = adm.ok("gantt.baseline", projectId=PID, reason="Утверждён план 2-й редакции")
-cov(["AC-M04-15", "TP-M04-21"], "M04: новая версия базового плана сохраняется отдельно",
+cov(["AC-M04-15", "TP-M04-21", "AC-M04-13"], "M04: новая версия базового плана сохраняется отдельно",
     bl["version"] >= 1 and len(bl["baseline"]) > 0)
 bls = adm.ok("gantt.baselines", projectId=PID)
 plan2 = adm.ok("gantt.plan", projectId=PID)
 cov("AC-M04-16", "M04: отклонения считаются относительно выбранной версии плана",
     len(bls["versions"]) >= 1 and all("shiftDays" in x for x in plan2["rows"]))
+cov("TP-M02-22", "M02: базовый план хранит сроки и трудоёмкость задач с версиями истории",
+    isinstance(bl["baseline"], dict) and len(bl["baseline"]) > 0
+    and all({"start", "end", "planHours"} <= set(v) for v in bl["baseline"].values())
+    and any(v.get("version") == bl["version"] and v.get("tasks") for v in bls["versions"]))
 fc = adm.ok("gantt.forecast", projectId=PID)
 cov("AC-M04-18", "M04: прогноз учитывает зависимости сети",
     "finishByNetwork" in fc and "criticalPaths" in fc)
@@ -326,7 +373,7 @@ ev = adm.state()["events"]
 cov("TP-M04-29", "M04/M15: изменения графика зафиксированы в журнале событий",
     any(e["module"] == "gantt" for e in ev))
 rights_g = obs.err("gantt.edit", id=a1["id"], start=D(0), end=D(10), confirm=True)
-cov("TP-M04-28", "M04: права на редактирование графика проверяются", rights_g[0] == 403)
+cov(["TP-M04-28", "AC-M04-24"], "M04: права на редактирование графика проверяются", rights_g[0] == 403)
 stale_g = adm.err("gantt.edit", id=a1["id"], start=D(0), end=D(12), confirm=True, expectedRevision=1)
 cov(["TP-M04-31", "TP-M04-30"], "M04: конфликт версий не приводит к потере изменений", stale_g[0] == 409)
 

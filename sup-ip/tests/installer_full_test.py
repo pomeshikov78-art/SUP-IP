@@ -177,8 +177,19 @@ if dist_exe.is_file():
     sha_file = REPO / 'dist' / 'SUP-IP-Setup-full-Arena.exe.sha256'
     check('контрольная сумма в .sha256 совпадает', sha_file.is_file() and h in sha_file.read_text(encoding='utf-8'),
           h)
-    check('размер установщика в пределах 5–60 МиБ', 5 <= dist_exe.stat().st_size / 2**20 <= 60,
-          round(dist_exe.stat().st_size / 2**20, 2))
+    # P1 аудита v1.40.0: потолок 60 МиБ структурно несовместим с автономной поставкой
+    # (один PostgreSQL ~350 МБ). Размер проверяется по профилю манифеста.
+    prof = 'sources_kit'
+    if manifest_path.is_file():
+        prof = json.loads(manifest_path.read_text(encoding='utf-8')).get('profile', 'sources_kit')
+    mib = dist_exe.stat().st_size / 2**20
+    if prof == 'standalone_offline':
+        check('автономная поставка: размер ≥ 250 МиБ (Python и PostgreSQL внутри)', mib >= 250, round(mib, 2))
+        check('автономная поставка: компоненты включены', man.get('pythonBundled') and
+              man.get('wheelsBundled') and man.get('postgresBundled'),
+              (man.get('pythonBundled'), man.get('wheelsBundled'), man.get('postgresBundled')))
+    else:
+        check('размер установщика в пределах 5–60 МиБ', 5 <= mib <= 60, round(mib, 2))
 else:
     notes.append('dist/SUP-IP-Setup-full-Arena.exe не собран — проверки готового файла пропущены')
 
@@ -194,6 +205,28 @@ if zig:
             check('оболочка — исполняемый файл Windows (MZ)', out.read_bytes()[:2] == b'MZ')
 else:
     notes.append('кросс-компилятор Zig не найден — компиляция оболочки пропущена')
+
+print('== G. Защиты от регрессий установщика (P1/P2 аудита v1.40.0) ==')
+nsi = (REPO / 'sup-ip' / 'installer' / 'setup.nsi').read_text(encoding='utf-8')
+check('все отказы секций через FAILMSG (голых MessageBox MB_ICONSTOP нет)',
+      nsi.count('MessageBox MB_ICONSTOP') == 1, nsi.count('MessageBox MB_ICONSTOP'))
+check('журнал команды маскируется (MASK_SECRETS в RUN, URUN и выводе)',
+      nsi.count('!insertmacro MASK_SECRETS') >= 4, nsi.count('!insertmacro MASK_SECRETS'))
+check('временный bat с секретами удаляется', nsi.count('Delete "$TEMP\\supip-cmd.bat"') >= 2)
+check('install.ini удаляется сразу после мастера',
+      'Delete "$INSTDIR\\install.ini"\n  ${If} $0 == 4' in nsi)
+_i = nsi.find('Function .onInstFailed')
+check('install.ini удаляется при отказе (.onInstFailed)',
+      _i >= 0 and 'Delete "$INSTDIR\\install.ini"' in nsi[_i:_i + 400])
+check('/REPAIR не требует паролей в тихом режиме', '${If} $Repair != "1"' in nsi)
+check('порты проверяются на «только цифры»', 'Function IsDigits' in nsi)
+check('код 6 документирован (отказ мастера настройки)', '6 — отказ мастера настройки' in nsi)
+_ps1 = (REPO / 'sup-ip' / 'installer' / 'full' / 'setup_full.ps1').read_text(encoding='utf-8')
+check('setup_full.ps1 не подставляет дефолтный пароль supip', '$PgSuperPass = "supip"' not in _ps1)
+_acc = (REPO / 'sup-ip' / 'tests' / 'installer_silent_acceptance.ps1').read_text(encoding='utf-8')
+check('приёмка ищет утечку superpassword', 'superpassword' in _acc)
+check('приёмка проверяет /REPAIR без паролей', 'без /PGSUPERPASS' in _acc)
+check('приёмка проверяет негативные коды 2', 'недопустимый /PGMODE отклонён' in _acc)
 
 print()
 for n in notes:

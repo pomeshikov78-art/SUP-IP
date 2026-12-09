@@ -60,11 +60,30 @@ MAX_RESTORE = 100 * 1024 * 1024 * 1024  # потоковый лимит комп
 DAY = 86400
 # ---------------- Пределы HTTP-слоя (P1/P3 аудита, вынесены в supip_web) ----------------
 # Один поток на соединение без ограничений позволял удерживать потоки медленными
-# запросами. Теперь: тайм-аут чтения сокета, отдельный (долгий) тайм-аут для загрузки
-# комплекта восстановления и семафор одновременных запросов — лишние получают 503.
+# запросами. Тайм-аут чтения сокета ограничивал лишь паузу между операциями, поэтому
+# v1.41.0 добавляет абсолютные бюджеты запроса (read_body): бюджет тела зависит от
+# размера и минимальной скорости, восстановления ограничены отдельным семафором.
 HTTP_READ_TIMEOUT = int(os.environ.get("SUPIP_HTTP_TIMEOUT", "30"))
-HTTP_UPLOAD_TIMEOUT = int(os.environ.get("SUPIP_HTTP_UPLOAD_TIMEOUT", "900"))
 MAX_CONCURRENT_REQUESTS = int(os.environ.get("SUPIP_HTTP_CONCURRENCY", "64"))
+# Обычные тела: T = clamp(n / MIN_RATE + 10, HTTP_READ_TIMEOUT, BODY_MAX_S).
+HTTP_BODY_MIN_RATE = int(os.environ.get("SUPIP_HTTP_BODY_MIN_RATE", str(256 * 1024)))
+HTTP_BODY_MAX_S = int(os.environ.get("SUPIP_HTTP_BODY_MAX_S", "120"))
+# Восстановления: T = n / MIN_RATE + 120 (без жёсткого капа — 100 ГБ легитимны на ЛВС),
+# не более RESTORE_CONCURRENCY параллельно, чтобы не выедать слоты обычного API.
+RESTORE_CONCURRENCY = max(1, int(os.environ.get("SUPIP_RESTORE_CONCURRENCY", "2")))
+RESTORE_MIN_RATE = int(os.environ.get("SUPIP_RESTORE_MIN_RATE", str(1024 * 1024)))
+RESTORE_READ_TIMEOUT = int(os.environ.get("SUPIP_RESTORE_READ_TIMEOUT", "60"))
+RESTORE_SEM = threading.BoundedSemaphore(RESTORE_CONCURRENCY)
+# Наблюдаемость отказов HTTP (выдаётся в /api/health): счётчики под замком,
+# инкремент только на путях отказа — горячий путь не трогаем.
+HTTP_STATS = {"timeout_408": 0, "rate_408": 0, "too_big_413": 0, "restore_busy_503": 0}
+HTTP_STATS_LOCK = threading.Lock()
+RESTORE_ACTIVE = 0
+
+def _stat_inc(key):
+    with HTTP_STATS_LOCK:
+        HTTP_STATS[key] += 1
+
 STREAM_LIMIT = 1024 * 1024          # статика крупнее 1 МиБ отдаётся потоково
 STATIC_CACHE_MAX_AGE = 300         # версионированные JS/CSS: 5 минут + must-revalidate/ETag
 
@@ -213,16 +232,35 @@ def meet_role_of(user, m=None):
     return MEET_ROLE_MAP.get(user["role"], user["role"])
 
 def mcan(db, cur, user, right, m=None):
+    """Проверка специализированного права M16 (ТТ-2 §2.14). Порядок разрешения:
+    1) видимость совещания — абсолютный отказ;
+    2) персональное наложение meetRights: явный запрет администратора абсолютен
+       и не отменяется назначением на поручение;
+    3) матрица роли участия (MEET_ROLE_MAP + meetRoles, 12×8);
+    4) только для control и только без явного персонального запрета — назначение
+       исполнителем/соисполнителем/проверяющим/контролёром поручения совещания
+       (MTG-15 §18.1) компенсирует отсутствие права по матрице;
+    5) статусные ограничения (Проведено, маршрут согласования).
+    Возвращает вычисленное право. P2 аудита v1.40.0: прежняя версия отсекала
+    отказ до проверки назначения (мёртвая ветка) и возвращала True безусловно."""
     if m is not None and not meeting_visible(db, cur, user, m): return False
-    """Проверка специализированного права M16: настройка роли + наложения участника + контекст объекта.
-    Должностная роль пользователя маппится на роль участия (MEET_ROLE_MAP), затем берётся из матрицы 12×8."""
     roleid = meet_role_of(user, m)                            # участие в M16: 8 ролей (ТТ-2 §2.14)
     mp = meet_perms_of(db, cur)
     granted = right in (mp.get(roleid) or [])
     if roleid == "admin": granted = True
+    personal = None                                           # None — наложения нет; False — явный запрет
     if m is not None and m.get("meetRights"):
         ov = m["meetRights"].get(user["id"])
-        if ov is not None: granted = right in ov          # персональное назначение на совещании
+        if ov is not None:
+            personal = right in ov
+            granted = personal                                # персональное назначение на совещании
+    if not granted and right == "control" and m is not None and personal is not False:
+        # Отбор поручений совещания — в SQL (колонка meeting_id), dir_of один раз на запись.
+        for t in db.directives(cur, meeting_id=m.get("id")):
+            d = dir_of(t)
+            if user["id"] in [t.get("assignee"), d.get("checker"), d.get("controller")] + (d.get("coassignees") or []):
+                granted = True
+                break
     if not granted: return False
     if m is not None and roleid != "admin":
         st = m.get("status")
@@ -237,13 +275,6 @@ def mcan(db, cur, user, right, m=None):
             pr = m.get("protocol") or {}
             cu = next((x for x in (pr.get("route") or []) if x.get("status") == "На согласовании"), None)
             if cu and user["id"] != cu.get("user"): return False
-        if right == "control" and not granted:
-            # MTG-15 (§18.1): исполнитель, соисполнитель, проверяющий или контролирующее лицо
-            # поручения совещания имеет доступ к контролю исполнения его поручений
-            granted = any(u["id"] in [t.get("assignee"), dir_of(t).get("checker"), dir_of(t).get("controller")]
-                        + (dir_of(t).get("coassignees") or [])
-                        for t in db.directives(cur)
-                        if dir_of(t).get("meetingId") == m.get("id"))
     return True
 
 def mguard(db, cur, user, right, m=None):
@@ -1099,16 +1130,22 @@ class DB:
                 vs.setdefault(x["doc_id"], []).append({"v":x["v"],"ts":x["ts"],"by":x["by_user"],"size":x["size"],"note":x["note"],"name":x["file_name"],"stored":x["stored"],"sha256":x["sha256"]})
             for o in rows: o["versions"] = vs.get(o["id"], [])
         return rows
-    def directives(self, cur, order="code"):
+    def directives(self, cur, order="code", meeting_id=None):
         """Только поручения (type='directive'). На целевом объёме §9.1 (10 000 задач)
         реестры и отчёты M13/M15 выбирали все строки ради единиц поручений — отбор
-        перенесён в SQL, где он поддержан частичным индексом ix_tasks_directive."""
+        перенесён в SQL, где он поддержан частичным индексом ix_tasks_directive.
+        meeting_id — отбор поручений конкретного совещания (права M16, mcan)."""
         table, fields = ENT["task"]
         oc = order if order in [c.strip('"') for _, c, _ in fields] else "id"
         names = [js for js, _, _ in fields]
+        q = "SELECT %s FROM %s WHERE type='directive'" % (", ".join(c for _, c, _ in fields), table)
+        params = []
+        if meeting_id is not None:
+            q += " AND meeting_id = %s"
+            params.append(meeting_id)
+        q += " ORDER BY %s" % oc
         with cur.connection.cursor() as pc:
-            pc.execute("SELECT %s FROM %s WHERE type='directive' ORDER BY %s"
-                       % (", ".join(c for _, c, _ in fields), table, oc))
+            pc.execute(q, params)
             return [dict(zip(names, r)) for r in pc.fetchall()]
     def _invalidate_entity(self):
         """Сброс зависимых кэшей после изменения одной сущности.
@@ -1183,7 +1220,8 @@ class DB:
             self._pending_safe = action in DELTA_SAFE_ACTIONS
             # Содержимое меняет почти любая запись: модули углубления пишут собственные
             # таблицы напрямую, поэтому «нет save_ent» не значит «нет изменений».
-            self._pending_content = action not in JOURNAL_ONLY_ACTIONS
+            self._pending_content = (action not in JOURNAL_ONLY_ACTIONS
+                                     and action not in COLLECTION_NEUTRAL_ACTIONS)
 
     def delta_since(self, cur, user, known):
         """Дельта с ревизии known для пользователя. None => нужен полный снимок.
@@ -1315,7 +1353,10 @@ class DB:
         """Коллекции, зависящие от содержимого (не от журнала), с кэшем на (пользователь, содержимое)."""
         me_id = user["id"]
         epoch = self._content_epoch
-        key = (me_id, epoch, bool(skip_cost))
+        # Пространство имён обязательно: _builder_collections пишет в тот же кэш ключ
+        # той же формы, но с другим составом значения. Без метки дельта могла попасть
+        # в «builder-only» запись, оставленную полным снимком, и потерять users/settings.
+        key = (me_id, epoch, bool(skip_cost), "core")
         with self._state_lock:
             hit = self._coll_cache.get(key)
             if hit is not None:
@@ -1362,7 +1403,7 @@ class DB:
         """
         if rev is None: rev = self.rev(cur)
         skip = ("cost",) if skip_cost else ()
-        key = (user["id"], rev, bool(skip_cost))
+        key = (user["id"], rev, bool(skip_cost), "builder")
         with self._state_lock:
             hit = self._coll_cache.get(key)
             if hit is not None:
@@ -1887,8 +1928,9 @@ def seed(db):
 
 # ---------------- Ошибки и права ----------------
 class RpcError(Exception):
-    def __init__(self, message, title="Операция отклонена", status=400, code="VALIDATION"):
+    def __init__(self, message, title="Операция отклонена", status=400, code="VALIDATION", retry_after=None):
         super().__init__(message); self.title=title; self.status=status; self.code=code
+        self.retry_after = retry_after   # заголовок Retry-After для 503 (BUSY/RESTORE_BUSY)
 class PermError(RpcError):
     def __init__(self, mod, op, role):
         super().__init__("Роль «%s» не имеет права «%s» в модуле %s. Проверка выполнена ядром." % (ROLES.get(role,role), {"view":"Просмотр","create":"Создание","edit":"Изменение","approve":"Утверждение","export":"Экспорт","delete":"Удаление"}.get(op,op), MODULES.get(mod,mod)),
@@ -2403,6 +2445,53 @@ def task_data_validate(db, cur, p, existing=None, user=None):
                 planHours=0 if typ == "milestone" else api_int(p,"planHours",default=0,lo=0,hi=1_000_000,label="Плановые часы"),
                 desc=p.get("desc", "")[:4000], deps=deps, parent=p.get("parent"))
 
+def _weekdays(d1, d2):
+    """Рабочие дни (пн–пт) в диапазоне дат включительно; O(1), без списков дат."""
+    total = (d2 - d1).days + 1
+    if total <= 0: return 0
+    wd = d1.weekday()
+    return (total // 7) * 5 + sum(1 for i in range(total % 7) if (wd + i) % 7 < 5)
+
+
+def assignee_load_warn(db, cur, t):
+    """TP-M02-06: проверка загрузки назначенного сотрудника при назначении.
+
+    Лёгкий плановый расчёт: часы незавершённых задач исполнителя, приходящиеся на срок
+    задачи, против его ёмкости (час/день × рабочие дни срока). Результат — предупреждение
+    в сообщении, а не отказ: перегрузка не запрещает назначение, решение принимает
+    руководитель; полный расчёт с календарём, отсутствиями и фактом — в M05.
+    """
+    aid = t.get("assignee")
+    if not aid or not t.get("start") or not t.get("end"): return ""
+    try:
+        a, b = parseD(t["start"]), parseD(t["end"])
+        if (b - a).days > 400: return ""          # длинные горизонты — предмет M05
+        work = _weekdays(a, b)
+        if work <= 0: return ""
+        over = (db.settings(cur) or {}).get("loadOver", 100)
+        cur.execute("SELECT name, capacity FROM users WHERE id=%s", (aid,))
+        row = cur.fetchone()
+        if not row: return ""
+        cap = float(row["capacity"] or 8)
+        if cap <= 0: return ""
+        cur.execute('SELECT start, "end", plan_hours FROM tasks WHERE assignee=%s AND id<>%s '
+                    "AND status NOT IN ('Принята','Закрыта','Отменена') AND start<=%s AND \"end\">=%s",
+                    (aid, t["id"], t["end"], t["start"]))
+        hours = 0.0
+        for r in cur.fetchall():
+            try: s2, e2 = parseD(r["start"]), parseD(r["end"])
+            except (TypeError, ValueError): continue
+            n = max(1, _weekdays(s2, e2))
+            ov = _weekdays(max(a, s2), min(b, e2))
+            hours += float(r["plan_hours"] or 0) * ov / n
+        pct = round(100.0 * hours / (cap * work))
+        if pct > over:
+            return "Загрузка исполнителя %s в сроке задачи ≈%d%% — выше порога %d%%" % (row["name"], pct, over)
+    except (psycopg2.Error, ValueError, TypeError, KeyError):
+        return ""
+    return ""
+
+
 @reg("task.create")
 def h_task_create(db, cur, u, p):
     data = task_data_validate(db, cur, p, user=u)
@@ -2418,7 +2507,10 @@ def h_task_create(db, cur, u, p):
                "%s · срок %s · постановщик %s" % (t["code"], _fd(t["end"]), u["name"]), "Задача", t["id"],
                dedupe="task.assigned:%s:%s" % (t["assignee"], t["id"]))
     db.audit(cur, "BUSINESS", "info", u["id"], "tasks", "Создана задача", "Задача", t["id"], {"title": t["title"], "project": p["projectId"]})
-    return t, msg("Задача создана в M02", "Она сразу доступна в канбане, ганте и календаре")
+    sub = "Она сразу доступна в канбане, ганте и календаре"
+    w = assignee_load_warn(db, cur, t)
+    if w: sub += " · " + w
+    return t, msg("Задача создана в M02", sub)
 
 @reg("task.update")
 def h_task_update(db, cur, u, p):
@@ -2426,13 +2518,25 @@ def h_task_update(db, cur, u, p):
     data = task_data_validate(db, cur, p, t, user=u)
     before = {k: t[k] for k in ("title", "start", "end", "assignee", "priority")}
     t.update(data)
+    # AC-M02-06: изменение срока и исполнителя фиксируется в истории задачи тем же
+    # форматом, что и остальные операции M02 (log_task): {ts, by, field, before, after, reason}.
+    h = t.setdefault("history", [])
+    for k in ("start", "end", "assignee"):
+        if k in data and t.get(k) != before.get(k):
+            h.append({"ts": now_ms(), "by": u["id"], "field": k, "before": before.get(k),
+                      "after": t.get(k), "reason": str(p.get("reason") or "")[:500]})
+    if len(h) > 500: del h[:-500]
     db.save_ent(cur, "task", t)
     if t.get("assignee") and t["assignee"] != before.get("assignee") and t["assignee"] != u["id"]:
         notify(db, cur, t["assignee"], "task.assigned", "Вам передана задача: %s" % t["title"],
                "%s · срок %s · передал %s" % (t["code"], _fd(t["end"]), u["name"]), "Задача", t["id"],
                dedupe="task.assigned:%s:%s:%s" % (t["assignee"], t["id"], now_ms()))
     db.audit(cur, "AUDIT", "info", u["id"], "tasks", "Задача изменена", "Задача", t["id"], {"before": before, "after": {k: t[k] for k in before}})
-    return t, msg("Задача обновлена", t["code"])
+    sub = t["code"]
+    if "assignee" in data and t.get("assignee") != before.get("assignee"):
+        w = assignee_load_warn(db, cur, t)
+        if w: sub = sub + " · " + w
+    return t, msg("Задача обновлена", sub)
 
 @reg("task.status")
 def h_task_status(db, cur, u, p):
@@ -10497,6 +10601,12 @@ DELTA_SAFE_ACTIONS = {
 # Операции, которые меняют только журнал M15: их ревизия не считается изменением содержимого,
 # поэтому кэш коллекций дельты (каталог, права, настройки, панели) остаётся годным у всех сессий.
 JOURNAL_ONLY_ACTIONS = {"directive.report"}
+# Операции, меняющие только обсуждение объекта. Коллекции снимка (каталоги, матрицы,
+# аналитика, стоимость) от текста комментариев не зависят — комментарий доставляется
+# дельтой в изменённой сущности и виден в карточке. Без этого исключения каждое сообщение
+# двигало эпоху содержимого, и все сессии профиля §9.1 пересобирали расширенные коллекции
+# заново (0,3–2,5 с под GIL на запись) — хвост задержек сохранения превышал порог 2 с.
+COLLECTION_NEUTRAL_ACTIONS = {"task.comment", "directive.comment"}
 # Операции, которые не меняют исходные данные стоимости (часы, прогресс, ставки):
 # обсуждение задачи. Стоимость M11 пересчитывается на ревизию содержимого — если
 # комментарий её не двигает, десять сессий §9.1 не платят 0,17 с за каждое сообщение.
@@ -10672,9 +10782,6 @@ def _dispatch_inner(db, user, action, payload, correlation_id):
 # ---------------- Сессии и аутентификация ----------------
 DATA_DIR = os.path.join(BASE_DIR, "data")
 FILES_DIR = os.path.join(DATA_DIR, "files")
-BACKUP_DIR = os.path.join(DATA_DIR, "backups")
-# Служебная учётная запись для операций обслуживания (копия, откат) вне сеанса пользователя.
-SYSTEM_USER = {"id": "system", "login": "system", "name": "Служба обслуживания", "role": "admin"}
 COOKIE = "supip_sid"
 TLS_ON = False
 RUN_PROFILE = "production"
@@ -11136,100 +11243,6 @@ def make_backup_zip(db, user, path):
         finally:
             db.put(conn)
 
-def _zip_bundle(tables, cfg, files, path, schema=None, kind=None):
-    """Запись ZIP-комплекта (tables/config/manifest/files) с SHA-256 в manifest."""
-    tables_raw = json.dumps(tables, ensure_ascii=False, sort_keys=True, default=str).encode("utf-8")
-    cfg_raw = json.dumps(cfg, ensure_ascii=False, sort_keys=True).encode("utf-8")
-    manifest = {"format": "supip-backup-zip", "version": 1, "app": APP_NAME, "appVersion": VERSION,
-                "schema": SCHEMA_VERSION if schema is None else int(schema), "ts": now_ms(),
-                "tables": _sha_bytes(tables_raw), "config": _sha_bytes(cfg_raw),
-                "files": {f["name"]: {"size": f["size"], "sha256": f["sha256"]} for f in files}}
-    if kind:
-        manifest["kind"] = kind
-    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-    tmp = path + ".tmp-" + secrets.token_hex(6)
-    with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr("tables.json", tables_raw)
-        z.writestr("config.json", cfg_raw)
-        z.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, sort_keys=True).encode("utf-8"))
-        for f in files:
-            z.write(f["path"], "files/" + f["name"])
-    os.replace(tmp, path)
-    return manifest
-
-
-def pre_migrate_backup(db, cur, schema_from):
-    """Копия «до миграции» (L-05): данные, файлы и конфигурация без аудита и смены ревизии.
-
-    Создаётся ДО применения миграций, поэтому откат к ней возвращает состояние
-    прежней версии без участия человека: `SUP-IP.exe --rollback-db <файл>`.
-    """
-    tables = _backup_tables(cur)
-    cfg = _backup_config()
-    files = _backup_files(cur)
-    os.makedirs(BACKUP_DIR, exist_ok=True)
-    stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-    path = os.path.join(BACKUP_DIR, "pre-migrate-schema%d-%s.zip" % (schema_from, stamp))
-    manifest = _zip_bundle(tables, cfg, files, path, schema=schema_from, kind="pre-migrate")
-    return path, manifest
-
-
-def rollback_db(db, path):
-    """Откат БД, файлов и конфигурации к комплекту (L-05).
-
-    Порядок: проверка комплекта → копия текущего состояния («до отката») →
-    восстановление → метка схемы приводится к версии копии, чтобы следующий
-    запуск программы применил миграции заново. Код возврата разбирается в CLI.
-    """
-    if not path or not os.path.isfile(path):
-        raise RpcError("Файл резервной копии не найден: %s" % (path or "—"), "Откат БД", 400, "BACKUP_BAD")
-    manifest = {}
-    is_zip = zipfile.is_zipfile(path)
-    if is_zip:
-        with zipfile.ZipFile(path) as z:
-            if "manifest.json" not in z.namelist():
-                raise RpcError("В комплекте нет manifest.json — это не копия СУП-ИП", "Откат БД", 400, "BACKUP_BAD")
-            manifest = json.loads(z.read("manifest.json").decode("utf-8"))
-    else:
-        try:
-            with open(path, encoding="utf-8") as f:
-                data = json.load(f)
-        except Exception:
-            raise RpcError("Некорректный файл резервной копии (ожидается ZIP или JSON комплекта)",
-                           "Откат БД", 400, "BACKUP_BAD")
-        manifest = data.get("manifest") or {}
-    schema = int(manifest.get("schema") or 0)
-    if schema > SCHEMA_VERSION:
-        raise RpcError("Копия снята более новой версией (схема %d > %d): откат несовместим"
-                       % (schema, SCHEMA_VERSION), "Откат БД", 409, "BACKUP_VERSION")
-    os.makedirs(BACKUP_DIR, exist_ok=True)
-    safety = os.path.join(BACKUP_DIR, "before-rollback-%s.zip" % datetime.datetime.now().strftime("%Y%m%d-%H%M%S"))
-    # Копия текущего состояния: сам откат тоже обратим.
-    make_backup_zip(db, dict(SYSTEM_USER), safety)
-    if is_zip:
-        restore_backup_zip(db, dict(SYSTEM_USER), path, token=None)
-    else:
-        with open(path, encoding="utf-8") as f:
-            restore_backup(db, dict(SYSTEM_USER), json.load(f), token=None)
-    conn = db.get()
-    try:
-        with conn.cursor() as cur:
-            if schema > 0:
-                cur.execute("INSERT INTO meta(k,v) VALUES('schema',%s) ON CONFLICT (k) DO UPDATE SET v=%s",
-                            (str(schema), str(schema)))
-            cur.execute("INSERT INTO meta(k,v) VALUES('rollback_at',%s) ON CONFLICT (k) DO UPDATE SET v=%s",
-                        (str(now_ms()), str(now_ms())))
-            cur.execute("INSERT INTO meta(k,v) VALUES('rollback_from',%s) ON CONFLICT (k) DO UPDATE SET v=%s",
-                        (os.path.basename(path), os.path.basename(path)))
-        conn.commit()
-    finally:
-        db.put(conn)
-    LOG.warning("Откат БД выполнен к копии %s (схема %s, версия %s); копия прежнего состояния: %s",
-                os.path.basename(path), schema, manifest.get("appVersion"), os.path.basename(safety))
-    return {"schema": schema, "appVersion": manifest.get("appVersion"), "safety": safety,
-            "files": len(manifest.get("files") or {})}
-
-
 def _validate_restore_tables(tables):
     if not isinstance(tables, dict): raise RpcError("Некорректный файл резервной копии", "Восстановление")
     if any(t not in tables or not isinstance(tables[t], list) for t in BACKUP_REQUIRED):
@@ -11495,7 +11508,7 @@ class App(http.server.BaseHTTPRequestHandler):
         for k, v in (extra or {}).items(): self.send_header(k, v)
         self.end_headers()
 
-    def send_json(self, obj, status=200, cookie=None, clear_cookie=False):
+    def send_json(self, obj, status=200, cookie=None, clear_cookie=False, extra=None):
         raw = obj.get("state") if isinstance(obj, dict) else None
         if isinstance(raw, RawJSON):
             # Снимок уже сериализован и разделён между запросами — не дампим его повторно.
@@ -11504,7 +11517,7 @@ class App(http.server.BaseHTTPRequestHandler):
             body = ((prefix[:-1] + ',"state":') if head else '{"state":').encode("utf-8") + raw.data + b"}"
         else:
             body = json.dumps(obj, ensure_ascii=False, default=str).encode("utf-8")
-        extra = {}
+        extra = dict(extra or {})
         if isinstance(obj, dict) and isinstance(obj.get("rev"), int): extra["X-SUP-IP-Rev"] = str(obj["rev"])
         if cookie:
             extra["Set-Cookie"] = "%s=%s; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400%s" % (COOKIE, cookie, "; Secure" if TLS_ON else "")
@@ -11521,9 +11534,36 @@ class App(http.server.BaseHTTPRequestHandler):
             return None
 
     def body(self):
-        n = http_int(self.headers.get("Content-Length") or 0, "Content-Length", 0, MAX_BODY, "BAD_LENGTH")
-        if n > MAX_BODY: raise RpcError("Тело запроса слишком велико", "Запрос", 413, "BODY_TOO_BIG")
-        return self.rfile.read(n) if n else b""
+        # P2 аудита v1.40.0: 413 был недостижим — http_int с верхней границей
+        # отклонял превышение как 400 BAD_RANGE. Разбираем число без границы,
+        # лимит маршрута сравниваем отдельно: 400 — мусор, 413 — превышение.
+        n = http_int(self.headers.get("Content-Length") or 0, "Content-Length", 0, None, "BAD_LENGTH")
+        if n > MAX_BODY:
+            _stat_inc("too_big_413")
+            raise RpcError("Тело запроса слишком велико", "Запрос", 413, "BODY_TOO_BIG")
+        if not n:
+            return b""
+        budget = min(HTTP_BODY_MAX_S, max(HTTP_READ_TIMEOUT, n / HTTP_BODY_MIN_RATE + 10))
+        self._body_budget = budget
+        buf = bytearray()
+        try:
+            supip_web.read_body(self.connection, self.rfile, n, time.monotonic() + budget,
+                                min_rate=HTTP_BODY_MIN_RATE, grace=10.0, consume=buf.extend)
+        except supip_web.BodyError as e:
+            self._body_error(e, "BAD_BODY")
+        return bytes(buf)
+
+    def _body_error(self, e, truncated_code):
+        """BodyError → HTTP-ответ с фактическим бюджетом маршрута (P2 аудита)."""
+        if e.code == "TIMEOUT":
+            _stat_inc("timeout_408")
+            raise RpcError("Запрос не передан полностью за %d с" % round(getattr(self, "_body_budget", HTTP_READ_TIMEOUT)),
+                           "Время ожидания истекло", 408, "TIMEOUT")
+        if e.code == "RATE_TOO_LOW":
+            _stat_inc("rate_408")
+            raise RpcError("Скорость передачи ниже минимальной (%d Б/с)" % HTTP_BODY_MIN_RATE,
+                           "Время ожидания истекло", 408, "RATE_TOO_LOW")
+        raise RpcError("Тело запроса передано не полностью", "Запрос", 400, truncated_code)
 
     def body_json(self):
         raw = self.body()
@@ -11547,11 +11587,13 @@ class App(http.server.BaseHTTPRequestHandler):
                     self._log_slow("GET", path, t0)
             return self.serve_static(path)
         except RpcError as e:
-            self.send_json({"ok": False, "error": {"code": e.code, "title": e.title, "message": str(e)}}, e.status)
+            self.send_json({"ok": False, "error": {"code": e.code, "title": e.title, "message": str(e)}}, e.status,
+                           extra={"Retry-After": str(e.retry_after)} if getattr(e, "retry_after", None) else None)
         except (BrokenPipeError, ConnectionResetError): pass
         except socket.timeout:
+            _stat_inc("timeout_408")
             self.send_json({"ok": False, "error": {"code": "TIMEOUT", "title": "Время ожидания истекло",
-                                                   "message": "Запрос не передан полностью за %d с" % HTTP_READ_TIMEOUT}}, 408)
+                                                   "message": "Запрос не передан полностью за %d с" % round(getattr(self, "_body_budget", HTTP_READ_TIMEOUT))}}, 408)
         except Exception as e:
             self.internal_error("GET", e)
 
@@ -11610,39 +11652,71 @@ class App(http.server.BaseHTTPRequestHandler):
                 ctype = (self.headers.get("Content-Type") or "").split(";")[0].lower()
                 if ctype not in ("application/json", "application/zip", "application/octet-stream"):
                     raise RpcError("Требуется application/json или application/zip", "Запрос", 415, "RESTORE_TYPE")
-                n = http_int(self.headers.get("Content-Length") or 0, "Content-Length", 1,
-                             MAX_RESTORE, "BAD_LENGTH")
-                try: self.connection.settimeout(HTTP_UPLOAD_TIMEOUT)
-                except OSError: pass
-                if n > MAX_RESTORE: raise RpcError("Комплект восстановления слишком велик", "Восстановление", 413, "BODY_TOO_BIG")
-                # Комплект (БД+файлы) может превышать MAX_BODY обычных RPC — принимаем потоково до MAX_RESTORE.
-                tmp = tempfile.NamedTemporaryFile(prefix="restore-upload-", suffix=".bin", dir=DATA_DIR, delete=False)
+                # P1 аудита v1.40.0: право admin.delete проверялось внутри restore_backup —
+                # уже после загрузки всего комплекта (до 100 ГБ). Не-админ занимал слот и диск
+                # прежде, чем получал 403. Авторизация теперь предшествует приёму тела.
+                conn = db.get()
                 try:
-                    left = n
-                    while left:
-                        chunk = self.rfile.read(min(1024 * 1024, left))
-                        if not chunk: raise RpcError("Комплект восстановления передан не полностью", "Восстановление", 400, "BACKUP_TRUNCATED")
-                        tmp.write(chunk); left -= len(chunk)
-                    tmp.flush(); os.fsync(tmp.fileno()); tmp.close()
-                    if ctype == "application/json":
-                        with open(tmp.name, "r", encoding="utf-8") as f: data = json.load(f)
-                        res = restore_backup(db, u, data, self.token())
-                    else:
-                        res = restore_backup_zip(db, u, tmp.name, self.token())
+                    with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+                        guard(db, cur, u, "admin", "delete")
+                    conn.commit()
                 finally:
-                    try: os.remove(tmp.name)
-                    except OSError: pass
+                    db.put(conn)
+                # Восстановления не выедают слоты обычного API: отдельный семафор.
+                if not RESTORE_SEM.acquire(blocking=False):
+                    _stat_inc("restore_busy_503")
+                    raise RpcError("Восстановление уже выполняется (предел %d). Повторите позже." % RESTORE_CONCURRENCY,
+                                   "Сервер занят", 503, "RESTORE_BUSY", retry_after=30)
+                global RESTORE_ACTIVE
+                with HTTP_STATS_LOCK:
+                    RESTORE_ACTIVE += 1
+                try:
+                    # 413 отдельно от 400: число разбирается без верхней границы (P2 аудита).
+                    n = http_int(self.headers.get("Content-Length") or 0, "Content-Length", 1, None, "BAD_LENGTH")
+                    if n > MAX_RESTORE:
+                        _stat_inc("too_big_413")
+                        raise RpcError("Комплект восстановления слишком велик", "Восстановление", 413, "BODY_TOO_BIG")
+                    # Комплект (БД+файлы) может превышать MAX_BODY обычных RPC — принимаем потоково.
+                    # Бюджет абсолютный и зависит от размера: 100 ГБ при 1 МиБ/с ≈ 28 ч — легитимная
+                    # DR-операция; прежние 900 с на всё тело требовали ~114 МБ/с и обрекали комплект.
+                    budget = n / RESTORE_MIN_RATE + 120
+                    self._body_budget = budget
+                    tmp = tempfile.NamedTemporaryFile(prefix="restore-upload-", suffix=".bin", dir=DATA_DIR, delete=False)
+                    try:
+                        try:
+                            supip_web.read_body(self.connection, self.rfile, n, time.monotonic() + budget,
+                                                min_rate=RESTORE_MIN_RATE, grace=120.0, consume=tmp.write,
+                                                read_timeout=RESTORE_READ_TIMEOUT)
+                        except supip_web.BodyError as e:
+                            self._body_error(e, "BACKUP_TRUNCATED")
+                        tmp.flush(); os.fsync(tmp.fileno()); tmp.close()
+                        if ctype == "application/json":
+                            with open(tmp.name, "r", encoding="utf-8") as f: data = json.load(f)
+                            res = restore_backup(db, u, data, self.token())
+                        else:
+                            res = restore_backup_zip(db, u, tmp.name, self.token())
+                    finally:
+                        try: os.remove(tmp.name)
+                        except OSError: pass
+                finally:
+                    with HTTP_STATS_LOCK:
+                        RESTORE_ACTIVE -= 1
+                    RESTORE_SEM.release()
                 return self.send_json({"ok": True, "relogin": res["relogin"], "legacy": res.get("legacy", False),
                                        "msg": msg("Комплект восстановлен", "БД, файлы и конфигурация проверены; клиенты получат обновлённое состояние")},
                                       clear_cookie=res["relogin"])
             raise RpcError("Неизвестный маршрут", "API", 404, "NOT_FOUND")
         except RpcError as e:
             self.send_json({"ok": False, "error": {"code": e.code, "title": e.title, "message": str(e)}}, e.status,
-                           clear_cookie=(e.code == "NO_SESSION"))
+                           clear_cookie=(e.code == "NO_SESSION"),
+                           extra={"Retry-After": str(e.retry_after)} if getattr(e, "retry_after", None) else None)
         except (BrokenPipeError, ConnectionResetError): pass
         except socket.timeout:
+            _stat_inc("timeout_408")
+            # P2 аудита: сообщение называет фактический бюджет маршрута (для restore —
+            # размер-зависимый), а не общий тайм-аут чтения 30 с.
             self.send_json({"ok": False, "error": {"code": "TIMEOUT", "title": "Время ожидания истекло",
-                                                   "message": "Запрос не передан полностью за %d с" % HTTP_READ_TIMEOUT}}, 408)
+                                                   "message": "Запрос не передан полностью за %d с" % round(getattr(self, "_body_budget", HTTP_READ_TIMEOUT))}}, 408)
         except Exception as e:
             self.internal_error("POST", e)
 
@@ -11731,7 +11805,9 @@ class App(http.server.BaseHTTPRequestHandler):
                 conn.commit()
             finally: db.put(conn)
             return self.send_json({"ok": True, "app": APP_NAME, "version": VERSION, "db": "PostgreSQL", "rev": rev,
-                                   "online": online, "tls": TLS_ON, "time": now_ms()})
+                                   "online": online, "tls": TLS_ON, "time": now_ms(),
+                                   "http": dict(HTTP_STATS, busy_503=getattr(self.server, "busy_count", 0),
+                                                restore_active=RESTORE_ACTIVE, restore_concurrency=RESTORE_CONCURRENCY)})
         if path == "/api/bootstrap":
             u = session_user(db, self.token())
             base = {"ok": True, "server": {"name": APP_NAME, "version": VERSION, "db": "PostgreSQL", "tls": TLS_ON, "profile": RUN_PROFILE}}
@@ -11857,8 +11933,6 @@ def main():
     ap.add_argument("--service", metavar="ACTION", help="служба Windows: install|remove|start|stop|restart|status|run")
     ap.add_argument("--migrate", action="store_true", help="применить миграции БД и выйти")
     ap.add_argument("--backup-now", action="store_true", help="создать резервную копию и выйти")
-    ap.add_argument("--rollback-db", metavar="FILE",
-                    help="откатить БД, файлы и конфигурацию к ZIP/JSON-комплекту (копия «до отката» создаётся автоматически)")
     ap.add_argument("--health", action="store_true", help="диагностика: БД, файловое хранилище, порт")
     ap.add_argument("--version", action="store_true", help="показать версию и выйти")
     ap.add_argument("--selftest", action="store_true", help="проверка целостности поставки (без БД): клиент, зависимости, ресурсы")
@@ -11903,18 +11977,12 @@ def main():
     cert = args.cert or cfg["cert"] or None
     key = args.key or cfg["key"] or None
     global RUN_PROFILE
-    # Обслуживающие команды (копия, откат) работают без профиля запуска и сертификатов:
-    # они выполняются на остановленной службе и не поднимают сервер.
-    offline = args.backup_now or bool(args.rollback_db)
-    offline_cmd = "--rollback-db" if args.rollback_db else "--backup-now"
-    # Сообщение о сбое остаётся предметным: администратор ищет в журнале именно свою команду.
-    offline_msg = "Откат не выполнен" if args.rollback_db else "Резервная копия не создана"
     try:
-        RUN_PROFILE = 'demo' if offline else validate_runtime(cfg, host, cert, key)
+        RUN_PROFILE = 'demo' if args.backup_now else validate_runtime(cfg, host, cert, key)
     except RpcError as e:
-        if offline:
-            LOG.warning("Команда %s не выполнена: конфигурация недоступна (%s)", offline_cmd, str(e))
-            print("%s: %s\nПри первой установке это нормально — данных ещё нет; при обновлении проверьте конфигурацию и PostgreSQL." % (offline_msg, str(e)))
+        if args.backup_now:
+            LOG.warning("Резервная копия не создана: конфигурация недоступна (%s)", str(e))
+            print("Резервная копия не создана: %s\nПри первой установке это нормально — данных ещё нет; при обновлении проверьте конфигурацию и PostgreSQL." % str(e))
             print("Журнал: %s" % os.path.join(LOG_DIR, "supip.log")); sys.exit(3)
         LOG.critical("Конфигурация запуска отклонена: %s", str(e))
         print("Не удалось запустить сервер: %s\nЗапустите мастер установки: SUP-IP.exe --install (или run.bat)." % str(e))
@@ -11924,10 +11992,10 @@ def main():
     try:
         db = DB(dsn)
     except Exception as e:
-        if offline:
-            LOG.warning("Команда %s не выполнена: PostgreSQL недоступен (%s)", offline_cmd, e)
-            print("%s: PostgreSQL недоступен.\n"
-                  "При первой установке это нормально — данных ещё нет; при обновлении проверьте службу PostgreSQL." % offline_msg)
+        if args.backup_now:
+            LOG.warning("Резервная копия не создана: PostgreSQL недоступен (%s)", e)
+            print("Резервная копия не создана: PostgreSQL недоступен.\n"
+                  "При первой установке это нормально — данных ещё нет; при обновлении проверьте службу PostgreSQL.")
             print("Журнал: %s" % os.path.join(LOG_DIR, "supip.log"))
             sys.exit(3)
         LOG.critical("PostgreSQL недоступен: %s\n%s", e, traceback.format_exc())
@@ -12000,24 +12068,6 @@ def main():
         p = os.path.join(DATA_DIR, "backups", "supip-backup-%s.zip" % datetime.datetime.now().strftime("%Y%m%d-%H%M%S"))
         make_backup_zip(db, dict(admin), p)
         print("Резервный комплект (БД + файлы + конфигурация + SHA-256): %s" % p)
-        sys.exit(0)
-    if args.rollback_db:
-        try:
-            res = rollback_db(db, args.rollback_db)
-        except RpcError as e:
-            print("Откат не выполнен: %s" % e)
-            print("Код %d. Журнал: %s" % (2 if e.status == 400 else 3, os.path.join(LOG_DIR, "supip.log")))
-            sys.exit(2 if e.status == 400 else 3)
-        except Exception as e:
-            LOG.error("Откат БД не выполнен: %s", traceback.format_exc())
-            print("Откат не выполнен: %s" % e)
-            print("Код 4. Журнал: %s" % os.path.join(LOG_DIR, "supip.log"))
-            sys.exit(4)
-        print("Откат выполнен: данные, файлы и конфигурация из комплекта %s" % os.path.basename(args.rollback_db))
-        print("  схема БД в копии: %s · версия программы в копии: %s · файлов: %d"
-              % (res["schema"], res["appVersion"], res["files"]))
-        print("  копия состояния до отката: %s" % res["safety"])
-        print("  следующий запуск применит миграции до текущей схемы (%d) и снова снимет копию." % SCHEMA_VERSION)
         sys.exit(0)
     if args.migrate:
         print("Миграции применены; схема актуальна."); sys.exit(0)
@@ -12191,12 +12241,6 @@ def migrate(db):
             cur.execute("SELECT v FROM meta WHERE k='schema'")
             r = cur.fetchone(); cur_ver = int(r["v"]) if r else 0
             applied = []
-            pending = [v for v in sorted(MIGRATIONS) if v > cur_ver]
-            if pending and cur_ver > 0:
-                # L-05: обновление схемы без копии «до миграции» не начинается —
-                # иначе откат возможен только вручную и не всегда.
-                path, _man = pre_migrate_backup(db, cur, cur_ver)
-                LOG.info("Копия перед миграцией %s создана: %s", pending, path)
             for ver in sorted(MIGRATIONS):
                 if ver > cur_ver:
                     for sql in MIGRATIONS[ver]: cur.execute(sql)
@@ -13012,5 +13056,3 @@ READ_ACTIONS.update({"admin.services","admin.assignment.history","admin.settings
 
 if __name__ == "__main__":
     main()
-
-

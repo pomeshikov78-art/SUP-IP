@@ -132,6 +132,8 @@ def main():
     check("admin.diag → 200", s == 200, j.get("error"))
     ev = find(adm.events(), cat="TECH", module="admin", contains="Диагностика")
     check("TECH диагностика записана", len(ev) >= 5, len(ev))
+    s, j = adm.rpc("audit.update", id="e1", details={})
+    check("AC-M15-16 записи аудита защищены от изменения (интерфейс правки отсутствует)", s == 404, s)
     s, j = adm.rpc("client.log", {"cat": "TECH", "level": "error", "module": "dash", "action": "Аудит: ошибка UI", "obj": "Web UI", "objId": "", "details": {"stack": "test"}})
     check("client.log → 200", s == 200, j.get("error"))
     ev = find(adm.events(), cat="TECH", contains="Аудит: ошибка UI")

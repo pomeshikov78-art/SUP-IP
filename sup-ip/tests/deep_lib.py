@@ -46,12 +46,20 @@ def check(name, cond, extra=""):
 
 
 def cov(ids, name, cond, extra=""):
-    """Проверка + привязка к требованиям реестра (свидетельство для trace_build)."""
-    res = check(name, cond, extra)
-    for rid in ([ids] if isinstance(ids, str) else ids):
+    """Проверка + привязка к требованиям реестра (свидетельство для trace_build).
+
+    ID требования включается в имя проверки: правило «declared» реестра
+    (tools/coverage_review.py) засчитывает связь только тогда, когда испытание
+    само объявило её в имени проверки, — это заявление автора испытания,
+    а не совпадение по тексту.
+    """
+    ids_l = [ids] if isinstance(ids, str) else list(ids)
+    label = "/".join(ids_l) + " · " + name
+    res = check(label, cond, extra)
+    for rid in ids_l:
         spec = COVER.setdefault(rid, {"suite": SUITE + ".py", "checks": []})
-        if name not in spec["checks"]:
-            spec["checks"].append(name)
+        if label not in spec["checks"]:
+            spec["checks"].append(label)
     return res
 
 

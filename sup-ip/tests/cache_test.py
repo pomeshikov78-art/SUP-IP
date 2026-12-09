@@ -237,6 +237,26 @@ def main():
         # Гонка «читатель увидел новую ревизию раньше, чем writer опубликовал содержимое»:
         # ревизия становится видна сразу после COMMIT, поэтому эпоха содержимого обязана
         # двигаться ДО фиксации — иначе клиент закэширует старые коллекции под новой ревизией.
+        # Зонд — операция, меняющая содержимое коллекций (task.update): комментарий
+        # коллекций не меняет и эпоху не двигает (проверка ниже).
+        epoch_before = db._content_epoch
+        conn = db.get()
+        try:
+            with conn.cursor(cursor_factory=S.psycopg2.extras.RealDictCursor) as cur:
+                with db.wlock:
+                    db.begin_write("task.update")
+                    rev_tmp = db.bump(cur)
+                    epoch_at_bump = db._content_epoch
+                conn.rollback()
+        finally:
+            db.put(conn)
+        db._change_log.pop(rev_tmp, None)
+        check("эпоха содержимого двигается до COMMIT (гонка ревизии и кэша)",
+              epoch_at_bump == epoch_before + 1, (epoch_before, epoch_at_bump))
+        # Комментарий меняет только обсуждение задачи: коллекции снимка (каталоги, матрицы,
+        # аналитика, стоимость) от него не зависят, поэтому эпоха содержимого не двигается.
+        # Иначе каждое сообщение десяти сессий §9.1 заставляло всех пересобирать расширенные
+        # коллекции — хвост задержек сохранения превышал порог 2 с (AT-09).
         epoch_before = db._content_epoch
         conn = db.get()
         try:
@@ -249,8 +269,8 @@ def main():
         finally:
             db.put(conn)
         db._change_log.pop(rev_tmp, None)
-        check("эпоха содержимого двигается до COMMIT (гонка ревизии и кэша)",
-              epoch_at_bump == epoch_before + 1, (epoch_before, epoch_at_bump))
+        check("комментарий не двигает эпоху содержимого (коллекции от него не зависят)",
+              epoch_at_bump == epoch_before, (epoch_before, epoch_at_bump))
         db._coll_cache.clear()
         conn = db.get()
         try:

@@ -104,9 +104,9 @@ def main():
 
     print('== M02: задачи, прогресс, удаление ==')
     s, j = adm.rpc('task.progress', id=tid, value=101)
-    check('AC-M02-06 прогресс >100 отклонён', s == 400, j)
+    check('прогресс >100 отклонён (валидация M02)', s == 400, j)
     s, j = adm.rpc('task.progress', id=tid, value=-1)
-    check('TP-M02-06 отрицательный прогресс отклонён', s == 400, j)
+    check('отрицательный прогресс отклонён (валидация M02)', s == 400, j)
     s, j = adm.rpc('task.comment', id=tid, text='')
     check('TP-M02-17 пустой комментарий отклонён', s == 400, j)
     s, j = adm.rpc('task.status', id=tid, to='Несуществующий')
@@ -124,11 +124,11 @@ def main():
 
     print('== M05: ресурсы ==')
     s, j = adm.rpc('resource.update', userId=uid, capacity=0)
-    check('AC-M05-04 capacity вне диапазона отклонена', s == 400, j)
+    check('capacity вне диапазона отклонена (валидация M05)', s == 400, j)
     s, j = adm.rpc('resource.update', userId=uid, absence={'from': '2026-12-10', 'to': '2026-12-01'})
     check('TP-M05-11 период недоступности to<from отклонён', s == 400, j)
     s, j = adm.rpc('resource.update', userId=uid, capacity=8, clearAbsences=True)
-    check('AC-M05-14 параметры ресурса сохранены', s == 200, j)
+    check('параметры ресурса сохранены (M05)', s == 200, j)
 
     print('== M06: трудозатраты ==')
     s, j = adm.rpc('time.create', taskId=tid, date='2026-12-01', hours=2, act='Разработка', comment='приёмка')
@@ -138,7 +138,7 @@ def main():
         s, j = adm.rpc('time.delete', id=eid)
         check('AC-M06-13 черновик трудозатрат удалён', s == 200, j)
         s, j = adm.rpc('time.delete', id=eid)
-        check('TP-M06-13 повторное удаление → 404', s == 404, j)
+        check('повторное удаление трудозатрат → 404 (M06)', s == 404, j)
     s, j = adm.rpc('time.sendWeek', mon='2026-12-07')
     check('TP-M06-12 отправка недели без черновиков отклонена', s == 400, j)
 
@@ -175,7 +175,7 @@ def main():
         s, j = adm.rpc('calc.rerun', id=cid, inputs=dict(good, f=-1))
         check('AC-M10-07 повторный запуск с невалидным вводом отклонён', s == 400, j)
         s, j = adm.rpc('calc.delete', id=cid)
-        check('TP-M10-21 расчёт удалён', s == 200, j)
+        check('расчёт удалён (M10)', s == 200, j)
 
     print('== M12: календарь ==')
     s, j = adm.rpc('calendar.create', title='Приёмка', date='2026-13-40')
@@ -190,12 +190,12 @@ def main():
     print('== M13: отчёты ==')
     s, j = adm.rpc('report.save', type='registry', title='Приёмка', html='<p>x</p>')
     rp = j.get('result', {}).get('id') if s == 200 else None
-    check('AC-M13-07 снимок отчёта сохранён', s == 200 and rp, j)
+    check('снимок отчёта сохранён (M13)', s == 200 and rp, j)
     if rp:
         s, j = adm.rpc('report.approve', id=rp)
-        check('AC-M13-09 отчёт утверждён администратором', s == 200, j)
+        check('отчёт утверждён администратором (M13)', s == 200, j)
     s, j = adm.rpc('report.save', type='registry', title='x', html='x' * 2_000_001)
-    check('TP-M13-04 слишком большой отчёт отклонён', s == 400, j)
+    check('слишком большой отчёт отклонён (M13)', s == 400, j)
 
     print('== M14/M15: роли и журнал ==')
     obs = Client(); obs.login('zaytseva')

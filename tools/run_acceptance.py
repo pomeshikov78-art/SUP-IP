@@ -48,9 +48,6 @@ DEFAULT_SUITES = [
     ('docgen_test.py', [PY, 'tests/docgen_test.py']),
     ('setup_test.py', [PY, 'tests/setup_test.py']),
     ('deployment_test.py', [PY, 'tests/deployment_test.py']),
-    # Откат БД/файлов одной командой (L-05): проверяется на живой БД, поэтому DSN
-    # берётся из окружения так же, как в schema_test.py и integrity_test.py.
-    ('rollback_test.py', [PY, 'tests/rollback_test.py']),
     ('templates_test.py', [PY, 'tests/templates_test.py']),
     ('docs_test.py', [PY, 'tests/docs_test.py']),
     # Реестр требований и дефектов проверяется в общем протоколе: критерий AT-20
@@ -84,6 +81,10 @@ DEFAULT_SUITES = [
     ('deep_cost_test.py', [PY, 'tests/deep_cost_test.py']),
     ('install_preflight_test.py', [PY, 'tests/install_preflight_test.py']),
     ('installer_full_test.py', [PY, 'tests/installer_full_test.py']),
+    # Регрессии аудита v1.40.0 (выпуск 1.41.0): юнит-проверки без стенда
+    # и offline-проверка гонки клиентского поиска.
+    ('p1_p2_regression_test.py', [PY, 'tests/p1_p2_regression_test.py']),
+    ('search_race_test.js', [NODE, 'tests/search_race_test.js']),
 ]
 
 LINE = re.compile(r'^\s*(ok|FAIL)\s+(.+?)\s*$')
@@ -185,7 +186,12 @@ def main():
                                stderr=subprocess.STDOUT, timeout=args.timeout)
             text, rc = r.stdout, r.returncode
         except subprocess.TimeoutExpired as e:
-            text = (e.stdout or '') + '\nTIMEOUT'
+            # P2 аудита v1.40.0: при text=True TimeoutExpired.stdout остаётся
+            # байтовым — конкатенация со строкой роняла сам обработчик тайм-аута.
+            raw = e.stdout or b''
+            if isinstance(raw, bytes):
+                raw = raw.decode('utf-8', errors='replace')
+            text = raw + '\nTIMEOUT'
             rc = -1
         checks = parse(text)
         if name == 'load_test.py':
@@ -214,8 +220,10 @@ def main():
     out['ok'] = all(i['returncode'] == 0 and i['failed'] == 0 for i in out['suites'].values())
     Path(args.out).write_text(json.dumps(out, ensure_ascii=False, indent=2),
                               encoding='utf-8')
-    print('ИТОГО: %s → %s' % ('OK' if not failed else 'FAIL', args.out))
-    return 1 if failed else 0
+    print('ИТОГО: %s → %s' % ('OK' if out['ok'] else 'FAIL', args.out))
+    # P2 аудита v1.40.0: код возврата — функция ВСЕГО протокола. При --only
+    # упавший сохранённый набор давал rc=0 при ok=False; теперь rc ⇔ ok.
+    return 0 if out['ok'] else 1
 
 
 if __name__ == '__main__':

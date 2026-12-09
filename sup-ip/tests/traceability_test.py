@@ -235,9 +235,15 @@ def main():
     bad = [rid for rid, v in cand.items() if v.get("checks") and rid.startswith(("AC-", "TP-"))
            and byid.get(rid, {}).get("status") == TB.ST_DONE]
     check("кандидаты не засчитаны как подтверждённые", not bad, bad[:5])
-    check("известная ложная связь AC-M02-06 отклонена",
-          "AC-M02-06" in rej and byid.get("AC-M02-06", {}).get("status") != TB.ST_DONE,
-          byid.get("AC-M02-06", {}).get("status"))
+    # AC-M02-06 (изменение срока → запись в историю): прежняя ложная связь «прогресс >100»
+    # переименована и больше не сопоставляется; критерий подтверждается только проверкой
+    # записи новой даты в историю задачи (deep_plan_test), а не валидацией прогресса.
+    ac06_checks = (adm.get("AC-M02-06") or {}).get("checks") or []
+    check("AC-M02-06 подтверждён проверкой истории срока, а не валидацией прогресса",
+          byid.get("AC-M02-06", {}).get("status") == TB.ST_DONE
+          and any("истори" in c.lower() for c in ac06_checks)
+          and not any("прогресс" in c.lower() for c in ac06_checks),
+          ac06_checks[:3])
     check("сводка реестра согласована с требованиями",
           (reg.get("coverage") or {}).get("admitted") == len(adm)
           and reg["totals"]["confirmed"] == sum(1 for r in reqs if r["status"] == TB.ST_DONE),
@@ -251,9 +257,17 @@ def main():
         check("%s: подтверждено не менее 95 %%" % mod, share(mod) >= 95.0, round(share(mod), 1))
     others = [m for m in reg["stats"] if m not in ("M00", "M01", "M17")
               and any(r.get("kind") == "criteria" for r in reqs if r.get("module") == m)]
-    check("порог 95 % заявлен только для M00, M01 и M17 (без подгонки остальных)",
-          [m for m in others if share(m) >= 95.0] == [],
-          [m for m in others if share(m) >= 95.0])
+    # Порог 95 % заявлен для M00, M01 и M17. Остальные модули могут превышать его
+    # только честно: каждый подтверждённый критерий AC/TP опирается на объявленную
+    # (declared) или проверенную ревью (review) связь, а не на кандидатов и совпадения
+    # по тексту. Кандидаты и отклонённые связи не засчитываются (стражи выше).
+    high = [m for m in others if share(m) >= 95.0]
+    bad_high = [r["id"] for m in high for r in reqs
+                if r.get("module") == m and r.get("kind") == "criteria"
+                and r["status"] == TB.ST_DONE and r["id"].startswith(("AC-", "TP-"))
+                and (adm.get(r["id"]) or {}).get("rule") not in ("declared", "review")]
+    check("покрытие ≥95 % вне M00/M01/M17 подтверждено только объявленными связями",
+          not bad_high, bad_high[:5])
 
     print("== Дорожная карта и приёмка ==")
     stages = reg["stages"]

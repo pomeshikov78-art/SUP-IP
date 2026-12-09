@@ -134,14 +134,26 @@
     return order.map(function (k) { return byKind[k]; });
   };
 
+  /* P2 аудита v1.40.0: гонка асинхронных ответов. Ответ устаревшего запроса
+     перезаписывал свежий, а история писала глобальный S.q (мог измениться).
+     Каждый запрос получает монотонный id; применяется только последний. */
+  S.searchRequestId = 0;
   S.runQuick = function (q) {
-    S.q = q || '';
+    var query = String(q || '');
+    var requestId = ++S.searchRequestId;
+    S.q = query;
     var pop = typeof document !== 'undefined' ? document.getElementById('search-pop') : null;
     if (!pop) return Promise.resolve(null);
-    if (S.q.trim().length < 2) { pop.innerHTML = ''; return Promise.resolve(null); }
+    if (query.trim().length < 2) {
+      /* очистка строки тоже инвалидирует запросы в полёте */
+      S.busy = false;
+      pop.innerHTML = '';
+      return Promise.resolve(null);
+    }
     S.busy = true;
     pop.innerHTML = '<div class="search-pop"><div class="svc-empty">Поиск…</div></div>';
-    return rpc('search.quick', { q: S.q }).then(function (r) {
+    return rpc('search.quick', { q: query }).then(function (r) {
+      if (requestId !== S.searchRequestId) return null;   /* устаревший ответ — не трогаем интерфейс */
       S.busy = false;
       var a = appObj();
       if (!r) { pop.innerHTML = S.paletteHtml(null, (a && a.lastRpcError && a.lastRpcError.message) || 'сервер не ответил'); return null; }
@@ -150,7 +162,8 @@
       S.data = view;
       pop.innerHTML = S.paletteHtml(view);
       S.bindItems();
-      if (r.items && r.items.length) rpc('search.history.add', { query: S.q }).then(function () { });
+      /* история сохраняет именно тот запрос, чей результат показан */
+      if (r.items && r.items.length) rpc('search.history.add', { query: query }).then(function () { });
       return r;
     });
   };

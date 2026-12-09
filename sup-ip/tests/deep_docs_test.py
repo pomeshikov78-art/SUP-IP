@@ -405,8 +405,9 @@ cov("AC-M10-18", "M10: результат передаётся проверяю�
 cov("TP-M10-30", "M10: непринятый расчёт не передаётся в M09",
     adm.err("calc.toDoc", id=RUN["id"])[1] == "NOT_VERIFIED")
 verified = head.ok("calc.verify", id=RUN["id"])
-cov("AC-M10-18", "M10: проверка результата выполняется уполномоченной ролью",
-    verified["status"] == "Проверен" and verified["verifiedBy"] == "u2")
+cov(["AC-M10-18", "TP-M10-31"], "M10: проверка результата выполняется уполномоченной ролью независимо от автора",
+    verified["status"] == "Проверен" and verified["verifiedBy"] == "u2"
+    and verified["verifiedBy"] != RUN.get("by"))
 accepted = head.ok("calc.accept", id=RUN["id"], comment="Результат принят как основание решения")
 cov("AC-M10-19", "M10: утверждение расчёта доступно только уполномоченной роли",
     accepted["status"] == "Принят" and accepted["outputs"]["acceptance"]["acceptedBy"] == "u2")

@@ -70,7 +70,7 @@ cov(["AC-M13-22", "TP-M13-12"], "M13: предварительный просм�
     prev["rows"] > 0 and "<table" in prev["html"] and prev["checksum"])
 cov(["AC-M13-10", "TP-M13-20"], "M13: графические блоки отчёта формируются",
     "<svg" in prev["html"] and any(s.get("chart") for s in prev["sections"]))
-cov("TP-M13-19", "M13: таблицы отчёта формируются по разделам",
+cov(["TP-M13-19", "AC-M13-09"], "M13: таблицы отчёта формируются по разделам",
     prev["html"].count("<table") >= len(prev["sections"]) - 1)
 cov(["AC-M13-30", "TP-M13-38"], "M13: HTML-снимок автономен (без внешних ресурсов)",
     "http://" not in prev["html"] and "https://" not in prev["html"]
@@ -162,6 +162,9 @@ cov("TP-M13-22", "M13: изменение опубликованного шаб�
     == "Опубликован"
     and adm.err("rtpl.save", id=TPL["id"], sections=["summary", "tasks"])[1] in ("NEED_VERSION", "CONFLICT"))
 cur = adm.ok("rtpl.get", id=TPL["id"])
+cov("TP-M13-04", "M13: карточка шаблона отдаёт состав, версию и статус",
+    cur["id"] == TPL["id"] and cur["version"] >= 1 and isinstance(cur["sections"], list)
+    and cur["status"] == "Опубликован")
 TPL2 = adm.ok("rtpl.save", id=TPL["id"], expectedRevision=cur["revision"], newVersion=True,
               sections=["summary", "tasks", "risks"])
 vers = adm.ok("rtpl.versions", id=TPL["id"])
@@ -171,6 +174,10 @@ cov(["AC-M13-25", "TP-M13-23"], "M13: версии шаблона сохраня
 restored = adm.ok("rtpl.restore", id=TPL["id"], expectedRevision=TPL2["revision"], version=1)
 cov("AC-M13-25", "M13: прежняя версия шаблона восстанавливается без потери истории",
     restored["sections"] == ["summary", "projects", "risks"] and restored["version"] == 3)
+rep_ver = adm.ok("rpt.generate", templateId=TPL["id"], projectId=PID, period="month",
+                 title=MARK + " отчёт по выбранной версии шаблона")
+cov("AC-M13-07", "M13: отчёт использует выбранную версию шаблона",
+    rep_ver["params"]["templateVersion"] == restored["version"] and rep_ver["templateId"] == TPL["id"])
 
 print("== M13: периодические задания и пакетное формирование ==")
 SCH = adm.ok("rsched.save", name=MARK + " ежемесячный отчёт", templateId=TPL["id"], kind="custom",

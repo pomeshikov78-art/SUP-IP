@@ -65,7 +65,8 @@ def main():
        '# 7a. Проверка итоговой конфигурации' in src and
        src.index('# 7a. Проверка итоговой конфигурации')<src.index('# 8. Конфигурация'))
  nsi=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),'installer','setup.nsi');s=open(nsi,encoding='utf-8').read()
- check('NSIS aborts when upgrade backup fails','резервная копия обязательна' in s and 'Abort' in s)
+ # v1.41.0: отказ оформлен через FAILMSG (журнал + код 6 + Abort), текст изменён
+ check('NSIS aborts when upgrade backup fails','резервная копия БД не создана' in s and 'Abort' in s)
  check('NSIS keeps program rollback copy','rollback\\SUP-IP.exe' in s)
  check('NSIS restores program on setup failure','Call RestoreProgram' in s)
  check('NSIS has offline PostgreSQL mode','PgMode == "file"' in s)

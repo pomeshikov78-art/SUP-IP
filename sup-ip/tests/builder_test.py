@@ -7,6 +7,11 @@ import argparse, base64, json, sys
 from protocol_test import Client
 import protocol_test
 PASS=FAIL=0
+# P2 аудита v1.40.0: все созданные клиенты регистрируются и завершают сессии
+# в гарантированном блоке — сброс демо-данных не заменяет logout.
+CLIENTS=[]
+def client(login):
+ c=Client();c.login(login);CLIENTS.append(c);return c
 
 def check(name,cond,extra=''):
  global PASS,FAIL
@@ -17,10 +22,10 @@ def call(c,action,**p):
 def main():
  global BASE
  a=argparse.ArgumentParser();a.add_argument('--base',default='http://127.0.0.1:8000');args=a.parse_args();protocol_test.BASE=args.base.rstrip('/')
- adm=Client();adm.login('admin');adm.rpc('admin.reset')
+ adm=client('admin');adm.rpc('admin.reset')
  # P2 аудита: каждый клиент входит ровно один раз. Раньше exe входил novikov, затем
  # тем же объектом orlov (первая сессия оставалась в БД), а other входил после exe.
- pm=Client();pm.login('volkova');exe=Client();exe.login('orlov');other=Client();other.login('novikov')
+ pm=client('volkova');exe=client('orlov');other=client('novikov')
  print('DASH-01/03/05/13: catalog, creation, templates')
  s,cat,e=call(adm,'dashboard.catalog');check('catalog accessible',s==200,e);check('48 widget types / 9 categories',len(cat['widgets'])==48 and len({w['category'] for w in cat['widgets']})==9)
  check('23 offline templates',len(cat['templates'])==23);check('19 source adapters',len(cat['sources'])==19)
@@ -90,6 +95,14 @@ def main():
  check('unsupported refresh interval rejected',call(adm,'dashboard.save',id=did,refresh={'mode':'periodic','interval':1})[0]==400)
  s,x,e=call(adm,'dashboard.refresh',id=did);check('refresh timestamp',s==200 and x['ts']>0,e)
  s,x,e=call(adm,'dashboard.refresh',id=did);check('ACL-isolated cache hit',s==200 and x['cache']=='hit',e)
+ s,x,e=call(adm,'metric.evaluate',source='tasks',definition={'op':'count','field':'id'},filters={'period':{'from':'2000-01-01','to':'2000-01-02'}})
+ check('TP-M11-06 фильтрация по периоду ограничивает выборку',s==200 and x['count']==0,e)
+ s,x,e=call(adm,'metric.evaluate',source='tasks',definition={'op':'count','field':'id'})
+ check('TP-M11-06 без фильтра периода выбираются все задачи',s==200 and x['count']>0,e)
+ s,a,e=call(adm,'metric.evaluate',source='tasks',definition={'op':'avg','field':'progress'})
+ _t0=adm.state['tasks'][0];call(adm,'task.progress',id=_t0['id'],value=(_t0['progress']+1)%101)
+ s,b,e=call(adm,'metric.evaluate',source='tasks',definition={'op':'avg','field':'progress'})
+ check('TP-M11-31 агрегаты обновляются при изменении данных',s==200 and a['value']!=b['value'],e)
  s,x,e=call(adm,'dashboard.diagnostics',id=did);check('widget diagnostics',s==200 and all('durationMs' in w and 'definitionVersion' in w for w in x),e)
  for fmt,magic in [('pdf',b'%PDF'),('csv',b'\xef\xbb\xbf'),('xlsx',b'PK'),('html',b'<!')]:
   s,x,e=call(adm,'dashboard.export',id=did,format=fmt);raw=base64.b64decode(x['base64']) if x else b'';check('export '+fmt,s==200 and raw.startswith(magic),e)
@@ -105,12 +118,25 @@ def main():
  adm.rpc('protocol.route',{'id':mid,'route':[{'user':'u3','role':'Организатор','sections':['decisions']},{'user':'u4','role':'Согласующий','sections':['agenda']}]})
  adm.rpc('protocol.send',{'id':mid});adm.rpc('protocol.review',{'id':mid,'decision':'Согласовано'})
  # P2 аудита: безымянный клиент входил lebedev и терялся, оставляя лишнюю сессию.
- sec=Client();sec.login('volkova');sec.rpc('protocol.review',{'id':mid,'decision':'Согласовано'})
- le=Client();le.login('lebedev');le.rpc('protocol.review',{'id':mid,'decision':'Согласовано'});adm.rpc('protocol.approve',{'id':mid})
+ sec=client('volkova');sec.rpc('protocol.review',{'id':mid,'decision':'Согласовано'})
+ le=client('lebedev');le.rpc('protocol.review',{'id':mid,'decision':'Согласовано'});adm.rpc('protocol.approve',{'id':mid})
  adm.rpc('protocol.newVersion',{'id':mid})
  adm.rpc('meeting.decision.add',{'id':mid,'text':'Новое существенное решение','resp':'u5','due':'2026-12-10'})
  s,x,e=call(adm,'protocol.reapprove',id=mid);check('impact detector identifies changed decisions section',s==200 and x['required'] and len(x['changed'])>0,e)
  s,card,e=call(adm,'protocol.card',id=mid);check('approval card has route/history/initiator',s==200 and 'history' in card and 'route' in card and 'initiator' in card,e)
  s,x,e=call(adm,'dashboard.create',name='M00 personal');check('M00 shared model available',s==200 and 'dashboards' in adm.state,e)
  adm.rpc('admin.reset');print('\nИТОГ: %d ok, %d FAIL'%(PASS,FAIL));sys.exit(bool(FAIL))
-if __name__=='__main__':main()
+def _cleanup():
+ # Гарантированное завершение: сессии всех клиентов + сброс состояния стенда,
+ # в том числе при досрочном падении набора (SystemExit/исключение).
+ if CLIENTS:
+  try: CLIENTS[0].rpc('admin.reset')
+  except Exception: pass
+ for c in CLIENTS:
+  try: c.logout()
+  except Exception: pass
+if __name__=='__main__':
+ try:
+  main()
+ finally:
+  _cleanup()

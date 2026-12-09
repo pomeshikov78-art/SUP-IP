@@ -5,12 +5,12 @@
  "seeded": true,
  "projects": 106,
  "tasks": 10028,
- "wall_s": 10.56,
+ "wall_s": 11.53,
  "environment": {
-  "platform": "Linux-6.1.158+-x86_64-with-glibc2.36",
+  "platform": "Linux-5.10.134-013.15.kangaroo.al8.x86_64-x86_64-with-glibc2.36",
   "cpu_count": 2,
-  "cgroup_memory_max": null,
-  "cgroup_cpu_quota": null,
+  "cgroup_memory_max": "1073741824",
+  "cgroup_cpu_quota": "-1",
   "cgroup_cpuset": "0-1"
  },
  "limits_s": {
@@ -25,45 +25,45 @@
  "classes": {
   "page": {
    "n": 60,
-   "p50_s": 0.12,
-   "p95_s": 0.354,
-   "max_s": 1.319,
+   "p50_s": 0.108,
+   "p95_s": 0.175,
+   "max_s": 0.204,
    "limit_s": 2.0,
    "ok": true,
-   "bytes_p50": 61016,
-   "bytes_max": 148199,
+   "bytes_p50": 47877,
+   "bytes_max": 130988,
    "max_ok": true,
    "full_snapshots": 0
   },
   "card": {
    "n": 60,
-   "p50_s": 0.062,
-   "p95_s": 0.134,
-   "max_s": 0.165,
+   "p50_s": 0.167,
+   "p95_s": 0.224,
+   "max_s": 0.28,
    "limit_s": 2.0,
    "ok": true,
-   "bytes_p50": 4536,
+   "bytes_p50": 4535,
    "bytes_max": 4540,
    "max_ok": true,
    "full_snapshots": 0
   },
   "save": {
    "n": 60,
-   "p50_s": 0.172,
-   "p95_s": 1.637,
-   "max_s": 1.743,
+   "p50_s": 0.202,
+   "p95_s": 0.284,
+   "max_s": 0.382,
    "limit_s": 2.0,
    "ok": true,
-   "bytes_p50": 103317,
-   "bytes_max": 165511,
+   "bytes_p50": 87728,
+   "bytes_max": 148516,
    "max_ok": true,
    "full_snapshots": 0
   },
   "search": {
    "n": 120,
-   "p50_s": 0.058,
-   "p95_s": 0.111,
-   "max_s": 0.467,
+   "p50_s": 0.162,
+   "p95_s": 0.219,
+   "max_s": 0.274,
    "limit_s": 3.0,
    "ok": true,
    "bytes_p50": 3506,
@@ -73,9 +73,9 @@
   },
   "gantt": {
    "n": 60,
-   "p50_s": 0.146,
-   "p95_s": 0.241,
-   "max_s": 0.822,
+   "p50_s": 0.303,
+   "p95_s": 0.454,
+   "max_s": 0.593,
    "limit_s": 5.0,
    "ok": true,
    "bytes_p50": 103,
@@ -85,13 +85,13 @@
   },
   "report": {
    "n": 60,
-   "p50_s": 0.165,
-   "p95_s": 1.523,
-   "max_s": 1.661,
+   "p50_s": 0.217,
+   "p95_s": 0.524,
+   "max_s": 0.678,
    "limit_s": 10.0,
    "ok": true,
-   "bytes_p50": 65333,
-   "bytes_max": 156578,
+   "bytes_p50": 52778,
+   "bytes_max": 140200,
    "max_ok": true,
    "full_snapshots": 0
   }
@@ -100,8 +100,8 @@
  "verdict": "OK",
  "cold_start": {
   "n": 10,
-  "max_s": 0.194,
-  "wall_s": 0.201,
+  "max_s": 0.397,
+  "wall_s": 0.403,
   "note": "полный снимок при открытии страницы после массового импорта; вне профиля §9.1"
  }
 }

@@ -202,6 +202,26 @@ def test_http(C):
           ' 400 ' in text.split('\r\n')[0] and 'BAD_LENGTH' in text, text[:200])
     check('в ответе 400 нет текста исключения', 'Traceback' not in text and 'int()' not in text, text[:200])
 
+    # P2 аудита v1.40.0: превышение лимита тела — 413 BODY_TOO_BIG, а не 400 BAD_RANGE
+    # (http_int с верхней границей делал ветку 413 недостижимой).
+    req = ('POST /api/rpc HTTP/1.1\r\nHost: %s:%d\r\nContent-Type: application/json\r\n'
+           'Content-Length: %d\r\nCookie: %s\r\nConnection: close\r\n\r\n'
+           % (host, port, 33 * 1024 * 1024, C.cookie or ''))
+    raw = b''
+    try:
+        with socket.create_connection((host, port), timeout=15) as sk:
+            sk.sendall(req.encode('ascii'))
+            while True:
+                chunk = sk.recv(65536)
+                if not chunk:
+                    break
+                raw += chunk
+    except OSError as e:
+        raw = ('ОШИБКА СОЕДИНЕНИЯ: %s' % e).encode()
+    text = raw.decode('utf-8', 'replace')
+    check('Content-Length > MAX_BODY → 413 BODY_TOO_BIG, тело не читается',
+          ' 413 ' in text.split('\r\n')[0] and 'BODY_TOO_BIG' in text, text[:200])
+
     print('== P3: раздельное кэширование статики ==')
     s, body, h = C.req('GET', '/services.js')
     etag = h.get('ETag')

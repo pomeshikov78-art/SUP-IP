@@ -151,6 +151,9 @@ def main():
                   strategy="Снижение", review="2026-12-15", status="Открыт",
                   cause="Неопределённость требований", consequence="Срыв срока этапа")
     check("risk.create", s == 200 and j["ok"], j.get("error"))
+    check("AC-M08-05 балл риска рассчитан как P×I",
+          j["result"]["p"] * j["result"]["i"] == 12 and "Балл 12" in (j.get("msg") or {}).get("sub", ""),
+          j.get("msg"))
     rid = j["result"]["id"]
     s, j = pm.rpc("risk.update", id=rid, p=2, i=2)
     check("переоценка пишет историю", s == 200 and len(j["result"]["history"]) >= 2)
@@ -193,6 +196,10 @@ def main():
     fspl = next(o["v"] for o in j["result"]["outputs"]["outs"] if o["k"] == "fspl")
     check("FSPL≈126.42 дБ", abs(fspl - 126.42) < 0.05, fspl)
     check("запас ≥10 → ok", j["result"]["outputs"]["ok"] is True)
+    s, j = pm.rpc("calc.run", model="link", title="warn", projectId=pid, inputs=dict(good, sens=-80))
+    check("AC-M10-17 расчёт завершается с предупреждением при запасе <10 дБ",
+          s == 200 and j["result"]["outputs"]["ok"] is False
+          and "НЕ выполнено" in j["result"]["outputs"]["verdict"], j.get("error"))
     bad = dict(good, f=-1)
     s, j = pm.rpc("calc.run", model="link", title="bad", projectId=pid, inputs=bad)
     check("невалидный ввод отклонён", s == 400)

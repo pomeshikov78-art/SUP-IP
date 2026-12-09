@@ -1,4 +1,4 @@
-# СУП-ИП · настройка после распаковки единого установщика (v1.41.0)
+# СУП-ИП · настройка после распаковки единого установщика (v1.40.0)
 #
 # Сценарий вызывается из SUP-IP-Setup-full-Arena.exe после распаковки поставки:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File installer\setup_full.ps1 -Root "<каталог>" [-Silent] [-Demo]
@@ -113,7 +113,7 @@ if ($pfRc -eq 2) {
 $pgInstaller = Join-Path $Root "installer\postgresql-setup.exe"
 if (Test-Path $pgInstaller) {
   Step "Тихая установка PostgreSQL из встроенного установщика"
-  if ($PgSuperPass -eq "") { $PgSuperPass = "supip" }
+  if ($PgSuperPass -eq "") { Fail "Не задан пароль суперпользователя PostgreSQL (-PgSuperPass). Дефолтный пароль запрещён политикой." }
   $proc = Start-Process -FilePath $pgInstaller -Wait -PassThru -ArgumentList @(
     "--mode", "unattended", "--unattendedmodeui", "minimal",
     "--superpassword", $PgSuperPass, "--serverport", "5432")
@@ -172,7 +172,7 @@ keep = 5
       "Смените пароль при первом входе: Администрирование → Пользователи.",
       "")
   }
-  if (-not $PgSuperPass) { $PgSuperPass = "supip" }
+  if (-not $PgSuperPass) { Fail "Не задан пароль суперпользователя PostgreSQL (-PgSuperPass). Дефолтный пароль запрещён политикой." }
   if ((Py @("-c", "import secrets")) -ne 0) { Fail "Модуль secrets недоступен — проверьте установку Python." }
   $appPass = -join ((48..57) + (65..90) + (97..122) | Get-Random -Count 20 | ForEach-Object { [char]$_ })
   $autoIni = Join-Path $logDir "install-auto.ini"
@@ -219,7 +219,7 @@ foreach ($dir in $dirs) {
 }
 try {
   $verLine = Select-String -Path (Join-Path $Root "server.py") -Pattern '^VERSION\s*=\s*"([^"]+)"' | Select-Object -First 1
-  $ver = if ($verLine) { $verLine.Matches[0].Groups[1].Value } else { "1.41.0" }
+  $ver = if ($verLine) { $verLine.Matches[0].Groups[1].Value } else { "1.40.0" }
   $key = "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\SUP-IP"
   New-Item -Path $key -Force | Out-Null
   Set-ItemProperty -Path $key -Name DisplayName -Value ("СУП-ИП — управление проектами " + $ver)

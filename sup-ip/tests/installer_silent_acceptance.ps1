@@ -88,7 +88,8 @@ if (Test-Path $ilog) {
   # в любой строке журнала, и проверка ложно падает.
   $leak = ($txt -cmatch [regex]::Escape($AdminPassword)) -or
           ($txt -cmatch ("pg_super_pass=" + [regex]::Escape($SuperPassword))) -or
-          ($txt -cmatch ("password=" + [regex]::Escape($SuperPassword)))
+          ($txt -cmatch ("password=" + [regex]::Escape($SuperPassword))) -or
+          ($txt -cmatch ("superpassword\s+[""']?" + [regex]::Escape($SuperPassword)))
   Ok "журнал не содержит паролей (секреты заменены на ***)" (-not $leak)
   Ok "в журнале стоит маска вместо секрета" ($txt -cmatch [regex]::Escape("***"))
 }
@@ -118,10 +119,27 @@ Ok "версия в реестре не изменилась" ((Get-ItemProperty
 Ok "сервер отвечает после восстановления" ($null -ne (Wait-Health 60))
 Ok "данные сохранены (журналы на месте)" (Test-Path (Join-Path $dir "data\logs\supip.log"))
 
+Write-Host "== Восстановление (/REPAIR) без паролей =="
+# P2 аудита v1.40.0: восстановление не трогает БД и пароль администратора,
+# поэтому /PGSUPERPASS и /ADMINPASS для него не требуются.
+$rc = Run-Installer @("/REPAIR", "/PORT=$Port")
+if ($rc -ne 0) { Show-InstallLog }
+Ok "восстановление без /PGSUPERPASS и /ADMINPASS проходит (код 0)" ($rc -eq 0) ("код " + $rc)
+Ok "сервер отвечает после восстановления без паролей" ($null -ne (Wait-Health 60))
+
 Write-Host "== Отказ при неполных параметрах =="
 $rc = Run-Installer @("/PGMODE=exist", "/PGHOST=$PgHost", "/PGPORT=$PgPort",
                       "/PGSUPERPASS=$SuperPassword", "/PORT=$Port", "/HTTPS=1")
 Ok "без пароля администратора установка отклонена (код 4)" ($rc -eq 4) ("код " + $rc)
+$rc = Run-Installer @("/PGMODE=wrong", "/PGSUPERPASS=$SuperPassword", "/ADMINPASS=$AdminPassword", "/PORT=$Port")
+Ok "недопустимый /PGMODE отклонён (код 2)" ($rc -eq 2) ("код " + $rc)
+$rc = Run-Installer @("/PGMODE=exist", "/PGHOST=$PgHost", "/PGPORT=$PgPort",
+                      "/PGSUPERPASS=$SuperPassword", "/ADMINPASS=$AdminPassword", "/PORT=$Port", "/HTTPS=2")
+Ok "недопустимый /HTTPS отклонён (код 2)" ($rc -eq 2) ("код " + $rc)
+$rc = Run-Installer @("/PGMODE=exist", "/PGSUPERPASS=$SuperPassword", "/ADMINPASS=short", "/PORT=$Port")
+Ok "короткий пароль администратора отклонён (код 4)" ($rc -eq 4) ("код " + $rc)
+$rc = Run-Installer @("/PGMODE=exist", "/PGSUPERPASS=$SuperPassword", "/ADMINPASS=$AdminPassword", "/PORT=8443abc")
+Ok "порт с нецифровым мусором отклонён (код 2)" ($rc -eq 2) ("код " + $rc)
 $rc = Run-Installer $common
 Ok "повторная установка с полными параметрами проходит" ($rc -eq 0) ("код " + $rc)
 

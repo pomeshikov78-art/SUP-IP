@@ -255,11 +255,6 @@ jobs:
             echo "::error title=deep_ui_test.js упал (rc=${rc})::${detail}"
           fi
           exit $fail
-      - name: Откат БД и файлов одной командой (L-05)
-        working-directory: sup-ip
-        # Живая БД нужна: набор создаёт комплект, портит данные, откатывает их
-        # и сверяет метку схемы. Коды возврата CLI проверяются отдельными процессами.
-        run: python3 tests/rollback_test.py --dsn "host=127.0.0.1 port=5432 dbname=supip user=supip password=supip"
       - name: Проверки площадки установки и служба (ТЗ §7.1–7.4)
         working-directory: sup-ip
         run: python3 tests/install_preflight_test.py
@@ -470,6 +465,9 @@ jobs:
         run: |
           curl -L --retry 3 --connect-timeout 30 -o sup-ip/installer/postgresql-setup.exe \
             https://get.enterprisedb.com/postgresql/postgresql-16.4-1-windows-x64.exe
+          # P1 аудита v1.40.0: контрольная сумма закреплена — подменённый/битый пакет
+          # отклоняется до упаковки, а не обнаруживается по размеру на площадке.
+          echo "f4bf0ac4b33471f18aad7d1d9cc52613003f3a3a612aae167366bf7f7840b2bc  sup-ip/installer/postgresql-setup.exe" | sha256sum -c -
           ls -lh sup-ip/installer/postgresql-setup.exe
       - name: Подготовка файлов установщика
         run: |
@@ -699,3 +697,70 @@ jobs:
         with:
           name: windows-acceptance-protocol
           path: docs/protocols/windows-acceptance.txt
+
+  windows-standalone-acceptance:
+    name: Автономная поставка на чистой Windows (без работающей СУБД и без сети)
+    runs-on: windows-latest
+    needs: [installer]
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.bundle_postgres)
+    timeout-minutes: 40
+    steps:
+      - name: Артефакт установщика
+        uses: actions/download-artifact@v4
+        with:
+          name: SUP-IP-windows-x64
+          path: artifact
+      - name: Нейтрализация предустановленной СУБД и сетевой загрузки
+        shell: pwsh
+        run: |
+          # «Чистая» площадка: существующие службы PostgreSQL останавливаются и
+          # отключаются — установщик обязан использовать встроенный пакет.
+          Get-Service postgresql* -ErrorAction SilentlyContinue | ForEach-Object {
+            Stop-Service $_.Name -Force -ErrorAction SilentlyContinue
+            Set-Service $_.Name -StartupType Disabled -ErrorAction SilentlyContinue
+          }
+          $setup = Get-ChildItem artifact -Recurse -Filter "SUP-IP-Setup-full-*.exe" |
+                   Where-Object { $_.Name -notlike "*-Arena*" } | Select-Object -First 1
+          if (-not $setup) { Write-Host "::error::автономный установщик не найден в артефакте"; exit 2 }
+          # Исходящий трафик запрещён только процессам установки (агент CI не затрагивается;
+          # loopback не фильтруется — health-проверка и ожидание СУБД работают).
+          netsh advfirewall firewall add rule name=supip-standalone-block dir=out action=block program="$($setup.FullName)"
+          netsh advfirewall firewall add rule name=supip-standalone-curl dir=out action=block program="$env:SystemRoot\System32\curl.exe"
+          netsh advfirewall firewall add rule name=supip-standalone-ps dir=out action=block program="$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+          "SETUP=$($setup.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: Тихая установка автономной поставки
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath $env:SETUP -ArgumentList @("/S","/PGMODE=auto","/PGSUPERPASS=Standalone2026!","/ADMINPASS=StandaloneAccept2026","/PORT=8443","/HTTPS=1") -Wait -PassThru
+          if ($p.ExitCode -ne 0) {
+            Get-Content "$env:TEMP\SUP-IP-Setup.log" -Tail 40 -ErrorAction SilentlyContinue
+            Write-Host "::error::автономная установка завершилась с кодом $($p.ExitCode)"
+            exit $p.ExitCode
+          }
+      - name: Работоспособность без сети и журнал без секретов
+        shell: pwsh
+        run: |
+          $h = Invoke-RestMethod -Uri "https://127.0.0.1:8443/api/health" -SkipCertificateCheck -TimeoutSec 15
+          if (-not $h.ok) { Write-Host "::error::сервер не отвечает после автономной установки"; exit 1 }
+          "health OK: версия $($h.version), БД $($h.db)"
+          $dir = (Get-ItemProperty 'HKLM:\Software\SUP-IP').InstallDir
+          $log = Get-Content "$dir\data\logs\installer.log" -Raw
+          if ($log -notmatch 'офлайн-пакет|В пакет включён офлайн-установщик') {
+            Write-Host "::error::в журнале нет признаков использования встроенного пакета PostgreSQL"; exit 1
+          }
+          if ($log -cmatch 'Standalone2026!' -or $log -cmatch 'StandaloneAccept2026') {
+            Write-Host "::error::журнал установки содержит пароли"; exit 1
+          }
+          if (Test-Path "$dir\install.ini") { Write-Host "::error::install.ini с секретами остался на диске"; exit 1 }
+          if (Test-Path "$env:TEMP\supip-cmd.bat") { Write-Host "::error::supip-cmd.bat с секретами остался во временном каталоге"; exit 1 }
+      - name: Снятие блокировок и тихое удаление
+        if: always()
+        shell: pwsh
+        run: |
+          netsh advfirewall firewall delete rule name=supip-standalone-block
+          netsh advfirewall firewall delete rule name=supip-standalone-curl
+          netsh advfirewall firewall delete rule name=supip-standalone-ps
+          $dir = (Get-ItemProperty 'HKLM:\Software\SUP-IP' -ErrorAction SilentlyContinue).InstallDir
+          if ($dir -and (Test-Path "$dir\uninstall.exe")) {
+            Start-Process "$dir\uninstall.exe" -ArgumentList "/S" -Wait
+          }

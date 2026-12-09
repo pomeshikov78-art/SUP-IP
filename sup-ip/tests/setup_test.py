@@ -216,12 +216,14 @@ def main():
     check("bat не меняет кодовую страницу (кириллические пути целы)", re.search(r'FileWrite \$R8 "[^"]*chcp', nsi) is None)
     check("строгое распознавание UTF-8", "UTF8Encoding($$false,$$true)" in nsi)
     check("резервная кодировка OEM 866", "GetEncoding(866)" in nsi)
-    check("дописывание в журнал как Unicode", "[Text.Encoding]::Unicode" in nsi)
-    check("путь журнала хранится отдельно от дескриптора", "Var LogPath" in nsi)
-    check("внешний процесс дописывает по пути, а не по дескриптору",
-          "AppendAllText('$LogPath'" in nsi and "AppendAllText('$LogFile'" not in nsi)
     app = nsi[nsi.index("!macro APPEND_OUT"):]
     app = app[:app.index("!macroend")]
+    # v1.41.0: журнал дописывается самим NSIS как UTF-16LE (FileWriteUTF16LE) с построчной
+    # маской секретов; внешний PowerShell только перекодирует вывод в свой временный файл.
+    check("дописывание в журнал как Unicode", "FileWriteUTF16LE $LogFile" in app)
+    check("путь журнала хранится отдельно от дескриптора", "Var LogPath" in nsi)
+    check("внешний процесс дописывает по пути, а не по дескриптору",
+          "WriteAllText('$TEMP\\supip-out-utf16.txt'" in app and "'$LogFile'" not in app)
     check("журнал закрывается на время дописывания", "FileClose $LogFile" in app and 'FileOpen $LogFile "$LogPath" a' in app)
     check("резервный путь построчного чтения", "FileRead $R4 $R5" in nsi)
     check("отсутствие вывода отмечается в журнале", "(вывод отсутствует)" in nsi)
@@ -254,7 +256,9 @@ def main():
     check("пересчёт байтов в МБ", "IntOp $1 $5 / 1048576" in nsi)
     check("в журнале и МБ, и байты", 'Загружено: $1 МБ ($5 байт)' in nsi)
     check("порог полноты сохранён", "${If} $1 < 100" in nsi)
-    check("отказ журналируется", "ОТКАЗ: загруженный файл неполон" in nsi)
+    # v1.41.0: все отказы секций идут через FAILMSG → LOG "ОТКАЗ: …" + код возврата
+    check("отказ журналируется", 'ОТКАЗ: ${MSG}' in nsi
+          and "Загруженный файл PostgreSQL повреждён или неполон" in nsi)
 
     print("== I. Сведения об окружении и версии ==")
     check("в журнале реальные сведения об ОС", 'CurrentVersion" "ProductName"' in nsi and 'CurrentVersion" "CurrentBuild"' in nsi)
