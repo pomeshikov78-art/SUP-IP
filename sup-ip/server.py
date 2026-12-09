@@ -2516,11 +2516,13 @@ def h_task_create(db, cur, u, p):
 def h_task_update(db, cur, u, p):
     t = get_req(db, cur, "task", p["id"]); guard(db, cur, u, "tasks", "edit", t)
     data = task_data_validate(db, cur, p, t, user=u)
-    before = {k: t[k] for k in ("title", "start", "end", "assignee", "priority")}
+    before = {k: t.get(k) for k in ("title", "start", "end", "assignee", "priority")}
     t.update(data)
     # AC-M02-06: изменение срока и исполнителя фиксируется в истории задачи тем же
     # форматом, что и остальные операции M02 (log_task): {ts, by, field, before, after, reason}.
-    h = t.setdefault("history", [])
+    h = t.get("history")
+    if not isinstance(h, list):        # защита: jsonb null/не-список не должен ронять правку в 500
+        h = []; t["history"] = h
     for k in ("start", "end", "assignee"):
         if k in data and t.get(k) != before.get(k):
             h.append({"ts": now_ms(), "by": u["id"], "field": k, "before": before.get(k),
@@ -2531,7 +2533,7 @@ def h_task_update(db, cur, u, p):
         notify(db, cur, t["assignee"], "task.assigned", "Вам передана задача: %s" % t["title"],
                "%s · срок %s · передал %s" % (t["code"], _fd(t["end"]), u["name"]), "Задача", t["id"],
                dedupe="task.assigned:%s:%s:%s" % (t["assignee"], t["id"], now_ms()))
-    db.audit(cur, "AUDIT", "info", u["id"], "tasks", "Задача изменена", "Задача", t["id"], {"before": before, "after": {k: t[k] for k in before}})
+    db.audit(cur, "AUDIT", "info", u["id"], "tasks", "Задача изменена", "Задача", t["id"], {"before": before, "after": {k: t.get(k) for k in before}})
     sub = t["code"]
     if "assignee" in data and t.get("assignee") != before.get("assignee"):
         w = assignee_load_warn(db, cur, t)
