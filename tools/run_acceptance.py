@@ -55,13 +55,16 @@ DEFAULT_SUITES = [
     ('docs_test.py', [PY, 'tests/docs_test.py']),
     # Реестр требований и дефектов проверяется в общем протоколе: критерий AT-20
     # (реестр дефектов) засчитывается только зелёным набором, а не меткой в файле.
+    # Нагрузка идёт ДО отчётов о готовности: критерий AT-09 подтверждается набором
+    # load_test.py, а отчёт видит только уже исполненные наборы протокола — при обратном
+    # порядке AT-09 «не подкреплён» в каждом прогоне (L-11/приёмка 1.42.0).
+    ('load_test.py', [PY, 'tests/load_test.py', '--seed', '--dsn', os.environ.get('SUPIP_DSN', 'dbname=supip user=supip password=supip host=127.0.0.1'), '--out', str(ROOT / 'docs/protocols/load-acceptance.json')]),
     ('traceability_test.py', [PY, 'tests/traceability_test.py']),
     ('readiness_report_test.py', [PY, 'tests/readiness_report_test.py']),
     ('acceptance_gaps_test.py', [PY, 'tests/acceptance_gaps_test.py']),
     ('acceptance_m14_m15_test.py', [PY, 'tests/acceptance_m14_m15_test.py']),
     ('acceptance_core_test.py', [PY, 'tests/acceptance_core_test.py']),
     ('acceptance_ui_test.js', [NODE, 'tests/acceptance_ui_test.js']),
-    ('load_test.py', [PY, 'tests/load_test.py', '--seed', '--dsn', os.environ.get('SUPIP_DSN', 'dbname=supip user=supip password=supip host=127.0.0.1'), '--out', str(ROOT / 'docs/protocols/load-acceptance.json')]),
     ('e2e.js', [NODE, 'tests/e2e.js']),
     # Наборы углубления M00–M15 (v1.30.0): API-испытания модулей + экранная
     # приёмка на реальном клиентском коде в Node VM (без браузера).
