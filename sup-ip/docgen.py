@@ -27,6 +27,73 @@ APP = "СУП-ИП"
 BASE = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
 FONT_DIR = os.path.join(BASE, "assets", "fonts")
 
+# L-06: вёрстка PDF настроена под конкретный файл шрифта. Отпечатки фиксируют именно
+# эталонный DejaVuSans: подмена файла в поставке меняет метрики и вид документа, поэтому
+# комплектность шрифтов проверяется не только «файл есть», но и «файл тот самый».
+FONT_SHA256 = {
+    "DejaVuSans.ttf": "abdc775b21b1bc470d50c97e790d276f2054b7504e56e5bd3e64f48d68582322",
+    "DejaVuSans-Bold.ttf": "0d977336a6d5fba34eab8e3199eb218327161b5143749f802982c2bc34df0c96",
+}
+
+# Резервные места поиска: если поставка распакована непривычно (exe рядом с каталогом
+# assets) или шрифт взят из системы, генератор продолжает работать, но помечает подмену.
+FONT_SEARCH_DIRS = ("/usr/share/fonts/truetype/dejavu", "/usr/local/share/fonts",
+                    "C:\\Windows\\Fonts", os.path.join(os.path.expanduser("~"), ".fonts"))
+
+_FONT_WARNINGS = []
+
+
+def _sha256_file(path):
+    import hashlib
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 16), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def font_candidates(name):
+    """Каталоги поиска файла шрифта в порядке приоритета (L-06)."""
+    cands = [FONT_DIR,
+             os.path.join(os.path.dirname(os.path.abspath(sys.executable)), "assets", "fonts")]
+    cands += [d for d in FONT_SEARCH_DIRS if d]
+    seen, out = set(), []
+    for d in cands:
+        if d and d not in seen:
+            seen.add(d); out.append(d)
+    return out
+
+
+def font_report():
+    """Комплектность и целостность шрифтов PDF (для --selftest, экспорта и испытаний).
+
+    ok      — все шрифты найдены и совпадают с эталоном по SHA-256;
+    pdf     — шрифты найдены (PDF можно строить); fallback — взят не из поставки;
+    missing — отсутствующие файлы; changed — найденные, но не совпавшие с эталоном.
+    """
+    files, missing, changed, fallback = {}, [], [], False
+    for name, digest in FONT_SHA256.items():
+        found = None
+        for d in font_candidates(name):
+            p = os.path.join(d, name)
+            if os.path.isfile(p):
+                found = p
+                break
+        if not found:
+            files[name] = {"path": "", "present": False, "sha256": "", "match": False}
+            missing.append(name)
+            continue
+        actual = _sha256_file(found)
+        match = actual == digest
+        if not match:
+            changed.append(name)
+        if not os.path.abspath(found).startswith(os.path.abspath(FONT_DIR)):
+            fallback = True
+        files[name] = {"path": found, "present": True, "sha256": actual, "match": match}
+    return {"dir": FONT_DIR, "files": files, "missing": missing, "changed": changed,
+            "fallback": fallback, "ok": not missing and not changed,
+            "pdf": not missing, "warnings": list(_FONT_WARNINGS)}
+
 # ---------------------------------------------------------------- модель документа
 
 def _s(v):
@@ -656,11 +723,29 @@ def _sfnt(tables):
 
 _FONT_CACHE = {}
 
+def _font_path(name):
+    """Путь к эталонному шрифту; при подмене места — предупреждение, а не тихая разница."""
+    for d in font_candidates(name):
+        p = os.path.join(d, name)
+        if os.path.isfile(p):
+            if not os.path.abspath(p).startswith(os.path.abspath(FONT_DIR)):
+                msg = "шрифт %s взят вне поставки: %s" % (name, p)
+                if msg not in _FONT_WARNINGS:
+                    _FONT_WARNINGS.append(msg)
+            elif _sha256_file(p) != FONT_SHA256.get(name, ""):
+                msg = "шрифт %s не совпадает с эталоном (вёрстка PDF может отличаться)" % name
+                if msg not in _FONT_WARNINGS:
+                    _FONT_WARNINGS.append(msg)
+            return p
+    raise RuntimeError(
+        "Не найден шрифт генератора %s. Проверьте целостность поставки "
+        "(каталог assets/fonts) или запустите SUP-IP.exe --selftest." % name)
+
 def _font(bold=False):
     key = "b" if bold else "r"
     if key not in _FONT_CACHE:
         name = "DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf"
-        _FONT_CACHE[key] = TTFont(os.path.join(FONT_DIR, name))
+        _FONT_CACHE[key] = TTFont(_font_path(name))
     return _FONT_CACHE[key]
 
 def _circle(cx, cy, r):
@@ -1088,7 +1173,7 @@ def render(d: Document, fmt: str) -> bytes:
 
 def available(fmt=None):
     """Доступность форматов (для диагностики M14 и --selftest)."""
-    fonts_ok = all(os.path.isfile(os.path.join(FONT_DIR, f)) for f in ("DejaVuSans.ttf", "DejaVuSans-Bold.ttf"))
+    fonts_ok = font_report()["pdf"]
     return {"docx": True, "xlsx": True, "csv": True, "html": True, "pdf": fonts_ok}
 
 

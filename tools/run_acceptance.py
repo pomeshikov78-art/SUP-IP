@@ -46,6 +46,8 @@ DEFAULT_SUITES = [
     ('notif_cycle_test.py', [PY, 'tests/notif_cycle_test.py']),
     ('integrity_test.py', [PY, 'tests/integrity_test.py']),
     ('docgen_test.py', [PY, 'tests/docgen_test.py']),
+    # L-06: комплектность и целостность шрифтов PDF (эталон DejaVu, SHA-256).
+    ('fonts_test.py', [PY, 'tests/fonts_test.py']),
     ('setup_test.py', [PY, 'tests/setup_test.py']),
     ('deployment_test.py', [PY, 'tests/deployment_test.py']),
     # Откат БД/файлов одной командой (L-05): проверяется на живой БД, поэтому DSN

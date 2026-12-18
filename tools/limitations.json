@@ -42,10 +42,10 @@
  {
   "id": "L-06",
   "title": "PDF-выгрузки зависят от шрифтов в assets/fonts: без них верстка отличается от эталонной",
-  "impact": "P2",
-  "status": "открыто",
-  "plan": "Контроль комплектности поставки и подстановка встроенного шрифта",
-  "evidence": "tools/build_full_installer.py (проверка assets/fonts)"
+  "impact": "—",
+  "status": "закрыто",
+  "plan": "Эталонные SHA-256 шрифтов, отчёт font_report(), предупреждение о подстановке, испытания fonts_test.py и проверка в --selftest",
+  "evidence": "sup-ip/docgen.py, sup-ip/tests/fonts_test.py, sup-ip/server.py (--selftest)"
  },
  {
   "id": "L-07",
