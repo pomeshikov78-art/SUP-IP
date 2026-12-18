@@ -50,7 +50,7 @@ except ImportError:
     docgen = None
 
 APP_NAME = "СУП-ИП"
-VERSION = "1.42.0"
+VERSION = "1.43.0"
 BASE_DIR = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 STATIC_DIR = os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))), "static")
 MAX_USERS_ONLINE = 10
@@ -12769,8 +12769,19 @@ def selftest():
     if docgen is not None:
         av = docgen.available()
         print("  Форматы документов: %s" % ", ".join(k.upper() for k, v in av.items() if v))
-        if not av.get("pdf"):
-            print("  Шрифты assets/fonts: ОШИБКА — PDF недоступен"); ok = False
+        # L-06: проверяется не только наличие шрифтов, но и совпадение с эталоном
+        # (SHA-256): иной файл меняет метрики и вид PDF.
+        fr = docgen.font_report()
+        if not fr["pdf"]:
+            print("  Шрифты assets/fonts: ОШИБКА — PDF недоступен (нет: %s)"
+                  % ", ".join(fr["missing"])); ok = False
+        elif not fr["ok"]:
+            print("  Шрифты assets/fonts: ВНИМАНИЕ — отличаются от эталона: %s"
+                  % ", ".join(fr["changed"]))
+        else:
+            print("  Шрифты assets/fonts: OK — эталон DejaVu, SHA-256 совпадает")
+        for warn in fr.get("warnings") or ():
+            print("  Шрифты: ВНИМАНИЕ — %s" % warn)
     try:
         os.makedirs(FILES_DIR, exist_ok=True)
         probe = os.path.join(FILES_DIR, ".selftest")
