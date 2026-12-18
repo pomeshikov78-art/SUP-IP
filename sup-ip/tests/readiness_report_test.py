@@ -129,6 +129,13 @@ def main():
           "${VersionCompare}" in nsi and '$AllowDown != "1"' in nsi)
     check("контроль целостности офлайн-пакета PostgreSQL",
           "$5 < 209715200" in nsi and "Офлайн-пакет PostgreSQL в установщике повреждён" in nsi)
+    # FIX: BUG-017 — пароль суперпользователя PostgreSQL не должен попадать в журнал
+    # установки: команда исполняется, а в журнал пишется обезличенный вариант.
+    check("команда установки СУБД в журнал пишется с маской (BUG-017)",
+          '!macro RUNMASK MSG CMD LOGCMD' in nsi
+          and 'insertmacro RUNMASK "Установка PostgreSQL' in nsi
+          and '--superpassword "***"' in nsi
+          and 'insertmacro RUN "Установка PostgreSQL' not in nsi)
     check("тихое удаление сохраняет данные",
           '${If} ${Silent}' in nsi and "Тихое удаление: данные сохраняются" in nsi)
     check("журнал удаления сохраняется рядом с данными", "uninstaller.log" in nsi)
@@ -143,6 +150,11 @@ def main():
     wf = read(os.path.join(ROOT, ".github", "workflows", "build.yml"))
     check("конвейер исполняет приёмку установщика",
           "installer_silent_acceptance.ps1" in wf and "SUP-IP-windows-x64" in wf)
+    check("полный установщик собирается в каждом прогоне (L-11)",
+          "Кэш офлайн-пакета PostgreSQL" in wf and "SUP-IP-full-installer" in wf
+          and "if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.bundle_postgres)\n        run: |\n          curl" not in wf)
+    check("офлайн-ветка проверяется на чистом Windows-раннере",
+          "windows-full-installer" in wf and "-PgMode auto" in wf)
     check("копия конвейера в tools/github совпадает",
           read(os.path.join(ROOT, ".github", "workflows", "build.yml")) ==
           read(os.path.join(ROOT, "tools", "github", "build.yml")))
@@ -156,7 +168,8 @@ def main():
     check("отчёты лежат в docs", all(os.path.isfile(os.path.join(DOCS, n)) for n in
                                      ("ОТЧЁТ-О-ГОТОВНОСТИ.md", "СООТВЕТСТВИЕ-ТТ-2.md",
                                       "РЕЕСТР-ОГРАНИЧЕНИЙ.md")))
-    check("CHANGELOG содержит запись v1.40.0", "## v1.40.0" in read(os.path.join(ROOT, "CHANGELOG.md")))
+    check("CHANGELOG содержит запись текущего выпуска",
+          ("## v%s" % ver) in read(os.path.join(ROOT, "CHANGELOG.md")), ver)
 
     print("\nИТОГ: %d ok, %d FAIL" % (PASS, FAIL))
     return 1 if FAIL else 0

@@ -465,12 +465,22 @@ jobs:
         with:
           name: SUP-IP-exe
           path: sup-ip/dist
+      # L-11: полный установщик собирается в каждом прогоне, а не только по тегу,
+      # иначе ветка «СУБД внутри» проверяется раз в выпуск. Пакет 300+ МБ берётся
+      # из кэша, поэтому повторные прогоны не платят за загрузку.
+      - name: Кэш офлайн-пакета PostgreSQL
+        id: pgcache
+        uses: actions/cache@v4
+        with:
+          path: sup-ip/installer/postgresql-setup.exe
+          key: pg-offline-16.4-1-windows-x64
       - name: Офлайн-пакет PostgreSQL (для полного установщика)
-        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.bundle_postgres)
+        if: steps.pgcache.outputs.cache-hit != 'true'
         run: |
           curl -L --retry 3 --connect-timeout 30 -o sup-ip/installer/postgresql-setup.exe \
             https://get.enterprisedb.com/postgresql/postgresql-16.4-1-windows-x64.exe
           ls -lh sup-ip/installer/postgresql-setup.exe
+          test "$(stat -c %s sup-ip/installer/postgresql-setup.exe)" -gt 200000000
       - name: Подготовка файлов установщика
         run: |
           cp README.md sup-ip/installer/README.md
@@ -481,10 +491,11 @@ jobs:
           python3 deployment.py manifest dist --out dist/manifest.json
           python3 deployment.py verify dist
       - name: Сборка полного установщика (PostgreSQL внутри, без интернета)
-        if: hashFiles('sup-ip/installer/postgresql-setup.exe') != ''
         working-directory: sup-ip
         run: |
+          test -f installer/postgresql-setup.exe || { echo "::error title=нет офлайн-пакета PostgreSQL::полный установщик не собрать"; exit 1; }
           makensis -V2 -DVERSION=${{ steps.ver.outputs.version }} installer/setup.nsi
+          ls -lh "dist/SUP-IP-Setup-full-${{ steps.ver.outputs.version }}.exe"
           rm -f installer/postgresql-setup.exe
       - name: Сборка компактного установщика
         working-directory: sup-ip
@@ -509,6 +520,15 @@ jobs:
         run: |
           python3 tools/make_docs.py
           ls -lh docs
+      - name: Артефакт полного установщика (для приёмки офлайн-ветки)
+        uses: actions/upload-artifact@v4
+        with:
+          name: SUP-IP-full-installer
+          path: |
+            sup-ip/dist/SUP-IP-Setup-full-${{ steps.ver.outputs.version }}.exe
+            sup-ip/dist/SUP-IP-Setup-full.exe
+          retention-days: 1
+          if-no-files-found: error
       - name: Артефакты поставки
         uses: actions/upload-artifact@v4
         with:
@@ -516,6 +536,7 @@ jobs:
           path: |
             sup-ip/dist/SUP-IP.exe
             sup-ip/dist/SUP-IP-Setup-*.exe
+            !sup-ip/dist/SUP-IP-Setup-full*
             docs/*.docx
             docs/*.pdf
             sup-ip/dist/manifest.json
@@ -699,3 +720,53 @@ jobs:
         with:
           name: windows-acceptance-protocol
           path: docs/protocols/windows-acceptance.txt
+
+  # L-11: ветка «PostgreSQL внутри установщика» проверяется не на приёмочном ПК раз в
+  # выпуск, а в каждом прогоне — на чистом Windows-раннере без установленной СУБД.
+  windows-full-installer:
+    name: Приёмка полного установщика (PostgreSQL внутри, без интернета)
+    runs-on: windows-latest
+    needs: installer
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Артефакт полного установщика
+        uses: actions/download-artifact@v4
+        with:
+          name: SUP-IP-full-installer
+          path: artifact
+      - name: Тихая установка с PostgreSQL из офлайн-пакета (/PGMODE=auto)
+        shell: pwsh
+        timeout-minutes: 70
+        working-directory: sup-ip
+        # Проверяется именно офлайн-ветка: на раннере нет PostgreSQL, установщик
+        # ставит СУБД из встроенного пакета, поднимает службу и базу supip.
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP "full-installer-acceptance.log"
+          $setup = Get-ChildItem -Path ..\artifact -Recurse -Filter "SUP-IP-Setup-full-*.exe" |
+                   Select-Object -First 1
+          if (-not $setup) {
+            Write-Host "::error title=полный установщик не найден::в артефакте SUP-IP-full-installer нет SUP-IP-Setup-full-*.exe"
+            exit 2
+          }
+          Write-Host ("Установщик: " + $setup.FullName + " · " +
+                      [math]::Round($setup.Length / 1MB, 1) + " МБ")
+          & .\tests\installer_silent_acceptance.ps1 -Installer $setup.FullName -PgMode auto `
+              -PgPort 5432 -SuperPassword SupipAccept2026 -AdminPassword SupipAccept2026 `
+              -Port 8443 -HealthTimeout 600 *>&1 |
+            ForEach-Object { $_ | Out-Host; "$_" | Add-Content -Path $log }
+          $rc = $LASTEXITCODE
+          if ($rc -ne 0) {
+            $lines = if (Test-Path $log) { Get-Content $log -Tail 30 } else { @("журнала нет") }
+            $flat = ($lines -join " | ")
+            if ($flat.Length -gt 1400) { $flat = $flat.Substring(0, 1400) }
+            Write-Host ("::error title=Приёмка полного установщика упала (rc=$rc)::" + $flat)
+          }
+          exit $rc
+      - name: Журнал приёмки полного установщика
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: full-installer-acceptance-log
+          path: ${{ runner.temp }}/full-installer-acceptance.log
+          if-no-files-found: ignore

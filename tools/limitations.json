@@ -81,10 +81,10 @@
  },
  {
   "id": "L-11",
-  "title": "Полный установщик со встроенным PostgreSQL (≈385 МБ) собирается только по тегу версии; тихая приёмка в CI покрывает компактный установщик с внешней СУБД, ветка «офлайн-СУБД внутри» проверяется на приёмочном ПК",
-  "impact": "P2",
-  "status": "открыто",
-  "plan": "Собирать полный установщик в каждом прогоне и запускать его приёмку на Windows-раннере",
+  "title": "Полный установщик со встроенным PostgreSQL собирается в каждом прогоне, а ветка «СУБД внутри» проходит тихую приёмку на чистом Windows-раннере",
+  "impact": "—",
+  "status": "закрыто",
+  "plan": "Job installer: офлайн-пакет из кэша, сборка SUP-IP-Setup-full-*.exe и артефакт SUP-IP-full-installer; job windows-full-installer: тихая установка с /PGMODE=auto на раннере без PostgreSQL, проверка службы, health, /REPAIR и удаления",
   "evidence": ".github/workflows/build.yml, tests/installer_silent_acceptance.ps1"
  }
 ]

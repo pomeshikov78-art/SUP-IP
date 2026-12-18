@@ -8,11 +8,15 @@
 #   .\tests\installer_silent_acceptance.ps1 -Installer C:\artifacts\SUP-IP-Setup-1.40.0.exe
 param(
   [string]$Installer = "",
+  # exist — используется уже установленный PostgreSQL (компактный установщик);
+  # auto  — СУБД ставится из офлайн-пакета внутри полного установщика (L-11).
+  [string]$PgMode = "exist",
   [string]$PgHost = "127.0.0.1",
   [int]$PgPort = 5432,
   [string]$SuperPassword = "postgres",
   [string]$AdminPassword = "SupipAccept2026",
-  [int]$Port = 8443
+  [int]$Port = 8443,
+  [int]$HealthTimeout = 90
 )
 $ErrorActionPreference = "Stop"
 $script:ok = 0
@@ -46,6 +50,7 @@ function Run-Installer([string[]]$Extra) {
 }
 
 function Wait-Health([int]$seconds = 90) {
+  if ($seconds -le 0) { $seconds = 90 }
   for ($i = 0; $i -lt $seconds; $i += 3) {
     try {
       $h = if ($PSVersionTable.PSVersion.Major -ge 6) {
@@ -67,9 +72,18 @@ function Show-InstallLog {
   }
 }
 
-$common = @("/PGMODE=exist", "/PGHOST=$PgHost", "/PGPORT=$PgPort",
-            "/PGSUPERPASS=$SuperPassword", "/ADMINPASS=$AdminPassword",
-            "/PORT=$Port", "/HTTPS=1")
+if ($PgMode -eq "exist") {
+  $common = @("/PGMODE=exist", "/PGHOST=$PgHost", "/PGPORT=$PgPort",
+              "/PGSUPERPASS=$SuperPassword", "/ADMINPASS=$AdminPassword",
+              "/PORT=$Port", "/HTTPS=1")
+} else {
+  # Полный установщик: адрес СУБД не задаётся — установщик ставит PostgreSQL
+  # из встроенного офлайн-пакета и сам подставляет 127.0.0.1.
+  $common = @("/PGMODE=$PgMode", "/PGPORT=$PgPort",
+              "/PGSUPERPASS=$SuperPassword", "/ADMINPASS=$AdminPassword",
+              "/PORT=$Port", "/HTTPS=1")
+}
+Write-Host ("Режим приёмки: PgMode=" + $PgMode + " · порт СУБД " + $PgPort)
 
 Write-Host "== Тихая установка с параметрами =="
 $rc = Run-Installer $common
@@ -97,7 +111,11 @@ Ok "ярлыки созданы" (Test-Path (Join-Path $env:ProgramData "Microso
 
 $svc = Get-Service -Name "SUP-IP" -ErrorAction SilentlyContinue
 Ok "служба SUP-IP зарегистрирована" ($null -ne $svc)
-$h = Wait-Health
+if ($PgMode -ne "exist") {
+  $pgsvc = Get-Service -Name "postgresql-x64-*" -ErrorAction SilentlyContinue | Select-Object -First 1
+  Ok "СУБД установлена из офлайн-пакета (служба PostgreSQL зарегистрирована)" ($null -ne $pgsvc)
+}
+$h = Wait-Health $HealthTimeout
 if ($null -eq $h) { Show-InstallLog }
 Ok "сервер отвечает по HTTPS после тихой установки" ($null -ne $h)
 if ($h) { Ok "health сообщает PostgreSQL" ($h.db -eq "PostgreSQL") }
@@ -115,12 +133,13 @@ Ok "восстановление завершилось с кодом 0" ($rc -e
 $stamp2 = (Get-Item (Join-Path $dir "SUP-IP.exe")).LastWriteTimeUtc
 Ok "восстановление заменило файл программы" ($stamp2 -ge $stamp)
 Ok "версия в реестре не изменилась" ((Get-ItemProperty 'HKLM:\Software\SUP-IP').Version -eq $versionBefore)
-Ok "сервер отвечает после восстановления" ($null -ne (Wait-Health 60))
+Ok "сервер отвечает после восстановления" ($null -ne (Wait-Health $HealthTimeout))
 Ok "данные сохранены (журналы на месте)" (Test-Path (Join-Path $dir "data\logs\supip.log"))
 
 Write-Host "== Отказ при неполных параметрах =="
-$rc = Run-Installer @("/PGMODE=exist", "/PGHOST=$PgHost", "/PGPORT=$PgPort",
-                      "/PGSUPERPASS=$SuperPassword", "/PORT=$Port", "/HTTPS=1")
+# Те же параметры, но без пароля администратора: установка обязана отказать с кодом 4.
+$noAdmin = $common | Where-Object { $_ -notlike "/ADMINPASS=*" }
+$rc = Run-Installer $noAdmin
 Ok "без пароля администратора установка отклонена (код 4)" ($rc -eq 4) ("код " + $rc)
 $rc = Run-Installer $common
 Ok "повторная установка с полными параметрами проходит" ($rc -eq 0) ("код " + $rc)
