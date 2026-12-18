@@ -129,6 +129,13 @@ def main():
           "${VersionCompare}" in nsi and '$AllowDown != "1"' in nsi)
     check("контроль целостности офлайн-пакета PostgreSQL",
           "$5 < 209715200" in nsi and "Офлайн-пакет PostgreSQL в установщике повреждён" in nsi)
+    # FIX: BUG-017 — пароль суперпользователя PostgreSQL не должен попадать в журнал
+    # установки: команда исполняется, а в журнал пишется обезличенный вариант.
+    check("команда установки СУБД в журнал пишется с маской (BUG-017)",
+          '!macro RUNMASK MSG CMD LOGCMD' in nsi
+          and 'insertmacro RUNMASK "Установка PostgreSQL' in nsi
+          and '--superpassword "***"' in nsi
+          and 'insertmacro RUN "Установка PostgreSQL' not in nsi)
     check("тихое удаление сохраняет данные",
           '${If} ${Silent}' in nsi and "Тихое удаление: данные сохраняются" in nsi)
     check("журнал удаления сохраняется рядом с данными", "uninstaller.log" in nsi)

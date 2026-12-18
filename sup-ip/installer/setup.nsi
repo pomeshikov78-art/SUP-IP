@@ -118,13 +118,12 @@ Var InstalledVer     ; версия установленной копии (HKLM)
 ; Выполнение команды с записью в журнал: результат (код возврата) остаётся в $0.
 ; Вывод команды пишется в файл и перекодируется в UTF-16LE: nsExec обрезает длинные
 ; строки и смешивает кодировки (CP1251 + UTF-8) — журнал становился нечитаемым.
-!macro RUN MSG CMD
-  DetailPrint "${MSG}"
-  !insertmacro LOG "ШАГ: ${MSG}"
+; Сама командная строка здесь в журнал не пишется: её печатают RUN и RUNMASK
+; (у RUNMASK — обезличенный вариант, чтобы секреты не попадали в журнал установки).
+!macro RUN_EXEC CMD
   Push $R9
   Push $R8
   StrCpy $R9 '${CMD}'
-  !insertmacro LOG "  CMD: $R9"
   FileOpen $R8 "$TEMP\supip-cmd.bat" w
   ; bat пишется в системной кодовой странице: chcp 65001 сломал бы кириллические пути
   FileWrite $R8 "@echo off$\r$\nset PYTHONIOENCODING=utf-8$\r$\n"
@@ -139,6 +138,29 @@ Var InstalledVer     ; версия установленной копии (HKLM)
   Call AppendCmdOutput
   Pop $R8
   Pop $R9
+!macroend
+
+; Обычный запуск: командная строка попадает в журнал как есть (без секретов).
+!macro RUN MSG CMD
+  DetailPrint "${MSG}"
+  !insertmacro LOG "ШАГ: ${MSG}"
+  Push $R9
+  StrCpy $R9 '${CMD}'
+  !insertmacro LOG "  CMD: $R9"
+  Pop $R9
+  !insertmacro RUN_EXEC '${CMD}'
+!macroend
+
+; Запуск с секретом в командной строке (BUG-017): исполняется ${CMD}, а в журнал
+; пишется ${LOGCMD} — та же команда с паролем, заменённым на "***".
+!macro RUNMASK MSG CMD LOGCMD
+  DetailPrint "${MSG}"
+  !insertmacro LOG "ШАГ: ${MSG}"
+  Push $R9
+  StrCpy $R9 '${LOGCMD}'
+  !insertmacro LOG "  CMD: $R9"
+  Pop $R9
+  !insertmacro RUN_EXEC '${CMD}'
 !macroend
 
 ; Дописывание вывода команды в журнал в единой кодировке (UTF-8 либо OEM → UTF-16LE)
@@ -811,7 +833,9 @@ Section "PostgreSQL" SEC_PG
   ${EndIf}
 
   DetailPrint "Тихая установка PostgreSQL (2–5 минут)…"
-  !insertmacro RUN "Установка PostgreSQL из $PgInstaller" '"$PgInstaller" --mode unattended --unattendedmodeui none --superpassword "$PgPass" --serverport $PgPort --servicename postgresql-x64-${PG_VER} --disable-components stackbuilder'
+  ; Пароль суперпользователя передаётся установщику PostgreSQL, но в журнал попадает
+  ; только обезличенная командная строка (BUG-017: журнал установки не содержит секретов).
+  !insertmacro RUNMASK "Установка PostgreSQL из $PgInstaller" '"$PgInstaller" --mode unattended --unattendedmodeui none --superpassword "$PgPass" --serverport $PgPort --servicename postgresql-x64-${PG_VER} --disable-components stackbuilder' '"$PgInstaller" --mode unattended --unattendedmodeui none --superpassword "***" --serverport $PgPort --servicename postgresql-x64-${PG_VER} --disable-components stackbuilder'
   ${If} $0 != 0
     !insertmacro LOG "ОТКАЗ: установка PostgreSQL · код $0"
     MessageBox MB_ICONSTOP "Установка PostgreSQL завершилась с кодом $0.$\r$\nПодробности в журнале: $TEMP\SUP-IP-Setup.log$\r$\n$\r$\nЧастые причины: пароль не соответствует политике сложности, порт $PgPort занят, требуется перезагрузка."

@@ -162,7 +162,7 @@ def main():
 
     print("== Реестр дефектов: привязка к исходникам ==")
     defects = {d["id"]: d for d in reg["defects"]}
-    check("16 дефектов аудита в реестре", len(defects) == 16, len(defects))
+    check("17 дефектов аудита в реестре (BUG-017 найден приёмкой 1.42.0)", len(defects) == 17, len(defects))
     for d in reg["defects"]:
         check("%s: приоритет указан" % d["id"], d["priority"] in ("P0", "P1", "P2"))
         check("%s: критерий закрытия задан" % d["id"], bool(d.get("closure")))

@@ -1,9 +1,9 @@
 {
  "app": "СУП-ИП",
- "version": "1.41.0",
+ "version": "1.42.0",
  "schema": 1,
  "baseline": {
-  "commit": "92c6a3513861665b6d80f706dd5f8eec99afc585",
+  "commit": "2580e4e2b48fbd6049e093cc1cf678ba2c05fd68",
   "source": "uploads/ТТ-2.docx",
   "criteria": 943
  },
@@ -37409,6 +37409,31 @@
     "docs_test.py"
    ],
    "status": "Закрыт"
+  },
+  {
+   "id": "BUG-017",
+   "priority": "P1",
+   "component": "Установщик / безопасность",
+   "req": "SEC-03",
+   "release": "v1.42.0",
+   "title": "Пароль суперпользователя PostgreSQL попадал в журнал установки при офлайн-установке СУБД (ветка /PGMODE=auto)",
+   "where": [
+    [
+     "sup-ip/installer/setup.nsi",
+     "!macro RUNMASK"
+    ],
+    [
+     ".github/workflows/build.yml",
+     "windows-full-installer"
+    ]
+   ],
+   "fix": "Отдельный макрос RUNMASK: команда исполняется целиком, а в журнал пишется обезличенный вариант с ***; проверка журнала на секреты остаётся в приёмке",
+   "closure": "Журнал установки полного установщика не содержит паролей (ok в CI)",
+   "test": "installer_silent_acceptance.ps1",
+   "evidence": [
+    "readiness_report_test.py"
+   ],
+   "status": "Закрыт"
   }
  ],
  "stages": [
@@ -37540,6 +37565,9 @@
     "T-025",
     "T-026",
     "T-027"
+   ],
+   "defects": [
+    "BUG-017"
    ]
   },
   {
@@ -38143,7 +38171,7 @@
   "confirmed": 178,
   "candidates": 802,
   "acceptance_done": 7,
-  "defects": 16,
+  "defects": 17,
   "defects_open": 0,
   "p0_open": 0
  }
