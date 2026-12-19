@@ -101,6 +101,27 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
   if(!done)throw new Error('элемент не появился: '+id);
  };
  // появление элемента в DOM с ожиданием внутри страницы (экран перерисовывается асинхронно)
+ // Клик «до результата»: элемент перерисовывается после ответа сервера, поэтому
+ // одиночный клик по устаревшему узлу терялся (набор падал по таймауту при нагрузке CI).
+ const clickUntil=async(id,cond,ms=20000)=>{
+  // Клик повторяется не чаще раза в 3 с: чаще — гонка с перерисовкой экрана.
+  const done=await page.evaluate(async a=>{
+   const t0=Date.now(); let last=0;
+   // eval в области страницы видит глобальные лексические объявления (App объявлен
+   // через const, поэтому обращение через window.App не работает).
+   const test=()=>{ try{ return !!eval(a.cond); }catch(e){ return false; } };
+   for(;;){
+    if(Date.now()-last>3000){
+     const el=document.getElementById(a.id);
+     if(el){ try{ el.click(); }catch(e){} last=Date.now(); }
+    }
+    await new Promise(r=>setTimeout(r,200));
+    if(test()) return true;
+    if(Date.now()-t0>a.ms) return false;
+   }
+  },{id,cond,ms});
+  return done;
+ };
  const hasId=async(id,ms=10000)=>page.evaluate(async a=>{
   const t0=Date.now();
   for(;;){
@@ -1490,12 +1511,10 @@ const waitFor=async(fn,ms=8000,step=150)=>{const t0=Date.now();for(;;){let v=fal
  await clickId('dci-overdue');
  await waitFor(()=>page.evaluate(()=>!App.f.mt.cf.indicator&&!!document.getElementById('dir-control')));
  ok('повторное нажатие снимает отбор по индикатору', await page.evaluate(()=>!App.f.mt.cf.indicator));
- await clickId('dct-5');
- await waitFor(()=>page.evaluate(()=>!!App.dirCtl&&App.dirCtl.cfg.dueSoonDays===5&&!!document.getElementById('dct-5')));
- ok('порог предупреждения 5 дней применён', await page.evaluate(()=>App.dirCtl.cfg.dueSoonDays===5));
- await clickId('dct-3');
- await waitFor(()=>page.evaluate(()=>!!App.dirCtl&&App.dirCtl.cfg.dueSoonDays===3&&!!document.getElementById('dct-3')));
- ok('порог предупреждения возвращён к 3 дням', await page.evaluate(()=>App.dirCtl.cfg.dueSoonDays===3));
+ const setDueSoon=async days=>clickUntil('dct-'+days,
+   'App&&App.dirCtl&&App.dirCtl.cfg&&App.dirCtl.cfg.dueSoonDays==='+days);
+ ok('порог предупреждения 5 дней применён', await setDueSoon(5));
+ ok('порог предупреждения возвращён к 3 дням', await setDueSoon(3));
  await clickId('dir-esc-cfg');
  await waitFor(()=>page.$('#dcfg-esc-on'));
  ok('в настройке четыре уровня эскалации', await page.evaluate(()=>document.querySelectorAll('.dcfg-esc').length===4));

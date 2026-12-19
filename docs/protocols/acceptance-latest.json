@@ -1,5 +1,5 @@
 {
-  "started_at": "2026-12-19T04:21:07Z",
+  "started_at": "2026-12-19T04:49:21Z",
   "environment": {
     "platform": "Linux-6.1.158+-x86_64-with-glibc2.36",
     "python": "3.11.2",
@@ -12440,7 +12440,7 @@
       "passed": 292,
       "failed": 0,
       "seconds": 1.2,
-      "ran_at": "2026-12-19T04:21:08Z",
+      "ran_at": "2026-12-19T04:49:22Z",
       "checks": [
         {
           "name": "реестр tools/traceability.json существует",
@@ -13914,7 +13914,7 @@
       "passed": 52,
       "failed": 0,
       "seconds": 0.1,
-      "ran_at": "2026-12-19T04:21:09Z",
+      "ran_at": "2026-12-19T04:49:23Z",
       "checks": [
         {
           "name": "tools/limitations.json существует",
@@ -16372,8 +16372,8 @@
       "returncode": 0,
       "passed": 506,
       "failed": 0,
-      "seconds": 238.2,
-      "ran_at": "2026-12-19T04:19:09Z",
+      "seconds": 237.9,
+      "ran_at": "2026-12-19T04:49:21Z",
       "checks": [
         {
           "name": "экран входа",
@@ -24993,7 +24993,7 @@
     }
   },
   "excluded": [],
-  "merged_from": "2026-12-19T04:20:52Z",
-  "finished_at": "2026-12-19T04:21:09Z",
+  "merged_from": "2026-12-19T04:45:23Z",
+  "finished_at": "2026-12-19T04:49:23Z",
   "ok": true
 }
