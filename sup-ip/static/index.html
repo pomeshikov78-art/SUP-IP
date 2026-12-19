@@ -133,12 +133,13 @@ svg.ic{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.8;str
 .card .ch .ic{color:var(--acc)}
 .card .ch .r{margin-left:auto;display:flex;gap:6px;align-items:center;font-weight:400}
 .card .cb{padding:14px 16px}
-.grid{display:grid;gap:14px}
-.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
-.g6{grid-template-columns:repeat(6,1fr)}
-.g23{grid-template-columns:2fr 1fr}.g32{grid-template-columns:1fr 2fr}
-@media(max-width:1250px){.g6{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(2,1fr)}}
-@media(max-width:1100px){.shell{grid-template-columns:64px 1fr}.logo b,.logo small,.nav a span,.nav .grp,.nav a .cnt,.side-foot .txt{display:none}.nav a{justify-content:center}.g2,.g3,.g23,.g32{grid-template-columns:1fr}.searchbox{width:180px}}
+.grid{display:grid;gap:14px;min-width:0}
+.grid>*{min-width:0}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.g6{grid-template-columns:repeat(6,minmax(0,1fr))}
+.g23{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}.g32{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+@media(max-width:1250px){.g6{grid-template-columns:repeat(3,minmax(0,1fr))}.g4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:1100px){.shell{grid-template-columns:64px 1fr}.logo b,.logo small,.nav a span,.nav .grp,.nav a .cnt,.side-foot .txt{display:none}.nav a{justify-content:center}.g2,.g3,.g23,.g32{grid-template-columns:minmax(0,1fr)}.searchbox{width:180px}}
 
 .kpi{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);padding:13px 15px;display:flex;flex-direction:column;gap:2px;position:relative;overflow:hidden;cursor:pointer;transition:.15s}
 .kpi:hover{border-color:var(--acc);transform:translateY(-1px)}
@@ -1402,7 +1403,7 @@ Views.dash=function(){
  const hour=new Date().getHours(); const greet=hour<5?'Доброй ночи':hour<12?'Доброе утро':hour<18?'Добрый день':'Добрый вечер';
  return '<div class="page-head"><div><h2>'+greet+', '+esc(u.name.split(' ')[1])+'!</h2><div class="desc">Сводка по подразделению на '+TODAY.toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'})+'. Данные — из модулей-источников через единое ядро; обновлено '+(App.lastSync?fmtT(App.lastSync):'—')+'.</div></div>'+
  '<div class="acts"><button class="btn" onclick="App.dashRefresh()">'+ic('refresh')+' Обновить</button>'+(can('analytics','export')?'<button class="btn" onclick="App.dashExport(\'pdf\')">'+ic('download')+' Панель в PDF</button><button class="btn" onclick="App.dashExport(\'xlsx\')">'+ic('excel')+' XLSX</button>':'')+(can('builder','edit')?'<button class="btn pri" onclick="nav(\'builder\')">'+ic('layout')+' Настроить панель</button>':'')+'</div></div>'+
- '<div class="grid" style="grid-template-columns:repeat('+Math.max(s.length,1)+',1fr);gap:12px;margin-bottom:14px">'+s.map(k=>widgetWrap(k)).join('')+'</div>'+
+ '<div class="grid" style="grid-template-columns:repeat('+Math.max(s.length,1)+',minmax(0,1fr));gap:12px;margin-bottom:14px">'+s.map(k=>widgetWrap(k)).join('')+'</div>'+
  '<div class="grid g2">'+rest.map(k=>widgetWrap(k,true)).join('')+'</div>';
 };
 function widgetWrap(k,card){
@@ -1724,7 +1725,7 @@ function openTask(tid){
  }
  if(tab==='hours'){
   body='<div class="flexw mb8"><span class="small mut">Записи M06, связанные с задачей. План: '+t.planHours+' ч.</span><span class="spacer"></span>'+(can('time','create')?'<button class="btn sm pri" onclick="App.timeModal(null,\''+tid+'\')">'+ic('plus')+' Списать часы</button>':'')+'</div>'+
-  (hours.length?'<table class="tbl"><thead><tr><th>Дата</th><th>Сотрудник</th><th>Вид работ</th><th class="num">Часы</th><th>Статус</th></tr></thead><tbody>'+hours.map(h=>'<tr class="nohover"><td>'+fmtD(h.date)+'</td><td>'+esc(U(h.userId).name)+'</td><td class="small">'+esc(h.act)+'</td><td class="num b">'+h.hours+'</td><td>'+stBadge(h.status)+'</td></tr>').join('')+'</tbody></table>':emptyBlock('Часы не списывались','Учёт фактических трудозатрат ведётся в M06','clock'));
+  (hours.length?'<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Дата</th><th>Сотрудник</th><th>Вид работ</th><th class="num">Часы</th><th>Статус</th></tr></thead><tbody>'+hours.map(h=>'<tr class="nohover"><td>'+fmtD(h.date)+'</td><td>'+esc(U(h.userId).name)+'</td><td class="small">'+esc(h.act)+'</td><td class="num b">'+h.hours+'</td><td>'+stBadge(h.status)+'</td></tr>').join('')+'</tbody></table></div>':emptyBlock('Часы не списывались','Учёт фактических трудозатрат ведётся в M06','clock'));
  }
  if(tab==='hist'){
   const evs=DB.events.filter(e=>e.objId===tid).slice(0,25);
@@ -6380,7 +6381,7 @@ Views.journal=function(){
  const counts={}; DB.events.forEach(e=>counts[e.cat]=(counts[e.cat]||0)+1);
  return '<div class="page-head"><div><h2>Журнал событий</h2><div class="desc">Централизованная регистрация всех действий: AUDIT (изменения данных), BUSINESS (бизнес-операции), TECH (системные), SECURITY (доступ), INTEGRATION (обмен/экспорт). Журнал пишется ядром при каждой мутации — включая отказы в правах.</div></div>'+
  '<div class="acts"><button class="btn" onclick="App.jrIntegrity()">'+ic('shield')+' Целостность</button><button class="btn" onclick="App.jrArchive()">'+ic('db')+' Архив</button><button class="btn" onclick="App.jrSearch()">Поиск в БД</button><button class="btn" onclick="App.jrCatalog()">'+ic('journal')+' Каталог событий</button>'+(can('journal','export')?'<button class="btn" onclick="App.jrExport()">'+ic('excel')+' CSV</button>':'')+docBtns('journal')+'</div></div>'+
- '<div class="grid" style="grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:14px">'+Object.entries(EV_CATS).map(([k,v])=>
+ '<div class="grid" style="grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:14px">'+Object.entries(EV_CATS).map(([k,v])=>
   '<div class="kpi tone-acc" onclick="App.f.jr.cat=App.f.jr.cat===\''+k+'\'?\'\':\''+k+'\';renderView()" style="'+(f.cat===k?'border-color:'+v.c+';box-shadow:0 0 0 3px '+v.c+'22':'')+'"><span class="ki" style="background:'+v.c+'18;color:'+v.c+'">'+ic({AUDIT:'journal',BUSINESS:'tasks',TECH:'wrench',SECURITY:'shield',INTEGRATION:'link'}[k])+'</span><span class="kv" style="color:'+v.c+'">'+(counts[k]||0)+'</span><span class="kl">'+v.n+'</span><span class="ks">'+k+'</span></div>').join('')+
  '</div>'+
  '<div class="filters">'+

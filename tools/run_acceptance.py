@@ -67,6 +67,8 @@ DEFAULT_SUITES = [
     ('acceptance_m14_m15_test.py', [PY, 'tests/acceptance_m14_m15_test.py']),
     ('acceptance_core_test.py', [PY, 'tests/acceptance_core_test.py']),
     ('acceptance_ui_test.js', [NODE, 'tests/acceptance_ui_test.js']),
+    # L-09: пиксельная геометрия раскладки на целевых разрешениях 1366×768 и 1920×1080.
+    ('geometry_ui_test.js', [NODE, 'tests/geometry_ui_test.js']),
     ('e2e.js', [NODE, 'tests/e2e.js']),
     # Наборы углубления M00–M15 (v1.30.0): API-испытания модулей + экранная
     # приёмка на реальном клиентском коде в Node VM (без браузера).

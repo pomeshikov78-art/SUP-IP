@@ -18,3 +18,5 @@ supip.ini
 sup-ip/core
 core
 *.core
+# снимки экрана приёмки геометрии (L-09): артефакт прогона, не исходники
+docs/protocols/screens/
