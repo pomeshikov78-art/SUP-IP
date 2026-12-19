@@ -708,8 +708,13 @@ jobs:
           $setup = Get-ChildItem -Path ..\artifact -Recurse -Filter "SUP-IP-Setup-*.exe" |
                    Where-Object { $_.Name -notlike "*-full-*" } | Select-Object -First 1
           if (-not $setup) { Write-Host "::error title=установщик не найден::в артефакте нет SUP-IP-Setup-*.exe"; exit 2 }
+          # Машинночитаемый протокол (L-01): та же структура, что выдаёт приёмка на
+          # эталонном ПК, поэтому протоколы CI и заказчика можно сравнивать напрямую.
+          $json = Join-Path (Get-Location) "docs\protocols\windows-acceptance.json"
+          New-Item -ItemType Directory -Force (Split-Path -Parent $json) | Out-Null
           & .\tests\installer_silent_acceptance.ps1 -Installer $setup.FullName -PgPort 5432 `
-              -SuperPassword postgres -AdminPassword SupipAccept2026 -Port 8443 *>&1 |
+              -SuperPassword postgres -AdminPassword SupipAccept2026 -Port 8443 `
+              -JsonOut $json -Scenario "compact-ci" *>&1 |
             ForEach-Object { $_ | Out-Host; "$_" | Add-Content -Path $log }
           $rc = $LASTEXITCODE
           if ($rc -ne 0) {
@@ -730,7 +735,9 @@ jobs:
         if: always()
         with:
           name: windows-acceptance-protocol
-          path: docs/protocols/windows-acceptance.txt
+          path: |
+            docs/protocols/windows-acceptance.txt
+            docs/protocols/windows-acceptance.json
 
   # L-11: ветка «PostgreSQL внутри установщика» проверяется не на приёмочном ПК раз в
   # выпуск, а в каждом прогоне — на чистом Windows-раннере без установленной СУБД.

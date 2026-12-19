@@ -1,11 +1,11 @@
 [
  {
   "id": "L-01",
-  "title": "Чистовая установка, обновление и откат подтверждены на Windows Server 2022 в CI (служба, копия, откат, удаление, тихая установка установщика); отдельного протокола на чистой Windows 10/11 x64 нет",
+  "title": "Приёмка поставки на эталонном ПК Windows 10/11 x64 выполняется скриптом, который сам формирует протокол для ПМИ (ОС, сборка, SHA-256 установщиков, проверки, вердикт); в CI прогон идёт на Windows Server, протокол конкретного ПК формируется на месте",
   "impact": "P2",
   "status": "частично закрыто",
-  "plan": "Прогон того же сценария на эталонном ПК с Windows 11 x64 и приложение протокола к ПМИ",
-  "evidence": "windows-acceptance (GitHub Actions), tests/installer_silent_acceptance.ps1"
+  "plan": "Прогон installer\\reference_acceptance.ps1 на эталонном ПК заказчика (Windows 10/11 x64) и приложение windows-reference-<дата>.json к ПМИ",
+  "evidence": "sup-ip/installer/reference_acceptance.ps1, sup-ip/tests/installer_silent_acceptance.ps1 (-JsonOut), sup-ip/tests/reference_acceptance_test.py, CI-артефакт windows-acceptance.json"
  },
  {
   "id": "L-02",

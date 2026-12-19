@@ -1,9 +1,9 @@
 {
  "app": "СУП-ИП",
- "version": "1.45.0",
+ "version": "1.46.0",
  "schema": 1,
  "baseline": {
-  "commit": "f6d80e9c6ef7f6c07ddc68da9e1793cf54006790",
+  "commit": "d052721c488494846c88bdc391198b0dd79013dc",
   "source": "uploads/ТТ-2.docx",
   "criteria": 943
  },
