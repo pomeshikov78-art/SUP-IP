@@ -338,7 +338,18 @@ jobs:
           run_e2e e2e tests/e2e.js
           run_e2e builder_e2e tests/builder_e2e.js
           run_e2e acceptance_ui tests/acceptance_ui_test.js
+          # L-09: пиксельная геометрия на целевых разрешениях 1366×768 и 1920×1080.
+          run_e2e geometry tests/geometry_ui_test.js
           exit $fail
+      - name: Снимки экрана приёмки геометрии (1366×768 и 1920×1080)
+        # Артефакт приёмки: 24 снимка 12 экранов на двух целевых разрешениях.
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: geometry-screens
+          path: docs/protocols/screens
+          retention-days: 14
+          if-no-files-found: ignore
       - name: Формирование эксплуатационных руководств (DOCX/DOC)
         run: python tools/make_docs.py
       - name: Установка NSIS
