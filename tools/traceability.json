@@ -1,9 +1,9 @@
 {
  "app": "СУП-ИП",
- "version": "1.46.0",
+ "version": "1.47.0",
  "schema": 1,
  "baseline": {
-  "commit": "d052721c488494846c88bdc391198b0dd79013dc",
+  "commit": "bedb1662366b85acc4abd4f9be42967d3a4de59c",
   "source": "uploads/ТТ-2.docx",
   "criteria": 943
  },
@@ -37642,8 +37642,10 @@
    "method": "Backup test",
    "priority": "P0",
    "release": "v1.22.0",
-   "evidence": [],
-   "status": "Открыт"
+   "evidence": [
+    "restore_drill_test.py"
+   ],
+   "status": "Подтверждено"
   },
   {
    "id": "AT-06",
@@ -37652,8 +37654,10 @@
    "method": "Restore drill",
    "priority": "P0",
    "release": "v1.22.0",
-   "evidence": [],
-   "status": "Открыт"
+   "evidence": [
+    "restore_drill_test.py"
+   ],
+   "status": "Подтверждено"
   },
   {
    "id": "AT-07",
@@ -38170,7 +38174,7 @@
   "requirements": 992,
   "confirmed": 178,
   "candidates": 802,
-  "acceptance_done": 7,
+  "acceptance_done": 9,
   "defects": 17,
   "defects_open": 0,
   "p0_open": 0
