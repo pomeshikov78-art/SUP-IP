@@ -1,0 +1,182 @@
+{
+ "schema": "sup-ip/restore-drill/1",
+ "kind": "учебное восстановление из копии (AT-05, AT-06)",
+ "base": "http://127.0.0.1:8000",
+ "startedUtc": "2026-12-19T06:16:50Z",
+ "finishedUtc": "2026-12-19T06:16:51Z",
+ "durationSec": 0.34,
+ "counts": {
+  "ok": 25,
+  "fail": 0
+ },
+ "verdict": "OK",
+ "backup": {
+  "bytes": 193690,
+  "sha256": "0f4a9a22c53c773740985373f2fcd9c0722783cea54836a1d8d3d79c60afa055",
+  "ts": 1797661010890,
+  "tablesSha256": "913745c6ff94b34737e22e7ceda87f4f9e154c77e361c75bac5704f8c7df3695",
+  "configSha256": "1ef94450bb578b686b9e3d1680d55bd2f051cb7e96901f24478a276189cd431a",
+  "files": 2
+ },
+ "mutations": {
+  "projectsBefore": 6,
+  "projectsAfter": 7,
+  "projectId": "p_bda5f30082"
+ },
+ "restore": {
+  "recordsMatch": true,
+  "contentMatch": true,
+  "filesMatch": true,
+  "configMatch": true,
+  "relogin": false
+ },
+ "corruption": {
+  "httpStatus": 409,
+  "code": "BACKUP_CORRUPT",
+  "recordsUnchanged": true,
+  "filesUnchanged": true,
+  "truncatedHttpStatus": 400,
+  "truncatedCode": "BACKUP_BAD"
+ },
+ "stableTables": [
+  "projects",
+  "tasks",
+  "docs",
+  "users",
+  "risks",
+  "calcs",
+  "time",
+  "meetings",
+  "calEvents",
+  "templates",
+  "meetingTasks",
+  "cost"
+ ],
+ "checks": [
+  {
+   "name": "состояние получено",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "в состоянии есть задачи и документы",
+   "ok": true,
+   "detail": "{'tasks': 28, 'docs': 10}"
+  },
+  {
+   "name": "ZIP-комплект получен",
+   "ok": true,
+   "detail": "193690 байт"
+  },
+  {
+   "name": "комплект содержит tables/config/manifest",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "формат комплекта опознан",
+   "ok": true,
+   "detail": "supip-backup-zip"
+  },
+  {
+   "name": "контрольная сумма таблиц сходится",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "manifest перечисляет ровно файлы архива",
+   "ok": true,
+   "detail": "2/2"
+  },
+  {
+   "name": "SHA-256 всех файлов комплекта совпадает с manifest",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "изменение внесено после копии",
+   "ok": true,
+   "detail": "6 → 7"
+  },
+  {
+   "name": "восстановление принято сервером",
+   "ok": true,
+   "detail": "200 b'{\"ok\": true, \"relogin\": false, \"legacy\": false, \"msg\": {\"tone\": \"ok\", \"title\": \"\\xd0\\x9a\\xd0\\xbe\\xd0\\xbc\\xd0\\xbf\\xd0\\xbb\\xd0\\xb5\\xd0\\xba\\xd1\\x82 \\xd0\\xb2\\xd0\\xbe\\xd1\\x81\\xd1\\x81\\xd1\\x82\\xd0\\xb0\\xd0\\xbd\\xd0\\xbe\\xd0\\xb2\\xd0\\xbb\\xd0\\xb5\\xd0\\xbd\", \"sub\": \"\\xd0\\x91\\xd0\\x94, \\xd1\\x84\\xd0\\xb0\\xd0\\xb9\\xd0\\xbb\\xd1\\x8b \\xd0\\xb8 \\xd0\\xba\\xd0\\xbe\\xd0\\xbd\\xd1\\x84'"
+  },
+  {
+   "name": "состояние после восстановления получено",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "AT-06: число записей по таблицам данных совпало с исходным",
+   "ok": true,
+   "detail": "{}"
+  },
+  {
+   "name": "AT-06: содержимое таблиц данных совпало построчно",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "изменение после копии отменено",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "AT-06: файлы хранилища совпали с исходными",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "AT-06: конфигурация совпала с исходной",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "AT-06: восстановление сообщает о необходимости повторного входа или о сохранении сессии",
+   "ok": true,
+   "detail": "False"
+  },
+  {
+   "name": "подменённый комплект отвергнут",
+   "ok": true,
+   "detail": "409 b'{\"ok\": false, \"error\": {\"code\": \"BACKUP_CORRUPT\", \"title\": \"\\xd0\\x92\\xd0\\xbe\\xd1\\x81\\xd1\\x81\\xd1\\x82\\xd0\\xb0\\xd0\\xbd\\xd0\\xbe\\xd0\\xb2\\xd0\\xbb\\xd0\\xb5\\xd0\\xbd\\xd0\\xb8\\xd0\\xb5\", \"message\": \"\\xd0\\x9a\\xd0\\xbe\\xd0\\xbd\\xd1\\x82\\xd1\\x80\\xd0\\xbe\\xd0\\xbb\\xd1\\x8c\\xd0\\xbd\\xd0\\xb0\\xd1\\x8f \\xd1\\x81\\xd1\\x83\\xd0\\xbc\\xd0\\xbc\\xd0\\xb0 \\xd1\\x82\\xd0\\xb0\\xd0\\xb1\\xd0\\xbb\\xd0\\xb8\\xd1\\x86 \\xd0\\xbd\\xd0\\xb5 \\xd1\\x81\\xd0\\xbe\\xd0'"
+  },
+  {
+   "name": "причина отказа — повреждение комплекта",
+   "ok": true,
+   "detail": "BACKUP_CORRUPT"
+  },
+  {
+   "name": "AT-06: после отказа записи не изменились",
+   "ok": true,
+   "detail": "{}"
+  },
+  {
+   "name": "AT-06: после отказа содержимое таблиц не изменилось",
+   "ok": true,
+   "detail": "[]"
+  },
+  {
+   "name": "AT-06: после отказа файлы не изменились",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "обрезанный архив отвергнут без внутренней ошибки",
+   "ok": true,
+   "detail": "400 b'{\"ok\": false, \"error\": {\"code\": \"BACKUP_BAD\", \"title\": \"\\xd0\\x92\\xd0\\xbe\\xd1\\x81\\xd1\\x81\\xd1\\x82\\xd0\\xb0\\xd0\\xbd\\xd0\\xbe\\xd0\\xb2\\xd0\\xbb\\xd0\\xb5\\xd0\\xbd\\xd0\\xb8\\xd0\\xb5\", \"message\": \"\\xd0\\x9d\\xd0\\xb5\\xd0\\xba\\xd0\\xbe\\xd1\\x80\\xd1\\x80\\xd0\\xb5\\xd0\\xba\\xd1\\x82\\xd0\\xbd\\xd1'"
+  },
+  {
+   "name": "причина отказа по обрезанному архиву — повреждение комплекта",
+   "ok": true,
+   "detail": "BACKUP_BAD"
+  },
+  {
+   "name": "AT-06: после обрезанного архива записи не изменились",
+   "ok": true,
+   "detail": ""
+  }
+ ]
+}

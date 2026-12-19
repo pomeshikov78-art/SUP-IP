@@ -10,7 +10,7 @@
 БД:      параметры подключения — аргументы --pg-* или переменные SUPIP_PG* / стандартные PG*.
 """
 import argparse, base64, calendar, configparser, datetime, hashlib, hmac, json, logging, logging.handlers, math, os, platform, re, secrets, shutil, ssl, subprocess, sys, threading, time, traceback, urllib.parse, urllib.request
-import http.server, socketserver, ipaddress, socket, tempfile, zipfile
+import http.server, socketserver, ipaddress, socket, tempfile, zipfile, zlib
 try:                                  # HTTP-слой: статика и пул потоков (первый шаг разделения)
     import supip_web
 except ModuleNotFoundError:           # server.py грузят по пути (тесты, PyInstaller) — каталога нет в sys.path
@@ -50,7 +50,7 @@ except ImportError:
     docgen = None
 
 APP_NAME = "СУП-ИП"
-VERSION = "1.46.0"
+VERSION = "1.47.0"
 BASE_DIR = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 STATIC_DIR = os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))), "static")
 MAX_USERS_ONLINE = 10
@@ -981,6 +981,7 @@ class DB:
     def invalidate_state_cache(self):
         """Полный сброс кэша снимков (восстановление БД, пересоздание демо-набора).
         Безопасно и при откате транзакции — теряется только кэш, не корректность."""
+        self._drop_rev_caches()
         with self._state_lock:
             self._state_cache.clear()
             self._coll_cache.clear()
@@ -992,6 +993,20 @@ class DB:
             self._change_log.clear()
             self._pending_changes = {}
             self._pending_safe = False
+    def _drop_rev_caches(self):
+        """Сброс производных кэшей, ключованных ревизией (панель стоимости M11 и подобные).
+
+        Ревизия БД после восстановления остаётся прежней, поэтому кэш «ревизия → снимок»
+        продолжал отдавать состояние ДО восстановления: удалённый проект оставался в
+        панели стоимости. Сбрасываем все такие кэши одним правилом, а не по списку.
+        """
+        try:
+            for name, val in list(deepcore.G.items()):
+                if name.endswith("_BY_REV") and isinstance(val, dict):
+                    val.clear()
+        except Exception:
+            LOG.warning("Сброс производных кэшей не выполнен: %s", traceback.format_exc())
+
     def _invalidate_rows(self):
         """Сброс кэша строк/снимков после точечной записи сущности. Журнал дельты сохраняется."""
         with self._state_lock:
@@ -11645,7 +11660,13 @@ class App(http.server.BaseHTTPRequestHandler):
                         with open(tmp.name, "r", encoding="utf-8") as f: data = json.load(f)
                         res = restore_backup(db, u, data, self.token())
                     else:
-                        res = restore_backup_zip(db, u, tmp.name, self.token())
+                        # Повреждённый архив (обрезанный файл, битая CRC) — это отказ в
+                        # восстановлении, а не внутренняя ошибка: сообщаем код и не
+                        # трогаем данные (zipfile поднимает исключение при чтении).
+                        try:
+                            res = restore_backup_zip(db, u, tmp.name, self.token())
+                        except (zipfile.BadZipFile, zlib.error, EOFError) as e:
+                            raise RpcError("ZIP-комплект повреждён: %s" % e, "Восстановление", 409, "BACKUP_CORRUPT")
                 finally:
                     try: os.remove(tmp.name)
                     except OSError: pass
