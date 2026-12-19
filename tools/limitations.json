@@ -73,11 +73,11 @@
  },
  {
   "id": "L-10",
-  "title": "Файловое хранилище на целевом объёме 100 ГБ не моделируется демо-набором",
+  "title": "Целевой объём 100 ГБ моделируется стендовым прогоном (tools/storage_scale.py) с экстраполяцией времени копии; фактический прогон на 100 ГБ выполняется на стенде заказчика",
   "impact": "P2",
-  "status": "открыто",
-  "plan": "Отдельный прогон на стенде с целевым объёмом файлов и проверкой времени резервного копирования",
-  "evidence": "tests/schema_test.py, tests/load_test.py"
+  "status": "частично закрыто",
+  "plan": "Прогон tools/storage_scale.py --size-gb 100 на стенде с диском целевого объёма и приложение протокола к ПМИ",
+  "evidence": "tools/storage_scale.py, sup-ip/tests/storage_scale_test.py, docs/protocols/storage-scale.json"
  },
  {
   "id": "L-11",

@@ -1,0 +1,63 @@
+{
+ "started_at": "2026-12-19T04:12:54Z",
+ "stand": {
+  "base": "http://127.0.0.1:8000",
+  "files": 20,
+  "file_mb": 5.0,
+  "volume_mb": 100.0
+ },
+ "measured": {
+  "upload": {
+   "seconds": 0.87,
+   "mb_per_s": 114.75,
+   "roundtrip_read_ok": true
+  },
+  "zip_backup": {
+   "status": 200,
+   "seconds": 2.8,
+   "bytes": 105078072,
+   "files": 22,
+   "manifest_ok": true,
+   "process_mb_per_s": 35.71,
+   "archive_mb_per_s": 35.78
+  },
+  "json_backup": {
+   "status": 200,
+   "allowed": true,
+   "answer": ""
+  }
+ },
+ "projection": {
+  "target_gb": 100.0,
+  "backup_seconds": 2867.6,
+  "backup_hours": 0.8
+ },
+ "checks": [
+  {
+   "name": "файлы загружены и читаются без искажений",
+   "passed": true
+  },
+  {
+   "name": "ZIP-комплект собран",
+   "passed": true
+  },
+  {
+   "name": "ZIP содержит все загруженные файлы (и файлы демо-набора)",
+   "passed": true
+  },
+  {
+   "name": "manifest ZIP перечисляет файлы",
+   "passed": true
+  },
+  {
+   "name": "на объёме модели JSON-комплект отвечает отказом, а не падает",
+   "passed": true
+  },
+  {
+   "name": "экстраполяция на целевой объём посчитана",
+   "passed": true
+  }
+ ],
+ "ok": true,
+ "verdict": "OK"
+}

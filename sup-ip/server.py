@@ -50,7 +50,7 @@ except ImportError:
     docgen = None
 
 APP_NAME = "СУП-ИП"
-VERSION = "1.44.0"
+VERSION = "1.45.0"
 BASE_DIR = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 STATIC_DIR = os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))), "static")
 MAX_USERS_ONLINE = 10
@@ -10672,6 +10672,16 @@ def _dispatch_inner(db, user, action, payload, correlation_id):
 # ---------------- Сессии и аутентификация ----------------
 DATA_DIR = os.path.join(BASE_DIR, "data")
 FILES_DIR = os.path.join(DATA_DIR, "files")
+
+# L-10: JSON-комплект собирается в памяти (файлы кодируются base64), поэтому на целевом
+# объёме файлов он неприменим: для больших хранилищ есть ZIP-комплект, который пишется
+# потоком. Предел настраивается на стенде (SUPIP_BACKUP_JSON_LIMIT_MB).
+BACKUP_JSON_LIMIT_MB = int(os.environ.get("SUPIP_BACKUP_JSON_LIMIT_MB", "512"))
+
+
+def backup_json_allowed(files_bytes):
+    """Допустим ли JSON-комплект при таком объёме файлов (L-10): предел в мегабайтах."""
+    return int(files_bytes) <= BACKUP_JSON_LIMIT_MB * 1024 * 1024
 BACKUP_DIR = os.path.join(DATA_DIR, "backups")
 # Служебная учётная запись для операций обслуживания (копия, откат) вне сеанса пользователя.
 SYSTEM_USER = {"id": "system", "login": "system", "name": "Служба обслуживания", "role": "admin"}
@@ -11086,6 +11096,13 @@ def make_backup(db, user):
                 tables = _backup_tables(cur)
                 cfg = _backup_config()
                 files = _backup_files(cur)
+                total_files = sum(f["size"] for f in files)
+                if not backup_json_allowed(total_files):
+                    raise RpcError("Копия JSON ограничена %d МБ: файлов %d на %.1f МБ. "
+                                   "Используйте ZIP-комплект (/api/backup?format=zip): он пишется потоком "
+                                   "и пригоден для целевого объёма хранилища."
+                                   % (BACKUP_JSON_LIMIT_MB, len(files), total_files / 1048576.0),
+                                   "Резервирование", 413, "BACKUP_TOO_LARGE")
                 tables_raw = json.dumps(tables, ensure_ascii=False, sort_keys=True, default=str).encode("utf-8")
                 cfg_raw = json.dumps(cfg, ensure_ascii=False, sort_keys=True).encode("utf-8")
                 manifest = {"format": "supip-backup", "version": 1, "app": APP_NAME, "appVersion": VERSION,
