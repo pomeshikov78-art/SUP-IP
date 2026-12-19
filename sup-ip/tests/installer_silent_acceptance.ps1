@@ -16,14 +16,21 @@ param(
   [string]$SuperPassword = "postgres",
   [string]$AdminPassword = "SupipAccept2026",
   [int]$Port = 8443,
-  [int]$HealthTimeout = 90
+  [int]$HealthTimeout = 90,
+  # Машинночитаемый протокол (JSON). Пустая строка — протокол не пишется.
+  [string]$JsonOut = "",
+  # Метка сценария: compact (СУБД уже установлена) или full (СУБД внутри установщика).
+  [string]$Scenario = "compact"
 )
 $ErrorActionPreference = "Stop"
 $script:ok = 0
 $script:fail = 0
+$script:checks = New-Object System.Collections.ArrayList
+$script:started = (Get-Date).ToUniversalTime()
 function Ok($n, $c, $extra = "") {
   if ($c) { $script:ok++; Write-Host "  ok  $n" }
   else { $script:fail++; Write-Host ("FAIL  " + $n + "  " + $extra) }
+  [void]$script:checks.Add([ordered]@{ name = [string]$n; ok = [bool]$c; detail = [string]$extra })
 }
 
 if (-not $Installer) { Write-Host "FAIL  не задан путь к установщику"; exit 2 }
@@ -163,6 +170,40 @@ Ok "каталог данных пригоден для повторной ус�
 
 Write-Host ""
 Write-Host ("ИТОГ: ok " + $script:ok + ", FAIL " + $script:fail)
+if ($JsonOut) {
+  # Протокол пригоден для приложения к ПМИ: он содержит версию ОС и сборки, хеш
+  # установщика, время начала/окончания и полный перечень проверок с вердиктом.
+  $osInfo = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue
+  $proto = [ordered]@{
+    schema   = "sup-ip/installer-acceptance/1"
+    scenario = $Scenario
+    pgMode   = $PgMode
+    installer = [ordered]@{
+      path   = $Installer
+      sizeMb = [math]::Round((Get-Item $Installer).Length / 1MB, 1)
+      sha256 = (Get-FileHash -Path $Installer -Algorithm SHA256).Hash.ToLower()
+    }
+    os = [ordered]@{
+      caption = [string]$osInfo.Caption
+      version = [string]$osInfo.Version
+      build   = [string]$osInfo.BuildNumber
+      arch    = [string]$osInfo.OSArchitecture
+    }
+    host = [ordered]@{
+      computer   = $env:COMPUTERNAME
+      powershell = $PSVersionTable.PSVersion.ToString()
+    }
+    startedUtc  = $script:started.ToString("o")
+    finishedUtc = (Get-Date).ToUniversalTime().ToString("o")
+    counts      = [ordered]@{ ok = $script:ok; fail = $script:fail }
+    verdict     = $(if ($script:fail -eq 0) { "OK" } else { "FAIL" })
+    checks      = @($script:checks)
+  }
+  $parent = Split-Path -Parent $JsonOut
+  if ($parent -and -not (Test-Path $parent)) { New-Item -ItemType Directory -Force -Path $parent | Out-Null }
+  ($proto | ConvertTo-Json -Depth 6) | Set-Content -Path $JsonOut -Encoding UTF8
+  Write-Host ("Протокол: " + (Resolve-Path $JsonOut).Path)
+}
 if ($script:fail -gt 0) { exit 1 }
 Write-Host "Приёмка установщика пройдена"
 exit 0

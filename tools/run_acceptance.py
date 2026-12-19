@@ -52,6 +52,8 @@ DEFAULT_SUITES = [
     ('deployment_test.py', [PY, 'tests/deployment_test.py']),
     # L-10: целевой объём хранилища — защита JSON-копии, масштабирование ZIP, целостность.
     ('storage_scale_test.py', [PY, 'tests/storage_scale_test.py']),
+    # L-01: приёмка поставки на эталонном ПК — генератор протокола Windows 10/11 x64.
+    ('reference_acceptance_test.py', [PY, 'tests/reference_acceptance_test.py']),
     # Откат БД/файлов одной командой (L-05): проверяется на живой БД, поэтому DSN
     # берётся из окружения так же, как в schema_test.py и integrity_test.py.
     ('rollback_test.py', [PY, 'tests/rollback_test.py']),
