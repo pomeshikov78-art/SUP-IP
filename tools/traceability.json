@@ -1,9 +1,9 @@
 {
  "app": "СУП-ИП",
- "version": "1.47.0",
+ "version": "1.49.0",
  "schema": 1,
  "baseline": {
-  "commit": "bedb1662366b85acc4abd4f9be42967d3a4de59c",
+  "commit": "7173f18b4309129aa61dcddc5ff0ab19354d4a98",
   "source": "uploads/ТТ-2.docx",
   "criteria": 943
  },
@@ -37632,8 +37632,10 @@
    "method": "Конфигурационный аудит",
    "priority": "P0",
    "release": "v1.21.0",
-   "evidence": [],
-   "status": "Открыт"
+   "evidence": [
+    "security_defaults_test.py"
+   ],
+   "status": "Подтверждено"
   },
   {
    "id": "AT-05",
@@ -37679,8 +37681,10 @@
    "method": "LAN/air-gap test",
    "priority": "P0",
    "release": "v1.28.0",
-   "evidence": [],
-   "status": "Открыт"
+   "evidence": [
+    "airgap_test.py"
+   ],
+   "status": "Подтверждено"
   },
   {
    "id": "AT-09",
@@ -37741,8 +37745,10 @@
    "method": "Audit tests",
    "priority": "P1",
    "release": "v1.23.0",
-   "evidence": [],
-   "status": "Открыт"
+   "evidence": [
+    "audit_catalog_test.py"
+   ],
+   "status": "Подтверждено"
   },
   {
    "id": "AT-15",
@@ -38174,7 +38180,7 @@
   "requirements": 992,
   "confirmed": 178,
   "candidates": 802,
-  "acceptance_done": 9,
+  "acceptance_done": 12,
   "defects": 17,
   "defects_open": 0,
   "p0_open": 0

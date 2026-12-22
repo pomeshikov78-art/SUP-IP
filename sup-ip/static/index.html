@@ -6201,7 +6201,7 @@ Views.admin=function(){
  if(tab==='users'){
   body='<div class="card"><div class="ch">'+ic('users')+'Учётные записи ('+DB.users.length+' / 10 по ТЗ)'+(can('admin','create')?'<span class="r"><button class="btn sm pri" onclick="App.userModal()">'+ic('plus')+' Пользователь</button></span>':'')+'</div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Сотрудник</th><th>Логин</th><th>Роль</th><th>Норма, ч/д</th><th>Статус</th><th>Действия</th></tr></thead><tbody>'+
   DB.users.map(u=>'<tr class="nohover"><td><div class="flex">'+avatar(u)+'<div><b>'+esc(u.name)+'</b><div class="sub">'+esc(u.position)+'</div></div></div></td><td class="small">'+esc(u.login)+'</td><td>'+(can('admin','edit')&&u.id!==App.user.id?sel('ur-'+u.id,Object.entries(ROLES).map(([k,v])=>[k,v.name]),u.role,'onchange="App.userRole(\''+u.id+'\',this.value)"'):badge((u.roleName||ROLES[u.role].name),ROLES[u.role].color,'#f1f5f9'))+'</td><td class="num">'+u.capacity+'</td><td>'+(u.blocked?badge('Заблокирована','#dc2626','#fee2e2'):badge('Активна','#16a34a','#dcfce7'))+'</td><td class="nowrap">'+
-   (can('admin','edit')&&u.id!==App.user.id?'<button class="btn sm '+(u.blocked?'ok':'danger')+'" onclick="App.userBlock(\''+u.id+'\')">'+ic(u.blocked?'check':'lock')+' '+(u.blocked?'Разблокировать':'Блокировать')+'</button>':'<span class="small mut">'+(u.id===App.user.id?'текущая сессия':'')+'</span>')+'</td></tr>').join('')+
+   (can('admin','edit')?(u.id!==App.user.id?'<button class="btn sm '+(u.blocked?'ok':'danger')+'" onclick="App.userBlock(\''+u.id+'\')">'+ic(u.blocked?'check':'lock')+' '+(u.blocked?'Разблокировать':'Блокировать')+'</button> ':'')+'<button class="btn sm" id="upw-'+u.id+'" onclick="App.userPassword(\''+u.id+'\')">'+ic('lock')+' Пароль</button>':'<span class="small mut">'+(u.id===App.user.id?'текущая сессия':'')+'</span>')+'</td></tr>').join('')+
   '</tbody></table></div></div>'+
   '<div class="help-note mt14">'+ic('shield')+'<div>Политика безопасности: '+(SERVER.profile==='demo'?'пароль демо-учёток — <b>demo</b>; ':'пароли выдаёт администратор; в рабочем профиле минимум 12 символов, буквы и цифры; ')+ '3 неудачные попытки блокируют вход на 60 секунд; неактивная сессия завершается через '+DB.settings.sessionMin+' мин; все входы/выходы и отказы — категория SECURITY в M15.</div></div>';
  }
@@ -6283,6 +6283,8 @@ App.userModal=function(){
   '<div class="row">'+field('ФИО',inp('um-name',''),true)+field('Логин',inp('um-login',''),true)+'</div>'+
   '<div class="row">'+field('Роль',sel('um-role',Object.entries(ROLES).map(([k,v])=>[k,v.name]),'exec'),true)+field('Должность',inp('um-pos','Инженер'))+'</div>'+
   '<div class="row">'+field('Пароль',inp('um-pass',''),true)+field('Подразделение',inp('um-dept','Инженерное подразделение'))+'</div>'+
+  '<div class="row"><button class="btn sm" id="um-gen" onclick="App.userPassGen2()">'+ic('refresh')+' Сгенерировать пароль</button>'+
+   '<span class="small mut">'+esc(App.userPassPolicy())+' Пароль передаётся сотруднику лично.</span></div>'+
   field('Область доступа (проекты)', '<select id="um-projects" multiple size="5" style="width:100%">'+DB.projects.map(p=>'<option value="'+p.id+'">'+esc(p.code+' · '+p.name)+'</option>').join('')+'</select>')+
   '<div class="help-note">'+ic('info')+'<div>Новая учётная запись не получает доступ ко всему портфелю: выберите проекты явно. Пароль не выводится в журнал; смена пароля/роли/области завершает сессии пользователя (SECURITY).</div></div>'+
  '</div><div class="mf"><button class="btn" onclick="App.closeModal()">Отмена</button><button class="btn pri" onclick="App.userSave()">Создать</button></div>');
@@ -6298,6 +6300,47 @@ App.userRole=function(uid_,role){
 };
 App.userBlock=function(uid_){
  rpc('admin.user.block',{id:uid_});
+};
+/* Пароль учётной записи: администратор задаёт его при настройке или взамен забытого.
+   На сервере хранится только хеш; пароль виден лишь в этом окне, поэтому его
+   передают сотруднику сразу. Сохранение завершает все сессии учётной записи. */
+App.userPassPolicy=function(){
+ return SERVER.profile==='demo'?'Демо-стенд: минимум 4 символа.':'Минимум 12 символов, буквы и цифры, не из списка известных паролей.';
+};
+App.userPassGen=function(){
+ const A='abcdefghijkmnopqrstuvwxyz',B='ABCDEFGHJKLMNPQRSTUVWXYZ',D='23456789';
+ const pick=(s,n)=>{let r='';while(r.length<n)r+=s[Math.floor(Math.random()*s.length)];return r;};
+ const pw=pick(A,5)+pick(B,4)+pick(D,4);
+ const e1=document.getElementById('upw-pass'); if(e1)e1.value=pw;
+ const e2=document.getElementById('upw-pass2'); if(e2)e2.value=pw;
+};
+App.userPassGen2=function(){
+ const A='abcdefghijkmnopqrstuvwxyz',B='ABCDEFGHJKLMNPQRSTUVWXYZ',D='23456789';
+ const pick=(s,n)=>{let r='';while(r.length<n)r+=s[Math.floor(Math.random()*s.length)];return r;};
+ const e=document.getElementById('um-pass'); if(e)e.value=pick(A,5)+pick(B,4)+pick(D,4);
+};
+App.userPassword=function(uid_){
+ if(!guard('admin','edit'))return;
+ const u=DB.users.find(x=>x.id===uid_)||{};
+ openModal(mh('Пароль учётной записи','users')+'<div class="mb form">'+
+  '<div class="row">'+field('Сотрудник','<div class="stat-line"><b>'+esc(u.name||'')+'</b></div>')+
+   field('Логин','<div class="stat-line"><b>'+esc(u.login||'')+'</b></div>')+'</div>'+
+  '<div class="row">'+field('Новый пароль',inp('upw-pass',''),true)+field('Повтор пароля',inp('upw-pass2',''),true)+'</div>'+
+  '<div class="row"><button class="btn sm" id="upw-gen" onclick="App.userPassGen()">'+ic('refresh')+' Сгенерировать</button>'+
+   '<span class="small mut">'+esc(App.userPassPolicy())+'</span></div>'+
+  '<div class="help-note">'+ic('shield')+'<div>Пароль не показывается повторно и не пишется в журнал: сохраните его и передайте сотруднику. '+
+   'После сохранения все сессии этой учётной записи завершаются, событие фиксируется в M15 (SECURITY).</div></div>'+
+ '</div><div class="mf"><button class="btn" onclick="App.closeModal()">Отмена</button>'+
+ '<button class="btn pri" id="upw-save" onclick="App.userPasswordSave(\''+uid_+'\')">Сохранить пароль</button></div>');
+};
+App.userPasswordSave=function(uid_){
+ const u=DB.users.find(x=>x.id===uid_)||{};
+ const p1=val('upw-pass')||'',p2=val('upw-pass2')||'';
+ const min=SERVER.profile==='demo'?4:12;
+ if(p1.length<min){toast('warn','Пароль слишком короткий',App.userPassPolicy());return;}
+ if(p1!==p2){toast('warn','Пароли не совпадают','Повторите ввод во втором поле');return;}
+ if(u.login&&p1.toLowerCase()===String(u.login).toLowerCase()){toast('warn','Пароль совпадает с логином','Задайте другой пароль');return;}
+ rpc('admin.user.password',{id:uid_,password:p1}).then(r=>{if(r)App.closeModal(true);});
 };
 App.permToggle=function(role,mod,op,on){
  if(!guard('admin','edit'))return;

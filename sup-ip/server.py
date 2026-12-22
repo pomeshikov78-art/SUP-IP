@@ -10,7 +10,7 @@
 БД:      параметры подключения — аргументы --pg-* или переменные SUPIP_PG* / стандартные PG*.
 """
 import argparse, base64, calendar, configparser, datetime, hashlib, hmac, json, logging, logging.handlers, math, os, platform, re, secrets, shutil, ssl, subprocess, sys, threading, time, traceback, urllib.parse, urllib.request
-import http.server, socketserver, ipaddress, socket, tempfile, zipfile, zlib
+import http.server, socketserver, ipaddress, socket, tempfile, zipfile, zlib, zlib
 try:                                  # HTTP-слой: статика и пул потоков (первый шаг разделения)
     import supip_web
 except ModuleNotFoundError:           # server.py грузят по пути (тесты, PyInstaller) — каталога нет в sys.path
@@ -50,7 +50,7 @@ except ImportError:
     docgen = None
 
 APP_NAME = "СУП-ИП"
-VERSION = "1.47.0"
+VERSION = "1.49.0"
 BASE_DIR = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 STATIC_DIR = os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))), "static")
 MAX_USERS_ONLINE = 10
@@ -433,7 +433,11 @@ def password_policy(password):
     if not isinstance(password, str) or len(password) < (4 if RUN_PROFILE == "demo" else 12):
         raise RpcError("Пароль: минимум 12 символов" if RUN_PROFILE != "demo" else "Демо-пароль: минимум 4 символа")
     if RUN_PROFILE != "demo":
-        if password.lower() in {"demo", "supip", "password", "qwerty", "admin12345678"} or len(set(password)) < 6:
+        # Известные пароли ловятся и с цифровым хвостом: «password1234» подбирается первым
+        # же словарным перебором, хотя формально состоит из букв и цифр.
+        core = re.sub(r"[^a-zа-я]+", "", password.lower())
+        if (password.lower() in {"demo", "supip", "password", "qwerty", "admin12345678"}
+                or core in {"demo", "supip", "password", "qwerty", "admin"} or len(set(password)) < 6):
             raise RpcError("Запрещён известный или однообразный пароль")
         if not (re.search(r"[A-Za-zА-Яа-я]", password) and re.search(r"\d", password)):
             raise RpcError("Пароль должен содержать буквы и цифры")
@@ -6408,15 +6412,24 @@ def h_user_block(db, cur, u, p):
 
 @reg("admin.user.password")
 def h_user_password(db, cur, u, p):
+    """Пароль сотрудника задаёт администратор (настройка учётной записи, забытый пароль)."""
     guard(db, cur, u, "admin", "edit")
     req(p, "id", "password")
     password_policy(p["password"])
+    cur.execute("SELECT login, name FROM users WHERE id=%s", (p["id"],))
+    target = cur.fetchone()
+    if not target: raise RpcError("Пользователь не найден", "Пользователь", 404, "NOT_FOUND")
+    # Пароль, совпадающий с логином, подбирается первым же запросом: отклоняем и здесь,
+    # а не только в интерфейсе — API доступен напрямую.
+    if p["password"].strip().lower() == (target["login"] or "").strip().lower():
+        raise RpcError("Пароль не должен совпадать с логином", "Пароль", 400, "WEAK_PASSWORD")
     salt, h = pass_hash(p["password"])
     cur.execute("UPDATE users SET pass_salt=%s, pass_hash=%s, failed=0, lock_until=0 WHERE id=%s RETURNING id", (salt, h, p["id"]))
     if not cur.fetchone(): raise RpcError("Пользователь не найден", "Пользователь", 404, "NOT_FOUND")
+    # Прежние сессии завершаются: смена пароля должна отключать того, кто знал старый.
     cur.execute("DELETE FROM sessions WHERE user_id=%s", (p["id"],))
     db.audit(cur, "SECURITY", "warning", u["id"], "admin", "Сброшен пароль пользователя", "Пользователь", p["id"], {})
-    return True, msg("Пароль сброшен")
+    return True, msg("Пароль изменён", "Передайте пароль сотруднику: %s. Все сессии учётной записи завершены." % target["name"])
 
 @reg("auth.password")
 def h_auth_password(db, cur, u, p):
@@ -10704,6 +10717,52 @@ COOKIE = "supip_sid"
 TLS_ON = False
 RUN_PROFILE = "production"
 
+# ---------------- Замок автономности (ТТ-2 §8, критерий AT-08) ----------------
+# В изолированном контуре сервер не имеет права обращаться наружу. Замок не доказывает
+# автономность «на слово»: он ставится на исходящие соединения и считает попытки,
+# а показатель виден в /api/health — по нему испытание и проверяет контур.
+NET_GUARD = os.environ.get("SUPIP_NET_GUARD", "") == "1"
+NET_ATTEMPTS = []
+NET_ALLOW = ("127.", "::1", "localhost", "0.0.0.0")
+
+
+def net_guard_install():
+    """Запрет исходящих соединений вне контура; попытки учитываются, а не теряются."""
+    if not NET_GUARD:
+        return 0
+    orig_connect = socket.socket.connect
+    orig_connect_ex = socket.socket.connect_ex
+
+    def allowed(address):
+        try:
+            host = address[0]
+        except Exception:
+            return True          # путь/абстрактный адрес — не сетевой выход
+        if not isinstance(host, str):
+            return True
+        return host.startswith(NET_ALLOW)
+
+    def connect(self, address):
+        if not allowed(address):
+            NET_ATTEMPTS.append(str(address))
+            raise OSError("исходящее соединение вне контура запрещено (AT-08): %s" % (address,))
+        return orig_connect(self, address)
+
+    def connect_ex(self, address):
+        if not allowed(address):
+            NET_ATTEMPTS.append(str(address))
+            return 1             # ошибка соединения без исключения — как у недоступного узла
+        return orig_connect_ex(self, address)
+
+    socket.socket.connect = connect
+    socket.socket.connect_ex = connect_ex
+    return 1
+
+
+def net_guard_report():
+    return {"enabled": NET_GUARD, "attempts": len(NET_ATTEMPTS),
+            "last": NET_ATTEMPTS[-1] if NET_ATTEMPTS else ""}
+
 # ---------------- Файловые журналы (ТЗ §15: контроль, разбор ошибок и противоречий) ----------------
 # Журнал не зависит от БД: он пишется и тогда, когда PostgreSQL недоступен, — поэтому причины
 # сбоя установки/запуска видны даже при отказе СУБД. Файлы: supip.log (работа), setup.log
@@ -11769,7 +11828,8 @@ class App(http.server.BaseHTTPRequestHandler):
                 conn.commit()
             finally: db.put(conn)
             return self.send_json({"ok": True, "app": APP_NAME, "version": VERSION, "db": "PostgreSQL", "rev": rev,
-                                   "online": online, "tls": TLS_ON, "time": now_ms()})
+                                   "online": online, "tls": TLS_ON, "time": now_ms(),
+                                   "netGuard": net_guard_report()})
         if path == "/api/bootstrap":
             u = session_user(db, self.token())
             base = {"ok": True, "server": {"name": APP_NAME, "version": VERSION, "db": "PostgreSQL", "tls": TLS_ON, "profile": RUN_PROFILE}}
@@ -11904,6 +11964,8 @@ def main():
     ap.add_argument("--log-dir", metavar="DIR", help="каталог журналов (по умолчанию data/logs)")
     args = ap.parse_args()
     log_init(args.log_level, args.log_dir)
+    if net_guard_install():
+        LOG.info("Замок автономности включён: исходящие соединения вне контура запрещены (AT-08)")
     LOG.info("Режим запуска: %s · версия %s · Python %s · %s",
              log_mask(" ".join(sys.argv[1:])) or "сервер", VERSION, platform.python_version(), platform.platform())
     if args.version:
