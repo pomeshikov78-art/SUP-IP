@@ -62,6 +62,8 @@ DEFAULT_SUITES = [
     ('user_password_test.py', [PY, 'tests/user_password_test.py']),
     # AT-04: безопасные настройки по умолчанию — HTTPS, секреты, cookie, блокировка перебора.
     ('security_defaults_test.py', [PY, 'tests/security_defaults_test.py']),
+    # AT-14: каталог событий M15 покрывает обязательные операции (категории, цепочка хешей).
+    ('audit_catalog_test.py', [PY, 'tests/audit_catalog_test.py']),
     # Откат БД/файлов одной командой (L-05): проверяется на живой БД, поэтому DSN
     # берётся из окружения так же, как в schema_test.py и integrity_test.py.
     ('rollback_test.py', [PY, 'tests/rollback_test.py']),
