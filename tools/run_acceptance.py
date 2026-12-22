@@ -56,6 +56,12 @@ DEFAULT_SUITES = [
     ('reference_acceptance_test.py', [PY, 'tests/reference_acceptance_test.py']),
     # AT-05/AT-06: учебное восстановление — сверка с копией и отсутствие частичного состояния.
     ('restore_drill_test.py', [PY, 'tests/restore_drill_test.py']),
+    # AT-08: автономность контура — замок исходящих соединений и рабочий сценарий без выхода наружу.
+    ('airgap_test.py', [PY, 'tests/airgap_test.py']),
+    # Настройка паролей пользователей администратором (М14): выдача и смена пароля.
+    ('user_password_test.py', [PY, 'tests/user_password_test.py']),
+    # AT-04: безопасные настройки по умолчанию — HTTPS, секреты, cookie, блокировка перебора.
+    ('security_defaults_test.py', [PY, 'tests/security_defaults_test.py']),
     # Откат БД/файлов одной командой (L-05): проверяется на живой БД, поэтому DSN
     # берётся из окружения так же, как в schema_test.py и integrity_test.py.
     ('rollback_test.py', [PY, 'tests/rollback_test.py']),
