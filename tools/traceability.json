@@ -1,9 +1,9 @@
 {
  "app": "СУП-ИП",
- "version": "1.49.0",
+ "version": "1.50.0",
  "schema": 1,
  "baseline": {
-  "commit": "7173f18b4309129aa61dcddc5ff0ab19354d4a98",
+  "commit": "e3439003483662aac5a4c419b922317eb162b461",
   "source": "uploads/ТТ-2.docx",
   "criteria": 943
  },
@@ -37596,8 +37596,7 @@
    "priority": "P0",
    "release": "v1.20.0",
    "evidence": [
-    "docs_test.py",
-    "traceability_test.py"
+    "docs_test.py"
    ],
    "status": "Подтверждено"
   },
@@ -37757,8 +37756,10 @@
    "method": "E2E M16",
    "priority": "P1",
    "release": "v1.26.0",
-   "evidence": [],
-   "status": "Открыт"
+   "evidence": [
+    "meeting_links_test.py"
+   ],
+   "status": "Подтверждено"
   },
   {
    "id": "AT-16",
@@ -37809,10 +37810,8 @@
    "method": "Defect review",
    "priority": "P0",
    "release": "v1.29.0",
-   "evidence": [
-    "traceability_test.py"
-   ],
-   "status": "Подтверждено"
+   "evidence": [],
+   "status": "Открыт"
   }
  ],
  "tasks": [

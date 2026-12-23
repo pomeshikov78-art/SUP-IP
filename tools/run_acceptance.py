@@ -64,6 +64,8 @@ DEFAULT_SUITES = [
     ('security_defaults_test.py', [PY, 'tests/security_defaults_test.py']),
     # AT-14: каталог событий M15 покрывает обязательные операции (категории, цепочка хешей).
     ('audit_catalog_test.py', [PY, 'tests/audit_catalog_test.py']),
+    # AT-15: связи, статусы, ответственные, сроки и аудит M16 сохранены.
+    ('meeting_links_test.py', [PY, 'tests/meeting_links_test.py']),
     # Откат БД/файлов одной командой (L-05): проверяется на живой БД, поэтому DSN
     # берётся из окружения так же, как в schema_test.py и integrity_test.py.
     ('rollback_test.py', [PY, 'tests/rollback_test.py']),
