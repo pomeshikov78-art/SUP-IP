@@ -5,7 +5,7 @@
  "seeded": true,
  "projects": 106,
  "tasks": 10028,
- "wall_s": 14.29,
+ "wall_s": 13.8,
  "environment": {
   "platform": "Linux-6.1.158+-x86_64-with-glibc2.36",
   "cpu_count": 2,
@@ -25,21 +25,21 @@
  "classes": {
   "page": {
    "n": 60,
-   "p50_s": 0.122,
-   "p95_s": 1.666,
-   "max_s": 2.451,
+   "p50_s": 0.165,
+   "p95_s": 1.345,
+   "max_s": 2.023,
    "limit_s": 2.0,
    "ok": true,
-   "bytes_p50": 52795,
-   "bytes_max": 226531,
+   "bytes_p50": 70344,
+   "bytes_max": 572341,
    "max_ok": false,
    "full_snapshots": 0
   },
   "card": {
    "n": 60,
-   "p50_s": 0.074,
-   "p95_s": 0.258,
-   "max_s": 0.502,
+   "p50_s": 0.084,
+   "p95_s": 0.27,
+   "max_s": 0.333,
    "limit_s": 2.0,
    "ok": true,
    "bytes_p50": 4536,
@@ -49,21 +49,21 @@
   },
   "save": {
    "n": 60,
-   "p50_s": 0.215,
-   "p95_s": 1.615,
-   "max_s": 2.507,
+   "p50_s": 0.351,
+   "p95_s": 1.672,
+   "max_s": 1.819,
    "limit_s": 2.0,
    "ok": true,
-   "bytes_p50": 183050,
-   "bytes_max": 242094,
-   "max_ok": false,
+   "bytes_p50": 531377,
+   "bytes_max": 578054,
+   "max_ok": true,
    "full_snapshots": 0
   },
   "search": {
    "n": 120,
-   "p50_s": 0.068,
-   "p95_s": 0.196,
-   "max_s": 0.36,
+   "p50_s": 0.078,
+   "p95_s": 0.157,
+   "max_s": 0.356,
    "limit_s": 3.0,
    "ok": true,
    "bytes_p50": 3506,
@@ -73,9 +73,9 @@
   },
   "gantt": {
    "n": 60,
-   "p50_s": 0.142,
-   "p95_s": 0.301,
-   "max_s": 1.061,
+   "p50_s": 0.151,
+   "p95_s": 0.296,
+   "max_s": 0.907,
    "limit_s": 5.0,
    "ok": true,
    "bytes_p50": 103,
@@ -85,13 +85,13 @@
   },
   "report": {
    "n": 60,
-   "p50_s": 0.201,
-   "p95_s": 2.263,
-   "max_s": 2.776,
+   "p50_s": 0.293,
+   "p95_s": 1.502,
+   "max_s": 1.854,
    "limit_s": 10.0,
    "ok": true,
-   "bytes_p50": 70615,
-   "bytes_max": 232251,
+   "bytes_p50": 127155,
+   "bytes_max": 575763,
    "max_ok": true,
    "full_snapshots": 0
   }
@@ -100,8 +100,8 @@
  "verdict": "OK",
  "cold_start": {
   "n": 10,
-  "max_s": 0.206,
-  "wall_s": 0.215,
+  "max_s": 0.245,
+  "wall_s": 0.252,
   "note": "полный снимок при открытии страницы после массового импорта; вне профиля §9.1"
  }
 }

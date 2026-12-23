@@ -17,6 +17,14 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from deep_lib import Client, D, setup, cov, check, finish
 
+
+def DM(offset):
+    """Дата в пределах текущего месяца: календарь в режиме month показывает только
+    текущий месяц, и смещения в конце месяца уходили в следующий (ложные FAIL)."""
+    t = datetime.date.today()
+    last = (t.replace(day=28) + datetime.timedelta(days=4)).replace(day=1) - datetime.timedelta(days=1)
+    return min(t + datetime.timedelta(days=offset), last).isoformat()
+
 setup("deep_res_test")
 adm = Client("admin")
 adm.rpc("admin.reset")
@@ -399,15 +407,17 @@ cov("AC-M12-05", "M12: фильтр по ресурсу отбирает свя�
     {x["id"] for x in f_res["items"]} == {E3["id"], E4["id"]})
 
 print("== M12: системные события из первичных модулей ==")
-CP = adm.ok("cp.save", name=MARK + " контроль расчёта", projectId=PID, planDate=D(6),
+CP = adm.ok("cp.save", name=MARK + " контроль расчёта", projectId=PID, planDate=DM(6),
             responsible="u5", checker="u3", kind="Контрольная точка")
-MT = adm.ok("meeting.create", title=MARK + " НТС", date=D(7), time="11:00", type="Совещание",
+MT = adm.ok("meeting.create", title=MARK + " НТС", date=DM(7), time="11:00", type="Совещание",
             chair="u3", secretary="u1", attendees=["u5"], projects=[PID])
 DOC = adm.ok("doc.create", title=MARK + " отчёт по расчёту", type="Отчёт", projectId=PID,
              fileName="report.docx")
-adm.ok("doc.attrs", id=DOC["id"], data={"reviewDate": D(9)})
+# Срок документа — в пределах текущего месяца: календарь в режиме month показывает
+# только текущий месяц, и D(9) в конце месяца уходил в следующий (ложный FAIL).
+adm.ok("doc.attrs", id=DOC["id"], data={"reviewDate": DM(8)})
 adm.ok("meeting.decision.add", id=MT["id"], text=MARK + " подготовить программу испытаний",
-       resp="u6", due=D(8), createTask=True, projectId=PID, assignee="u6")
+       resp="u6", due=DM(8), createTask=True, projectId=PID, assignee="u6")
 DIR = next(t for t in adm.state()["tasks"] if t.get("type") == "directive" and t.get("meetingId") == MT["id"])
 STAGE = mk("этап расчётных работ", type="stage", start=D(0), end=D(20), planHours=120)
 sysfeed = adm.ok("cal.feed", mode="month", calendars=["system"])
@@ -430,7 +440,7 @@ cov("TP-M12-23", "M12: ресурсная занятость M05 проецир�
     any(x["kind"] == "assignment" and x["source"] == "M05" for x in sysfeed["items"]))
 cov("AC-M12-09", "M12: системные события не редактируются в календаре",
     all(x["editable"] is False for x in sysfeed["items"]))
-new_end = D(9)
+new_end = DM(9)
 t1_now = next(t for t in adm.state()["tasks"] if t["id"] == T1["id"])
 adm.ok("task.update", id=T1["id"], title=t1_now["title"], projectId=PID, start=t1_now["start"],
        end=new_end, assignee="u5", priority="Средний", planHours=40, expectedRevision=t1_now["revision"])
