@@ -107,6 +107,10 @@ DEFAULT_SUITES = [
     ('deep_cost_test.py', [PY, 'tests/deep_cost_test.py']),
     ('install_preflight_test.py', [PY, 'tests/install_preflight_test.py']),
     ('installer_full_test.py', [PY, 'tests/installer_full_test.py']),
+    # AT-10: модульные чек-листы M00–M15 закрыты, открытых P0/P1 нет.
+    # Набор читает протокол приёмки, поэтому идёт последним: к этому моменту в протоколе
+    # уже записаны все остальные наборы и их результаты.
+    ('module_checklists_test.py', [PY, 'tests/module_checklists_test.py']),
 ]
 
 LINE = re.compile(r'^\s*(ok|FAIL)\s+(.+?)\s*$')
