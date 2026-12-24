@@ -80,6 +80,9 @@ def main():
     check('AT-19: версия README совпадает со сборкой', ver in read(ROOT / 'README.md'), ver)
     check('AT-19: отчёты о готовности и соответствии ссылаются на текущую версию',
           all(ver in read(DOCS / n) for n in ('ОТЧЁТ-О-ГОТОВНОСТИ.md', 'СООТВЕТСТВИЕ-ТТ-2.md')), ver)
+    check('AT-19: модульные карты пересобраны под текущую версию',
+          ver in read(DOCS / 'МОДУЛЬНЫЕ-КАРТЫ.md').splitlines()[0],
+          read(DOCS / 'МОДУЛЬНЫЕ-КАРТЫ.md').splitlines()[0])
 
     print('\nИТОГО: %d ok, %d FAIL' % (PASS, FAIL))
     return 1 if FAIL else 0

@@ -81,7 +81,7 @@ MODULES_DEEP = {
             'calcs, calc_models, calc_datasets',
             ['deep_docs_test.py']),
     'M11': (['deep_analytics.py', 'deep_cost.py'], ['an', 'cost'],
-            'analytic_metrics, dashboards, metrics, snapshots, cost_rates',
+            'analytic_metrics, dashboards, metrics, calc_datasets, cost_rates',
             ['deep_analytics_test.py', 'deep_cost_test.py']),
     'M12': (['deep_cal.py', 'deep_res.py'], ['cal'],
             'cal_events, reminders, res_calendars',
