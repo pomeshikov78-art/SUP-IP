@@ -50,7 +50,7 @@ except ImportError:
     docgen = None
 
 APP_NAME = "СУП-ИП"
-VERSION = "1.51.0"
+VERSION = "1.52.0"
 BASE_DIR = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 STATIC_DIR = os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))), "static")
 MAX_USERS_ONLINE = 10
@@ -420,11 +420,35 @@ def workdays(a, b):
         d += datetime.timedelta(days=1)
     return max(n, 1)
 def addWk(s, n):
+    """Первый рабочий день после даты s, отстоящий на n рабочих дней (n>=0; 0 — дата без изменений)."""
+    if n <= 0: return dISO(parseD(s))
     d = parseD(s); c = 0
     while c < n:
         d += datetime.timedelta(days=1)
         if d.weekday() < 5: c += 1
     return dISO(d)
+def shiftWk(s, n):
+    """Сдвиг даты на n рабочих дней (знак любой): суббота/воскресенье пропускаются."""
+    if not n: return dISO(parseD(s))
+    d = parseD(s); st = 1 if n > 0 else -1; c = 0
+    while c < abs(n):
+        d += datetime.timedelta(days=st)
+        if d.weekday() < 5: c += 1
+    return dISO(d)
+def dep_edge(d):
+    """Дата связи по эталону M04 §1.6: (поле последователя, требуемая дата).
+
+    Все лаги измеряются в рабочих днях проекта — единая шкала для FS/SS/FF/SF:
+    FS — «начало ≥ первый рабочий день после окончания предшественника, + лаг»,
+    SS — «начало ≥ начало предшественника, + лаг»,
+    FF — «окончание ≥ окончание предшественника, + лаг»,
+    SF — «окончание ≥ начало предшественника, + лаг».
+    """
+    typ = d.get("type") or "FS"; lag = d.get("lag") or 0
+    if typ == "FS": return "start", shiftWk(addWk(d["_end"], 1), lag)
+    if typ == "SS": return "start", shiftWk(d["_start"], lag)
+    if typ == "FF": return "end", shiftWk(d["_end"], lag)
+    return "end", shiftWk(d["_start"], lag)
 def now_ms(): return int(time.time() * 1000)
 def uid(p): return p + "_" + secrets.token_hex(5)
 
@@ -2558,13 +2582,9 @@ def gantt_affected(db, cur, t, delta):
         if not x.get("end"): continue
         for d in x["deps"]:
             if d["id"] != t["id"]: continue
-            viol = False
-            lag = d.get("lag") or 0
-            if d["type"] == "FS": viol = diffD(addWk(new_end, 1 + lag), x["start"]) > 0
-            elif d["type"] == "SS": viol = diffD(new_start, x["start"]) + lag > 0
-            elif d["type"] == "FF": viol = diffD(new_end, x["end"]) + lag > 0
-            elif d["type"] == "SF": viol = diffD(new_start, x["end"]) + lag > 0
-            if viol: out.append({"taskId": x["id"], "dep": d})
+            pred = dict(d); pred["_start"] = new_start; pred["_end"] = new_end
+            field, need_date = dep_edge(pred)
+            if diffD(need_date, x[field]) > 0: out.append({"taskId": x["id"], "dep": d})
     return out
 
 @reg("gantt.impact")
@@ -2610,13 +2630,18 @@ def h_gantt_shift(db, cur, u, p):
                 if not x.get("end"): continue
                 for d in x["deps"]:
                     if d["id"] != ct["id"]: continue
-                    need = 0; lag = d.get("lag") or 0
-                    if d["type"] == "FS": need = diffD(addWk(ct["end"], 1 + lag), x["start"])
-                    elif d["type"] == "SS": need = diffD(ct["start"], x["start"]) + lag
-                    elif d["type"] == "FF": need = diffD(ct["end"], x["end"]) + lag
-                    elif d["type"] == "SF": need = diffD(ct["start"], x["end"]) + lag
-                    if need > 0:
-                        shift(x, need); seen.add(x["id"]); queue.append(x["id"])
+                    pred = dict(d); pred["_start"] = ct["start"]; pred["_end"] = ct["end"]
+                    field, need_date = dep_edge(pred)
+                    gap = diffD(need_date, x[field])
+                    if gap > 0:
+                        # последователь ставится ровно на требуемую дату эталона, длительность сохраняется
+                        dur = diffD(x["end"], x["start"])
+                        if field == "start":
+                            x["start"] = need_date; x["end"] = dISO(parseD(need_date) + datetime.timedelta(days=dur))
+                        else:
+                            x["end"] = need_date; x["start"] = dISO(parseD(need_date) - datetime.timedelta(days=dur))
+                        db.save_ent(cur, "task", x); shifted.append(x["code"])
+                        seen.add(x["id"]); queue.append(x["id"])
     db.audit(cur, "BUSINESS", "warning", u["id"], "gantt", "Сроки изменены на диаграмме Ганта", "Задача", t["id"],
              {"code": t["code"], "before": before, "after": {"start": t["start"], "end": t["end"]}, "delta": delta, "cascade": bool(p.get("cascade")), "shifted": shifted})
     return t, msg("Сроки сдвинуты на %+d дн" % delta, ("Каскад: " + ", ".join(shifted)) if len(shifted) > 1 else "Базовый план сохранён без изменений")

@@ -129,8 +129,12 @@ def main():
     suites = proto.get("suites") or {}
     # Признак ok в файле протокола выставляется только после последнего набора, а этот
     # набор сам идёт последним — поэтому зелёность считается по результатам наборов.
-    check("протокол приёмки зелёный", bool(suites) and all(
-        s.get("failed", 0) == 0 for s in suites.values()), [n for n, s in suites.items() if s.get("failed")])
+    # Собственная запись из протокола исключается: набор не судит себя (при дополняющем
+    # прогоне `--only` в протоколе остаётся его прежний результат).
+    others = {n: s for n, s in suites.items() if n != os.path.basename(__file__)}
+    check("протокол приёмки зелёный", bool(others) and all(
+        s.get("failed", 0) == 0 for s in others.values()),
+          [n for n, s in others.items() if s.get("failed")])
 
     checklist = {}
     for m in MODULES:
@@ -173,7 +177,7 @@ def main():
           {r.get("status") for r in reqs})
 
     # 8. В протоколе нет падений по модульным наборам в целом.
-    total_failed = sum(s.get("failed", 0) for s in suites.values())
+    total_failed = sum(s.get("failed", 0) for s in others.values())
     check("суммарно в протоколе нет падений", total_failed == 0, total_failed)
     check("протокол покрывает не менее 55 наборов", len(suites) >= 55, len(suites))
 
