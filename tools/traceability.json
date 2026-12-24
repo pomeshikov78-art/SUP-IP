@@ -1,9 +1,9 @@
 {
  "app": "СУП-ИП",
- "version": "1.52.0",
+ "version": "1.53.0",
  "schema": 1,
  "baseline": {
-  "commit": "d5a6d28ff40afebc5189f37698cc16526f401cee",
+  "commit": "a52e25a67cdfbf3fd834669a5cbfdcdcb6a4c415",
   "source": "uploads/ТТ-2.docx",
   "criteria": 943
  },
@@ -11678,7 +11678,7 @@
    "expect": "Меняется статус",
    "src_line": 6304,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "time.create",
     "time.update",
@@ -11689,21 +11689,28 @@
    "tables": [
     "time_entries"
    ],
-   "tests": [],
+   "tests": [
+    "api_test.py",
+    "flow_m06_m07_test.py"
+   ],
    "view": "time",
    "verify": "API-испытание",
    "checks": [
-    "time Отправлена"
+    "time Отправлена",
+    "AC-M06-10 исполнитель отправляет записи на согласование"
    ],
    "protocol": "acceptance-latest.json",
    "coverage": {
-    "rule": "candidate",
-    "reason": "связь не объявлена в имени проверки (подобрана по тексту)"
+    "rule": "declared",
+    "reason": "ID требования объявлен в имени проверки, проверка зелёная"
    },
-   "note": "Связь-кандидат: связь не объявлена в имени проверки (подобрана по тексту)",
+   "evidence": [
+    "api_test.py",
+    "flow_m06_m07_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
-   "release": ""
+   "release": "",
+   "note": ""
   },
   {
    "id": "AC-M06-11",
@@ -11793,7 +11800,7 @@
    "expect": "Записи блокируются",
    "src_line": 6313,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "time.create",
     "time.update",
@@ -11804,22 +11811,30 @@
    "tables": [
     "time_entries"
    ],
-   "tests": [],
+   "tests": [
+    "api_test.py",
+    "flow_m06_m07_test.py"
+   ],
    "view": "time",
    "verify": "API-испытание",
    "checks": [
     "РП утверждает часы",
-    "правка не-черновика отклонена"
+    "правка не-черновика отклонена",
+    "AC-M06-13 руководитель утверждает записи",
+    "AC-M06-13 утверждающий зафиксирован в записи"
    ],
    "protocol": "acceptance-latest.json",
    "coverage": {
-    "rule": "candidate",
-    "reason": "связь не объявлена в имени проверки (подобрана по тексту)"
+    "rule": "declared",
+    "reason": "ID требования объявлен в имени проверки, проверка зелёная"
    },
-   "note": "Связь-кандидат: связь не объявлена в имени проверки (подобрана по тексту)",
+   "evidence": [
+    "api_test.py",
+    "flow_m06_m07_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
-   "release": ""
+   "release": "",
+   "note": ""
   },
   {
    "id": "AC-M06-14",
@@ -11908,7 +11923,7 @@
    "expect": "Отклонение рассчитывается",
    "src_line": 6322,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "time.create",
     "time.update",
@@ -11919,21 +11934,28 @@
    "tables": [
     "time_entries"
    ],
-   "tests": [],
+   "tests": [
+    "deep_labor_test.py",
+    "flow_m06_m07_test.py"
+   ],
    "view": "time",
    "verify": "Расчётный эталон + API-испытание",
    "checks": [
-    "M06: план/факт и отклонение рассчитываются по задаче"
+    "M06: план/факт и отклонение рассчитываются по задаче",
+    "AC-M06-16 план/факт: план 12 ч, утверждённый факт 9 ч, отклонение −3 ч"
    ],
    "protocol": "acceptance-latest.json",
    "coverage": {
-    "rule": "candidate",
-    "reason": "связь не объявлена в имени проверки (подобрана по тексту)"
+    "rule": "declared",
+    "reason": "ID требования объявлен в имени проверки, проверка зелёная"
    },
-   "note": "Связь-кандидат: связь не объявлена в имени проверки (подобрана по тексту)",
+   "evidence": [
+    "deep_labor_test.py",
+    "flow_m06_m07_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
-   "release": ""
+   "release": "",
+   "note": ""
   },
   {
    "id": "AC-M06-17",
@@ -12024,7 +12046,7 @@
    "expect": "Соблюдается разграничение доступа",
    "src_line": 6331,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "time.create",
     "time.update",
@@ -12035,23 +12057,32 @@
    "tables": [
     "time_entries"
    ],
-   "tests": [],
+   "tests": [
+    "flow_m06_m07_test.py",
+    "security_test.py"
+   ],
    "view": "time",
    "verify": "API-испытание",
    "checks": [
     "исполнитель списывает свои часы",
     "РП утверждает часы исполнителя",
-    "исполнитель не утверждает сам себя"
+    "исполнитель не утверждает сам себя",
+    "AC-M06-19 права: исполнитель не утверждает трудозатраты",
+    "AC-M06-19 права: наблюдатель не списывает часы",
+    "AC-M06-19 права: свои трудозатраты не утверждаются (SELF_APPROVAL)"
    ],
    "protocol": "acceptance-latest.json",
    "coverage": {
-    "rule": "candidate",
-    "reason": "связь не объявлена в имени проверки (подобрана по тексту)"
+    "rule": "declared",
+    "reason": "ID требования объявлен в имени проверки, проверка зелёная"
    },
-   "note": "Связь-кандидат: связь не объявлена в имени проверки (подобрана по тексту)",
+   "evidence": [
+    "security_test.py",
+    "flow_m06_m07_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
-   "release": ""
+   "release": "",
+   "note": ""
   },
   {
    "id": "AC-M06-20",
@@ -12102,7 +12133,7 @@
    "expect": "Изменения сохраняются",
    "src_line": 6337,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "time.create",
     "time.update",
@@ -12113,21 +12144,28 @@
    "tables": [
     "time_entries"
    ],
-   "tests": [],
+   "tests": [
+    "audit_test.py",
+    "flow_m06_m07_test.py"
+   ],
    "view": "time",
    "verify": "API-испытание",
    "checks": [
-    "BUSINESS time записан"
+    "BUSINESS time записан",
+    "AC-M06-21 история записи содержит списание, отправку и утверждение"
    ],
    "protocol": "acceptance-latest.json",
    "coverage": {
-    "rule": "candidate",
-    "reason": "связь не объявлена в имени проверки (подобрана по тексту)"
+    "rule": "declared",
+    "reason": "ID требования объявлен в имени проверки, проверка зелёная"
    },
-   "note": "Связь-кандидат: связь не объявлена в имени проверки (подобрана по тексту)",
+   "evidence": [
+    "audit_test.py",
+    "flow_m06_m07_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
-   "release": ""
+   "release": "",
+   "note": ""
   },
   {
    "id": "AC-M06-22",
@@ -12140,7 +12178,7 @@
    "expect": "Смежные модули получают уведомления",
    "src_line": 6340,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "time.create",
     "time.update",
@@ -12151,22 +12189,29 @@
    "tables": [
     "time_entries"
    ],
-   "tests": [],
+   "tests": [
+    "deep_labor_test.py",
+    "flow_m06_m07_test.py"
+   ],
    "view": "time",
    "verify": "API-испытание",
    "checks": [
     "M06: смежные участники получают уведомления о результате согласования",
-    "M06: согласующие получают уведомление о табеле"
+    "M06: согласующие получают уведомление о табеле",
+    "AC-M06-22 события M06 зафиксированы в журнале M15"
    ],
    "protocol": "acceptance-latest.json",
    "coverage": {
-    "rule": "candidate",
-    "reason": "связь не объявлена в имени проверки (подобрана по тексту)"
+    "rule": "declared",
+    "reason": "ID требования объявлен в имени проверки, проверка зелёная"
    },
-   "note": "Связь-кандидат: связь не объявлена в имени проверки (подобрана по тексту)",
+   "evidence": [
+    "deep_labor_test.py",
+    "flow_m06_m07_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
-   "release": ""
+   "release": "",
+   "note": ""
   },
   {
    "id": "AC-M06-23",
@@ -13794,27 +13839,40 @@
    "expect": "Выявляется риск задержки",
    "src_line": 6825,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [],
    "tables": [
     "tasks",
     "projects"
    ],
-   "tests": [],
+   "tests": [
+    "deep_ctrl_test.py",
+    "flow_m06_m07_test.py"
+   ],
    "view": "control",
    "verify": "API-испытание",
    "checks": [
-    "M07: просроченные этапы и контрольные точки помечаются признаком задержки"
+    "M07: просроченные этапы и контрольные точки помечаются признаком задержки",
+    "AC-M07-06 достижение точки подтверждено проверяющим",
+    "AC-M07-06 история точки содержит критерий, результат и проверку",
+    "AC-M07-06 критерий без свидетельства не подтверждается (NEED_EVIDENCE)",
+    "AC-M07-06 критерий подтверждён ответственным",
+    "AC-M07-06 повторная проверка отклонена (ALREADY_VERIFIED)",
+    "AC-M07-06 проверку выполняет назначенный проверяющий (не ответственный)",
+    "AC-M07-06 результат представлен ответственным"
    ],
    "protocol": "acceptance-latest.json",
    "coverage": {
-    "rule": "candidate",
-    "reason": "связь не объявлена в имени проверки (подобрана по тексту)"
+    "rule": "declared",
+    "reason": "ID требования объявлен в имени проверки, проверка зелёная"
    },
-   "note": "Связь-кандидат: связь не объявлена в имени проверки (подобрана по тексту)",
+   "evidence": [
+    "deep_ctrl_test.py",
+    "flow_m06_m07_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
-   "release": ""
+   "release": "",
+   "note": ""
   },
   {
    "id": "AC-M07-07",
@@ -13895,28 +13953,36 @@
    "expect": "Повторное предупреждение не создаёт лишний объект",
    "src_line": 6834,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [],
    "tables": [
     "tasks",
     "projects"
    ],
-   "tests": [],
+   "tests": [
+    "deep_ctrl_test.py",
+    "flow_m06_m07_test.py"
+   ],
    "view": "control",
    "verify": "API-испытание",
    "checks": [
     "M07: повторное выявление не создаёт дублирующие отклонения",
-    "M07: повторная эскалация того же уровня не дублирует уведомления"
+    "M07: повторная эскалация того же уровня не дублирует уведомления",
+    "AC-M07-09 выявление создаёт отклонение перерасхода",
+    "AC-M07-09 повторное выявление не создаёт дубль"
    ],
    "protocol": "acceptance-latest.json",
    "coverage": {
-    "rule": "candidate",
-    "reason": "связь не объявлена в имени проверки (подобрана по тексту)"
+    "rule": "declared",
+    "reason": "ID требования объявлен в имени проверки, проверка зелёная"
    },
-   "note": "Связь-кандидат: связь не объявлена в имени проверки (подобрана по тексту)",
+   "evidence": [
+    "deep_ctrl_test.py",
+    "flow_m06_m07_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
-   "release": ""
+   "release": "",
+   "note": ""
   },
   {
    "id": "AC-M07-10",
@@ -13963,27 +14029,35 @@
    "expect": "Создаётся и связывается с отклонением",
    "src_line": 6840,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [],
    "tables": [
     "tasks",
     "projects"
    ],
-   "tests": [],
+   "tests": [
+    "deep_ctrl_test.py",
+    "flow_m06_m07_test.py"
+   ],
    "view": "control",
    "verify": "API-испытание",
    "checks": [
-    "M07: корректирующее мероприятие создаётся и связывается с отклонением"
+    "M07: корректирующее мероприятие создаётся и связывается с отклонением",
+    "AC-M07-11 мероприятие создано с ответственным и связано с отклонением",
+    "AC-M07-11 ответственный отчитывается о выполнении"
    ],
    "protocol": "acceptance-latest.json",
    "coverage": {
-    "rule": "candidate",
-    "reason": "связь не объявлена в имени проверки (подобрана по тексту)"
+    "rule": "declared",
+    "reason": "ID требования объявлен в имени проверки, проверка зелёная"
    },
-   "note": "Связь-кандидат: связь не объявлена в имени проверки (подобрана по тексту)",
+   "evidence": [
+    "deep_ctrl_test.py",
+    "flow_m06_m07_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
-   "release": ""
+   "release": "",
+   "note": ""
   },
   {
    "id": "AC-M07-12",
@@ -14029,27 +14103,35 @@
    "expect": "Выполняется отдельное подтверждение",
    "src_line": 6846,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [],
    "tables": [
     "tasks",
     "projects"
    ],
-   "tests": [],
+   "tests": [
+    "deep_ctrl_test.py",
+    "flow_m06_m07_test.py"
+   ],
    "view": "control",
    "verify": "API-испытание",
    "checks": [
-    "M07: результат устранения проверяется отдельно и переводит отклонение в «Устранено»"
+    "M07: результат устранения проверяется отдельно и переводит отклонение в «Устранено»",
+    "AC-M07-13 после проверки отклонение переходит в «Устранено»",
+    "AC-M07-13 проверка результата выполнена не исполнителем"
    ],
    "protocol": "acceptance-latest.json",
    "coverage": {
-    "rule": "candidate",
-    "reason": "связь не объявлена в имени проверки (подобрана по тексту)"
+    "rule": "declared",
+    "reason": "ID требования объявлен в имени проверки, проверка зелёная"
    },
-   "note": "Связь-кандидат: связь не объявлена в имени проверки (подобрана по тексту)",
+   "evidence": [
+    "deep_ctrl_test.py",
+    "flow_m06_m07_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
-   "release": ""
+   "release": "",
+   "note": ""
   },
   {
    "id": "AC-M07-14",
@@ -14062,28 +14144,35 @@
    "expect": "Требуется основание",
    "src_line": 6849,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [],
    "tables": [
     "tasks",
     "projects"
    ],
-   "tests": [],
+   "tests": [
+    "deep_ctrl_test.py",
+    "flow_m06_m07_test.py"
+   ],
    "view": "control",
    "verify": "API-испытание",
    "checks": [
     "M07: закрытие отклонения требует основания (результата)",
-    "M07: закрытое отклонение сохраняет результат и дату закрытия"
+    "M07: закрытое отклонение сохраняет результат и дату закрытия",
+    "AC-M07-14 отклонение закрыто с результатом устранения"
    ],
    "protocol": "acceptance-latest.json",
    "coverage": {
-    "rule": "candidate",
-    "reason": "связь не объявлена в имени проверки (подобрана по тексту)"
+    "rule": "declared",
+    "reason": "ID требования объявлен в имени проверки, проверка зелёная"
    },
-   "note": "Связь-кандидат: связь не объявлена в имени проверки (подобрана по тексту)",
+   "evidence": [
+    "deep_ctrl_test.py",
+    "flow_m06_m07_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
-   "release": ""
+   "release": "",
+   "note": ""
   },
   {
    "id": "AC-M07-15",
@@ -14096,27 +14185,35 @@
    "expect": "История сохраняется",
    "src_line": 6852,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [],
    "tables": [
     "tasks",
     "projects"
    ],
-   "tests": [],
+   "tests": [
+    "deep_ctrl_test.py",
+    "flow_m06_m07_test.py"
+   ],
    "view": "control",
    "verify": "API-испытание",
    "checks": [
-    "M07: повторное открытие отклонения сохраняет историю"
+    "M07: повторное открытие отклонения сохраняет историю",
+    "AC-M07-15 отклонение переоткрыто с основанием",
+    "AC-M07-15 повторное закрытие после переоткрытия"
    ],
    "protocol": "acceptance-latest.json",
    "coverage": {
-    "rule": "candidate",
-    "reason": "связь не объявлена в имени проверки (подобрана по тексту)"
+    "rule": "declared",
+    "reason": "ID требования объявлен в имени проверки, проверка зелёная"
    },
-   "note": "Связь-кандидат: связь не объявлена в имени проверки (подобрана по тексту)",
+   "evidence": [
+    "deep_ctrl_test.py",
+    "flow_m06_m07_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
-   "release": ""
+   "release": "",
+   "note": ""
   },
   {
    "id": "AC-M07-16",
@@ -14229,28 +14326,38 @@
    "expect": "Доступ соответствует роли",
    "src_line": 6864,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [],
    "tables": [
     "tasks",
     "projects"
    ],
-   "tests": [],
+   "tests": [
+    "e2e.js",
+    "flow_m06_m07_test.py"
+   ],
    "view": "control",
    "verify": "API-испытание",
    "checks": [
     "руководителю недоступна системная настройка",
-    "исполнителю ручная эскалация недоступна"
+    "исполнителю ручная эскалация недоступна",
+    "AC-M07-19 права: исполнитель без права M07 не проверяет мероприятие",
+    "AC-M07-19 права: исполнитель вне проекта не видит его отклонений",
+    "AC-M07-19 права: исполнитель не создаёт отклонения вручную",
+    "AC-M07-19 права: своё мероприятие не проверяется (SELF_CHECK)"
    ],
    "protocol": "acceptance-latest.json",
    "coverage": {
-    "rule": "candidate",
-    "reason": "связь не объявлена в имени проверки (подобрана по тексту)"
+    "rule": "declared",
+    "reason": "ID требования объявлен в имени проверки, проверка зелёная"
    },
-   "note": "Связь-кандидат: связь не объявлена в имени проверки (подобрана по тексту)",
+   "evidence": [
+    "e2e.js",
+    "flow_m06_m07_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
-   "release": ""
+   "release": "",
+   "note": ""
   },
   {
    "id": "AC-M07-20",
@@ -14263,27 +14370,34 @@
    "expect": "Изменения сохраняются",
    "src_line": 6867,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [],
    "tables": [
     "tasks",
     "projects"
    ],
-   "tests": [],
+   "tests": [
+    "e2e.js",
+    "flow_m06_m07_test.py"
+   ],
    "view": "control",
    "verify": "API-испытание",
    "checks": [
-    "история эскалаций показана в карточке"
+    "история эскалаций показана в карточке",
+    "AC-M07-20 история отклонения фиксирует устранение и закрытие"
    ],
    "protocol": "acceptance-latest.json",
    "coverage": {
-    "rule": "candidate",
-    "reason": "связь не объявлена в имени проверки (подобрана по тексту)"
+    "rule": "declared",
+    "reason": "ID требования объявлен в имени проверки, проверка зелёная"
    },
-   "note": "Связь-кандидат: связь не объявлена в имени проверки (подобрана по тексту)",
+   "evidence": [
+    "e2e.js",
+    "flow_m06_m07_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
-   "release": ""
+   "release": "",
+   "note": ""
   },
   {
    "id": "AC-M07-21",
@@ -37792,8 +37906,10 @@
    "method": "E2E",
    "priority": "P1",
    "release": "v1.25.0",
-   "evidence": [],
-   "status": "Открыт"
+   "evidence": [
+    "flow_m06_m07_test.py"
+   ],
+   "status": "Подтверждено"
   },
   {
    "id": "AT-13",
@@ -38117,17 +38233,17 @@
   },
   "M06": {
    "total": 59,
-   "done": 7,
+   "done": 13,
    "partial": 0,
-   "open": 52,
+   "open": 46,
    "defect": 0,
    "absent": 0
   },
   "M07": {
    "total": 63,
-   "done": 0,
+   "done": 8,
    "partial": 0,
-   "open": 63,
+   "open": 55,
    "defect": 0,
    "absent": 0
   },
@@ -38237,9 +38353,9 @@
    "reject": "известная ложная связь — к учёту не принимается",
    "candidate": "связь-кандидат: к учёту не принимается, разбирается отдельно"
   },
-  "admitted": 153,
+  "admitted": 167,
   "rejected": 10,
-  "candidates": 805,
+  "candidates": 791,
   "by_rule": [
    "declared",
    "review"
@@ -38247,9 +38363,9 @@
  },
  "totals": {
   "requirements": 992,
-  "confirmed": 183,
-  "candidates": 797,
-  "acceptance_done": 15,
+  "confirmed": 197,
+  "candidates": 783,
+  "acceptance_done": 16,
   "defects": 18,
   "defects_open": 0,
   "p0_open": 0
