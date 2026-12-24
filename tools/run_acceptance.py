@@ -78,7 +78,6 @@ DEFAULT_SUITES = [
     # порядке AT-09 «не подкреплён» в каждом прогоне (L-11/приёмка 1.42.0).
     ('load_test.py', [PY, 'tests/load_test.py', '--seed', '--dsn', os.environ.get('SUPIP_DSN', 'dbname=supip user=supip password=supip host=127.0.0.1'), '--out', str(ROOT / 'docs/protocols/load-acceptance.json')]),
     ('traceability_test.py', [PY, 'tests/traceability_test.py']),
-    ('readiness_report_test.py', [PY, 'tests/readiness_report_test.py']),
     ('acceptance_gaps_test.py', [PY, 'tests/acceptance_gaps_test.py']),
     ('acceptance_m14_m15_test.py', [PY, 'tests/acceptance_m14_m15_test.py']),
     ('acceptance_core_test.py', [PY, 'tests/acceptance_core_test.py']),
@@ -107,6 +106,12 @@ DEFAULT_SUITES = [
     ('deep_cost_test.py', [PY, 'tests/deep_cost_test.py']),
     ('install_preflight_test.py', [PY, 'tests/install_preflight_test.py']),
     ('installer_full_test.py', [PY, 'tests/installer_full_test.py']),
+    # AT-11: типы связей M04 (FS/SS/FF/SF) сверены с расчётным эталоном.
+    ('gantt_links_test.py', [PY, 'tests/gantt_links_test.py']),
+    # Отчёт о готовности сверяет подтверждённые AT-критерии с зелёными наборами протокола,
+    # поэтому идёт после всех наборов: иначе свидетельство AT-11 (gantt_links_test.py)
+    # ещё не записано в протокол и проверка ложно падает.
+    ('readiness_report_test.py', [PY, 'tests/readiness_report_test.py']),
     # AT-10: модульные чек-листы M00–M15 закрыты, открытых P0/P1 нет.
     # Набор читает протокол приёмки, поэтому идёт последним: к этому моменту в протоколе
     # уже записаны все остальные наборы и их результаты.

@@ -1,9 +1,9 @@
 {
  "app": "СУП-ИП",
- "version": "1.51.0",
+ "version": "1.52.0",
  "schema": 1,
  "baseline": {
-  "commit": "6619b9eaac11e1e2f8413572402e3fcea7c42a6e",
+  "commit": "d5a6d28ff40afebc5189f37698cc16526f401cee",
   "source": "uploads/ТТ-2.docx",
   "criteria": 943
  },
@@ -6876,7 +6876,7 @@
    "expect": "Дата рассчитывается правильно",
    "src_line": 5112,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "gantt.impact",
     "gantt.shift",
@@ -6886,24 +6886,31 @@
     "tasks",
     "projects"
    ],
-   "tests": [],
+   "tests": [
+    "gantt_links_test.py",
+    "graph_test.py"
+   ],
    "view": "gantt",
    "verify": "Расчётный эталон + API-испытание",
    "checks": [
     "тип по умолчанию FS",
     "SS/лаг сохранены",
     "каскад SF сдвигает последователя",
-    "SF последователь сдвинут по окончанию"
+    "SF последователь сдвинут по окончанию",
+    "AC-M04-05 FS: даты по расчётному эталону, 3 лага × 5 сдвигов"
    ],
    "protocol": "acceptance-latest.json",
    "coverage": {
-    "rule": "candidate",
-    "reason": "связь не объявлена в имени проверки (подобрана по тексту)"
+    "rule": "declared",
+    "reason": "ID требования объявлен в имени проверки, проверка зелёная"
    },
-   "note": "Связь-кандидат: связь не объявлена в имени проверки (подобрана по тексту)",
+   "evidence": [
+    "graph_test.py",
+    "gantt_links_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
-   "release": ""
+   "release": "",
+   "note": ""
   },
   {
    "id": "AC-M04-06",
@@ -6916,7 +6923,7 @@
    "expect": "Дата рассчитывается правильно",
    "src_line": 5115,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "gantt.impact",
     "gantt.shift",
@@ -6926,24 +6933,31 @@
     "tasks",
     "projects"
    ],
-   "tests": [],
+   "tests": [
+    "gantt_links_test.py",
+    "graph_test.py"
+   ],
    "view": "gantt",
    "verify": "Расчётный эталон + API-испытание",
    "checks": [
     "тип по умолчанию FS",
     "SS/лаг сохранены",
     "каскад SF сдвигает последователя",
-    "SF последователь сдвинут по окончанию"
+    "SF последователь сдвинут по окончанию",
+    "AC-M04-06 SS: даты по расчётному эталону, 3 лага × 5 сдвигов"
    ],
    "protocol": "acceptance-latest.json",
    "coverage": {
-    "rule": "candidate",
-    "reason": "связь не объявлена в имени проверки (подобрана по тексту)"
+    "rule": "declared",
+    "reason": "ID требования объявлен в имени проверки, проверка зелёная"
    },
-   "note": "Связь-кандидат: связь не объявлена в имени проверки (подобрана по тексту)",
+   "evidence": [
+    "graph_test.py",
+    "gantt_links_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
-   "release": ""
+   "release": "",
+   "note": ""
   },
   {
    "id": "AC-M04-07",
@@ -6956,7 +6970,7 @@
    "expect": "Дата рассчитывается правильно",
    "src_line": 5118,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "gantt.impact",
     "gantt.shift",
@@ -6966,24 +6980,31 @@
     "tasks",
     "projects"
    ],
-   "tests": [],
+   "tests": [
+    "gantt_links_test.py",
+    "graph_test.py"
+   ],
    "view": "gantt",
    "verify": "Расчётный эталон + API-испытание",
    "checks": [
     "тип по умолчанию FS",
     "SS/лаг сохранены",
     "каскад SF сдвигает последователя",
-    "SF последователь сдвинут по окончанию"
+    "SF последователь сдвинут по окончанию",
+    "AC-M04-07 FF: даты по расчётному эталону, 3 лага × 5 сдвигов"
    ],
    "protocol": "acceptance-latest.json",
    "coverage": {
-    "rule": "candidate",
-    "reason": "связь не объявлена в имени проверки (подобрана по тексту)"
+    "rule": "declared",
+    "reason": "ID требования объявлен в имени проверки, проверка зелёная"
    },
-   "note": "Связь-кандидат: связь не объявлена в имени проверки (подобрана по тексту)",
+   "evidence": [
+    "graph_test.py",
+    "gantt_links_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
-   "release": ""
+   "release": "",
+   "note": ""
   },
   {
    "id": "AC-M04-08",
@@ -6996,7 +7017,7 @@
    "expect": "Дата рассчитывается правильно",
    "src_line": 5121,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "gantt.impact",
     "gantt.shift",
@@ -7006,24 +7027,31 @@
     "tasks",
     "projects"
    ],
-   "tests": [],
+   "tests": [
+    "gantt_links_test.py",
+    "graph_test.py"
+   ],
    "view": "gantt",
    "verify": "Расчётный эталон + API-испытание",
    "checks": [
     "тип по умолчанию FS",
     "SS/лаг сохранены",
     "каскад SF сдвигает последователя",
-    "SF последователь сдвинут по окончанию"
+    "SF последователь сдвинут по окончанию",
+    "AC-M04-08 SF: даты по расчётному эталону, 3 лага × 5 сдвигов"
    ],
    "protocol": "acceptance-latest.json",
    "coverage": {
-    "rule": "candidate",
-    "reason": "связь не объявлена в имени проверки (подобрана по тексту)"
+    "rule": "declared",
+    "reason": "ID требования объявлен в имени проверки, проверка зелёная"
    },
-   "note": "Связь-кандидат: связь не объявлена в имени проверки (подобрана по тексту)",
+   "evidence": [
+    "graph_test.py",
+    "gantt_links_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
-   "release": ""
+   "release": "",
+   "note": ""
   },
   {
    "id": "AC-M04-09",
@@ -7036,7 +7064,7 @@
    "expect": "Операция отклоняется",
    "src_line": 5124,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "gantt.impact",
     "gantt.shift",
@@ -7046,22 +7074,31 @@
     "tasks",
     "projects"
    ],
-   "tests": [],
+   "tests": [
+    "gantt_links_test.py",
+    "graph_test.py"
+   ],
    "view": "gantt",
    "verify": "API-испытание",
    "checks": [
     "цикл A→B→A отклонён",
-    "самозависимость отклонена"
+    "самозависимость отклонена",
+    "AC-M04-09 самозависимость отклоняется",
+    "AC-M04-09 цикл из двух задач отклоняется",
+    "AC-M04-09 цикл из трёх задач отклоняется"
    ],
    "protocol": "acceptance-latest.json",
    "coverage": {
-    "rule": "candidate",
-    "reason": "связь не объявлена в имени проверки (подобрана по тексту)"
+    "rule": "declared",
+    "reason": "ID требования объявлен в имени проверки, проверка зелёная"
    },
-   "note": "Связь-кандидат: связь не объявлена в имени проверки (подобрана по тексту)",
+   "evidence": [
+    "graph_test.py",
+    "gantt_links_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
-   "release": ""
+   "release": "",
+   "note": ""
   },
   {
    "id": "AC-M04-10",
@@ -37434,6 +37471,31 @@
     "readiness_report_test.py"
    ],
    "status": "Закрыт"
+  },
+  {
+   "id": "BUG-018",
+   "priority": "P1",
+   "component": "M04 / связи Ганта",
+   "req": "AC-M04-05",
+   "release": "v1.52.0",
+   "title": "Отрицательный лаг связи FS игнорировался, а лаги SS/FF/SF считались в календарных днях, а не в рабочих — один и тот же лаг означал разные сроки",
+   "where": [
+    [
+     "sup-ip/server.py",
+     "def shiftWk(s, n):"
+    ],
+    [
+     "sup-ip/server.py",
+     "if typ == \"FS\": return \"start\", shiftWk(addWk(d[\"_end\"], 1), lag)"
+    ]
+   ],
+   "fix": "Единая шкала лагов (рабочие дни) и один расчёт требуемой даты связи для gantt.impact и каскада gantt.shift: добавочный сдвиг shiftWk с отрицательным лагом, каскад ставит последователя ровно на дату эталона с сохранением длительности",
+   "closure": "Эталонные связи FS/SS/FF/SF с лагами −2/0/+2 и сдвигами −3…+3 совпадают с расчётом испытания; отрицательный лаг даёт перекрытие",
+   "test": "gantt_links_test.py",
+   "evidence": [
+    "gantt_links_test.py"
+   ],
+   "status": "Закрыт"
   }
  ],
  "stages": [
@@ -37532,7 +37594,8 @@
    ],
    "defects": [
     "BUG-008",
-    "BUG-014"
+    "BUG-014",
+    "BUG-018"
    ]
   },
   {
@@ -37717,8 +37780,10 @@
    "method": "Calculation tests",
    "priority": "P1",
    "release": "v1.24.0",
-   "evidence": [],
-   "status": "Открыт"
+   "evidence": [
+    "gantt_links_test.py"
+   ],
+   "status": "Подтверждено"
   },
   {
    "id": "AT-12",
@@ -38036,9 +38101,9 @@
   },
   "M04": {
    "total": 60,
-   "done": 9,
+   "done": 14,
    "partial": 0,
-   "open": 51,
+   "open": 46,
    "defect": 0,
    "absent": 0
   },
@@ -38172,9 +38237,9 @@
    "reject": "известная ложная связь — к учёту не принимается",
    "candidate": "связь-кандидат: к учёту не принимается, разбирается отдельно"
   },
-  "admitted": 148,
+  "admitted": 153,
   "rejected": 10,
-  "candidates": 810,
+  "candidates": 805,
   "by_rule": [
    "declared",
    "review"
@@ -38182,10 +38247,10 @@
  },
  "totals": {
   "requirements": 992,
-  "confirmed": 178,
-  "candidates": 802,
-  "acceptance_done": 14,
-  "defects": 17,
+  "confirmed": 183,
+  "candidates": 797,
+  "acceptance_done": 15,
+  "defects": 18,
   "defects_open": 0,
   "p0_open": 0
  }
