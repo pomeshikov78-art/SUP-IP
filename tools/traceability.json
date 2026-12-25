@@ -1,9 +1,9 @@
 {
  "app": "СУП-ИП",
- "version": "1.53.0",
+ "version": "1.54.0",
  "schema": 1,
  "baseline": {
-  "commit": "a52e25a67cdfbf3fd834669a5cbfdcdcb6a4c415",
+  "commit": "bd0082f5eff9c3b3bf44a9609515bdd1ba1dfa2d",
   "source": "uploads/ТТ-2.docx",
   "criteria": 943
  },
@@ -18250,7 +18250,7 @@
    "expect": "Предыдущая версия сохраняется",
    "src_line": 8170,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "doc.create",
     "doc.version",
@@ -18261,21 +18261,30 @@
     "docs",
     "doc_versions"
    ],
-   "tests": [],
+   "tests": [
+    "api_test.py",
+    "hash_version_test.py"
+   ],
    "view": "docs",
    "verify": "API-испытание",
    "checks": [
-    "новая версия сбрасывает статус"
+    "новая версия сбрасывает статус",
+    "AC-M09-07 новая версия фиксируется с файлом в хранилище",
+    "AC-M09-07 новая редакция получает собственный SHA-256",
+    "AC-M09-07 прежняя версия не меняется при загрузке новой"
    ],
    "protocol": "acceptance-latest.json",
    "coverage": {
-    "rule": "candidate",
-    "reason": "связь не объявлена в имени проверки (подобрана по тексту)"
+    "rule": "declared",
+    "reason": "ID требования объявлен в имени проверки, проверка зелёная"
    },
-   "note": "Связь-кандидат: связь не объявлена в имени проверки (подобрана по тексту)",
+   "evidence": [
+    "api_test.py",
+    "hash_version_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
-   "release": ""
+   "release": "",
+   "note": ""
   },
   {
    "id": "AC-M09-08",
@@ -18288,7 +18297,7 @@
    "expect": "Содержимое соответствует исходному",
    "src_line": 8173,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "doc.create",
     "doc.version",
@@ -18299,21 +18308,29 @@
     "docs",
     "doc_versions"
    ],
-   "tests": [],
+   "tests": [
+    "api_test.py",
+    "hash_version_test.py"
+   ],
    "view": "docs",
    "verify": "API-испытание",
    "checks": [
-    "скачивание файла = загруженному"
+    "скачивание файла = загруженному",
+    "AC-M09-08 после восстановления файл скачивается без искажений",
+    "AC-M09-08 файл версии скачивается и совпадает с загруженным"
    ],
    "protocol": "acceptance-latest.json",
    "coverage": {
-    "rule": "candidate",
-    "reason": "связь не объявлена в имени проверки (подобрана по тексту)"
+    "rule": "declared",
+    "reason": "ID требования объявлен в имени проверки, проверка зелёная"
    },
-   "note": "Связь-кандидат: связь не объявлена в имени проверки (подобрана по тексту)",
+   "evidence": [
+    "api_test.py",
+    "hash_version_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
-   "release": ""
+   "release": "",
+   "note": ""
   },
   {
    "id": "AC-M09-09",
@@ -18326,7 +18343,7 @@
    "expect": "SHA-256 рассчитывается",
    "src_line": 8176,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "doc.create",
     "doc.version",
@@ -18337,21 +18354,28 @@
     "docs",
     "doc_versions"
    ],
-   "tests": [],
+   "tests": [
+    "hash_version_test.py",
+    "integrity_test.py"
+   ],
    "view": "docs",
    "verify": "Расчётный эталон + API-испытание",
    "checks": [
-    "метаданные версии хранят SHA-256"
+    "метаданные версии хранят SHA-256",
+    "AC-M09-09 контрольная сумма хранится в метаданных версии"
    ],
    "protocol": "acceptance-latest.json",
    "coverage": {
-    "rule": "candidate",
-    "reason": "связь не объявлена в имени проверки (подобрана по тексту)"
+    "rule": "declared",
+    "reason": "ID требования объявлен в имени проверки, проверка зелёная"
    },
-   "note": "Связь-кандидат: связь не объявлена в имени проверки (подобрана по тексту)",
+   "evidence": [
+    "integrity_test.py",
+    "hash_version_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
-   "release": ""
+   "release": "",
+   "note": ""
   },
   {
    "id": "AC-M09-10",
@@ -18364,7 +18388,7 @@
    "expect": "Повреждение выявляется",
    "src_line": 8179,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "doc.create",
     "doc.version",
@@ -18375,22 +18399,29 @@
     "docs",
     "doc_versions"
    ],
-   "tests": [],
+   "tests": [
+    "hash_version_test.py",
+    "integrity_test.py"
+   ],
    "view": "docs",
    "verify": "API-испытание",
    "checks": [
     "повреждённый файл версии → FILE_CORRUPT, не демо-текст",
-    "SHA-256 восстановленной версии совпадает"
+    "SHA-256 восстановленной версии совпадает",
+    "AC-M09-10 подмена содержимого в копии отклоняется проверкой целостности"
    ],
    "protocol": "acceptance-latest.json",
    "coverage": {
-    "rule": "candidate",
-    "reason": "связь не объявлена в имени проверки (подобрана по тексту)"
+    "rule": "declared",
+    "reason": "ID требования объявлен в имени проверки, проверка зелёная"
    },
-   "note": "Связь-кандидат: связь не объявлена в имени проверки (подобрана по тексту)",
+   "evidence": [
+    "integrity_test.py",
+    "hash_version_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
-   "release": ""
+   "release": "",
+   "note": ""
   },
   {
    "id": "AC-M09-11",
@@ -18799,7 +18830,7 @@
    "expect": "Операции фиксируются",
    "src_line": 8212,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "doc.create",
     "doc.version",
@@ -18810,21 +18841,30 @@
     "docs",
     "doc_versions"
    ],
-   "tests": [],
+   "tests": [
+    "deep_docs_test.py",
+    "hash_version_test.py"
+   ],
    "view": "docs",
    "verify": "API-испытание",
    "checks": [
-    "M09: операции с документом фиксируются в журнале M15"
+    "M09: операции с документом фиксируются в журнале M15",
+    "AC-M09-21 история документа содержит все версии",
+    "AC-M09-21 история документа содержит события загрузки и утверждения",
+    "AC-M09-21 событие загрузки в журнале M15 хранит SHA-256 файла"
    ],
    "protocol": "acceptance-latest.json",
    "coverage": {
-    "rule": "candidate",
-    "reason": "связь не объявлена в имени проверки (подобрана по тексту)"
+    "rule": "declared",
+    "reason": "ID требования объявлен в имени проверки, проверка зелёная"
    },
-   "note": "Связь-кандидат: связь не объявлена в имени проверки (подобрана по тексту)",
+   "evidence": [
+    "deep_docs_test.py",
+    "hash_version_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
-   "release": ""
+   "release": "",
+   "note": ""
   },
   {
    "id": "AC-M09-22",
@@ -18876,7 +18916,7 @@
    "expect": "Файлы входят в резервную копию",
    "src_line": 8218,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "doc.create",
     "doc.version",
@@ -18887,22 +18927,29 @@
     "docs",
     "doc_versions"
    ],
-   "tests": [],
+   "tests": [
+    "hash_version_test.py",
+    "integrity_test.py"
+   ],
    "view": "docs",
    "verify": "API-испытание",
    "checks": [
     "файл восстановлен побайтно",
-    "восстановление ZIP-комплекта 200"
+    "восстановление ZIP-комплекта 200",
+    "AC-M09-23 резервная копия файлов несёт контрольную сумму пакета"
    ],
    "protocol": "acceptance-latest.json",
    "coverage": {
-    "rule": "candidate",
-    "reason": "связь не объявлена в имени проверки (подобрана по тексту)"
+    "rule": "declared",
+    "reason": "ID требования объявлен в имени проверки, проверка зелёная"
    },
-   "note": "Связь-кандидат: связь не объявлена в имени проверки (подобрана по тексту)",
+   "evidence": [
+    "integrity_test.py",
+    "hash_version_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
-   "release": ""
+   "release": "",
+   "note": ""
   },
   {
    "id": "AC-M09-24",
@@ -19366,7 +19413,7 @@
    "expect": "Расчёт SHA-256.",
    "src_line": 20930,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "doc.create",
     "doc.version",
@@ -19377,21 +19424,28 @@
     "docs",
     "doc_versions"
    ],
-   "tests": [],
+   "tests": [
+    "hash_version_test.py",
+    "integrity_test.py"
+   ],
    "view": "docs",
    "verify": "Расчётный эталон + API-испытание",
    "checks": [
-    "метаданные версии хранят SHA-256"
+    "метаданные версии хранят SHA-256",
+    "TP-M09-10 SHA-256 файла версии рассчитывается при загрузке"
    ],
    "protocol": "acceptance-latest.json",
    "coverage": {
-    "rule": "candidate",
-    "reason": "связь не объявлена в имени проверки (подобрана по тексту)"
+    "rule": "declared",
+    "reason": "ID требования объявлен в имени проверки, проверка зелёная"
    },
-   "note": "Связь-кандидат: связь не объявлена в имени проверки (подобрана по тексту)",
+   "evidence": [
+    "integrity_test.py",
+    "hash_version_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
-   "release": ""
+   "release": "",
+   "note": ""
   },
   {
    "id": "TP-M09-11",
@@ -19446,7 +19500,7 @@
    "expect": "Создание версии.",
    "src_line": 20932,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "doc.create",
     "doc.version",
@@ -19457,21 +19511,28 @@
     "docs",
     "doc_versions"
    ],
-   "tests": [],
+   "tests": [
+    "api_test.py",
+    "hash_version_test.py"
+   ],
    "view": "docs",
    "verify": "API-испытание",
    "checks": [
-    "новая версия сбрасывает статус"
+    "новая версия сбрасывает статус",
+    "TP-M09-12 версия создаётся операцией doc.version и получает файл"
    ],
    "protocol": "acceptance-latest.json",
    "coverage": {
-    "rule": "candidate",
-    "reason": "связь не объявлена в имени проверки (подобрана по тексту)"
+    "rule": "declared",
+    "reason": "ID требования объявлен в имени проверки, проверка зелёная"
    },
-   "note": "Связь-кандидат: связь не объявлена в имени проверки (подобрана по тексту)",
+   "evidence": [
+    "api_test.py",
+    "hash_version_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
-   "release": ""
+   "release": "",
+   "note": ""
   },
   {
    "id": "TP-M09-13",
@@ -19522,7 +19583,7 @@
    "expect": "Запрет перезаписи утверждённой версии.",
    "src_line": 20934,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "doc.create",
     "doc.version",
@@ -19533,22 +19594,31 @@
     "docs",
     "doc_versions"
    ],
-   "tests": [],
+   "tests": [
+    "deep_docs_test.py",
+    "hash_version_test.py"
+   ],
    "view": "docs",
    "verify": "API-испытание",
    "checks": [
     "M09: утверждённая версия не перезаписывается",
-    "M09: новая версия утверждённого документа загружается явно"
+    "M09: новая версия утверждённого документа загружается явно",
+    "TP-M09-14 после явной загрузки утверждённая v1 не изменилась",
+    "TP-M09-14 утверждённая версия не перезаписывается (VERSION_LOCKED)",
+    "TP-M09-14 явная новая версия после утверждения загружается"
    ],
    "protocol": "acceptance-latest.json",
    "coverage": {
-    "rule": "candidate",
-    "reason": "связь не объявлена в имени проверки (подобрана по тексту)"
+    "rule": "declared",
+    "reason": "ID требования объявлен в имени проверки, проверка зелёная"
    },
-   "note": "Связь-кандидат: связь не объявлена в имени проверки (подобрана по тексту)",
+   "evidence": [
+    "deep_docs_test.py",
+    "hash_version_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
-   "release": ""
+   "release": "",
+   "note": ""
   },
   {
    "id": "TP-M09-15",
@@ -19561,7 +19631,7 @@
    "expect": "Сравнение метаданных версий.",
    "src_line": 20935,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "doc.create",
     "doc.version",
@@ -19572,21 +19642,29 @@
     "docs",
     "doc_versions"
    ],
-   "tests": [],
+   "tests": [
+    "deep_docs_test.py",
+    "hash_version_test.py"
+   ],
    "view": "docs",
    "verify": "API-испытание",
    "checks": [
-    "M09: сравнение метаданных версий показывает различия"
+    "M09: сравнение метаданных версий показывает различия",
+    "TP-M09-15 сравнение версий показывает различие контрольных сумм",
+    "TP-M09-15 сравнение версий считает разницу размеров"
    ],
    "protocol": "acceptance-latest.json",
    "coverage": {
-    "rule": "candidate",
-    "reason": "связь не объявлена в имени проверки (подобрана по тексту)"
+    "rule": "declared",
+    "reason": "ID требования объявлен в имени проверки, проверка зелёная"
    },
-   "note": "Связь-кандидат: связь не объявлена в имени проверки (подобрана по тексту)",
+   "evidence": [
+    "deep_docs_test.py",
+    "hash_version_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
-   "release": ""
+   "release": "",
+   "note": ""
   },
   {
    "id": "TP-M09-16",
@@ -19986,7 +20064,7 @@
    "expect": "Скачивание с проверкой прав.",
    "src_line": 20946,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "doc.create",
     "doc.version",
@@ -19997,21 +20075,29 @@
     "docs",
     "doc_versions"
    ],
-   "tests": [],
+   "tests": [
+    "api_test.py",
+    "hash_version_test.py"
+   ],
    "view": "docs",
    "verify": "API-испытание",
    "checks": [
-    "скачивание файла = загруженному"
+    "скачивание файла = загруженному",
+    "TP-M09-26 посторонний пользователь файл документа не скачивает",
+    "TP-M09-26 участник проекта скачивает файл документа"
    ],
    "protocol": "acceptance-latest.json",
    "coverage": {
-    "rule": "candidate",
-    "reason": "связь не объявлена в имени проверки (подобрана по тексту)"
+    "rule": "declared",
+    "reason": "ID требования объявлен в имени проверки, проверка зелёная"
    },
-   "note": "Связь-кандидат: связь не объявлена в имени проверки (подобрана по тексту)",
+   "evidence": [
+    "api_test.py",
+    "hash_version_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
-   "release": ""
+   "release": "",
+   "note": ""
   },
   {
    "id": "TP-M09-27",
@@ -20418,7 +20504,7 @@
    "expect": "Резервное копирование файлов.",
    "src_line": 20957,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "doc.create",
     "doc.version",
@@ -20429,21 +20515,28 @@
     "docs",
     "doc_versions"
    ],
-   "tests": [],
+   "tests": [
+    "deep_docs_test.py",
+    "hash_version_test.py"
+   ],
    "view": "docs",
    "verify": "API-испытание",
    "checks": [
-    "M09: резервная копия файлов документа формируется с контрольной суммой"
+    "M09: резервная копия файлов документа формируется с контрольной суммой",
+    "TP-M09-37 копия ограничена документом и хранит SHA-256 каждой версии"
    ],
    "protocol": "acceptance-latest.json",
    "coverage": {
-    "rule": "candidate",
-    "reason": "связь не объявлена в имени проверки (подобрана по тексту)"
+    "rule": "declared",
+    "reason": "ID требования объявлен в имени проверки, проверка зелёная"
    },
-   "note": "Связь-кандидат: связь не объявлена в имени проверки (подобрана по тексту)",
+   "evidence": [
+    "deep_docs_test.py",
+    "hash_version_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
-   "release": ""
+   "release": "",
+   "note": ""
   },
   {
    "id": "TP-M09-38",
@@ -20456,7 +20549,7 @@
    "expect": "Восстановление файлов.",
    "src_line": 20958,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "doc.create",
     "doc.version",
@@ -20467,21 +20560,28 @@
     "docs",
     "doc_versions"
    ],
-   "tests": [],
+   "tests": [
+    "deep_docs_test.py",
+    "hash_version_test.py"
+   ],
    "view": "docs",
    "verify": "API-испытание",
    "checks": [
-    "M09: файлы восстанавливаются из резервной копии"
+    "M09: файлы восстанавливаются из резервной копии",
+    "TP-M09-38 восстановление файлов из копии возвращает контрольные суммы"
    ],
    "protocol": "acceptance-latest.json",
    "coverage": {
-    "rule": "candidate",
-    "reason": "связь не объявлена в имени проверки (подобрана по тексту)"
+    "rule": "declared",
+    "reason": "ID требования объявлен в имени проверки, проверка зелёная"
    },
-   "note": "Связь-кандидат: связь не объявлена в имени проверки (подобрана по тексту)",
+   "evidence": [
+    "deep_docs_test.py",
+    "hash_version_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
-   "release": ""
+   "release": "",
+   "note": ""
   },
   {
    "id": "TP-M09-39",
@@ -20612,7 +20712,7 @@
    "expect": "Выбирается зарегистрированная версия",
    "src_line": 8959,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "calc.run",
     "calc.verify",
@@ -20622,22 +20722,30 @@
    "tables": [
     "calcs"
    ],
-   "tests": [],
+   "tests": [
+    "deep_docs_test.py",
+    "hash_version_test.py"
+   ],
    "view": "calcs",
    "verify": "API-испытание",
    "checks": [
     "M10: неверифицированная модель не запускается",
-    "M10: модель верифицируется по эталонному примеру"
+    "M10: модель верифицируется по эталонному примеру",
+    "AC-M10-02 модель верифицируется по эталонному примеру",
+    "AC-M10-02 расчётная модель выбирается из каталога"
    ],
    "protocol": "acceptance-latest.json",
    "coverage": {
-    "rule": "candidate",
-    "reason": "связь не объявлена в имени проверки (подобрана по тексту)"
+    "rule": "declared",
+    "reason": "ID требования объявлен в имени проверки, проверка зелёная"
    },
-   "note": "Связь-кандидат: связь не объявлена в имени проверки (подобрана по тексту)",
+   "evidence": [
+    "deep_docs_test.py",
+    "hash_version_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
-   "release": ""
+   "release": "",
+   "note": ""
   },
   {
    "id": "AC-M10-03",
@@ -21146,7 +21254,7 @@
    "expect": "Проверяется целостность входных и выходных пакетов",
    "src_line": 9001,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "calc.run",
     "calc.verify",
@@ -21156,21 +21264,35 @@
    "tables": [
     "calcs"
    ],
-   "tests": [],
+   "tests": [
+    "deep_docs_test.py",
+    "hash_version_test.py"
+   ],
    "view": "calcs",
    "verify": "API-испытание",
    "checks": [
-    "M10: контрольные суммы входных и выходных пакетов проверяются"
+    "M10: контрольные суммы входных и выходных пакетов проверяются",
+    "AC-M10-16 после повторного запуска проверка целостности сходится с новыми данными",
+    "AC-M10-16 проверка целостности возвращает версии модели и ядра",
+    "AC-M10-16 проверка целостности сверяет сохранённые контрольные суммы",
+    "AC-M10-16 протокол расчёта не подменяет суммы прочерком",
+    "AC-M10-16 протокол расчёта содержит контрольные суммы входа и выхода",
+    "AC-M10-16 расчёт сохраняет версию ядра",
+    "AC-M10-16 расчёт сохраняет контрольные суммы входа и выхода",
+    "AC-M10-16 расчёт сохраняет параметры и результат"
    ],
    "protocol": "acceptance-latest.json",
    "coverage": {
-    "rule": "candidate",
-    "reason": "связь не объявлена в имени проверки (подобрана по тексту)"
+    "rule": "declared",
+    "reason": "ID требования объявлен в имени проверки, проверка зелёная"
    },
-   "note": "Связь-кандидат: связь не объявлена в имени проверки (подобрана по тексту)",
+   "evidence": [
+    "deep_docs_test.py",
+    "hash_version_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
-   "release": ""
+   "release": "",
+   "note": ""
   },
   {
    "id": "AC-M10-17",
@@ -21374,7 +21496,7 @@
    "expect": "Протокол сохраняется через M09",
    "src_line": 9019,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "calc.run",
     "calc.verify",
@@ -21384,21 +21506,30 @@
    "tables": [
     "calcs"
    ],
-   "tests": [],
+   "tests": [
+    "deep_docs_test.py",
+    "hash_version_test.py"
+   ],
    "view": "calcs",
    "verify": "API-испытание",
    "checks": [
-    "M10: протокол расчёта сохраняется через M09"
+    "M10: протокол расчёта сохраняется через M09",
+    "AC-M10-22 в M09 передаётся только проверенный расчёт (NOT_VERIFIED)",
+    "AC-M10-22 документ протокола связан с расчётом",
+    "AC-M10-22 расчёт хранит ссылку на документ протокола"
    ],
    "protocol": "acceptance-latest.json",
    "coverage": {
-    "rule": "candidate",
-    "reason": "связь не объявлена в имени проверки (подобрана по тексту)"
+    "rule": "declared",
+    "reason": "ID требования объявлен в имени проверки, проверка зелёная"
    },
-   "note": "Связь-кандидат: связь не объявлена в имени проверки (подобрана по тексту)",
+   "evidence": [
+    "deep_docs_test.py",
+    "hash_version_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
-   "release": ""
+   "release": "",
+   "note": ""
   },
   {
    "id": "AC-M10-23",
@@ -21411,7 +21542,7 @@
    "expect": "Все значимые действия регистрируются",
    "src_line": 9022,
    "form": "table",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "calc.run",
     "calc.verify",
@@ -21421,21 +21552,28 @@
    "tables": [
     "calcs"
    ],
-   "tests": [],
+   "tests": [
+    "deep_docs_test.py",
+    "hash_version_test.py"
+   ],
    "view": "calcs",
    "verify": "API-испытание",
    "checks": [
-    "M10: значимые действия расчётов зарегистрированы в M15"
+    "M10: значимые действия расчётов зарегистрированы в M15",
+    "AC-M10-23 журнал M15 фиксирует выполнение и проверку расчёта"
    ],
    "protocol": "acceptance-latest.json",
    "coverage": {
-    "rule": "candidate",
-    "reason": "связь не объявлена в имени проверки (подобрана по тексту)"
+    "rule": "declared",
+    "reason": "ID требования объявлен в имени проверки, проверка зелёная"
    },
-   "note": "Связь-кандидат: связь не объявлена в имени проверки (подобрана по тексту)",
+   "evidence": [
+    "deep_docs_test.py",
+    "hash_version_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
-   "release": ""
+   "release": "",
+   "note": ""
   },
   {
    "id": "AC-M10-24",
@@ -22413,7 +22551,7 @@
    "expect": "Сохранение исходных данных.",
    "src_line": 21735,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "calc.run",
     "calc.verify",
@@ -22423,22 +22561,29 @@
    "tables": [
     "calcs"
    ],
-   "tests": [],
+   "tests": [
+    "deep_docs_test.py",
+    "hash_version_test.py"
+   ],
    "view": "calcs",
    "verify": "API-испытание",
    "checks": [
     "M10: исходные данные сохраняются с источником и контрольной суммой",
-    "M10: исходные данные расчёта сохраняются в карточке"
+    "M10: исходные данные расчёта сохраняются в карточке",
+    "TP-M10-22 исходные данные сохраняются в карточке расчёта"
    ],
    "protocol": "acceptance-latest.json",
    "coverage": {
-    "rule": "candidate",
-    "reason": "связь не объявлена в имени проверки (подобрана по тексту)"
+    "rule": "declared",
+    "reason": "ID требования объявлен в имени проверки, проверка зелёная"
    },
-   "note": "Связь-кандидат: связь не объявлена в имени проверки (подобрана по тексту)",
+   "evidence": [
+    "deep_docs_test.py",
+    "hash_version_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
-   "release": ""
+   "release": "",
+   "note": ""
   },
   {
    "id": "TP-M10-23",
@@ -22451,7 +22596,7 @@
    "expect": "Сохранение версии модели.",
    "src_line": 21736,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "calc.run",
     "calc.verify",
@@ -22461,21 +22606,29 @@
    "tables": [
     "calcs"
    ],
-   "tests": [],
+   "tests": [
+    "deep_docs_test.py",
+    "hash_version_test.py"
+   ],
    "view": "calcs",
    "verify": "API-испытание",
    "checks": [
-    "M10: версия модели фиксируется в расчёте"
+    "M10: версия модели фиксируется в расчёте",
+    "TP-M10-23 в расчёте фиксируется версия модели",
+    "TP-M10-23 версия модели повышается и сохраняется в истории"
    ],
    "protocol": "acceptance-latest.json",
    "coverage": {
-    "rule": "candidate",
-    "reason": "связь не объявлена в имени проверки (подобрана по тексту)"
+    "rule": "declared",
+    "reason": "ID требования объявлен в имени проверки, проверка зелёная"
    },
-   "note": "Связь-кандидат: связь не объявлена в имени проверки (подобрана по тексту)",
+   "evidence": [
+    "deep_docs_test.py",
+    "hash_version_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
-   "release": ""
+   "release": "",
+   "note": ""
   },
   {
    "id": "TP-M10-24",
@@ -22488,7 +22641,7 @@
    "expect": "Сохранение версии движка.",
    "src_line": 21737,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "calc.run",
     "calc.verify",
@@ -22498,21 +22651,29 @@
    "tables": [
     "calcs"
    ],
-   "tests": [],
+   "tests": [
+    "deep_docs_test.py",
+    "hash_version_test.py"
+   ],
    "view": "calcs",
    "verify": "API-испытание",
    "checks": [
-    "M10: версия расчётного ядра фиксируется в расчёте"
+    "M10: версия расчётного ядра фиксируется в расчёте",
+    "TP-M10-24 в расчёте фиксируется версия расчётного ядра",
+    "TP-M10-24 версия модели и версия ядра различаются и обе доступны"
    ],
    "protocol": "acceptance-latest.json",
    "coverage": {
-    "rule": "candidate",
-    "reason": "связь не объявлена в имени проверки (подобрана по тексту)"
+    "rule": "declared",
+    "reason": "ID требования объявлен в имени проверки, проверка зелёная"
    },
-   "note": "Связь-кандидат: связь не объявлена в имени проверки (подобрана по тексту)",
+   "evidence": [
+    "deep_docs_test.py",
+    "hash_version_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
-   "release": ""
+   "release": "",
+   "note": ""
   },
   {
    "id": "TP-M10-25",
@@ -22525,7 +22686,7 @@
    "expect": "Сохранение протокола.",
    "src_line": 21738,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "calc.run",
     "calc.verify",
@@ -22535,21 +22696,30 @@
    "tables": [
     "calcs"
    ],
-   "tests": [],
+   "tests": [
+    "deep_docs_test.py",
+    "hash_version_test.py"
+   ],
    "view": "calcs",
    "verify": "API-испытание",
    "checks": [
-    "M10: протокол расчёта содержит паспорт, данные и результаты"
+    "M10: протокол расчёта содержит паспорт, данные и результаты",
+    "TP-M10-25 документ протокола хранит SHA-256 файла",
+    "TP-M10-25 протокол расчёта сохраняется в M09 отдельным документом",
+    "TP-M10-25 файл протокола скачивается и является PDF"
    ],
    "protocol": "acceptance-latest.json",
    "coverage": {
-    "rule": "candidate",
-    "reason": "связь не объявлена в имени проверки (подобрана по тексту)"
+    "rule": "declared",
+    "reason": "ID требования объявлен в имени проверки, проверка зелёная"
    },
-   "note": "Связь-кандидат: связь не объявлена в имени проверки (подобрана по тексту)",
+   "evidence": [
+    "deep_docs_test.py",
+    "hash_version_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
-   "release": ""
+   "release": "",
+   "note": ""
   },
   {
    "id": "TP-M10-26",
@@ -22562,7 +22732,7 @@
    "expect": "Просмотр результата.",
    "src_line": 21739,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "calc.run",
     "calc.verify",
@@ -22572,21 +22742,29 @@
    "tables": [
     "calcs"
    ],
-   "tests": [],
+   "tests": [
+    "deep_docs_test.py",
+    "hash_version_test.py"
+   ],
    "view": "calcs",
    "verify": "API-испытание",
    "checks": [
-    "M10: карточка расчёта отдаёт результат, модель и набор данных"
+    "M10: карточка расчёта отдаёт результат, модель и набор данных",
+    "TP-M10-26 карточка расчёта отдаёт результат и историю запусков",
+    "TP-M10-26 повторный запуск сохраняет прежний прогон и меняет контрольную сумму"
    ],
    "protocol": "acceptance-latest.json",
    "coverage": {
-    "rule": "candidate",
-    "reason": "связь не объявлена в имени проверки (подобрана по тексту)"
+    "rule": "declared",
+    "reason": "ID требования объявлен в имени проверки, проверка зелёная"
    },
-   "note": "Связь-кандидат: связь не объявлена в имени проверки (подобрана по тексту)",
+   "evidence": [
+    "deep_docs_test.py",
+    "hash_version_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
-   "release": ""
+   "release": "",
+   "note": ""
   },
   {
    "id": "TP-M10-27",
@@ -22599,7 +22777,7 @@
    "expect": "Формирование PDF.",
    "src_line": 21740,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "calc.run",
     "calc.verify",
@@ -22609,21 +22787,28 @@
    "tables": [
     "calcs"
    ],
-   "tests": [],
+   "tests": [
+    "deep_docs_test.py",
+    "hash_version_test.py"
+   ],
    "view": "calcs",
    "verify": "API-испытание",
    "checks": [
-    "M10: протокол расчёта формируется в PDF"
+    "M10: протокол расчёта формируется в PDF",
+    "TP-M10-27 протокол расчёта формируется в PDF"
    ],
    "protocol": "acceptance-latest.json",
    "coverage": {
-    "rule": "candidate",
-    "reason": "связь не объявлена в имени проверки (подобрана по тексту)"
+    "rule": "declared",
+    "reason": "ID требования объявлен в имени проверки, проверка зелёная"
    },
-   "note": "Связь-кандидат: связь не объявлена в имени проверки (подобрана по тексту)",
+   "evidence": [
+    "deep_docs_test.py",
+    "hash_version_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
-   "release": ""
+   "release": "",
+   "note": ""
   },
   {
    "id": "TP-M10-28",
@@ -22673,7 +22858,7 @@
    "expect": "Проверка воспроизводимости.",
    "src_line": 21742,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "calc.run",
     "calc.verify",
@@ -22683,21 +22868,28 @@
    "tables": [
     "calcs"
    ],
-   "tests": [],
+   "tests": [
+    "deep_docs_test.py",
+    "hash_version_test.py"
+   ],
    "view": "calcs",
    "verify": "API-испытание",
    "checks": [
-    "M10: воспроизводимость расчёта подтверждается повторным прогоном"
+    "M10: воспроизводимость расчёта подтверждается повторным прогоном",
+    "TP-M10-29 воспроизводимость подтверждается повторным прогоном ядра"
    ],
    "protocol": "acceptance-latest.json",
    "coverage": {
-    "rule": "candidate",
-    "reason": "связь не объявлена в имени проверки (подобрана по тексту)"
+    "rule": "declared",
+    "reason": "ID требования объявлен в имени проверки, проверка зелёная"
    },
-   "note": "Связь-кандидат: связь не объявлена в имени проверки (подобрана по тексту)",
+   "evidence": [
+    "deep_docs_test.py",
+    "hash_version_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
-   "release": ""
+   "release": "",
+   "note": ""
   },
   {
    "id": "TP-M10-30",
@@ -22900,7 +23092,7 @@
    "expect": "Фиксация событий в M15.",
    "src_line": 21748,
    "form": "list",
-   "status": "Не подтверждено",
+   "status": "Подтверждено",
    "api": [
     "calc.run",
     "calc.verify",
@@ -22910,21 +23102,28 @@
    "tables": [
     "calcs"
    ],
-   "tests": [],
+   "tests": [
+    "deep_docs_test.py",
+    "hash_version_test.py"
+   ],
    "view": "calcs",
    "verify": "API-испытание",
    "checks": [
-    "M10: значимые действия расчётов зарегистрированы в M15"
+    "M10: значимые действия расчётов зарегистрированы в M15",
+    "TP-M10-35 журнал M15 фиксирует повторный запуск и передачу протокола в M09"
    ],
    "protocol": "acceptance-latest.json",
    "coverage": {
-    "rule": "candidate",
-    "reason": "связь не объявлена в имени проверки (подобрана по тексту)"
+    "rule": "declared",
+    "reason": "ID требования объявлен в имени проверки, проверка зелёная"
    },
-   "note": "Связь-кандидат: связь не объявлена в имени проверки (подобрана по тексту)",
+   "evidence": [
+    "deep_docs_test.py",
+    "hash_version_test.py"
+   ],
    "tests_planned": [],
-   "evidence": [],
-   "release": ""
+   "release": "",
+   "note": ""
   },
   {
    "id": "AC-M11-01",
@@ -37610,6 +37809,31 @@
     "gantt_links_test.py"
    ],
    "status": "Закрыт"
+  },
+  {
+   "id": "BUG-019",
+   "priority": "P1",
+   "component": "M10 / контрольные суммы",
+   "req": "AC-M10-16",
+   "release": "v1.54.0",
+   "title": "Штатный расчёт (calc.run, calc.rerun) не сохранял контрольные суммы входа и выхода и версии модели и ядра: проверка целостности возвращала пустые сохранённые суммы, а протокол расчёта печатал «—» вместо SHA-256",
+   "where": [
+    [
+     "sup-ip/server.py",
+     "def calc_pack_sha(obj):"
+    ],
+    [
+     "sup-ip/server.py",
+     "outputs = calc_stamp(m[\"run\"](vals), vals, m)"
+    ]
+   ],
+   "fix": "Единый алгоритм calc_pack_sha и фиксация calc_stamp: результат расчёта хранит inputSha/outputSha/engineVersion/modelVersion и при первом запуске, и при повторном; версия модели каталога не подменяется версией ядра",
+   "closure": "calc.checksum сверяет сохранённые суммы с пересчитанными (inputsOk/outputsOk), протокол расчёта печатает SHA-256 входа и выхода, повторный запуск обновляет суммы, сохраняя прежний прогон в истории",
+   "test": "hash_version_test.py",
+   "evidence": [
+    "hash_version_test.py"
+   ],
+   "status": "Закрыт"
   }
  ],
  "stages": [
@@ -37709,7 +37933,8 @@
    "defects": [
     "BUG-008",
     "BUG-014",
-    "BUG-018"
+    "BUG-018",
+    "BUG-019"
    ]
   },
   {
@@ -37918,8 +38143,10 @@
    "method": "Integration tests",
    "priority": "P1",
    "release": "v1.25.0",
-   "evidence": [],
-   "status": "Открыт"
+   "evidence": [
+    "hash_version_test.py"
+   ],
+   "status": "Подтверждено"
   },
   {
    "id": "AT-14",
@@ -38257,17 +38484,17 @@
   },
   "M09": {
    "total": 66,
-   "done": 7,
+   "done": 20,
    "partial": 0,
-   "open": 59,
+   "open": 46,
    "defect": 0,
    "absent": 0
   },
   "M10": {
    "total": 63,
-   "done": 6,
+   "done": 18,
    "partial": 0,
-   "open": 57,
+   "open": 45,
    "defect": 0,
    "absent": 0
   },
@@ -38353,9 +38580,9 @@
    "reject": "известная ложная связь — к учёту не принимается",
    "candidate": "связь-кандидат: к учёту не принимается, разбирается отдельно"
   },
-  "admitted": 167,
+  "admitted": 192,
   "rejected": 10,
-  "candidates": 791,
+  "candidates": 766,
   "by_rule": [
    "declared",
    "review"
@@ -38363,10 +38590,10 @@
  },
  "totals": {
   "requirements": 992,
-  "confirmed": 197,
-  "candidates": 783,
-  "acceptance_done": 16,
-  "defects": 18,
+  "confirmed": 222,
+  "candidates": 758,
+  "acceptance_done": 17,
+  "defects": 19,
   "defects_open": 0,
   "p0_open": 0
  }

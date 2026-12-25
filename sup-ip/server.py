@@ -50,7 +50,7 @@ except ImportError:
     docgen = None
 
 APP_NAME = "СУП-ИП"
-VERSION = "1.53.0"
+VERSION = "1.54.0"
 BASE_DIR = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 STATIC_DIR = os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))), "static")
 MAX_USERS_ONLINE = 10
@@ -2886,6 +2886,23 @@ def h_doc_delete(db, cur, u, p):
     return True, msg("Документ удалён")
 
 # ---------------- M10: расчёты ----------------
+def calc_pack_sha(obj):
+    """Контрольная сумма пакета параметров/результатов расчёта (тот же алгоритм, что в M10-углублении)."""
+    return hashlib.sha256(json.dumps(obj, ensure_ascii=False, sort_keys=True, default=str).encode()).hexdigest()[:32]
+
+def calc_stamp(outputs, vals, m):
+    """Фиксация в результате расчёта контрольных сумм входа/выхода и версий модели и ядра.
+
+    Без этого протокол расчёта печатал «—» вместо контрольных сумм, а проверка целостности
+    (calc.checksum) опиралась на пересчёт, а не на сохранённые значения.
+    """
+    out = dict(outputs)
+    out["inputSha"] = calc_pack_sha(vals)
+    out["outputSha"] = calc_pack_sha(outputs.get("outs") or {})
+    out["engineVersion"] = m["ver"]
+    out["modelVersion"] = m["ver"]
+    return out
+
 def calc_validate(model_key, inputs):
     m = CALC_MODELS.get(model_key)
     if not m: raise RpcError("Неизвестная расчётная модель")
@@ -2900,7 +2917,7 @@ def h_calc_run(db, cur, u, p):
     guard(db, cur, u, "calcs", "create", {"projectId": p.get("projectId")})
     req(p, "title", "model", "projectId")
     m, vals = calc_validate(p["model"], p.get("inputs", {}))
-    outputs = m["run"](vals)
+    outputs = calc_stamp(m["run"](vals), vals, m)
     n = next_seq(db, cur, "calc")
     c = dict(id=uid("c"), code="Р-%d-%03d" % (today().year, n), title=p["title"].strip()[:300], model=p["model"],
              ver=m["ver"], projectId=p["projectId"], taskId=p.get("taskId") or None, by=u["id"], ts=now_ms(),
@@ -2925,7 +2942,8 @@ def h_calc_verify(db, cur, u, p):
 def h_calc_rerun(db, cur, u, p):
     c = get_req(db, cur, "calc", p["id"]); guard(db, cur, u, "calcs", "create", c)
     m, vals = calc_validate(c["model"], p.get("inputs", {}))
-    c["inputs"] = vals; c["outputs"] = m["run"](vals); c["ts"] = now_ms(); c["by"] = u["id"]
+    c["inputs"] = vals; c["outputs"] = calc_stamp(m["run"](vals), vals, m)
+    c["ts"] = now_ms(); c["by"] = u["id"]
     c["status"] = "Выполнен"; c["verifiedBy"] = None; c["verifiedAt"] = None
     c["runs"].append({"ts": now_ms(), "by": u["id"], "inputs": dict(vals), "ok": c["outputs"]["ok"]})
     db.save_ent(cur, "calc", c)
