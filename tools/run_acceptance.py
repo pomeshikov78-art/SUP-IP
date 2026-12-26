@@ -112,14 +112,16 @@ DEFAULT_SUITES = [
     ('flow_m06_m07_test.py', [PY, 'tests/flow_m06_m07_test.py']),
     # AT-13: хэши и версии документов M09, версии и параметры моделей M10.
     ('hash_version_test.py', [PY, 'tests/hash_version_test.py']),
+    # AT-16: сквозной сценарий конструктора дашбордов DASH-01…17 и права доступа.
+    ('dashboards_e2e_test.py', [PY, 'tests/dashboards_e2e_test.py']),
     # AT-10: модульные чек-листы M00–M15 закрыты, открытых P0/P1 нет.
     # Набор читает протокол приёмки, поэтому идёт после содержательных наборов; собственную
     # запись он не судит (при дополняющем прогоне `--only` в протоколе остаётся прежний результат).
     ('module_checklists_test.py', [PY, 'tests/module_checklists_test.py']),
     # Отчёт о готовности сверяет подтверждённые AT-критерии с зелёными наборами протокола,
     # поэтому идёт последним: к этому моменту записаны все наборы, включая свидетельства
-    # AT-10 (module_checklists_test.py), AT-11/AT-12 (gantt_links_test.py, flow_m06_m07_test.py)
-    # и AT-13 (hash_version_test.py).
+    # AT-10 (module_checklists_test.py), AT-11/AT-12 (gantt_links_test.py, flow_m06_m07_test.py),
+    # AT-13 (hash_version_test.py) и AT-16 (dashboards_e2e_test.py).
     ('readiness_report_test.py', [PY, 'tests/readiness_report_test.py']),
 ]
 
