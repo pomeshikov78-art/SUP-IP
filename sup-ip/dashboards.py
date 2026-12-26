@@ -139,9 +139,11 @@ def definition(p, existing=None, metrics=None):
   if k in p: d[k]=p[k]
  if not isinstance(d['name'],str) or not d['name'].strip() or len(d['name'])>200: err('Название обязательно (до 200 символов)')
  if d['category'] not in CATEGORIES or d['scope'] not in SCOPES or d['visibility'] not in VISIBILITY: err('Неизвестная категория, область или видимость')
- if d['visibility']=='project':
-  if not d.get('projectId'): err('Для проектной видимости нужен проект')
- elif 'projectId' in p: d['projectId']=p['projectId']
+ # Проект панели сохраняется до проверки видимости: иначе проектная панель не создавалась
+ # вовсе (projectId отбрасывался при visibility=project), а критерий «данные не раскрываются
+ # сверх прав» для проектной области оставался непроверенным.
+ if 'projectId' in p: d['projectId']=(p['projectId'] or None)
+ if d['visibility']=='project' and not d.get('projectId'): err('Для проектной видимости нужен проект')
  if 'widgets' in p: d['widgets']=validate_widgets(p['widgets'],metrics)
  if 'filters' in p:
   if not isinstance(p['filters'],dict) or any(k not in FILTERS for k in p['filters']): err('Неизвестный глобальный фильтр')
@@ -165,7 +167,7 @@ def published_definition(d):
  if not v: return None
  out=clone(d)
  for k in ('name','description','widgets','filters','refresh','acl','visibility','definitionVersion'): out[k]=clone(v[k])
- out.update(status='Опубликован',hasDraft=d.get('status')=='Черновик',publishedAt=v['ts'])
+ out.update(status='Опубликован',hasDraft=bool(d.get('hasDraft') or d.get('status')=='Черновик'),publishedAt=v['ts'])
  return out
 
 def visible(db,cur,u,d):
@@ -261,6 +263,8 @@ def metric_value(m,data,metrics=None,period=None):
 def metric_rows(db,cur,u):
  return [x for x in db.all_ent(cur,'metric') if x['owner']==u['id'] or x.get('public') or u['role']=='admin']
 def preview(db,cur,u,d,filters=None,use_cache=False):
+ if filters is not None and (not isinstance(filters,dict) or any(k not in FILTERS for k in filters)):
+  err('Неизвестный фильтр панели')
  key=(u['id'],d['id'],d['revision'],json.dumps(G['access_policy'](db,cur,u),sort_keys=True,default=list),json.dumps(filters or {},sort_keys=True))
  if use_cache and key in CACHE and now()-CACHE[key]['ts']<max(30,d.get('refresh',{}).get('interval',60))*1000:
   out=clone(CACHE[key]); out['cache']='hit'; return out
@@ -339,7 +343,7 @@ def init(g):
    elif op=='move':
     w=ws.pop(i); ws.insert(max(0,min(len(ws),int(p.get('index',0)))),w)
    else: err('Неизвестная операция виджета')
-  d['updatedAt']=now(); d['definitionVersion']+=1; save(db,cur,d); audit(db,cur,u,'Изменён виджет',d,'dashboard.widget.'+{'add':'added','update':'updated','remove':'removed'}.get(op,'updated')); return d,None
+  d['updatedAt']=now(); d['definitionVersion']+=1; d['hasDraft']=True; save(db,cur,d); audit(db,cur,u,'Изменён виджет',d,'dashboard.widget.'+{'add':'added','update':'updated','remove':'removed'}.get(op,'updated')); return d,None
  @reg('dashboard.publish')
  @reg('dashboard.unpublish')
  @reg('dashboard.archive')
@@ -380,7 +384,7 @@ def init(g):
   d=definition({'acl':p.get('acl',d['acl']),'visibility':vis},d); d['hasDraft']=True; save(db,cur,d); audit(db,cur,u,'Изменён доступ к черновику панели',d,'dashboard.access.changed'); return d,None
  @reg('dashboard.favorite')
  def h(db,cur,u,p):
-  d=get(db,cur,u,p['id']); f=set(d.get('favorites',[])); f.symmetric_difference_update([u['id']]); d['favorites']=list(f); save(db,cur,d); return d,None
+  G['guard'](db,cur,u,'builder','view'); d=get(db,cur,u,p['id']); f=set(d.get('favorites',[])); f.symmetric_difference_update([u['id']]); d['favorites']=list(f); save(db,cur,d); return d,None
  @reg('dashboard.delete')
  def h(db,cur,u,p):
   d=get(db,cur,u,p['id'],True)
@@ -388,7 +392,7 @@ def init(g):
   db.del_ent(cur,'dashboard',d['id']); audit(db,cur,u,'Панель удалена',d,'dashboard.archived'); return True,None
  @reg('dashboard.versions')
  def h(db,cur,u,p):
-  d=get(db,cur,u,p['id']); return d['versions'],None
+  G['guard'](db,cur,u,'builder','view'); d=get(db,cur,u,p['id']); return d['versions'],None
  @reg('dashboard.restore')
  def h(db,cur,u,p):
   d=get(db,cur,u,p['id'],True); v=next((x for x in d['versions'] if x['version']==p.get('version')),None)
@@ -397,7 +401,7 @@ def init(g):
   d['status']='Черновик'; d['hasDraft']=bool(d.get('publishedVersion')); d['definitionVersion']+=1; d['updatedAt']=now(); save(db,cur,d); audit(db,cur,u,'Версия восстановлена как новый черновик',d,'dashboard.version.created'); return d,None
  @reg('dashboard.refresh')
  def h(db,cur,u,p):
-  d=get(db,cur,u,p['id']); r=preview(db,cur,u,d,p.get('filters'),True); audit(db,cur,u,'Данные панели обновлены',d,'dashboard.data.refreshed'); return r,None
+  G['guard'](db,cur,u,'builder','view'); d=get(db,cur,u,p['id']); r=preview(db,cur,u,d,p.get('filters'),True); audit(db,cur,u,'Данные панели обновлены',d,'dashboard.data.refreshed'); return r,None
  @reg('dashboard.diagnostics')
  def h(db,cur,u,p):
   d=get(db,cur,u,p['id'],True); r=preview(db,cur,u,d); return r['widgets'],None
@@ -421,9 +425,9 @@ def init(g):
   else: data=G['docgen'].render(G['docgen'].Document(d['name'],subtitle=('СУП-ИП · ' if opts.get('logo') else '')+(p.get('author','')+' · ' if opts.get('author') else '')+(str(now())+' · ' if opts.get('date') else '')+('версия '+str(d.get('publishedVersion',0))+' · ' if opts.get('publishedVersion') else '')+(('Фильтры: '+json.dumps(r['filters'],ensure_ascii=False)) if opts.get('showFilters',True) else '')).table(headers,body),fmt)
   db.audit(cur,'INTEGRATION','info',u['id'],'builder','Экспорт панели','Дашборд',d['id'],{'format':fmt,'filters':r['filters'],'widgetIds':selected,'publishedVersion':d.get('publishedVersion')}); return {'name':d['name']+'.'+fmt,'base64':G['base64'].b64encode(data).decode()},None
  @reg('metric.catalog')
- def h(db,cur,u,p): return catalog(db,cur,u),None
+ def h(db,cur,u,p): G['guard'](db,cur,u,'builder','view'); return catalog(db,cur,u),None
  @reg('metric.list')
- def h(db,cur,u,p): return metric_rows(db,cur,u),None
+ def h(db,cur,u,p): G['guard'](db,cur,u,'builder','view'); return metric_rows(db,cur,u),None
  @reg('metric.save')
  def h(db,cur,u,p):
   G['guard'](db,cur,u,'builder','edit'); available={x['id'] for x in metric_rows(db,cur,u)}
@@ -443,7 +447,7 @@ def init(g):
   db.save_ent(cur,'metric',d); return d,None
  @reg('metric.evaluate')
  def h(db,cur,u,p):
-  ms={x['id']:x for x in metric_rows(db,cur,u)}; m=p.get('definition') or (ms.get(p.get('id')) or {}).get('definition')
+  G['guard'](db,cur,u,'builder','view'); ms={x['id']:x for x in metric_rows(db,cur,u)}; m=p.get('definition') or (ms.get(p.get('id')) or {}).get('definition')
   if not m: err('Показатель не найден','NOT_FOUND',404)
   validate_metric(m,set(ms)); data=rows(db,cur,u,p.get('source','tasks'),p.get('filters')); return {'value':metric_value(m,data,ms),'count':len(data),'missing':sum(x.get(p.get('field','id')) is None for x in data)},None
  @reg('metric.delete')

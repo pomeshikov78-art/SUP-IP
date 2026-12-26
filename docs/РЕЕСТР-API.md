@@ -1,4 +1,4 @@
-# Реестр API СУП-ИП 1.54.0
+# Реестр API СУП-ИП 1.55.0
 
 Источник: декораторы `@reg` в серверном контуре — `sup-ip/server.py`,
 `sup-ip/dashboards.py`, `sup-ip/deep_*.py` (слой углубления M00–M15).
@@ -170,26 +170,26 @@
 | `ctl.stages` | `h` | `control/view` | `deep_ctrl.py:692` | Контроль этапов НИОКР: план/факт, готовность, документы и отклонения по этапу. |
 | `dash.personal` | `h` | `dash/view` | `deep_reports.py:1127` | Главный дашборд пользователя: роль → состав, персональные настройки поверх роли. |
 | `dash.personal.set` | `h` | `—` | `deep_reports.py:1145` | — |
-| `dashboard.access` | `h` | `—` | `dashboards.py:375` | — |
-| `dashboard.archive` | `h` | `—` | `dashboards.py:345` | — |
-| `dashboard.cancel` | `h` | `—` | `dashboards.py:346` | — |
-| `dashboard.catalog` | `h` | `—` | `dashboards.py:300` | — |
-| `dashboard.copy` | `h` | `—` | `dashboards.py:324` | — |
-| `dashboard.create` | `h` | `—` | `dashboards.py:302` | — |
-| `dashboard.delete` | `h` | `—` | `dashboards.py:384` | — |
-| `dashboard.diagnostics` | `h` | `—` | `dashboards.py:401` | — |
-| `dashboard.export` | `h` | `—` | `dashboards.py:404` | — |
-| `dashboard.favorite` | `h` | `—` | `dashboards.py:381` | — |
-| `dashboard.get` | `h` | `—` | `dashboards.py:319` | — |
-| `dashboard.preview` | `h` | `—` | `dashboards.py:320` | — |
-| `dashboard.publish` | `h` | `—` | `dashboards.py:343` | — |
-| `dashboard.refresh` | `h` | `—` | `dashboards.py:398` | — |
-| `dashboard.restore` | `h` | `—` | `dashboards.py:392` | — |
-| `dashboard.review` | `h` | `—` | `dashboards.py:367` | — |
-| `dashboard.save` | `h` | `—` | `dashboards.py:303` | — |
-| `dashboard.unpublish` | `h` | `—` | `dashboards.py:344` | — |
-| `dashboard.versions` | `h` | `—` | `dashboards.py:389` | — |
-| `dashboard.widget` | `h` | `—` | `dashboards.py:329` | — |
+| `dashboard.access` | `h` | `—` | `dashboards.py:379` | — |
+| `dashboard.archive` | `h` | `—` | `dashboards.py:349` | — |
+| `dashboard.cancel` | `h` | `—` | `dashboards.py:350` | — |
+| `dashboard.catalog` | `h` | `—` | `dashboards.py:304` | — |
+| `dashboard.copy` | `h` | `—` | `dashboards.py:328` | — |
+| `dashboard.create` | `h` | `—` | `dashboards.py:306` | — |
+| `dashboard.delete` | `h` | `—` | `dashboards.py:388` | — |
+| `dashboard.diagnostics` | `h` | `—` | `dashboards.py:405` | — |
+| `dashboard.export` | `h` | `—` | `dashboards.py:408` | — |
+| `dashboard.favorite` | `h` | `—` | `dashboards.py:385` | — |
+| `dashboard.get` | `h` | `—` | `dashboards.py:323` | — |
+| `dashboard.preview` | `h` | `—` | `dashboards.py:324` | — |
+| `dashboard.publish` | `h` | `—` | `dashboards.py:347` | — |
+| `dashboard.refresh` | `h` | `—` | `dashboards.py:402` | — |
+| `dashboard.restore` | `h` | `—` | `dashboards.py:396` | — |
+| `dashboard.review` | `h` | `—` | `dashboards.py:371` | — |
+| `dashboard.save` | `h` | `—` | `dashboards.py:307` | — |
+| `dashboard.unpublish` | `h` | `—` | `dashboards.py:348` | — |
+| `dashboard.versions` | `h` | `—` | `dashboards.py:393` | — |
+| `dashboard.widget` | `h` | `—` | `dashboards.py:333` | — |
 | `dev.card` | `h` | `—` | `deep_ctrl.py:454` | — |
 | `dev.close` | `h` | `—` | `deep_ctrl.py:510` | — |
 | `dev.detect` | `h` | `control/create` | `deep_ctrl.py:416` | — |
@@ -356,11 +356,11 @@
 | `meeting.series.skip` | `h_meeting_series_skip` | `meetings/edit` | `server.py:4620` | Пропуск даты серии: существующая карточка отменяется, будущая дата не создаётся (§2.5). |
 | `meeting.series.update` | `h_meeting_series_update` | `meetings/edit` | `server.py:4563` | Изменение расписания регулярного совещания (головная карточка серии). |
 | `meeting.update` | `h_meeting_update` | `meetings/edit` | `server.py:2995` | — |
-| `metric.catalog` | `h` | `—` | `dashboards.py:423` | — |
-| `metric.delete` | `h` | `—` | `dashboards.py:449` | — |
-| `metric.evaluate` | `h` | `—` | `dashboards.py:444` | — |
-| `metric.list` | `h` | `—` | `dashboards.py:425` | — |
-| `metric.save` | `h` | `—` | `dashboards.py:427` | — |
+| `metric.catalog` | `h` | `—` | `dashboards.py:427` | — |
+| `metric.delete` | `h` | `—` | `dashboards.py:453` | — |
+| `metric.evaluate` | `h` | `—` | `dashboards.py:448` | — |
+| `metric.list` | `h` | `—` | `dashboards.py:429` | — |
+| `metric.save` | `h` | `—` | `dashboards.py:431` | — |
 | `model.catalog` | `h` | `calcs/view` | `deep_docs.py:322` | — |
 | `model.delete` | `h` | `—` | `deep_docs.py:429` | — |
 | `model.get` | `h` | `—` | `deep_docs.py:329` | — |
