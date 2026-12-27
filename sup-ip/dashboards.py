@@ -292,6 +292,13 @@ def preview(db,cur,u,d,filters=None,use_cache=False):
 def init(g):
  global G; G=g; reg=g['reg']
  g['dash_visible']=visible
+ # Состав виджетов и их источники нужны M00 (персонализация панели): панель не может
+ # предлагать виджет из модуля, к которому у роли нет доступа на просмотр.
+ g['dash_sources']=SOURCES; g['dash_default_source']=DEFAULT_SOURCE
+ g['dash_widget_types']=[t for t,_ in WIDGET_TYPES]
+ # DEFAULT_SOURCE задан по категориям виджетов; для сверки с правами роли нужен ещё
+ # и тип → категория, иначе источник большинства типов не определяется.
+ g['dash_widget_cats']=dict(WIDGET_TYPES)
  # Любая предметная запись может изменить исходные данные/ACL. Аудит самого refresh
  # не сбрасывает кэш: иначе периодическое обновление никогда не попадало бы в него.
  dispatch=g['dispatch']; invalidate=g['DB'].invalidate_state_cache

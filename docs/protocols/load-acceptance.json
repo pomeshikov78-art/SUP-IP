@@ -5,7 +5,7 @@
  "seeded": true,
  "projects": 106,
  "tasks": 10028,
- "wall_s": 11.0,
+ "wall_s": 9.44,
  "environment": {
   "platform": "Linux-6.1.158+-x86_64-with-glibc2.36",
   "cpu_count": 2,
@@ -25,21 +25,21 @@
  "classes": {
   "page": {
    "n": 60,
-   "p50_s": 0.126,
-   "p95_s": 1.102,
-   "max_s": 1.464,
+   "p50_s": 0.087,
+   "p95_s": 0.376,
+   "max_s": 0.526,
    "limit_s": 2.0,
    "ok": true,
-   "bytes_p50": 48399,
-   "bytes_max": 149115,
+   "bytes_p50": 47664,
+   "bytes_max": 146411,
    "max_ok": true,
    "full_snapshots": 0
   },
   "card": {
    "n": 60,
-   "p50_s": 0.069,
-   "p95_s": 0.178,
-   "max_s": 0.212,
+   "p50_s": 0.061,
+   "p95_s": 0.119,
+   "max_s": 0.189,
    "limit_s": 2.0,
    "ok": true,
    "bytes_p50": 4536,
@@ -49,21 +49,21 @@
   },
   "save": {
    "n": 60,
-   "p50_s": 0.171,
-   "p95_s": 1.311,
-   "max_s": 1.408,
+   "p50_s": 0.311,
+   "p95_s": 1.367,
+   "max_s": 1.528,
    "limit_s": 2.0,
    "ok": true,
-   "bytes_p50": 102881,
+   "bytes_p50": 101461,
    "bytes_max": 161273,
    "max_ok": true,
    "full_snapshots": 0
   },
   "search": {
    "n": 120,
-   "p50_s": 0.062,
-   "p95_s": 0.137,
-   "max_s": 0.398,
+   "p50_s": 0.057,
+   "p95_s": 0.1,
+   "max_s": 0.192,
    "limit_s": 3.0,
    "ok": true,
    "bytes_p50": 3506,
@@ -73,9 +73,9 @@
   },
   "gantt": {
    "n": 60,
-   "p50_s": 0.148,
-   "p95_s": 0.329,
-   "max_s": 0.873,
+   "p50_s": 0.127,
+   "p95_s": 0.17,
+   "max_s": 0.586,
    "limit_s": 5.0,
    "ok": true,
    "bytes_p50": 103,
@@ -85,13 +85,13 @@
   },
   "report": {
    "n": 60,
-   "p50_s": 0.21,
-   "p95_s": 1.49,
-   "max_s": 1.639,
+   "p50_s": 0.187,
+   "p95_s": 0.932,
+   "max_s": 1.037,
    "limit_s": 10.0,
    "ok": true,
-   "bytes_p50": 63454,
-   "bytes_max": 156378,
+   "bytes_p50": 63386,
+   "bytes_max": 157544,
    "max_ok": true,
    "full_snapshots": 0
   }
@@ -101,7 +101,7 @@
  "cold_start": {
   "n": 10,
   "max_s": 0.185,
-  "wall_s": 0.193,
+  "wall_s": 0.19,
   "note": "полный снимок при открытии страницы после массового импорта; вне профиля §9.1"
  }
 }

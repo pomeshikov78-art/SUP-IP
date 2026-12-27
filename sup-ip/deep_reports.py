@@ -1123,36 +1123,72 @@ def init(g):
         "exec": {"widgets": ["table", "overdue", "milestones"], "refresh": 60, "title": "Мои задачи"},
         "observer": {"widgets": ["counter", "bar", "milestones"], "refresh": 900, "title": "Обзор проектов"},
     }
+    # Виджеты, которые вообще можно поставить на главную панель (M00 ↔ библиотека M17).
+    WIDGET_POOL = ("counter", "bar", "line", "pie", "table", "overdue", "milestones", "riskMatrix",
+                   "resourceLoad", "execution", "deviations", "services", "errors", "security",
+                   "timeDistribution", "recentDocs")
+
+    def panel_allowed(db, cur, u):
+        """Допустимый состав панели: профиль роли + виджеты из модулей с правом просмотра.
+
+        Так персонализация M00 не может вывести на панель виджет модуля, закрытого роли:
+        набор типов и источников берётся из библиотеки M17 (dashboards.SOURCES), а не
+        дублируется здесь.
+        """
+        role = ROLE_DEFAULT.get(u["role"], ROLE_DEFAULT["observer"])
+        allowed = list(role["widgets"])
+        default_source = C.G.get("dash_default_source") or {}
+        widget_cats = C.G.get("dash_widget_cats") or {}
+        sources = C.G.get("dash_sources") or {}
+        pm = C.perms(db, cur, u)
+        for typ in C.G.get("dash_widget_types") or []:
+            if typ not in WIDGET_POOL or typ in allowed:
+                continue
+            src = default_source.get(typ) or default_source.get(widget_cats.get(typ) or "")
+            spec = sources.get(src or "")
+            if spec and "view" in pm.get(spec[2], []):
+                allowed.append(typ)
+        return role, allowed
 
     @reg("dash.personal")
     def h(db, cur, u, p):
         """Главный дашборд пользователя: роль → состав, персональные настройки поверх роли."""
         C.guard(db, cur, u, "dash", "view") if "dash" in C.perms(db, cur, u) else None
         pref = C.prefs(db, cur, u["id"], "M00") or {}
-        role = ROLE_DEFAULT.get(u["role"], ROLE_DEFAULT["observer"])
-        allowed = [w for w in role["widgets"]]
-        widgets = pref.get("widgets") or allowed
+        role, allowed = panel_allowed(db, cur, u)
+        # Сохранённый состав, отфильтрованный по правам роли: пустой или недопустимый список
+        # не считается персонализацией (иначе панель показывала профиль роли с personalized=True).
+        own = [w for w in (pref.get("widgets") or []) if w in allowed]
+        widgets = own or role["widgets"]
         interval = pref.get("refresh", role["refresh"])
         if interval not in (0, 30, 60, 300, 900, 1800, 3600):
             interval = role["refresh"]
         return {"role": u["role"], "title": pref.get("title") or role["title"], "widgets": widgets,
-                "roleWidgets": allowed, "refresh": interval, "filters": pref.get("filters") or {},
+                "roleWidgets": role["widgets"], "availableWidgets": allowed,
+                "refresh": interval, "filters": pref.get("filters") or {},
                 "availableFilters": ["period", "project", "stage", "department", "manager", "assignee",
                                      "status", "priority", "category", "resourceType", "direction"],
                 "intervals": [0, 30, 60, 300, 900, 1800, 3600],
-                "personalized": bool(pref)}, None
+                "personalized": bool(own)}, None
 
     @reg("dash.personal.set")
     def h(db, cur, u, p):
         pref = dict(C.prefs(db, cur, u["id"], "M00") or {})
         if "widgets" in p:
             ws = C.lst(p, "widgets", maxlen=24, label="Виджеты")
-            known = {w for w in ROLE_DEFAULT[u["role"]]["widgets"]} | {
-                "counter", "bar", "line", "pie", "table", "overdue", "milestones", "riskMatrix", "resourceLoad",
-                "execution", "deviations", "services", "errors", "security", "timeDistribution", "recentDocs"}
-            bad = [x for x in ws if x not in known]
+            if not ws:
+                E("Панель не может быть пустой: оставьте хотя бы один виджет", code="PANEL_EMPTY")
+            dup = sorted({str(x) for x in ws if ws.count(x) > 1})
+            if dup:
+                E("Виджеты не должны повторяться: %s" % ", ".join(dup), code="PANEL_DUPLICATE")
+            bad = [x for x in ws if x not in WIDGET_POOL]
             if bad:
                 E("Неизвестные виджеты: %s" % ", ".join(map(str, bad)))
+            role, allowed = panel_allowed(db, cur, u)
+            foreign = [x for x in ws if x not in allowed]
+            if foreign:
+                E("Виджеты вне прав роли «%s»: %s" % (u["role"], ", ".join(map(str, foreign))),
+                  code="PANEL_FORBIDDEN")
             pref["widgets"] = ws
         if "refresh" in p:
             iv = C.i(p, "refresh", lo=0, hi=3600, label="Интервал обновления")
