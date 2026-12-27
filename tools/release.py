@@ -62,6 +62,10 @@ def main():
     # 5б. эксплуатационные руководства под новую версию
     subprocess.run([sys.executable, os.path.join(ROOT, "tools", "make_docs.py")], cwd=ROOT, check=True)
 
+    # 5в. снимки выпуска: README и протоколы сохраняются за новым номером версии
+    subprocess.run([sys.executable, os.path.join(ROOT, "tools", "snapshot_release.py"),
+                    "--version", ver, "--no-fresh-check"], cwd=ROOT, check=True)
+
     # 6. git: commit + push (+tag)
     run("git", "add", "-A")
     run("git", "commit", "-m", "v%s: %s" % (ver, desc))

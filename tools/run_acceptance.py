@@ -118,6 +118,8 @@ DEFAULT_SUITES = [
     ('dashboards_personal_e2e_test.py', [PY, 'tests/dashboards_personal_e2e_test.py']),
     # AT-18 (L-01): приём протокола эталонного ПК Windows и засчитывание критерия.
     ('reference_import_test.py', [PY, 'tests/reference_import_test.py']),
+    # Правило выпуска: README и протоколы сохраняются за номером версии (снимки выпуска).
+    ('release_snapshot_test.py', [PY, 'tests/release_snapshot_test.py']),
     # AT-10: модульные чек-листы M00–M15 закрыты, открытых P0/P1 нет.
     # Набор читает протокол приёмки, поэтому идёт после содержательных наборов; собственную
     # запись он не судит (при дополняющем прогоне `--only` в протоколе остаётся прежний результат).
@@ -126,7 +128,8 @@ DEFAULT_SUITES = [
     # поэтому идёт последним: к этому моменту записаны все наборы, включая свидетельства
     # AT-10 (module_checklists_test.py), AT-11/AT-12 (gantt_links_test.py, flow_m06_m07_test.py),
     # AT-13 (hash_version_test.py), AT-16 (dashboards_e2e_test.py),
-    # AT-17 (dashboards_personal_e2e_test.py) и AT-18 (reference_import_test.py).
+    # AT-17 (dashboards_personal_e2e_test.py), AT-18 (reference_import_test.py) и
+    # снимки выпуска (release_snapshot_test.py).
     ('readiness_report_test.py', [PY, 'tests/readiness_report_test.py']),
 ]
 
