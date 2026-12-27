@@ -422,9 +422,11 @@ DIR = next(t for t in adm.state()["tasks"] if t.get("type") == "directive" and t
 STAGE = mk("этап расчётных работ", type="stage", start=D(0), end=D(20), planHours=120)
 sysfeed = adm.ok("cal.feed", mode="month", calendars=["system"])
 kinds = {x["kind"] for x in sysfeed["items"]}
-cov(["AC-M12-09", "TP-M12-17"], "M12: сроки задач M02 проецируются в календарь",
-    any(x["id"] == "task:" + T1["id"] for x in sysfeed["items"]))
+# Окно шире месяца: срок задачи может уходить за границу текущего месяца (конец месяца),
+# и режим month показывал бы только его часть — ложный FAIL по дате прогона.
 wide = adm.ok("cal.feed", mode="agenda", calendars=["system"], **{"from": D(-10), "to": D(60)})
+cov(["AC-M12-09", "TP-M12-17"], "M12: сроки задач M02 проецируются в календарь",
+    any(x["id"] == "task:" + T1["id"] for x in wide["items"]))
 cov("TP-M12-18", "M12: сроки этапов и границ проекта M01 проецируются в календарь",
     any(x["kind"] == "project" and x["objectId"] == PID for x in wide["items"])
     and any(x["kind"] == "stage" and x["objectId"] == STAGE["id"] for x in wide["items"]))

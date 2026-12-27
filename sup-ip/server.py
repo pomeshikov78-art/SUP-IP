@@ -50,7 +50,7 @@ except ImportError:
     docgen = None
 
 APP_NAME = "СУП-ИП"
-VERSION = "1.55.0"
+VERSION = "1.56.0"
 BASE_DIR = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, "frozen", False) else __file__))
 STATIC_DIR = os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))), "static")
 MAX_USERS_ONLINE = 10
@@ -6927,7 +6927,15 @@ def h_admin_reset(db, cur, u, p):
 def h_builder_set(db, cur, u, p):
     guard(db, cur, u, "builder", "edit")
     keys = p.get("keys", [])
-    if not isinstance(keys, list) or any(k not in WIDGET_KEYS for k in keys): raise RpcError("Некорректный состав виджетов")
+    if not isinstance(keys, list) or any(k not in WIDGET_KEYS for k in keys):
+        raise RpcError("Некорректный состав виджетов", "Некорректный состав виджетов", 400, "PANEL_INVALID")
+    # Главный дашборд нельзя закрыть полностью и нельзя собрать из повторов: иначе панель
+    # молча пустеет или дублирует один и тот же виджет (AT-17).
+    if not keys:
+        raise RpcError("Оставьте на панели хотя бы один виджет", "Панель не может быть пустой", 400, "PANEL_EMPTY")
+    dup = sorted({k for k in keys if keys.count(k) > 1})
+    if dup:
+        raise RpcError("Виджеты не должны повторяться: %s" % ", ".join(dup), "Повтор виджетов на панели", 400, "PANEL_DUPLICATE")
     s = db.settings(cur); s["widgets"][u["id"]] = keys; db.save_settings(cur, s)
     db.audit(cur, "AUDIT", "info", u["id"], "builder", "Изменён состав дашборда", "Дашборд", u["id"], {"keys": keys})
     return True, msg("Панель сохранена", "Главный дашборд M00 обновлён")

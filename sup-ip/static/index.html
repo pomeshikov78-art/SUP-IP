@@ -1425,7 +1425,7 @@ Views.builder=function(){
  '<div class="acts"><button class="btn" onclick="App.builderPreset()">'+ic('refresh')+' Профиль роли</button><button class="btn pri" onclick="nav(\'dash\')">'+ic('eye')+' Открыть дашборд</button></div></div>'+
  '<div class="grid g2">'+
   '<div class="card"><div class="ch">'+ic('layout')+'Активные виджеты ('+keys.length+')<span class="r small mut">порядок = порядок на M00</span></div><div class="cb">'+
-   (keys.length?keys.map((k,i)=>{const w=WIDGETS[k];return '<div class="scenario" style="cursor:default"><span class="sn">'+(i+1)+'</span><div style="flex:1"><b>'+esc(w.t)+'</b><p>'+esc(w.d)+'</p></div><div class="flex" style="gap:4px"><button class="btn sm" '+(i===0?'disabled':'')+' onclick="App.wMove('+i+',-1)" title="Выше">'+ic('up')+'</button><button class="btn sm" '+(i===keys.length-1?'disabled':'')+' onclick="App.wMove('+i+',1)" title="Ниже">'+ic('down')+'</button><button class="btn sm danger" onclick="App.wRemove('+i+')" title="Убрать">'+ic('x')+'</button></div></div>';}).join(''):emptyBlock('Панель пуста','Добавьте виджеты из библиотеки справа','layout'))+
+   (keys.length?keys.map((k,i)=>{const w=WIDGETS[k];return '<div class="scenario" style="cursor:default"><span class="sn">'+(i+1)+'</span><div style="flex:1"><b>'+esc(w.t)+'</b><p>'+esc(w.d)+'</p></div><div class="flex" style="gap:4px"><button class="btn sm" '+(i===0?'disabled':'')+' onclick="App.wMove('+i+',-1)" title="Выше">'+ic('up')+'</button><button class="btn sm" '+(i===keys.length-1?'disabled':'')+' onclick="App.wMove('+i+',1)" title="Ниже">'+ic('down')+'</button><button class="btn sm danger" '+(keys.length===1?'disabled':'')+' onclick="App.wRemove('+i+')" title="'+(keys.length===1?'На панели должен остаться хотя бы один виджет':'Убрать')+'">'+ic('x')+'</button></div></div>';}).join(''):emptyBlock('Панель пуста','Добавьте виджеты из библиотеки справа','layout'))+
   '</div></div>'+
   '<div class="card"><div class="ch">'+ic('plus')+'Библиотека виджетов ('+avail.length+')</div><div class="cb">'+
    (avail.length?avail.map(k=>{const w=WIDGETS[k];return '<div class="scenario" onclick="App.wAdd(\''+k+'\')"><span class="sn">'+ic('plus')+'</span><div style="flex:1"><b>'+esc(w.t)+'</b><p>'+esc(w.d)+'</p></div><span class="chip">'+(w.size==='s'?'KPI':'панель')+'</span></div>';}).join(''):emptyBlock('Все виджеты уже на панели','','check'))+
@@ -1433,7 +1433,7 @@ Views.builder=function(){
  '</div>';
 };
 App.wMove=function(i,d){ if(!guard('builder','edit'))return; const keys=[...userWidgets()]; const j=i+d; if(j<0||j>=keys.length)return; [keys[i],keys[j]]=[keys[j],keys[i]]; rpc('builder.set',{keys}); };
-App.wRemove=function(i){ if(!guard('builder','edit'))return; const keys=[...userWidgets()]; keys.splice(i,1); rpc('builder.set',{keys}); };
+App.wRemove=function(i){ if(!guard('builder','edit'))return; const keys=[...userWidgets()]; if(keys.length<=1){toast('warn','Панель не может быть пустой','Оставьте хотя бы один виджет — иначе главный дашборд будет пустым');return;} keys.splice(i,1); rpc('builder.set',{keys}); };
 App.wAdd=function(k){ if(!guard('builder','edit'))return; rpc('builder.set',{keys:[...userWidgets(),k]}); };
 App.builderPreset=function(){ if(!guard('builder','edit'))return; rpc('builder.preset'); };
 
