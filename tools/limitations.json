@@ -4,8 +4,8 @@
   "title": "Приёмка поставки на эталонном ПК Windows 10/11 x64 выполняется скриптом, который сам формирует протокол для ПМИ (ОС, сборка, SHA-256 установщиков, проверки, вердикт); в CI прогон идёт на Windows Server, протокол конкретного ПК формируется на месте",
   "impact": "P2",
   "status": "частично закрыто",
-  "plan": "Прогон installer\\reference_acceptance.ps1 на эталонном ПК заказчика (Windows 10/11 x64) и приложение windows-reference-<дата>.json к ПМИ",
-  "evidence": "sup-ip/installer/reference_acceptance.ps1, sup-ip/tests/installer_silent_acceptance.ps1 (-JsonOut), sup-ip/tests/reference_acceptance_test.py, CI-артефакт windows-acceptance.json"
+  "plan": "Прогон installer\\reference_acceptance.ps1 на эталонном ПК заказчика (Windows 10/11 x64) и импорт протокола: python3 tools/import_reference_protocol.py --file windows-reference-<дата>.json (проверяет ОС, сборку, SHA-256 установщиков, шаги сценария и сборку; затем python3 tools/trace_build.py --version <версия> засчитывает AT-18)",
+  "evidence": "sup-ip/installer/reference_acceptance.ps1, sup-ip/tests/installer_silent_acceptance.ps1 (-JsonOut), sup-ip/tests/reference_acceptance_test.py, tools/import_reference_protocol.py, sup-ip/tests/reference_import_test.py, индекс docs/protocols/reference/index.json, CI-артефакт windows-acceptance.json"
  },
  {
   "id": "L-02",

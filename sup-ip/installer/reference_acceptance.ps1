@@ -195,8 +195,13 @@ $stamp = (Get-Date).ToString("yyyy-MM-dd")
 $base = "windows-reference-" + $stamp
 $jsonPath = Join-Path $OutDir ($base + ".json")
 $txtPath = Join-Path $OutDir ($base + ".txt")
+# Версия установленной сборки: берётся из сценариев (поле appVersion), иначе из реестра.
+$appVer = ""
+foreach ($s in $scenarios) { if ($s.appVersion) { $appVer = [string]$s.appVersion; break } }
+if (-not $appVer) { $appVer = [string](InstalledVersion) }
 $proto = [ordered]@{
   schema      = "sup-ip/reference-acceptance/1"
+  version     = $appVer
   kind        = "приёмка поставки на эталонном ПК (L-01)"
   os          = [ordered]@{
     caption     = $caption
