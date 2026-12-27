@@ -1,0 +1,107 @@
+{
+ "base": "http://127.0.0.1:8000",
+ "users": 10,
+ "rounds": 6,
+ "seeded": true,
+ "projects": 106,
+ "tasks": 10028,
+ "wall_s": 9.15,
+ "environment": {
+  "platform": "Linux-6.1.158+-x86_64-with-glibc2.36",
+  "cpu_count": 2,
+  "cgroup_memory_max": null,
+  "cgroup_cpu_quota": null,
+  "cgroup_cpuset": "0-1"
+ },
+ "limits_s": {
+  "page": 2.0,
+  "card": 2.0,
+  "save": 2.0,
+  "search": 3.0,
+  "gantt": 5.0,
+  "report": 10.0
+ },
+ "verdict_basis": "p95 (максимум — диагностика)",
+ "classes": {
+  "page": {
+   "n": 60,
+   "p50_s": 0.055,
+   "p95_s": 0.394,
+   "max_s": 0.735,
+   "limit_s": 2.0,
+   "ok": true,
+   "bytes_p50": 47667,
+   "bytes_max": 147149,
+   "max_ok": true,
+   "full_snapshots": 0
+  },
+  "card": {
+   "n": 60,
+   "p50_s": 0.061,
+   "p95_s": 0.227,
+   "max_s": 0.397,
+   "limit_s": 2.0,
+   "ok": true,
+   "bytes_p50": 4536,
+   "bytes_max": 4540,
+   "max_ok": true,
+   "full_snapshots": 0
+  },
+  "save": {
+   "n": 60,
+   "p50_s": 0.162,
+   "p95_s": 1.088,
+   "max_s": 1.65,
+   "limit_s": 2.0,
+   "ok": true,
+   "bytes_p50": 101736,
+   "bytes_max": 161276,
+   "max_ok": true,
+   "full_snapshots": 0
+  },
+  "search": {
+   "n": 120,
+   "p50_s": 0.054,
+   "p95_s": 0.208,
+   "max_s": 0.432,
+   "limit_s": 3.0,
+   "ok": true,
+   "bytes_p50": 3506,
+   "bytes_max": 4674,
+   "max_ok": true,
+   "full_snapshots": 0
+  },
+  "gantt": {
+   "n": 60,
+   "p50_s": 0.132,
+   "p95_s": 0.326,
+   "max_s": 0.772,
+   "limit_s": 5.0,
+   "ok": true,
+   "bytes_p50": 103,
+   "bytes_max": 103,
+   "max_ok": true,
+   "full_snapshots": 0
+  },
+  "report": {
+   "n": 60,
+   "p50_s": 0.217,
+   "p95_s": 1.239,
+   "max_s": 1.576,
+   "limit_s": 10.0,
+   "ok": true,
+   "bytes_p50": 63528,
+   "bytes_max": 154412,
+   "max_ok": true,
+   "full_snapshots": 0
+  }
+ },
+ "errors": [],
+ "verdict": "OK",
+ "cold_start": {
+  "n": 10,
+  "max_s": 0.15,
+  "wall_s": 0.161,
+  "note": "полный снимок при открытии страницы после массового импорта; вне профиля §9.1"
+ }
+}

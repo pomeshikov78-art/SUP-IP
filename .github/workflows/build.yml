@@ -559,6 +559,12 @@ jobs:
         run: |
           v=${{ steps.ver.outputs.version }}
           files=("sup-ip/dist/SUP-IP.exe" "sup-ip/dist/SUP-IP-Setup-$v.exe" "sup-ip/dist/SUP-IP-Setup.exe" "SUP-IP_server.zip")
+          # Снимок протокола приёмки под номером версии — доказательство выпуска в самом релизе
+          # (правило выпуска: README и протоколы хранятся за номером версии).
+          for p in "docs/protocols/acceptance-v$v.json" "docs/protocols/acceptance-v$v.md" \
+                   "docs/protocols/load-target-v$v.json" "docs/protocols/reference-v$v.json"; do
+            if [ -f "$p" ]; then files+=("$p"); fi
+          done
           # GitHub отбрасывает не-ASCII символы в именах активов Release: кириллические имена
           # превращаются в «_.docx» и сталкиваются (HTTP 422 already_exists). Публикуем латиницей.
           for p in "Руководство_пользователя:SUP-IP_User_Manual" "Руководство_администратора:SUP-IP_Admin_Manual"; do

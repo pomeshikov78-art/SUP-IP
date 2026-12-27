@@ -207,6 +207,7 @@ def main():
     suites = [(n, c) for n, c in DEFAULT_SUITES
               if (not only or n in only) and n not in exclude]
     period = stand_sched_period()
+    prev_finished = ''    # конец более раннего прогона при дополнении протокола
     out = {'started_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
            'environment': environment(), 'stand': {'sched_period_s': period},
            'suites': {}, 'excluded': sorted(exclude)}
@@ -221,6 +222,12 @@ def main():
         out['suites'] = prev.get('suites', {})
         out['excluded'] = prev.get('excluded', []) or out['excluded']
         out['merged_from'] = prev.get('started_at')
+        # Общий прогон не сужается до последнего дополнения: протокол — свидетельство
+        # выпуска, и его интервал должен охватывать все наборы, а не только перезапущенные.
+        if prev.get('started_at'):
+            out['started_at'] = prev['started_at']
+        if prev.get('finished_at'):
+            prev_finished = prev['finished_at']
         print('Дополнение протокола %s: наборы %s' % (prev.get('started_at'), ', '.join(sorted(only))),
               flush=True)
     failed = 0
@@ -257,7 +264,8 @@ def main():
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
         Path(args.out).write_text(json.dumps(out, ensure_ascii=False, indent=2),
                                   encoding='utf-8')
-    out['finished_at'] = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
+    out['finished_at'] = max(filter(None, [prev_finished,
+                                           time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())]))
     out['ok'] = all(i['returncode'] == 0 and i['failed'] == 0 for i in out['suites'].values())
     Path(args.out).write_text(json.dumps(out, ensure_ascii=False, indent=2),
                               encoding='utf-8')
