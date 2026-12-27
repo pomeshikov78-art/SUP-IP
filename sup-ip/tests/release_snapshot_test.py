@@ -123,11 +123,36 @@ def main():
           and idx["releases"][0]["load"] == "load-target-v%s.json" % env["ver"], idx["releases"][0])
     saved = json.load(open(os.path.join(env["out"], "acceptance-v%s.json" % env["ver"]), encoding="utf-8"))
     check("снимок протокола совпадает с исходным протоколом", saved.get("ok") is True and len(saved.get("suites") or {}) == 2)
+    summary_path = os.path.join(env["out"], "acceptance-v%s.md" % env["ver"])
+    check("рядом со снимком лежит сводка выпуска", os.path.isfile(summary_path))
+    if os.path.isfile(summary_path):
+        summary = open(summary_path, encoding="utf-8").read()
+        check("сводка называет версию и вердикт",
+              ("СУП-ИП %s" % env["ver"]) in summary and "**OK**" in summary, summary[:200])
+        check("сводка считает наборы и проверки",
+              "Наборов: 2 · проверок: 5 · провалов: 0" in summary, summary[:400])
+        check("сводка содержит таблицу наборов",
+              summary.count("| a_test.py |") == 1 and summary.count("| b_test.py |") == 1)
+    check("оглавление описывает счётчики выпуска",
+          idx["releases"][0].get("suites") == 2 and idx["releases"][0].get("checks") == 5
+          and idx["releases"][0].get("failures") == 0 and idx["releases"][0].get("verdict") == "OK",
+          idx["releases"][0])
     rc, out = run(env, "--protocol", env["accept"], "--load", env["load"], "--readme",
                   os.path.join(env["root"], "README.md"), "--out", env["out"], "--versions-dir",
                   env["versions"], "--no-fresh-check")
     idx = json.load(open(os.path.join(env["out"], "releases.json"), encoding="utf-8"))
     check("повторный снимок не дублирует запись", rc == 0 and len(idx["releases"]) == 1, len(idx["releases"]))
+
+    # Повторное оформление уже сохранённого снимка: файлы берутся из самого снимка
+    # (--protocol acceptance-v<версия>.json, --readme versions/README-v<версия>.md).
+    rc, out = run(env, "--protocol", os.path.join(env["out"], "acceptance-v%s.json" % env["ver"]),
+                  "--load", os.path.join(env["out"], "load-target-v%s.json" % env["ver"]),
+                  "--readme", os.path.join(env["versions"], "README-v%s.md" % env["ver"]),
+                  "--out", env["out"], "--versions-dir", env["versions"], "--no-fresh-check")
+    check("повторный снимок из своих же файлов не падает", rc == 0, out[-300:])
+    idx = json.load(open(os.path.join(env["out"], "releases.json"), encoding="utf-8"))
+    check("повторный снимок из своих же файлов не дублирует запись",
+          len(idx["releases"]) == 1, len(idx["releases"]))
 
     # ---------- Отказы ----------
     print("== Отказы непригодным данным ==")
@@ -197,6 +222,9 @@ def main():
           (p.stdout + p.stderr)[-400:])
     check("индекс эталонного ПК сохранён под номером версии",
           os.path.isfile(os.path.join(env["out"], "reference-v%s.json" % env["ver"])))
+    check("сводка упоминает снимок нагрузки",
+          "load-target-v%s.json" % env["ver"] in open(os.path.join(env["out"], "acceptance-v%s.md" % env["ver"]),
+                                                      encoding="utf-8").read())
     idx = json.load(open(os.path.join(env["out"], "releases.json"), encoding="utf-8"))
     check("оглавление фиксирует протокол эталонного ПК выпуска",
           idx["releases"][0].get("reference") == "reference-v%s.json" % env["ver"]
@@ -212,6 +240,27 @@ def main():
     check("в репозитории есть теги для восстановления копий README",
           rc == 0 and ("README по тегам" in out), out[-300:])
 
+    # ---------- Дополняющий прогон протокола ----------
+    print("== Дополняющий прогон протокола ==")
+    # Протокол дополняется перезапуском части наборов (--only). Общий интервал прогона
+    # при этом не сужается: иначе сводка выпуска заявляет прогон 67 наборов за секунды.
+    merge_acc = os.path.join(env["tmp"], "merge.json")
+    write(merge_acc, {"started_at": "2026-01-01T10:00:00Z", "finished_at": "2026-01-01T10:30:00Z",
+                      "environment": {}, "excluded": [],
+                      "suites": {"a_test.py": {"returncode": 0, "passed": 1, "failed": 0,
+                                               "checks": []}}})
+    p = subprocess.run([sys.executable, os.path.join(TOOLS, "run_acceptance.py"),
+                        "--out", merge_acc, "--only", "нет_такого_набора.py"],
+                       capture_output=True, text=True, cwd=ROOT)
+    merged = json.load(open(merge_acc, encoding="utf-8"))
+    check("дополняющий прогон сохраняет начало общего прогона",
+          merged.get("started_at") == "2026-01-01T10:00:00Z", merged.get("started_at"))
+    check("дополняющий прогон не сужает интервал протокола",
+          (merged.get("finished_at") or "") >= "2026-01-01T10:30:00Z", merged.get("finished_at"))
+    check("дополняющий прогон отмечает, откуда взяты остальные наборы",
+          merged.get("merged_from") == "2026-01-01T10:00:00Z" and "a_test.py" in (merged.get("suites") or {}),
+          merged.get("merged_from"))
+
     # ---------- Правило в репозитории ----------
     print("== Правило выпуска в репозитории ==")
     cur_readme = os.path.join(ROOT, "versions", "README-v%s.md" % ver)
@@ -223,6 +272,15 @@ def main():
     cur_acc = os.path.join(PROTOCOLS, "acceptance-v%s.json" % ver)
     check("текущий выпуск имеет снимок протокола приёмки", os.path.isfile(cur_acc),
           os.path.relpath(cur_acc, ROOT))
+    cur_md = os.path.join(PROTOCOLS, "acceptance-v%s.md" % ver)
+    check("текущий выпуск имеет сводку протокола", os.path.isfile(cur_md), os.path.relpath(cur_md, ROOT))
+    if os.path.isfile(cur_md):
+        md = open(cur_md, encoding="utf-8").read()
+        check("сводка текущего выпуска называет версию", ("СУП-ИП %s" % ver) in md, md[:160])
+        check("сводка текущего выпуска содержит таблицу наборов", md.count("\n| ") >= 20, md.count("\n| "))
+    workflow = open(os.path.join(ROOT, ".github", "workflows", "build.yml"), encoding="utf-8").read()
+    check("релиз публикует снимок протокола под номером версии",
+          'docs/protocols/acceptance-v$v.json' in workflow and 'docs/protocols/acceptance-v$v.md' in workflow)
     rel_idx = os.path.join(PROTOCOLS, "releases.json")
     check("оглавление снимков выпусков ведётся в репозитории", os.path.isfile(rel_idx))
     if os.path.isfile(rel_idx):
@@ -234,6 +292,20 @@ def main():
         missing = [r.get("acceptance") for r in data["releases"]
                    if r.get("acceptance") and not os.path.isfile(os.path.join(PROTOCOLS, r["acceptance"]))]
         check("каждый выпуск оглавления подтверждён снимком протокола", not missing, missing[:5])
+        check("снимки выпусков описаны счётчиками",
+              all((r.get("checks") or 0) > 0 and r.get("verdict") in ("OK", "FAIL")
+                  for r in data["releases"]), data["releases"][:2])
+        hist = data.get("history") or []
+        check("история выпусков восстановлена по тегам", len(hist) >= 10, len(hist))
+        check("история не дублирует выпуски со снимками",
+              not ({h.get("version") for h in hist} & {r.get("version") for r in data["releases"]}),
+              sorted({h.get("version") for h in hist} & {r.get("version") for r in data["releases"]}))
+        old_hist = [h for h in hist if h.get("version") == "1.57.0"]
+        check("история описывает выпуск 1.57.0 вердиктом и числом проверок",
+              bool(old_hist) and old_hist[0].get("verdict") == "OK" and (old_hist[0].get("checks") or 0) > 1000,
+              old_hist[:1])
+        check("история ссылается на тег и коммит",
+              all(h.get("tag") and h.get("commit") for h in hist), hist[:2])
         miss_readme = [v for v in vers if not os.path.isfile(os.path.join(ROOT, "versions", "README-v%s.md" % v))]
         check("каждый выпуск оглавления имеет копию README", not miss_readme, miss_readme[:5])
 

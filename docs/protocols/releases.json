@@ -7,7 +7,245 @@
    "load": "load-target-v1.58.0.json",
    "reference": "",
    "referenceProtocols": [],
-   "date": "2026-12-27"
+   "date": "2026-12-27",
+   "suites": 67,
+   "checks": 5685,
+   "failures": 0,
+   "verdict": "OK"
+  },
+  {
+   "version": "1.59.0",
+   "acceptance": "acceptance-v1.59.0.json",
+   "load": "load-target-v1.59.0.json",
+   "reference": "",
+   "referenceProtocols": [],
+   "date": "2026-12-27",
+   "suites": 67,
+   "checks": 5705,
+   "failures": 0,
+   "verdict": "OK"
+  }
+ ],
+ "history": [
+  {
+   "version": "1.37.0",
+   "tag": "v1.37.0",
+   "commit": "d004875",
+   "date": "2026-12-06",
+   "suites": 45,
+   "checks": 4051,
+   "failures": 0,
+   "verdict": "OK",
+   "source": "протокол в теге v1.37.0"
+  },
+  {
+   "version": "1.37.1",
+   "tag": "v1.37.1",
+   "commit": "8deb4ae",
+   "date": "2026-12-06",
+   "suites": 45,
+   "checks": 4053,
+   "failures": 0,
+   "verdict": "OK",
+   "source": "протокол в теге v1.37.1"
+  },
+  {
+   "version": "1.39.0",
+   "tag": "v1.39.0",
+   "commit": "5380182",
+   "date": "2026-12-07",
+   "suites": 46,
+   "checks": 4162,
+   "failures": 0,
+   "verdict": "OK",
+   "source": "протокол в теге v1.39.0"
+  },
+  {
+   "version": "1.40.0",
+   "tag": "v1.40.0",
+   "commit": "bc103d6",
+   "date": "2026-12-07",
+   "suites": 48,
+   "checks": 4501,
+   "failures": 0,
+   "verdict": "OK",
+   "source": "протокол в теге v1.40.0"
+  },
+  {
+   "version": "1.41.0",
+   "tag": "v1.41.0",
+   "commit": "73234ed",
+   "date": "2026-12-08",
+   "suites": 49,
+   "checks": 4528,
+   "failures": 0,
+   "verdict": "OK",
+   "source": "протокол в теге v1.41.0"
+  },
+  {
+   "version": "1.42.0",
+   "tag": "v1.42.0",
+   "commit": "e673af3",
+   "date": "2026-12-18",
+   "suites": 49,
+   "checks": 4537,
+   "failures": 0,
+   "verdict": "OK",
+   "source": "протокол в теге v1.42.0"
+  },
+  {
+   "version": "1.43.0",
+   "tag": "v1.43.0",
+   "commit": "d141972",
+   "date": "2026-12-18",
+   "suites": 50,
+   "checks": 4581,
+   "failures": 0,
+   "verdict": "OK",
+   "source": "протокол в теге v1.43.0"
+  },
+  {
+   "version": "1.44.0",
+   "tag": "v1.44.0",
+   "commit": "f6d80e9",
+   "date": "2026-12-19",
+   "suites": 51,
+   "checks": 4817,
+   "failures": 0,
+   "verdict": "OK",
+   "source": "протокол в теге v1.44.0"
+  },
+  {
+   "version": "1.45.0",
+   "tag": "v1.45.0",
+   "commit": "d052721",
+   "date": "2026-12-19",
+   "suites": 52,
+   "checks": 4849,
+   "failures": 0,
+   "verdict": "OK",
+   "source": "протокол в теге v1.45.0"
+  },
+  {
+   "version": "1.46.0",
+   "tag": "v1.46.0",
+   "commit": "bedb166",
+   "date": "2026-12-19",
+   "suites": 53,
+   "checks": 4892,
+   "failures": 0,
+   "verdict": "OK",
+   "source": "протокол в теге v1.46.0"
+  },
+  {
+   "version": "1.47.0",
+   "tag": "v1.47.0",
+   "commit": "2d26eb1",
+   "date": "2026-12-19",
+   "suites": 54,
+   "checks": 4927,
+   "failures": 0,
+   "verdict": "OK",
+   "source": "протокол в теге v1.47.0"
+  },
+  {
+   "version": "1.49.0",
+   "tag": "v1.49.0",
+   "commit": "e343900",
+   "date": "2026-12-22",
+   "suites": 58,
+   "checks": 5048,
+   "failures": 0,
+   "verdict": "OK",
+   "source": "протокол в теге v1.49.0"
+  },
+  {
+   "version": "1.50.0",
+   "tag": "v1.50.0",
+   "commit": "6619b9e",
+   "date": "2026-12-23",
+   "suites": 59,
+   "checks": 5134,
+   "failures": 0,
+   "verdict": "OK",
+   "source": "протокол в теге v1.50.0"
+  },
+  {
+   "version": "1.51.0",
+   "tag": "v1.51.0",
+   "commit": "d5a6d28",
+   "date": "2026-12-24",
+   "suites": 60,
+   "checks": 5161,
+   "failures": 0,
+   "verdict": "OK",
+   "source": "протокол в теге v1.51.0"
+  },
+  {
+   "version": "1.52.0",
+   "tag": "v1.52.0",
+   "commit": "a52e25a",
+   "date": "2026-12-24",
+   "suites": 61,
+   "checks": 5242,
+   "failures": 0,
+   "verdict": "OK",
+   "source": "протокол в теге v1.52.0"
+  },
+  {
+   "version": "1.53.0",
+   "tag": "v1.53.0",
+   "commit": "bd0082f",
+   "date": "2026-12-24",
+   "suites": 62,
+   "checks": 5302,
+   "failures": 0,
+   "verdict": "OK",
+   "source": "протокол в теге v1.53.0"
+  },
+  {
+   "version": "1.54.0",
+   "tag": "v1.54.0",
+   "commit": "7736817",
+   "date": "2026-12-25",
+   "suites": 63,
+   "checks": 5369,
+   "failures": 0,
+   "verdict": "OK",
+   "source": "протокол в теге v1.54.0"
+  },
+  {
+   "version": "1.55.0",
+   "tag": "v1.55.0",
+   "commit": "3b92c70",
+   "date": "2026-12-26",
+   "suites": 64,
+   "checks": 5470,
+   "failures": 0,
+   "verdict": "OK",
+   "source": "протокол в теге v1.55.0"
+  },
+  {
+   "version": "1.56.0",
+   "tag": "v1.56.0",
+   "commit": "f48bb61",
+   "date": "2026-12-27",
+   "suites": 65,
+   "checks": 5597,
+   "failures": 0,
+   "verdict": "OK",
+   "source": "протокол в теге v1.56.0"
+  },
+  {
+   "version": "1.57.0",
+   "tag": "v1.57.0",
+   "commit": "d8a9465",
+   "date": "2026-12-27",
+   "suites": 66,
+   "checks": 5650,
+   "failures": 0,
+   "verdict": "OK",
+   "source": "протокол в теге v1.57.0"
   }
  ]
 }

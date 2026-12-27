@@ -187,6 +187,114 @@ def backfill_readme(dry=False):
     return done, skipped
 
 
+def commit_of(ref="HEAD"):
+    try:
+        return subprocess.check_output(["git", "rev-parse", "--short", ref], cwd=ROOT,
+                                       stderr=subprocess.DEVNULL).decode().strip()
+    except Exception:
+        return ""
+
+
+def render_summary(version, protocol_path, load_path, commit=""):
+    """Сводка выпуска: номер версии, сборка, счётчики и таблица наборов."""
+    data = {}
+    try:
+        data = json.load(open(protocol_path, encoding="utf-8"))
+    except Exception:
+        pass
+    suites = data.get("suites") or {}
+    checks = sum((s.get("passed") or 0) for s in suites.values())
+    fails = sum((s.get("failed") or 0) for s in suites.values())
+    verdict = "OK" if (data.get("ok") is True and not fails) else "FAIL"
+    commit = commit or commit_of()
+    lines = ["# Протокол приёмки СУП-ИП %s" % version, "",
+             "- Сборка: `%s`" % (commit or "?"),
+             "- Прогон: %s — %s" % (data.get("started_at") or "?", data.get("finished_at") or "?"),
+             "- Наборов: %d · проверок: %d · провалов: %d · вердикт: **%s**" %
+             (len(suites), checks, fails, verdict),
+             "- Снимок протокола: `acceptance-v%s.json`" % version]
+    env = data.get("environment") or {}
+    if env:
+        lines.append("- Стенд: %s, Python %s%s" %
+                     (env.get("platform") or "?", env.get("python") or "?",
+                      (", Node " + env["node"]) if env.get("node") else ""))
+    if load_path and os.path.isfile(load_path):
+        try:
+            load = json.load(open(load_path, encoding="utf-8"))
+        except Exception:
+            load = {}
+        if load:
+            lines.append("- Снимок нагрузки: `load-target-v%s.json`, вердикт %s" %
+                         (version, load.get("verdict") or "?"))
+    lines += ["", "| Набор | Проверок | Провалов | Секунд |", "|---|---:|---:|---:|"]
+    for name in sorted(suites):
+        s = suites[name]
+        lines.append("| %s | %s | %s | %s |" % (name, s.get("passed") or 0, s.get("failed") or 0,
+                                                s.get("seconds") or ""))
+    lines += ["", "Снимок создан `tools/snapshot_release.py` на сборке %s." % (commit or "?")]
+    return "\n".join(lines) + "\n"
+
+
+def build_entry(version, out_dir):
+    """Запись оглавления по фактическим файлам снимка (а не по памяти прошлых прогонов)."""
+    acc = "acceptance-v%s.json" % version
+    entry = {"version": version, "acceptance": acc, "load": "", "reference": "",
+             "referenceProtocols": [], "date": ""}
+    path = os.path.join(out_dir, acc)
+    if os.path.isfile(path):
+        try:
+            data = json.load(open(path, encoding="utf-8"))
+            suites = data.get("suites") or {}
+            entry["suites"] = len(suites)
+            entry["checks"] = sum((s.get("passed") or 0) for s in suites.values())
+            entry["failures"] = sum((s.get("failed") or 0) for s in suites.values())
+            entry["verdict"] = "OK" if (data.get("ok") is True and not entry["failures"]) else "FAIL"
+            entry["date"] = (data.get("finished_at") or "")[:10]
+        except Exception:
+            pass
+    for key, mask in (("load", "load-target-v%s.json"), ("reference", "reference-v%s.json")):
+        if os.path.isfile(os.path.join(out_dir, mask % version)):
+            entry[key] = mask % version
+    if entry["reference"]:
+        try:
+            ref = json.load(open(os.path.join(out_dir, entry["reference"]), encoding="utf-8"))
+            entry["referenceProtocols"] = [r.get("file") for r in ref.get("records") or []
+                                           if isinstance(r, dict)]
+        except Exception:
+            pass
+    if not entry["date"]:
+        entry["date"] = datetime.date.today().isoformat()
+    return entry
+
+
+def build_history(out_dir, out_rel):
+    """Выпуски без полного снимка: компактная запись из протокола, сохранённого в теге."""
+    have = {m.group(1) for m in (re.match(r"^acceptance-v(\d+\.\d+\.\d+)\.json$", f)
+                                 for f in os.listdir(out_dir)) if m}
+    out = []
+    for tag in tags():
+        ver = tag[1:]
+        if not re.match(r"^\d+\.\d+\.\d+$", ver) or ver in have:
+            continue
+        text = git_show("%s:docs/protocols/acceptance-latest.json" % tag)
+        if not text.strip():
+            continue
+        try:
+            data = json.loads(text)
+        except Exception:
+            continue
+        suites = data.get("suites") or {}
+        checks = sum((s.get("passed") or 0) for s in suites.values())
+        fails = sum((s.get("failed") or 0) for s in suites.values())
+        out.append({"version": ver, "tag": tag, "commit": commit_of(tag),
+                    "date": (data.get("finished_at") or "")[:10], "suites": len(suites),
+                    "checks": checks, "failures": fails,
+                    "verdict": "OK" if (data.get("ok") is True and not fails) else "FAIL",
+                    "source": "протокол в теге %s" % tag})
+    out.sort(key=lambda r: version_key(r["version"]))
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--version", help="номер версии (по умолчанию из sup-ip/server.py)")
@@ -200,6 +308,7 @@ def main():
     ap.add_argument("--readme", default=README, help="README (для испытаний)")
     ap.add_argument("--out", default=PROTOCOLS, help="каталог снимков протоколов")
     ap.add_argument("--versions-dir", default=VERSIONS, help="каталог снимков README")
+    ap.add_argument("--no-history", action="store_true", help="не пересобирать историю по тегам")
     a = ap.parse_args()
 
     version = a.version or build_version()
@@ -247,28 +356,43 @@ def main():
     os.makedirs(out_dir, exist_ok=True)
     os.makedirs(ver_dir, exist_ok=True)
     for src, dst in plan:
+        # Снимок архивного выпуска берёт файлы из самого снимка (--protocol/--readme на
+        # acceptance-v<версия>.json и versions/README-v<версия>.md) — такое копирование
+        # «в себя» не ошибка, а повторное оформление уже сохранённых доказательств.
+        if os.path.exists(dst) and os.path.samefile(src, dst):
+            continue
         shutil.copyfile(src, dst)
+
+    # Сводка выпуска рядом с протоколом: доказательство читается человеком, а не только
+    # машиной, и прикладывается к релизу вместе со снимком JSON.
+    # Сборка в шапке сводки — коммит самого выпуска: для архивного снимка это коммит тега,
+    # иначе читатель принял бы за доказательство текущий HEAD.
+    tag_commit = commit_of("v%s" % version) if ("v%s" % version) in tags() else ""
+    summary = os.path.join(out_dir, "acceptance-v%s.md" % version)
+    with open(summary, "w", encoding="utf-8") as f:
+        f.write(render_summary(version, a.protocol, a.load if os.path.isfile(a.load) else "",
+                               commit=tag_commit))
 
     # Оглавление снимков: какие выпуски чем подтверждены, без разбора JSON на глаз.
     idx_path = os.path.join(out_dir, "releases.json")
-    idx = {"schema": "sup-ip/release-protocols/1", "releases": []}
+    idx = {"schema": "sup-ip/release-protocols/1", "releases": [], "history": []}
     if os.path.isfile(idx_path):
         try:
             idx = json.load(open(idx_path, encoding="utf-8"))
         except Exception:
             pass
-    entry = {"version": version,
-             "acceptance": "acceptance-v%s.json" % version,
-             "load": "load-target-v%s.json" % version if any("load-target" in d for _s, d in plan) else "",
-             "reference": "reference-v%s.json" % version if refs else "",
-             "referenceProtocols": [r.get("file") for r in refs],
-             "date": datetime.date.today().isoformat()}
     idx["releases"] = [r for r in idx.get("releases") or [] if r.get("version") != version]
-    idx["releases"].append(entry)
+    idx["releases"].append(build_entry(version, out_dir))
     idx["releases"].sort(key=lambda r: version_key(r.get("version") or "0"))
+    # История: выпуски, чьи полные снимки не сохранялись, описываются по протоколу из тега —
+    # без копирования мегабайтов JSON, но с числом наборов, проверок и вердиктом.
+    if not a.no_history:
+        idx["history"] = build_history(out_dir, a.out)
     with open(idx_path, "w", encoding="utf-8") as f:
         json.dump(idx, f, ensure_ascii=False, indent=1)
-    print("Записано: снимков %d, выпусков в оглавлении %d" % (len(plan), len(idx["releases"])))
+    print("Записано: снимков %d, сводка %s, выпусков в оглавлении %d, история по тегам — %d" %
+          (len(plan), os.path.relpath(summary, ROOT), len(idx["releases"]),
+           len(idx.get("history") or [])))
     print("AT-18: %s" % ("принят протокол эталонного ПК текущей сборки"
                          if any(r.get("version") == version for r in refs)
                          else "ожидает протокола эталонного ПК (L-01)"))
