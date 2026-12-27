@@ -130,8 +130,12 @@ def main():
     # Признак ok в файле протокола выставляется только после последнего набора, а этот
     # набор сам идёт последним — поэтому зелёность считается по результатам наборов.
     # Собственная запись из протокола исключается: набор не судит себя (при дополняющем
-    # прогоне `--only` в протоколе остаётся его прежний результат).
-    others = {n: s for n, s in suites.items() if n != os.path.basename(__file__)}
+    # прогоне `--only` в протоколе остаётся его прежний результат). Наборы-судьи протокола
+    # (отчёт о готовности, снимок выпуска, контрольные суммы снимка) тоже исключаются: они
+    # судят доказательства, а не сборку, и сами ждут зелёного вердикта этого набора.
+    JUDGES = ("readiness_report_test.py", "release_snapshot_test.py", "release_checksums_test.py")
+    self_name = os.path.basename(__file__)
+    others = {n: s for n, s in suites.items() if n != self_name and n not in JUDGES}
     check("протокол приёмки зелёный", bool(others) and all(
         s.get("failed", 0) == 0 for s in others.values()),
           [n for n, s in others.items() if s.get("failed")])

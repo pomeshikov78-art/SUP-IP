@@ -558,26 +558,49 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           v=${{ steps.ver.outputs.version }}
-          files=("sup-ip/dist/SUP-IP.exe" "sup-ip/dist/SUP-IP-Setup-$v.exe" "sup-ip/dist/SUP-IP-Setup.exe" "SUP-IP_server.zip")
+          # Актив релиза описывается один раз: «имя на странице релиза = файл на диске».
+          # Из этого же списка собирается SHA256SUMS.txt, поэтому имя и сумма не расходятся.
+          files=()
+          assets=()
+          add() { assets+=("--asset" "$1=$2"); files+=("$2"); }
+          add "SUP-IP.exe" "sup-ip/dist/SUP-IP.exe"
+          add "SUP-IP-Setup-$v.exe" "sup-ip/dist/SUP-IP-Setup-$v.exe"
+          add "SUP-IP-Setup.exe" "sup-ip/dist/SUP-IP-Setup.exe"
+          add "SUP-IP_server.zip" "SUP-IP_server.zip"
           # Снимок протокола приёмки под номером версии — доказательство выпуска в самом релизе
           # (правило выпуска: README и протоколы хранятся за номером версии).
           for p in "docs/protocols/acceptance-v$v.json" "docs/protocols/acceptance-v$v.md" \
-                   "docs/protocols/load-target-v$v.json" "docs/protocols/reference-v$v.json"; do
-            if [ -f "$p" ]; then files+=("$p"); fi
+                   "docs/protocols/load-target-v$v.json" "docs/protocols/reference-v$v.json" \
+                   "versions/README-v$v.md"; do
+            if [ -f "$p" ]; then add "$(basename "$p")" "$p"; fi
           done
           # GitHub отбрасывает не-ASCII символы в именах активов Release: кириллические имена
           # превращаются в «_.docx» и сталкиваются (HTTP 422 already_exists). Публикуем латиницей.
           for p in "Руководство_пользователя:SUP-IP_User_Manual" "Руководство_администратора:SUP-IP_Admin_Manual"; do
             ru=${p%%:*}; en=${p##*:}
             for e in docx pdf; do
-              if [ -f "docs/$ru.$e" ]; then cp "docs/$ru.$e" "docs/$en.$e"; files+=("docs/$en.$e"); fi
+              if [ -f "docs/$ru.$e" ]; then
+                cp "docs/$ru.$e" "docs/$en.$e"
+                add "$en.$e" "docs/$en.$e"
+              fi
             done
           done
           if [ -f "sup-ip/dist/SUP-IP-Setup-full-$v.exe" ]; then
-            files+=("sup-ip/dist/SUP-IP-Setup-full-$v.exe" "sup-ip/dist/SUP-IP-Setup-full.exe")
+            add "SUP-IP-Setup-full-$v.exe" "sup-ip/dist/SUP-IP-Setup-full-$v.exe"
+            add "SUP-IP-Setup-full.exe" "sup-ip/dist/SUP-IP-Setup-full.exe"
           fi
+          # Контрольные суммы всех активов: скачанный релиз проверяется одной командой
+          # `sha256sum -c SHA256SUMS.txt`, подмена любого файла видна.
+          python tools/release_checksums.py "${assets[@]}" --out SHA256SUMS.txt
+          grep -q "  acceptance-v$v.json$" SHA256SUMS.txt \
+            || { echo "в списке сумм нет снимка протокола приёмки"; exit 1; }
+          files+=("SHA256SUMS.txt")
+          # Тело релиза — сводка протокола приёмки, если она сохранена за номером версии:
+          # доказательство читается на странице релиза, а не только в архиве.
+          notes=CHANGELOG.md
+          if [ -f "docs/protocols/acceptance-v$v.md" ]; then notes="docs/protocols/acceptance-v$v.md"; fi
           gh release view "v$v" >/dev/null 2>&1 \
-            || gh release create "v$v" --target "$GITHUB_SHA" --title "СУП-ИП v$v" --notes-file CHANGELOG.md
+            || gh release create "v$v" --target "$GITHUB_SHA" --title "СУП-ИП v$v" --notes-file "$notes"
           gh release upload "v$v" "${files[@]}" --clobber
 
   windows-acceptance:

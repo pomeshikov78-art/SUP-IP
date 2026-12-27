@@ -1,0 +1,107 @@
+{
+ "base": "http://127.0.0.1:8000",
+ "users": 10,
+ "rounds": 6,
+ "seeded": true,
+ "projects": 106,
+ "tasks": 10028,
+ "wall_s": 12.05,
+ "environment": {
+  "platform": "Linux-6.1.158+-x86_64-with-glibc2.36",
+  "cpu_count": 2,
+  "cgroup_memory_max": null,
+  "cgroup_cpu_quota": null,
+  "cgroup_cpuset": "0-1"
+ },
+ "limits_s": {
+  "page": 2.0,
+  "card": 2.0,
+  "save": 2.0,
+  "search": 3.0,
+  "gantt": 5.0,
+  "report": 10.0
+ },
+ "verdict_basis": "p95 (максимум — диагностика)",
+ "classes": {
+  "page": {
+   "n": 60,
+   "p50_s": 0.137,
+   "p95_s": 0.745,
+   "max_s": 1.53,
+   "limit_s": 2.0,
+   "ok": true,
+   "bytes_p50": 53217,
+   "bytes_max": 146414,
+   "max_ok": true,
+   "full_snapshots": 0
+  },
+  "card": {
+   "n": 60,
+   "p50_s": 0.064,
+   "p95_s": 0.244,
+   "max_s": 0.382,
+   "limit_s": 2.0,
+   "ok": true,
+   "bytes_p50": 4536,
+   "bytes_max": 4540,
+   "max_ok": true,
+   "full_snapshots": 0
+  },
+  "save": {
+   "n": 60,
+   "p50_s": 0.261,
+   "p95_s": 1.319,
+   "max_s": 1.752,
+   "limit_s": 2.0,
+   "ok": true,
+   "bytes_p50": 102385,
+   "bytes_max": 160591,
+   "max_ok": true,
+   "full_snapshots": 0
+  },
+  "search": {
+   "n": 120,
+   "p50_s": 0.065,
+   "p95_s": 0.221,
+   "max_s": 0.349,
+   "limit_s": 3.0,
+   "ok": true,
+   "bytes_p50": 3506,
+   "bytes_max": 4674,
+   "max_ok": true,
+   "full_snapshots": 0
+  },
+  "gantt": {
+   "n": 60,
+   "p50_s": 0.157,
+   "p95_s": 0.543,
+   "max_s": 0.651,
+   "limit_s": 5.0,
+   "ok": true,
+   "bytes_p50": 103,
+   "bytes_max": 103,
+   "max_ok": true,
+   "full_snapshots": 0
+  },
+  "report": {
+   "n": 60,
+   "p50_s": 0.209,
+   "p95_s": 1.657,
+   "max_s": 2.048,
+   "limit_s": 10.0,
+   "ok": true,
+   "bytes_p50": 64940,
+   "bytes_max": 152207,
+   "max_ok": true,
+   "full_snapshots": 0
+  }
+ },
+ "errors": [],
+ "verdict": "OK",
+ "cold_start": {
+  "n": 10,
+  "max_s": 0.196,
+  "wall_s": 0.205,
+  "note": "полный снимок при открытии страницы после массового импорта; вне профиля §9.1"
+ }
+}
