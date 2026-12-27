@@ -1,0 +1,107 @@
+{
+ "base": "http://127.0.0.1:8000",
+ "users": 10,
+ "rounds": 6,
+ "seeded": true,
+ "projects": 106,
+ "tasks": 10028,
+ "wall_s": 10.81,
+ "environment": {
+  "platform": "Linux-6.1.158+-x86_64-with-glibc2.36",
+  "cpu_count": 2,
+  "cgroup_memory_max": null,
+  "cgroup_cpu_quota": null,
+  "cgroup_cpuset": "0-1"
+ },
+ "limits_s": {
+  "page": 2.0,
+  "card": 2.0,
+  "save": 2.0,
+  "search": 3.0,
+  "gantt": 5.0,
+  "report": 10.0
+ },
+ "verdict_basis": "p95 (максимум — диагностика)",
+ "classes": {
+  "page": {
+   "n": 60,
+   "p50_s": 0.074,
+   "p95_s": 0.428,
+   "max_s": 1.482,
+   "limit_s": 2.0,
+   "ok": true,
+   "bytes_p50": 48021,
+   "bytes_max": 143090,
+   "max_ok": true,
+   "full_snapshots": 0
+  },
+  "card": {
+   "n": 60,
+   "p50_s": 0.067,
+   "p95_s": 0.213,
+   "max_s": 0.475,
+   "limit_s": 2.0,
+   "ok": true,
+   "bytes_p50": 4536,
+   "bytes_max": 4540,
+   "max_ok": true,
+   "full_snapshots": 0
+  },
+  "save": {
+   "n": 60,
+   "p50_s": 0.261,
+   "p95_s": 1.088,
+   "max_s": 1.563,
+   "limit_s": 2.0,
+   "ok": true,
+   "bytes_p50": 103566,
+   "bytes_max": 161137,
+   "max_ok": true,
+   "full_snapshots": 0
+  },
+  "search": {
+   "n": 120,
+   "p50_s": 0.061,
+   "p95_s": 0.109,
+   "max_s": 0.253,
+   "limit_s": 3.0,
+   "ok": true,
+   "bytes_p50": 3506,
+   "bytes_max": 4674,
+   "max_ok": true,
+   "full_snapshots": 0
+  },
+  "gantt": {
+   "n": 60,
+   "p50_s": 0.133,
+   "p95_s": 0.308,
+   "max_s": 0.858,
+   "limit_s": 5.0,
+   "ok": true,
+   "bytes_p50": 103,
+   "bytes_max": 103,
+   "max_ok": true,
+   "full_snapshots": 0
+  },
+  "report": {
+   "n": 60,
+   "p50_s": 0.261,
+   "p95_s": 1.401,
+   "max_s": 1.671,
+   "limit_s": 10.0,
+   "ok": true,
+   "bytes_p50": 65356,
+   "bytes_max": 155008,
+   "max_ok": true,
+   "full_snapshots": 0
+  }
+ },
+ "errors": [],
+ "verdict": "OK",
+ "cold_start": {
+  "n": 10,
+  "max_s": 0.174,
+  "wall_s": 0.184,
+  "note": "полный снимок при открытии страницы после массового импорта; вне профиля §9.1"
+ }
+}

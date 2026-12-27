@@ -1,9 +1,9 @@
 {
  "app": "СУП-ИП",
- "version": "1.57.0",
+ "version": "1.58.0",
  "schema": 1,
  "baseline": {
-  "commit": "f48bb61addb6e75b6fadb74a8c4e0e24a2b7bf81",
+  "commit": "d8a9465bb9b5bd64e36189eb1efd62ac8319ec22",
   "source": "uploads/ТТ-2.docx",
   "criteria": 943
  },
@@ -38170,7 +38170,6 @@
    "priority": "P0",
    "release": "v1.20.0",
    "evidence": [
-    "docs_test.py",
     "traceability_test.py"
    ],
    "status": "Подтверждено"
@@ -38383,10 +38382,8 @@
    "method": "Document review",
    "priority": "P0",
    "release": "v1.29.0",
-   "evidence": [
-    "docs_test.py"
-   ],
-   "status": "Подтверждено"
+   "evidence": [],
+   "status": "Открыт"
   },
   {
    "id": "AT-20",
@@ -38766,7 +38763,7 @@
   "requirements": 992,
   "confirmed": 222,
   "candidates": 758,
-  "acceptance_done": 18,
+  "acceptance_done": 17,
   "defects": 24,
   "defects_open": 0,
   "p0_open": 0

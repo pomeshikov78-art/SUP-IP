@@ -1,0 +1,13 @@
+{
+ "schema": "sup-ip/release-protocols/1",
+ "releases": [
+  {
+   "version": "1.58.0",
+   "acceptance": "acceptance-v1.58.0.json",
+   "load": "load-target-v1.58.0.json",
+   "reference": "",
+   "referenceProtocols": [],
+   "date": "2026-12-27"
+  }
+ ]
+}
