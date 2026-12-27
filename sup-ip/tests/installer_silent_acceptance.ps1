@@ -197,6 +197,9 @@ if ($JsonOut) {
     finishedUtc = (Get-Date).ToUniversalTime().ToString("o")
     counts      = [ordered]@{ ok = $script:ok; fail = $script:fail }
     verdict     = $(if ($script:fail -eq 0) { "OK" } else { "FAIL" })
+    # Версия установленной сборки: приёмка на эталонном ПК сверяет её с текущей
+    # сборкой репозитория (tools/import_reference_protocol.py), а не с именем файла.
+    appVersion = [string](Get-ItemProperty 'HKLM:\Software\SUP-IP' -ErrorAction SilentlyContinue).Version
     checks      = @($script:checks)
   }
   $parent = Split-Path -Parent $JsonOut

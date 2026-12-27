@@ -1,9 +1,9 @@
 {
  "app": "СУП-ИП",
- "version": "1.56.0",
+ "version": "1.57.0",
  "schema": 1,
  "baseline": {
-  "commit": "3b92c70a16f748e1fef8dd4f870e0e58f1ee38be",
+  "commit": "f48bb61addb6e75b6fadb74a8c4e0e24a2b7bf81",
   "source": "uploads/ТТ-2.docx",
   "criteria": 943
  },
@@ -38279,10 +38279,8 @@
    "method": "Functional/E2E",
    "priority": "P1",
    "release": "v1.25.0",
-   "evidence": [
-    "module_checklists_test.py"
-   ],
-   "status": "Подтверждено"
+   "evidence": [],
+   "status": "Открыт"
   },
   {
    "id": "AT-11",
@@ -38768,7 +38766,7 @@
   "requirements": 992,
   "confirmed": 222,
   "candidates": 758,
-  "acceptance_done": 19,
+  "acceptance_done": 18,
   "defects": 24,
   "defects_open": 0,
   "p0_open": 0

@@ -39,6 +39,8 @@ OVERLAY = os.path.join(HERE, "trace_overlay.json")
 COVER = os.path.join(HERE, "coverage_map.json")
 REGISTRY = os.path.join(HERE, "coverage_verified.json")
 ACCEPT = os.path.join(DOCS, "protocols", "acceptance-latest.json")
+REFERENCE = os.path.join(DOCS, "protocols", "reference", "index.json")
+SERVER = os.path.join(ROOT, "sup-ip", "server.py")
 
 ST_OPEN = "Не подтверждено"
 ST_DONE = "Подтверждено"
@@ -72,6 +74,45 @@ def acceptance_runs():
             continue
         out[suite] = {c["name"]: bool(c["passed"]) for c in info.get("checks", [])}
     return out
+
+
+def build_version():
+    """Версия сборки из sup-ip/server.py — какие протоколы эталонного ПК засчитываются."""
+    try:
+        txt = open(SERVER, encoding="utf-8").read()
+    except Exception:
+        return ""
+    m = re.search(r'^VERSION\s*=\s*"([^"]+)"', txt, re.M)
+    return m.group(1) if m else ""
+
+
+def reference_protocols():
+    """Принятые протоколы эталонного ПК Windows (L-01).
+
+    Запись появляется только после импорта: tools/import_reference_protocol.py
+    проверяет схему, вердикт, редакцию и сборку ОС, SHA-256 установщиков и шаги
+    сценария. Поэтому индекс — единственный источник свидетельства AT-18.
+    """
+    if not os.path.isfile(REFERENCE):
+        return []
+    try:
+        data = json.load(open(REFERENCE, encoding="utf-8"))
+    except Exception:
+        return []
+    out = []
+    for r in data.get("records") or []:
+        if not isinstance(r, dict) or r.get("verdict") != "OK":
+            continue
+        if (r.get("counts") or {}).get("fail"):
+            continue
+        out.append(r)
+    return out
+
+
+def reference_confirms(version=None):
+    """Подтверждает ли AT-18 протокол эталонного ПК именно этой сборки."""
+    ver = version if version is not None else build_version()
+    return any((r.get("version") or "") == ver for r in reference_protocols())
 
 
 def coverage_map():
@@ -159,6 +200,14 @@ def evidence():
             for suite in suites:
                 if suite not in ev.setdefault(rid, []):
                     ev[rid].append(suite)
+    # AT-18 закрывается только принятым протоколом эталонного ПК текущей сборки (L-01).
+    # Проверка доказательной базы (windows_protocol_test.py) и Windows-прогон CI
+    # подтверждают сценарий, но приёмку поставки на ПК заказчика не заменяют.
+    ref = [r for r in reference_protocols() if (r.get("version") or "") == build_version()]
+    if ref:
+        ev["AT-18"] = ["протокол эталонного ПК: " + (ref[0].get("file") or "")]
+    else:
+        ev.pop("AT-18", None)
     return ev
 
 
