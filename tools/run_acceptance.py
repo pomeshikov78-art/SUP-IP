@@ -120,6 +120,8 @@ DEFAULT_SUITES = [
     ('reference_import_test.py', [PY, 'tests/reference_import_test.py']),
     # Правило выпуска: README и протоколы сохраняются за номером версии (снимки выпуска).
     ('release_snapshot_test.py', [PY, 'tests/release_snapshot_test.py']),
+    # AT-19: активы релиза подтверждены контрольными суммами (SHA256SUMS.txt).
+    ('release_checksums_test.py', [PY, 'tests/release_checksums_test.py']),
     # AT-10: модульные чек-листы M00–M15 закрыты, открытых P0/P1 нет.
     # Набор читает протокол приёмки, поэтому идёт после содержательных наборов; собственную
     # запись он не судит (при дополняющем прогоне `--only` в протоколе остаётся прежний результат).
