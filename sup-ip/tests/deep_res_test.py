@@ -364,24 +364,27 @@ agenda = adm.ok("cal.feed", mode="agenda", anchor=D(0))
 cov("TP-M12-06", "M12: режим «повестка» выдаёт список на 30 дней",
     agenda["period"]["from"] == D(0) and agenda["period"]["to"] == D(30)
     and all(x["date"] >= D(0) for x in agenda["items"]))
-only_personal = adm.ok("cal.feed", mode="month", calendars=["personal"])
+# Ленты месяца привязываются к дате события из ленты: события создаются на D(2)…D(4), и в
+# конце месяца «текущий месяц» их не содержит — проверка падала бы 29–31 числа, не отражая
+# дефекта. Свойство проверяется то же: выбранная лента отдаёт свои события.
+only_personal = adm.ok("cal.feed", mode="month", anchor=E2["date"], calendars=["personal"])
 cov("TP-M12-07", "M12: переключение календарей отбирает только выбранные ленты",
     all(x["calendar"] == "personal" for x in only_personal["items"])
     and any(x["id"] == E2["id"] for x in only_personal["items"])
     and not any(x["system"] for x in only_personal["items"]))
-dep_feed = adm.ok("cal.feed", mode="month", calendars=["department"])
+dep_feed = adm.ok("cal.feed", mode="month", anchor=E5["date"], calendars=["department"])
 cov("AC-M12-02", "M12: календарь подразделения содержит разрешённые события",
     [x["id"] for x in dep_feed["items"]] == [E5["id"]])
-ex2_feed = ex2.ok("cal.feed", mode="month", calendars=["department"])
-ex3_feed = ex3.ok("cal.feed", mode="month", calendars=["department"])
+ex2_feed = ex2.ok("cal.feed", mode="month", anchor=E5["date"], calendars=["department"])
+ex3_feed = ex3.ok("cal.feed", mode="month", anchor=E5["date"], calendars=["department"])
 cov("AC-M12-23", "M12: событие подразделения не раскрывается пользователю вне состава участников",
     any(x["id"] == E5["id"] for x in ex2_feed["items"])
     and not any(x["id"] == E5["id"] for x in ex3_feed["items"]))
-prj_feed = adm.ok("cal.feed", mode="month", calendars=["project"], filters={"projectId": PID})
+prj_feed = adm.ok("cal.feed", mode="month", anchor=E1["date"], calendars=["project"], filters={"projectId": PID})
 cov("AC-M12-03", "M12: календарь проекта показывает события выбранного проекта",
     any(x["id"] == E1["id"] for x in prj_feed["items"])
     and all(x.get("projectId") == PID for x in prj_feed["items"]))
-res_feed = adm.ok("cal.feed", mode="month", calendars=["resource"])
+res_feed = adm.ok("cal.feed", mode="month", anchor=E3["date"], calendars=["resource"])
 cov("TP-M12-07", "M12: ресурсный календарь выделяется в отдельную ленту",
     any(x["id"] == E3["id"] for x in res_feed["items"])
     and all(x["calendar"] == "resource" for x in res_feed["items"]))
@@ -389,20 +392,20 @@ bad_cal_feed = adm.err("cal.feed", mode="decade")
 cov("AC-M12-04", "M12: неизвестный режим отображения отклоняется", bad_cal_feed[1] == "VALIDATION")
 
 print("== M12: фильтры ==")
-f_prj = adm.ok("cal.feed", mode="month", filters={"projectId": PID})
+f_prj = adm.ok("cal.feed", mode="month", anchor=E1["date"], filters={"projectId": PID})
 cov(["AC-M12-05", "TP-M12-08"], "M12: фильтр по проекту отбирает события проекта",
     all(x.get("projectId") == PID for x in f_prj["items"]) and f_prj["total"] > 0)
-f_type = adm.ok("cal.feed", mode="month", filters={"type": "Совещание"})
+f_type = adm.ok("cal.feed", mode="month", anchor=E1["date"], filters={"type": "Совещание"})
 cov("TP-M12-09", "M12: фильтр по категории события работает",
     all(x.get("type") == "Совещание" for x in f_type["items"]) and f_type["total"] >= 1)
-f_resp = adm.ok("cal.feed", mode="month", filters={"assignee": "u5"})
+f_resp = adm.ok("cal.feed", mode="month", anchor=E1["date"], filters={"assignee": "u5"})
 cov("TP-M12-10", "M12: фильтр по ответственному учитывает участников события",
     all("u5" in (x.get("participants") or []) or x.get("assignee") == "u5" for x in f_resp["items"])
     and any(x["id"] == E1["id"] for x in f_resp["items"]))
 f_per = adm.ok("cal.feed", mode="month", filters={"text": MARK}, **{"from": D(2), "to": D(2)})
 cov(["TP-M12-11", "AC-M12-05"], "M12: фильтры по периоду и тексту работают совместно",
     all(x["date"] == D(2) and MARK in x["title"] for x in f_per["items"]) and f_per["total"] == 2)
-f_res = adm.ok("cal.feed", mode="month", filters={"resourceId": R4["id"]})
+f_res = adm.ok("cal.feed", mode="month", anchor=E3["date"], filters={"resourceId": R4["id"]})
 cov("AC-M12-05", "M12: фильтр по ресурсу отбирает связанные события",
     {x["id"] for x in f_res["items"]} == {E3["id"], E4["id"]})
 
@@ -487,7 +490,7 @@ cov(["AC-M12-08", "TP-M12-14"], "M12: отмена события не унич�
     canc["attrs"]["status"] == "Отменено"
     and canc["attrs"]["history"][-1]["reason"] == "Стенд передан на поверку"
     and any(x["id"] == E4["id"] for x in cal_rows))
-f_status = adm.ok("cal.feed", mode="month", filters={"status": "Отменено"})
+f_status = adm.ok("cal.feed", mode="month", anchor=E4["date"], filters={"status": "Отменено"})
 cov("AC-M12-22", "M12: события отбираются по статусу",
     all(x.get("status") == "Отменено" for x in f_status["items"])
     and any(x["id"] == E4["id"] for x in f_status["items"]))
