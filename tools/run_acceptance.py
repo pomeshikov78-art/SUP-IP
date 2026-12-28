@@ -124,6 +124,8 @@ DEFAULT_SUITES = [
     ('release_checksums_test.py', [PY, 'tests/release_checksums_test.py']),
     # AT-19: скачанный релиз проверяется по суммам и протоколу приёмки (verify_release.py).
     ('release_verify_test.py', [PY, 'tests/release_verify_test.py']),
+    # AT-19: сводный документ доказательств выпусков выводится из оглавления снимков.
+    ('release_history_test.py', [PY, 'tests/release_history_test.py']),
     # AT-10: модульные чек-листы M00–M15 закрыты, открытых P0/P1 нет.
     # Набор читает протокол приёмки, поэтому идёт после содержательных наборов; собственную
     # запись он не судит (при дополняющем прогоне `--only` в протоколе остаётся прежний результат).

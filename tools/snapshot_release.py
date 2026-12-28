@@ -73,12 +73,14 @@ def parse_iso(value):
 
 # Наборы, которые судят не сборку, а сам протокол: чек-листы М00–М15 («протокол зелёный»),
 # отчёт о готовности («подтверждённые критерии подкреплены зелёными наборами»), проверка
-# снимка выпуска («снимок существует») и контрольные суммы его активов. До создания снимка они по определению красные,
+# снимка выпуска («снимок существует»), контрольные суммы его активов и сводный документ,
+# который пересобирает сам снимок. До создания снимка они по определению красные,
 # и без исключения правило «снимок только по зелёному протоколу» неразрешимо. Их вердикт
 # попадает в копию протокола как есть; после снимка наборы перезапускаются, протокол
 # пересобирается полностью зелёным и снимок перезаписывается.
 SNAPSHOT_SUITES = ("module_checklists_test.py", "readiness_report_test.py",
-                   "release_snapshot_test.py", "release_checksums_test.py")
+                   "release_snapshot_test.py", "release_checksums_test.py",
+                   "release_history_test.py")
 
 
 def check_acceptance(path, fresh=True, ignore=()):
@@ -391,6 +393,17 @@ def main():
         idx["history"] = build_history(out_dir, a.out)
     with open(idx_path, "w", encoding="utf-8") as f:
         json.dump(idx, f, ensure_ascii=False, indent=1)
+    # Сводный документ доказательств строится из того же оглавления: таблица выпусков
+    # для заказчика не расходится с файлами снимков.
+    history_tool = os.path.join(HERE, "make_release_history.py")
+    if os.path.isfile(history_tool):
+        done = subprocess.run([sys.executable, history_tool], cwd=ROOT, capture_output=True, text=True)
+        text = (done.stdout + done.stderr).strip()
+        if done.returncode != 0:
+            print("  документ протоколов выпусков не пересобран (код %d): %s" %
+                  (done.returncode, text[-200:]))
+        elif text:
+            print("  " + text.splitlines()[-1])
     print("Записано: снимков %d, сводка %s, выпусков в оглавлении %d, история по тегам — %d" %
           (len(plan), os.path.relpath(summary, ROOT), len(idx["releases"]),
            len(idx.get("history") or [])))
