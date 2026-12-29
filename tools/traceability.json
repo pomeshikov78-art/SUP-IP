@@ -1,9 +1,9 @@
 {
  "app": "СУП-ИП",
- "version": "1.62.0",
+ "version": "1.63.0",
  "schema": 1,
  "baseline": {
-  "commit": "ac58e5a3af9051af4dfd5678d748d66733d6a71c",
+  "commit": "e8f4d9cf83c80af3328abd1fd407583a3e78fc1a",
   "source": "uploads/ТТ-2.docx",
   "criteria": 943
  },
@@ -38388,6 +38388,7 @@
    "evidence": [
     "docs_test.py",
     "release_checksums_test.py",
+    "release_history_test.py",
     "release_verify_test.py"
    ],
    "status": "Подтверждено"

@@ -589,6 +589,10 @@ jobs:
             add "SUP-IP-Setup-full-$v.exe" "sup-ip/dist/SUP-IP-Setup-full-$v.exe"
             add "SUP-IP-Setup-full.exe" "sup-ip/dist/SUP-IP-Setup-full.exe"
           fi
+          # Комплект приёмки: методика испытаний, протокол, доказательства выпуска и руководства
+          # одним архивом — то, что передаётся комиссии.
+          python tools/make_acceptance_pack.py --version "$v" --out dist
+          add "SUP-IP_acceptance-pack-v$v.zip" "dist/SUP-IP_acceptance-pack-v$v.zip"
           # Контрольные суммы всех активов: скачанный релиз проверяется одной командой
           # `sha256sum -c SHA256SUMS.txt`, подмена любого файла видна.
           python tools/release_checksums.py "${assets[@]}" --out SHA256SUMS.txt
