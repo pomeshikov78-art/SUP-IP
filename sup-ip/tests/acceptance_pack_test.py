@@ -94,13 +94,14 @@ def main():
     z = zipfile.ZipFile(path)
     names = z.namelist()
     need = ["ПМИ.docx", "ПМИ.pdf", "ПРОТОКОЛ-ИСПЫТАНИЙ.docx", "ПРОТОКОЛ-ИСПЫТАНИЙ.pdf",
-            "ПРОТОКОЛЫ-ВЫПУСКОВ.md", "СООТВЕТСТВИЕ-ТТ-2.md", "ОТЧЁТ-О-ГОТОВНОСТИ.md",
+            "ПРОТОКОЛЫ-ВЫПУСКОВ.md", "КРИТЕРИИ-ПРИЁМКИ.md", "СООТВЕТСТВИЕ-ТТ-2.md",
+            "ОТЧЁТ-О-ГОТОВНОСТИ.md",
             "РЕЕСТР-ОГРАНИЧЕНИЙ.md", "Руководство_пользователя.docx",
             "Руководство_администратора.pdf", "protocols/releases.json",
             "protocols/acceptance-v%s.json" % ver, "protocols/acceptance-v%s.md" % ver,
             "README-v%s.md" % ver, "СОСТАВ-КОМПЛЕКТА.md"]
     missing = [n for n in need if n not in names]
-    check("в комплекте методика, протокол, доказательства и руководства", not missing, missing[:5])
+    check("в комплекте методика, критерии, протокол, доказательства и руководства", not missing, missing[:5])
     check("снимок нагрузки текущего выпуска в комплекте",
           "protocols/load-target-v%s.json" % ver in names)
     check("архив стандартный (читается zipfile)", z.testzip() is None)
