@@ -393,15 +393,17 @@ def main():
         idx["history"] = build_history(out_dir, a.out)
     with open(idx_path, "w", encoding="utf-8") as f:
         json.dump(idx, f, ensure_ascii=False, indent=1)
-    # Сводный документ доказательств строится из того же оглавления: таблица выпусков
-    # для заказчика не расходится с файлами снимков.
-    history_tool = os.path.join(HERE, "make_release_history.py")
-    if os.path.isfile(history_tool):
-        done = subprocess.run([sys.executable, history_tool], cwd=ROOT, capture_output=True, text=True)
+    # Сводный документ доказательств и перечень критериев строятся из того же оглавления и
+    # реестра: таблицы для заказчика не расходятся с файлами снимков и вердиктами протокола.
+    for tool_name in ("make_release_history.py", "make_acceptance_criteria.py"):
+        tool = os.path.join(HERE, tool_name)
+        if not os.path.isfile(tool):
+            continue
+        done = subprocess.run([sys.executable, tool], cwd=ROOT, capture_output=True, text=True)
         text = (done.stdout + done.stderr).strip()
         if done.returncode != 0:
-            print("  документ протоколов выпусков не пересобран (код %d): %s" %
-                  (done.returncode, text[-200:]))
+            print("  документ не пересобран (%s, код %d): %s" %
+                  (tool_name, done.returncode, text[-200:]))
         elif text:
             print("  " + text.splitlines()[-1])
     print("Записано: снимков %d, сводка %s, выпусков в оглавлении %d, история по тегам — %d" %

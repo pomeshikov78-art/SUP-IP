@@ -72,6 +72,18 @@
    "checks": 5805,
    "failures": 0,
    "verdict": "OK"
+  },
+  {
+   "version": "1.64.0",
+   "acceptance": "acceptance-v1.64.0.json",
+   "load": "load-target-v1.64.0.json",
+   "reference": "",
+   "referenceProtocols": [],
+   "date": "2026-12-29",
+   "suites": 72,
+   "checks": 5833,
+   "failures": 0,
+   "verdict": "OK"
   }
  ],
  "history": [
