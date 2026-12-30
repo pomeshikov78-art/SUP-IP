@@ -133,7 +133,10 @@ def main():
     # прогоне `--only` в протоколе остаётся его прежний результат). Наборы-судьи протокола
     # (отчёт о готовности, снимок выпуска, контрольные суммы снимка) тоже исключаются: они
     # судят доказательства, а не сборку, и сами ждут зелёного вердикта этого набора.
-    JUDGES = ("readiness_report_test.py", "release_snapshot_test.py", "release_checksums_test.py")
+    # Единый список наборов-судей: те, что проверяют снимок и его доказательства, а не сборку.
+    JUDGES = ("readiness_report_test.py", "release_snapshot_test.py", "release_checksums_test.py",
+              "release_history_test.py", "acceptance_pack_test.py", "acceptance_criteria_test.py",
+              "evidence_diff_test.py")
     self_name = os.path.basename(__file__)
     others = {n: s for n, s in suites.items() if n != self_name and n not in JUDGES}
     check("протокол приёмки зелёный", bool(others) and all(

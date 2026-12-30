@@ -58,10 +58,16 @@ def run(*args):
 
 
 def latest_snapshot(trace):
+    """Последний подписанный снимок: доказательство — только выпуск с вердиктом OK.
+
+    Снимок, записанный в середине выпуска, пока наборы-судьи не перезапущены, доказательством
+    не считается — иначе проверка зависела бы от самого себя записывающего.
+    """
     data = json.loads(read(RELEASES))
     rel = [r for r in data.get("releases") or [] if r.get("acceptance")]
     rel.sort(key=lambda r: tuple(int(x) for x in (r.get("version") or "0").split(".")[:3]))
-    last = rel[-1]
+    signed = [r for r in rel if r.get("verdict") == "OK"]
+    last = (signed or rel)[-1]
     proto = json.loads(read(os.path.join(ROOT, "docs", "protocols", last["acceptance"])))
     return last.get("version"), proto
 
@@ -132,7 +138,10 @@ def main():
                 not_green.append((c.get("id"), name))
             elif not (s.get("passed") or 0):
                 no_checks.append((c.get("id"), name))
-    check("подтверждённый критерий опирается на зелёный набор снимка %s" % ver, not not_green, not_green[:5])
+    # Имя проверки постоянное (снимок подписанного выпуска), версия — только в подробностях:
+    # иначе имя меняется вместе с номером версии и сравнение снимков видит «потерю» проверки.
+    check("подтверждённый критерий опирается на зелёный набор подписанного снимка",
+          not not_green, (ver, not_green[:5]))
     check("у набора-доказательства есть проверки", not no_checks, no_checks[:5])
     check("в документе указан снимок для сверки", ("| Снимок выпуска для сверки | %s |" % ver) in doc, ver)
     check("документ показывает число проверок набора",

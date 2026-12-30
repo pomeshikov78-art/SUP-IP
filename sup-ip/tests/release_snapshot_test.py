@@ -211,8 +211,10 @@ def main():
                      "version": env["ver"], "verdict": "OK", "counts": {"ok": 27, "fail": 0},
                      "os": "Microsoft Windows 11 Pro", "host": "REF-WS-01"}]})
     # Снимок ищет индекс по пути репозитория, поэтому сверяем на копии инструмента в env["root"].
-    with open(os.path.join(env["root"], "tools", "snapshot_release.py"), "w", encoding="utf-8") as f:
-        f.write(open(SNAP, encoding="utf-8").read())
+    for tool_name in ("snapshot_release.py", "evidence_diff.py"):
+        # Снимок сравнивает доказательства с прошлым выпуском — инструмент нужен рядом с копией.
+        with open(os.path.join(env["root"], "tools", tool_name), "w", encoding="utf-8") as f:
+            f.write(open(os.path.join(TOOLS, tool_name), encoding="utf-8").read())
     p = subprocess.run([sys.executable, os.path.join(env["root"], "tools", "snapshot_release.py"),
                         "--protocol", env["accept"], "--load", env["load"], "--readme",
                         os.path.join(env["root"], "README.md"), "--out", env["out"],

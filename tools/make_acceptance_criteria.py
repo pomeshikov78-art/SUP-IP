@@ -45,6 +45,11 @@ def load():
             data = json.load(open(RELEASES, encoding="utf-8"))
             rel = [r for r in data.get("releases") or [] if r.get("acceptance")]
             rel.sort(key=lambda r: tuple(int(x) for x in (r.get("version") or "0").split(".")[:3]))
+            # Доказательство — только подписанный выпуск: снимок с вердиктом OK. Снимок,
+            # записанный в середине выпуска (наборы-судьи ещё не перезапущены), доказательством
+            # не считается и не подменяет прошлый подписанный выпуск.
+            signed = [r for r in rel if r.get("verdict") == "OK"]
+            rel = signed or rel
             if rel:
                 last = rel[-1]
                 latest = last.get("version") or ""
