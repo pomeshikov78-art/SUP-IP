@@ -15,6 +15,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -39,9 +40,19 @@ def version_key(v):
         return (0,)
 
 
-def render(data, releases, history, protocols_rel="protocols"):
+def render(data, releases, history, protocols_rel="protocols", protocols_dir=None):
     """Текст документа; ссылки относительные — документ читается в репозитории и в поставке."""
     full = sorted(releases, key=lambda r: version_key(r.get("version")))
+    # Документы сравнения доказательств (tools/evidence_diff.py) лежат рядом со снимками:
+    # ссылка на них показывает, что выпуск не потерял ни одной проверки против прошлого.
+    present = set()
+    try:
+        for f in os.listdir(protocols_dir or PROTOCOLS):
+            m = re.match(r"^evidence-diff-v(\d+\.\d+\.\d+)\.md$", f)
+            if m:
+                present.add(m.group(1))
+    except OSError:
+        pass
     checks = sum((r.get("checks") or 0) for r in full)
     suites = sum((r.get("suites") or 0) for r in full)
     fails = sum((r.get("failures") or 0) for r in full)
@@ -55,6 +66,7 @@ def render(data, releases, history, protocols_rel="protocols"):
         "файлов снимков. Каждый выпуск подтверждён файлами за своим номером версии:",
         "`acceptance-v<версия>.json` (машинный протокол приёмки), `acceptance-v<версия>.md` (сводка),",
         "`load-target-v<версия>.json` (нагрузка ТТ-2 §9.1) и `versions/README-v<версия>.md`.",
+        "Документ `evidence-diff-v<версия>.md` показывает, что прибавилось против прошлого выпуска",
         "",
         "## 1. Итог",
         "",
@@ -89,6 +101,8 @@ def render(data, releases, history, protocols_rel="protocols"):
             docs.append("[эталонный ПК](%s/%s)" % (protocols_rel, r["reference"]))
         docs.append("[сводка](%s/acceptance-v%s.md)" % (protocols_rel, ver))
         docs.append("[README](../versions/README-v%s.md)" % ver)
+        if ver in present:
+            docs.append("[динамика](%s/evidence-diff-v%s.md)" % (protocols_rel, ver))
         lines.append("| %s | %s | %s | %s | %s | %s | %s |" %
                      (ver, r.get("date") or "?", r.get("suites") or 0, r.get("checks") or 0,
                       r.get("failures") or 0, r.get("verdict") or "?", " · ".join(docs)))
@@ -143,7 +157,7 @@ def main():
         return 2
     data, releases, history = load(a.releases)
     rel_dir = os.path.relpath(PROTOCOLS, ROOT).replace(os.sep, "/").split("/")[-1]
-    text = render(data, releases, history, protocols_rel=rel_dir)
+    text = render(data, releases, history, protocols_rel=rel_dir, protocols_dir=PROTOCOLS)
 
     if a.check:
         if not os.path.isfile(a.out):

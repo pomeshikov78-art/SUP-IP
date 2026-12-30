@@ -14,7 +14,10 @@
     (`--no-fresh-check` отключает проверку свежести при разборе архивных протоколов);
   • протокол нагрузки, если он есть, с вердиктом OK;
   • README, версия в шапке которого совпадает с текущей сборкой;
-  • протокол эталонного ПК копируется только из индекса принятых (`verdict=OK`).
+  • протокол эталонного ПК копируется только из индекса принятых (`verdict=OK`);
+  • доказательства не убывают: снимок не записывается, если против прошлого выпуска
+    исчез набор или проверка либо появился новый провал
+    (`--allow-evidence-reduction "<причина>"` принимает сокращение осознанно).
 
 Запуск:
   python3 tools/snapshot_release.py                 # снимок текущей версии
@@ -31,6 +34,12 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+try:  # сравнение доказательств двух выпусков по именам проверок
+    import evidence_diff
+except Exception:  # инструмент выключен из поставки — снимок продолжает работать без сравнения
+    evidence_diff = None
+
 ROOT = os.path.dirname(HERE)
 SERVER = os.path.join(ROOT, "sup-ip", "server.py")
 README = os.path.join(ROOT, "README.md")
@@ -74,13 +83,15 @@ def parse_iso(value):
 # Наборы, которые судят не сборку, а сам протокол: чек-листы М00–М15 («протокол зелёный»),
 # отчёт о готовности («подтверждённые критерии подкреплены зелёными наборами»), проверка
 # снимка выпуска («снимок существует»), контрольные суммы его активов, комплект приёмки и
-# сводный документ, который пересобирает сам снимок. До создания снимка они по определению красные,
+# сводный документ, который пересобирает сам снимок, и сравнение доказательств (проверяет,
+# что снимок текущего выпуска существует и ничего не потерял). До создания снимка они по определению красные,
 # и без исключения правило «снимок только по зелёному протоколу» неразрешимо. Их вердикт
 # попадает в копию протокола как есть; после снимка наборы перезапускаются, протокол
 # пересобирается полностью зелёным и снимок перезаписывается.
 SNAPSHOT_SUITES = ("module_checklists_test.py", "readiness_report_test.py",
                    "release_snapshot_test.py", "release_checksums_test.py",
-                   "release_history_test.py", "acceptance_pack_test.py")
+                   "release_history_test.py", "acceptance_pack_test.py",
+                   "evidence_diff_test.py")
 
 
 def check_acceptance(path, fresh=True, ignore=()):
@@ -312,6 +323,8 @@ def main():
     ap.add_argument("--out", default=PROTOCOLS, help="каталог снимков протоколов")
     ap.add_argument("--versions-dir", default=VERSIONS, help="каталог снимков README")
     ap.add_argument("--no-history", action="store_true", help="не пересобирать историю по тегам")
+    ap.add_argument("--allow-evidence-reduction", default="",
+                    help="причина осознанного сокращения доказательств против прошлого выпуска")
     a = ap.parse_args()
 
     version = a.version or build_version()
@@ -332,13 +345,25 @@ def main():
 
     bad = check_acceptance(a.protocol, fresh=not a.no_fresh_check, ignore=set(a.ignore_suite)) + \
         check_load(a.load) + check_readme(a.readme, version)
+    # Доказательства не убывают: против снимка прошлого выпуска не должно исчезнуть ни одного
+    # набора и ни одной проверки. Порог «не менее N наборов» такую потерю не замечает, а
+    # сравнение по именам замечает.
+    out_dir = a.out if os.path.isabs(a.out) else os.path.join(ROOT, a.out)
+    base_version, base_path = (None, None)
+    if evidence_diff:
+        base_version, base_path = evidence_diff.previous_release(version, out_dir)
+        if base_path:
+            lost = evidence_diff.check(base_path, a.protocol,
+                                       allow_reduction=a.allow_evidence_reduction,
+                                       ignore=set(a.ignore_suite))
+            bad += ["доказательства убыли против %s: %s" % (base_version, reason)
+                    for reason in lost]
     if bad:
         print("Снимок не создан (%d %s):" % (len(bad), "причина" if len(bad) == 1 else "причины"))
         for b in bad:
             print("  - " + b)
         return 2
 
-    out_dir = a.out if os.path.isabs(a.out) else os.path.join(ROOT, a.out)
     ver_dir = a.versions_dir if os.path.isabs(a.versions_dir) else os.path.join(ROOT, a.versions_dir)
     plan = [
         (a.readme, os.path.join(ver_dir, "README-v%s.md" % version)),
@@ -375,6 +400,26 @@ def main():
     with open(summary, "w", encoding="utf-8") as f:
         f.write(render_summary(version, a.protocol, a.load if os.path.isfile(a.load) else "",
                                commit=tag_commit))
+
+    # Документ сравнения: что прибавилось против прошлого выпуска и что не потерялось.
+    diff_doc = os.path.join(out_dir, "evidence-diff-v%s.md" % version)
+    if not evidence_diff:
+        print("  сравнение доказательств недоступно: документ %s не собран"
+              % os.path.relpath(diff_doc, ROOT))
+    elif base_path:
+        d = evidence_diff.diff(evidence_diff.load(base_path), evidence_diff.load(a.protocol))
+        with open(diff_doc, "w", encoding="utf-8") as f:
+            f.write(evidence_diff.render(version, base_version, d,
+                                         allow_reduction=a.allow_evidence_reduction))
+        b, n = d["totals_base"], d["totals_new"]
+        print("  доказательства против %s: наборы %d→%d, проверки %d→%d, потерь %d → %s" %
+              (base_version, b["suites"], n["suites"], b["checks"], n["checks"],
+               len(d["checks_removed"]) + len(d["suites_removed"]),
+               os.path.relpath(diff_doc, ROOT)))
+    else:
+        with open(diff_doc, "w", encoding="utf-8") as f:
+            f.write(evidence_diff.render_bootstrap(version, evidence_diff.load(a.protocol)))
+        print("  доказательства: ряд начат этим выпуском → %s" % os.path.relpath(diff_doc, ROOT))
 
     # Оглавление снимков: какие выпуски чем подтверждены, без разбора JSON на глаз.
     idx_path = os.path.join(out_dir, "releases.json")

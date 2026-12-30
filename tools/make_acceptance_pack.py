@@ -59,7 +59,8 @@ BASE = [
 ]
 
 # Доказательства выпуска: обязательные (без них комплекта нет) и по наличию.
-REQUIRED_VERSIONED = ["acceptance-v{ver}.json", "acceptance-v{ver}.md"]
+REQUIRED_VERSIONED = ["acceptance-v{ver}.json", "acceptance-v{ver}.md",
+                      "evidence-diff-v{ver}.md"]
 OPTIONAL_VERSIONED = ["load-target-v{ver}.json", "reference-v{ver}.json"]
 
 

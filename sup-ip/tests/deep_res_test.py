@@ -566,7 +566,9 @@ cov(["AC-M12-25", "TP-M12-31"], "M12: календарь выгружается 
     xs["format"] == "xlsx" and xs["rows"] > 0 and len(xs["base64"]) > 500)
 pd = adm.ok("cal.export", format="pdf", **{"from": D(0), "to": D(30)})
 cov("TP-M12-30", "M12: календарь выгружается в PDF", pd["format"] == "pdf" and len(pd["base64"]) > 500)
-ics = adm.ok("cal.ics", mode="month")
+# Месяц выгрузки привязан к месяцу события: в конце месяца D(2) уходит в следующий месяц,
+# и «месяц по умолчанию» переставал содержать отменённое событие (ложный FAIL 30–31 числа).
+ics = adm.ok("cal.ics", mode="month", anchor=E2c["date"])
 import base64
 text = base64.b64decode(ics["base64"]).decode("utf-8")
 cov("TP-M12-32", "M12: календарь выгружается в ICS (VCALENDAR/VEVENT)",
