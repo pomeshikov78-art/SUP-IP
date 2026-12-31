@@ -570,6 +570,7 @@ jobs:
           # Снимок протокола приёмки под номером версии — доказательство выпуска в самом релизе
           # (правило выпуска: README и протоколы хранятся за номером версии).
           for p in "docs/protocols/acceptance-v$v.json" "docs/protocols/acceptance-v$v.md" \
+                   "docs/protocols/evidence-diff-v$v.md" \
                    "docs/protocols/load-target-v$v.json" "docs/protocols/reference-v$v.json" \
                    "versions/README-v$v.md"; do
             if [ -f "$p" ]; then add "$(basename "$p")" "$p"; fi
@@ -598,6 +599,10 @@ jobs:
           python tools/release_checksums.py "${assets[@]}" --out SHA256SUMS.txt
           grep -q "  acceptance-v$v.json$" SHA256SUMS.txt \
             || { echo "в списке сумм нет снимка протокола приёмки"; exit 1; }
+          # Документ сравнения доказательств — тоже доказательство выпуска: он должен быть
+          # и на странице релиза, и в списке сумм, иначе заказчик его не проверит.
+          grep -q "  evidence-diff-v$v.md$" SHA256SUMS.txt \
+            || { echo "в списке сумм нет документа сравнения доказательств"; exit 1; }
           files+=("SHA256SUMS.txt")
           # Тело релиза — сводка протокола приёмки, если она сохранена за номером версии:
           # доказательство читается на странице релиза, а не только в архиве.

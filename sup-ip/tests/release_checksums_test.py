@@ -155,6 +155,10 @@ def main():
           "SHA256SUMS.txt" in rel and "gh release upload" in rel)
     check("конвейер прикладывает снимок README за номером версии",
           "versions/README-v$v.md" in rel, rel[-400:])
+    check("конвейер прикладывает документ сравнения доказательств",
+          "docs/protocols/evidence-diff-v$v.md" in rel, rel[-400:])
+    check("конвейер требует документ сравнения в списке сумм",
+          'evidence-diff-v$v.md$' in rel, rel[-400:])
     idx = json.load(open(os.path.join(PROTOCOLS, "releases.json"), encoding="utf-8"))
     check("выпуск в оглавлении подтверждён снимком протокола",
           any(r.get("version") == ver and (r.get("checks") or 0) > 0 for r in idx.get("releases") or []),
