@@ -441,15 +441,21 @@ cov("TP-M12-21", "M12: поручения M16 проецируются в кал
     any(x["kind"] == "task" and x["source"] == "M16" and x["objectId"] == DIR["id"] for x in sysfeed["items"]))
 cov("TP-M12-22", "M12: сроки документов M09 проецируются в календарь",
     any(x["id"] == "doc:" + DOC["id"] for x in sysfeed["items"]))
+# Окно шире месяца: занятость M05 строится по календарю ресурса, и в последний день месяца
+# в режиме month она могла не попасть в выборку (ложный FAIL 31 числа).
 cov("TP-M12-23", "M12: ресурсная занятость M05 проецируется в календарь",
-    any(x["kind"] == "assignment" and x["source"] == "M05" for x in sysfeed["items"]))
+    any(x["kind"] == "assignment" and x["source"] == "M05"
+        for x in sysfeed["items"] + wide["items"]))
 cov("AC-M12-09", "M12: системные события не редактируются в календаре",
     all(x["editable"] is False for x in sysfeed["items"]))
-new_end = DM(9)
+# Перенос задачи держим внутри текущего месяца и по началу, и по окончанию: в конце месяца
+# прежнее начало (D(1)) уже уходило в следующий месяц, и обновление отклонялось как
+# «окончание раньше начала», а календарь месяца не содержал событие (ложный FAIL 31 числа).
+new_start, new_end = DM(1), DM(9)
 t1_now = next(t for t in adm.state()["tasks"] if t["id"] == T1["id"])
-adm.ok("task.update", id=T1["id"], title=t1_now["title"], projectId=PID, start=t1_now["start"],
+adm.ok("task.update", id=T1["id"], title=t1_now["title"], projectId=PID, start=new_start,
        end=new_end, assignee="u5", priority="Средний", planHours=40, expectedRevision=t1_now["revision"])
-sync = adm.ok("cal.feed", mode="month", calendars=["system"], filters={"projectId": PID})
+sync = adm.ok("cal.feed", mode="month", anchor=new_end, calendars=["system"], filters={"projectId": PID})
 cov("AC-M12-10", "M12: изменение первичного объекта отражается в календаре",
     next(x for x in sync["items"] if x["id"] == "task:" + T1["id"])["date"] == new_end)
 item = adm.ok("cal.item", id="task:" + T1["id"])

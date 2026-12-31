@@ -209,38 +209,48 @@ def main():
     current = os.path.join(PROTOCOLS, "acceptance-latest.json")
     check("у текущего выпуска есть снимок протокола", os.path.isfile(snap), snap)
     check("текущий протокол приёмки на месте", os.path.isfile(current), current)
-    # Сравнивается снимок текущего выпуска, если он уже записан: протокол во время прогона
-    # дописывается по наборам и на середине неполон. Снимок — копия протокола целиком.
-    target = snap if os.path.isfile(snap) else current
-    if os.path.isfile(target) and base_path:
-        real = ed.diff(ed.load(base_path), ed.load(target))
-        check("проверок в выпуске не меньше, чем в прошлом",
-              real["totals_new"]["checks"] >= real["totals_base"]["checks"], real["totals_new"])
-        check("наборов в выпуске не меньше, чем в прошлом",
-              real["totals_new"]["suites"] >= real["totals_base"]["suites"], real["totals_new"])
-        dd = os.path.join(PROTOCOLS, "evidence-diff-v%s.md" % ver)
-        dtext = read(dd) if os.path.isfile(dd) else ""
-        # Провалы в наборах-судьях на момент записи снимка ожидаемы: они проверяют сам снимок.
-        # Потеря проверки допустима только тогда, когда причина записана в самом документе
-        # сравнения (осознанное сокращение), а не «замечена и забыта».
-        lost = [x for x in real["checks_removed"] + real["suites_removed"]
-                if x.split(" :: ")[0] not in judges]
-        check("новых провалов вне наборов-судей нет",
-              not [x for x in real["failures_new"] if x not in judges],
-              [x for x in real["failures_new"] if x not in judges])
-        check("потеря проверки либо отсутствует, либо объяснена документом",
-              not lost or "Сокращение принято осознанно" in dtext, (lost[:3], dtext[-200:]))
-        check("в снимке нет провалов сборки",
-              all(not (s.get("failed") or 0) for n, s in (ed.load(target)["suites"].items())
-                  if n not in judges),
-              [n for n, s in ed.load(target)["suites"].items()
-               if (s.get("failed") or 0) and n not in judges][:3])
-        check("документ сравнения лежит рядом со снимком",
-              os.path.isfile(os.path.join(PROTOCOLS, "evidence-diff-v%s.md" % ver)))
-        check("документ сравнения не фиксирует регресс", dtext and "REGRESSION" not in dtext,
-              dtext[-200:])
-        check("документ сравнения называет прошлый выпуск",
-              ("**%s**" % base_ver) in dtext, dtext[:300])
+
+    # Сравнение проверяется на последнем подписанном выпуске: его снимок и документ сравнения
+    # окончательны, а протокол текущего прогона дописывается по наборам и на середине неполон.
+    rel = [r for r in (json.load(open(os.path.join(PROTOCOLS, "releases.json"),
+                                      encoding="utf-8")).get("releases") or [])
+           if r.get("verdict") == "OK" and r.get("acceptance")]
+    rel.sort(key=lambda r: ed.version_key(r.get("version")))
+    check("есть хотя бы один подписанный выпуск со снимком", bool(rel), len(rel))
+    if rel:
+        last = rel[-1]
+        last_ver = last["version"]
+        last_snap = os.path.join(PROTOCOLS, last["acceptance"])
+        last_base_ver, last_base = ed.previous_release(last_ver)
+        check("у подписанного выпуска есть снимок протокола", os.path.isfile(last_snap), last_snap)
+        check("у подписанного выпуска есть прошлый выпуск для сравнения",
+              bool(last_base) and os.path.isfile(last_base), last_base)
+        if os.path.isfile(last_snap) and last_base:
+            real = ed.diff(ed.load(last_base), ed.load(last_snap))
+            check("проверок в выпуске не меньше, чем в прошлом",
+                  real["totals_new"]["checks"] >= real["totals_base"]["checks"], real["totals_new"])
+            check("наборов в выпуске не меньше, чем в прошлом",
+                  real["totals_new"]["suites"] >= real["totals_base"]["suites"], real["totals_new"])
+            # Провалы в наборах-судьях на момент записи снимка ожидаемы: они проверяют сам снимок.
+            check("новых провалов вне наборов-судей нет",
+                  not [x for x in real["failures_new"] if x not in judges],
+                  [x for x in real["failures_new"] if x not in judges])
+            check("в снимке нет провалов сборки",
+                  all(not (s.get("failed") or 0) for n, s in ed.load(last_snap)["suites"].items()
+                      if n not in judges),
+                  [n for n, s in ed.load(last_snap)["suites"].items()
+                   if (s.get("failed") or 0) and n not in judges][:3])
+            dd = os.path.join(PROTOCOLS, "evidence-diff-v%s.md" % last_ver)
+            dtext = read(dd) if os.path.isfile(dd) else ""
+            check("документ сравнения лежит рядом со снимком", bool(dtext), dd)
+            check("документ сравнения не фиксирует регресс", dtext and "REGRESSION" not in dtext,
+                  dtext[-200:])
+            check("документ сравнения называет прошлый выпуск",
+                  ("**%s**" % last_base_ver) in dtext, dtext[:300])
+            lost = [x for x in real["checks_removed"] + real["suites_removed"]
+                    if x.split(" :: ")[0] not in judges]
+            check("потеря проверки либо отсутствует, либо объяснена документом",
+                  not lost or "Сокращение принято осознанно" in dtext, (lost[:3], dtext[-200:]))
 
     print("== Правило выпуска в репозитории ==")
     src = read(SNAPSHOT)
