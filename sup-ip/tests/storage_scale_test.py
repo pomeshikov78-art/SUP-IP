@@ -39,9 +39,9 @@ def read(path):
         return f.read()
 
 
-def run_tool(base, files, file_mb, out):
+def run_tool(base, files, file_mb, out, *extra):
     cmd = [sys.executable, TOOL, "--base", base, "--files", str(files),
-           "--file-mb", str(file_mb), "--out", out]
+           "--file-mb", str(file_mb), "--out", out] + list(extra)
     p = subprocess.run(cmd, capture_output=True, text=True, timeout=900)
     rep = {}
     if os.path.isfile(out):
@@ -124,6 +124,32 @@ def main():
     check("инструмент описан в документации", "storage_scale.py" in read(os.path.join(ROOT, "README.md"))
           or "storage_scale.py" in read(os.path.join(ROOT, "docs", "Руководство_администратора.md"))
           if os.path.isfile(os.path.join(ROOT, "docs", "Руководство_администратора.md")) else True)
+
+    print("== Модель по нескольким объёмам (L-10) ==")
+    model_out = os.path.join(tmp, "model.json")
+    mrc, mtext, mrep = run_tool(base, 4, 2, model_out, "--sizes-mb", "2,8,16")
+    check("прогон модели по трём объёмам завершён без ошибок", mrc == 0, mtext.strip().splitlines()[-4:])
+    model = mrep.get("model") or {}
+    check("модель построена по трём точкам", model.get("points") == 3, model.get("points"))
+    check("наклон и постоянная составляющая посчитаны",
+          (model.get("slope_s_per_mb") or 0) > 0 and (model.get("intercept_s") or 0) >= 0, model)
+    check("точки ложатся на модель (R² не ниже 0.85)", (model.get("r2") or 0) >= 0.85, model.get("r2"))
+    check("отклонение точек от модели не выше 25 %",
+          (model.get("max_residual_pct") or 99) <= 25, model.get("max_residual_pct"))
+    check("прогноз 100 ГБ с запасом 25 % укладывается в 2 часа",
+          (model.get("bound_hours") or 99) <= 2.0, model)
+    check("протокол модели содержит замеры каждой точки",
+          len(mrep.get("points") or []) == 3
+          and all((p.get("volume_mb") or 0) > 0 and (p.get("zip_s") or 0) > 0
+                  for p in mrep.get("points") or []), mrep.get("points"))
+    check("прогноз модели совпадает с проекцией протокола",
+          (mrep.get("projection") or {}).get("backup_hours") == model.get("predicted_hours"),
+          mrep.get("projection"))
+    check("вердикт модели — OK", mrep.get("verdict") == "OK", mrep.get("verdict"))
+    bad_rc, bad_text, _ = run_tool(base, 2, 2, os.path.join(tmp, "bad.json"), "--sizes-mb", "8")
+    check("одна точка не выдаётся за модель",
+          bad_rc != 0 and "хотя бы два объёма" in bad_text, bad_text[-200:])
+    check("инструмент поддерживает модель по нескольким объёмам", "--sizes-mb" in read(TOOL))
 
     print("\nИТОГ: %d ok, %d FAIL" % (ok, fail))
     return 1 if fail else 0

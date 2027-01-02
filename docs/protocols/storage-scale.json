@@ -1,25 +1,68 @@
 {
- "started_at": "2026-12-19T04:12:54Z",
+ "started_at": "2027-01-02T12:47:30Z",
  "stand": {
   "base": "http://127.0.0.1:8000",
-  "files": 20,
-  "file_mb": 5.0,
-  "volume_mb": 100.0
+  "files": 4,
+  "sizes_mb": [
+   2.0,
+   8.0,
+   16.0
+  ],
+  "volume_mb_total": 104.0
+ },
+ "points": [
+  {
+   "volume_mb": 8.0,
+   "files": 4,
+   "file_mb": 2.0,
+   "upload_s": 0.14,
+   "zip_s": 0.24,
+   "zip_bytes": 8573551,
+   "files_in_zip": 6,
+   "manifest_ok": true,
+   "read_ok": true,
+   "proc_mb_s": 33.06
+  },
+  {
+   "volume_mb": 32.0,
+   "files": 4,
+   "file_mb": 8.0,
+   "upload_s": 0.19,
+   "zip_s": 0.94,
+   "zip_bytes": 33747083,
+   "files_in_zip": 6,
+   "manifest_ok": true,
+   "read_ok": true,
+   "proc_mb_s": 33.95
+  },
+  {
+   "volume_mb": 64.0,
+   "files": 4,
+   "file_mb": 16.0,
+   "upload_s": 0.29,
+   "zip_s": 1.87,
+   "zip_bytes": 67311711,
+   "files_in_zip": 6,
+   "manifest_ok": true,
+   "read_ok": true,
+   "proc_mb_s": 34.2
+  }
+ ],
+ "model": {
+  "points": 3,
+  "slope_s_per_mb": 0.029105,
+  "intercept_s": 0.008,
+  "r2": 1.0,
+  "max_residual_pct": 0.2,
+  "target_mb": 102400.0,
+  "predicted_s": 2980.3,
+  "predicted_hours": 0.83,
+  "bound_hours": 1.03
  },
  "measured": {
-  "upload": {
-   "seconds": 0.87,
-   "mb_per_s": 114.75,
-   "roundtrip_read_ok": true
-  },
   "zip_backup": {
-   "status": 200,
-   "seconds": 2.8,
-   "bytes": 105078072,
-   "files": 22,
-   "manifest_ok": true,
-   "process_mb_per_s": 35.71,
-   "archive_mb_per_s": 35.78
+   "process_mb_per_s": 33.74,
+   "manifest_ok": true
   },
   "json_backup": {
    "status": 200,
@@ -29,32 +72,45 @@
  },
  "projection": {
   "target_gb": 100.0,
-  "backup_seconds": 2867.6,
-  "backup_hours": 0.8
+  "backup_seconds": 2980.3,
+  "backup_hours": 0.83,
+  "bound_hours": 1.03
  },
  "checks": [
   {
-   "name": "файлы загружены и читаются без искажений",
+   "name": "все точки измерены без искажений",
    "passed": true
   },
   {
-   "name": "ZIP-комплект собран",
+   "name": "ZIP-комплект собран на каждом объёме",
    "passed": true
   },
   {
-   "name": "ZIP содержит все загруженные файлы (и файлы демо-набора)",
+   "name": "manifest ZIP перечисляет файлы на каждом объёме",
    "passed": true
   },
   {
-   "name": "manifest ZIP перечисляет файлы",
+   "name": "модель построена по трём и более точкам",
+   "passed": true
+  },
+  {
+   "name": "наклон модели положителен",
+   "passed": true
+  },
+  {
+   "name": "точки ложатся на модель (R² не ниже 0.85)",
+   "passed": true
+  },
+  {
+   "name": "отклонение точек от модели не выше 25 %",
+   "passed": true
+  },
+  {
+   "name": "прогноз 100 ГБ с запасом 25 % укладывается в 2 часа",
    "passed": true
   },
   {
    "name": "на объёме модели JSON-комплект отвечает отказом, а не падает",
-   "passed": true
-  },
-  {
-   "name": "экстраполяция на целевой объём посчитана",
    "passed": true
   }
  ],
