@@ -2,7 +2,7 @@
 """Интеграционные тесты API СУП-ИП (запускать при работающем сервере).
    python3 tests/api_test.py [--base http://127.0.0.1:8000]
    ВНИМАНИЕ: тесты создают/меняют данные и в конце восстанавливают эталонный набор (admin.reset)."""
-import argparse, json, sys, urllib.request, urllib.error
+import argparse, datetime, json, sys, urllib.request, urllib.error
 
 BASE = "http://127.0.0.1:8000"
 PASS, FAIL = 0, 0
@@ -83,7 +83,7 @@ def main():
                   start="2026-12-01", end="2027-02-01", budgetHours=400, team=["u5", "u6"])
     check("project.create", s == 200 and j["ok"], j.get("error"))
     pid = j["result"]["id"]; pcode = j["result"]["code"]
-    check("код проекта П-YYYY-NN", pcode.startswith("П-2026-"), pcode)
+    check("код проекта П-YYYY-NN", pcode.startswith("П-%d-" % datetime.date.today().year), pcode)
     check("team нормализован (РП + исполнители)", j["result"]["team"] == ["u3", "u5", "u6"], j["result"]["team"])
     s, j = pm.rpc("project.create", name="Плохие даты", cat="НИОКР", pm="u3", start="2027-02-01", end="2026-12-01", budgetHours=10)
     check("end<start отклонён", s == 400)
@@ -205,7 +205,7 @@ def main():
     s, j = pm.rpc("meeting.create", title="Штаб API", type="Штаб", date="2026-11-24", time="10:00", chair="u3", secretary="u5", attendees=["u3", "u5"])
     check("meeting.create", s == 200 and j["ok"], j.get("error"))
     mid = j["result"]["id"]
-    check("код СОВ-2026-NNN", j["result"]["code"].startswith("СОВ-2026-"))
+    check("код СОВ-YYYY-NNN", j["result"]["code"].startswith("СОВ-%d-" % datetime.date.today().year))
     s, j = pm.rpc("meeting.agenda.add", id=mid, title="Вопрос 1", reporter="u5")
     check("повестка", s == 200)
     s, j = pm.rpc("meeting.conduct", id=mid)
